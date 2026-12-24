@@ -9,7 +9,7 @@
 //   boss      the one at its end (bosses/)
 //   foes      whoever only lives here, by the letter-name level.js calls them { chop: Chop }; the lantern people are everywhere
 //   uses      the rules it brings (rules/): stones that open along a line
-//   music     the cue of the road; cues: what is played, { cue: { src: assets/music/<src>.mp3, v: loudness } }
+//   music     the cue of the road; cues: what is played, { cue: { src: assets/music/<src>.mp3, v: loudness, key, bpm, beat: the second its first beat falls on } } (tools/beat.py finds the last three)
 //   keeps     what the door at its far end keeps of her: { red, blue, shadow }
 //   hand      somebody who writes while she walks (words.js of the engine)
 import four from './four/index.js';

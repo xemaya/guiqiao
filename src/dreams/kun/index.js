@@ -12,6 +12,9 @@ export default {
   words,
   boss: Dragon,
   music: 'kun',
-  cues: { kun: { src: 'kun', v: 0.62 }, dragon: { src: 'kun', v: 0.7 } },
+  cues: {
+    kun: { src: 'kun', v: 0.62, key: 'Em', bpm: 124, beat: 0.005 },
+    dragon: { src: 'kun', v: 0.7, key: 'Em', bpm: 124, beat: 0.005 },
+  },
   keeps: { blue: 1 },
 };

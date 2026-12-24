@@ -45,7 +45,7 @@ export class Sheath {
     this.hold = this.big ? 0.13 : 0.05;
     p.seams = [];
     p.nHull = false;
-    g.sfx('sheath');
+    g.sfx('sheath', { click: this.click, n: this.n, first: 0.05, gap: this.gap });
     g.slow = 0;
   }
 
@@ -59,12 +59,6 @@ export class Sheath {
     p.rig.update(real, p.x, p.y, p.f, 'sh1');
     p.inv = 0.25;
     const k = this.t;
-    this.S.forEach((s, i) => {
-      if (!s.lit && k > 0.05 + i * this.gap) {
-        s.lit = true;
-        g.sfx('stroke', i);
-      }
-    });
     v.ink = big ? clamp(k / 0.13) : 0;
     v.sat = big ? 1 : 1 - 0.7 * clamp(k / 0.08);
     v.dark = big ? 0 : 0.35 * clamp(k / 0.08);

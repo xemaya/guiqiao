@@ -18,6 +18,9 @@ export default {
   foes: { chop: Chop, hook: Hook, ward: Ward },
   uses: [Stones],
   music: 'ding',
-  cues: { ding: { src: 'ding', v: 0.62 }, cook: { src: 'cook', v: 0.68 } },
+  cues: {
+    ding: { src: 'ding', v: 0.62, key: 'Dm', bpm: 132.04, beat: 0.438 },
+    cook: { src: 'cook', v: 0.68, key: 'Gm', bpm: 150, beat: 0.115 },
+  },
   keeps: { red: 1, shadow: 1 }, // the red of her sash, and her thickness
 };

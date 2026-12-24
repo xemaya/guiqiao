@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { ORDER, AFTER, dreamOf } from '../src/dreams/index.js';
+import { hasKey } from '../src/sound.js';
 import ART from '../src/art.json' with { type: 'json' };
 
 const isRoad = (q) => ({ x0: q.x - q.w / 2, x1: q.x + q.w / 2, y: q.y + q.h, thin: true });
@@ -67,7 +68,10 @@ for (const d of ORDER) {
       art = (n) => assert.ok(ART[n] && existsSync(at(`art/${n}.webp`)), `没有画 ${n}`);
     for (const o of [...lv.props, ...lv.frames, ...lv.beasts]) art(o.n);
     for (const L of d.look.lights) for (const k of ['far', 'mid', 'tree', 'fore']) if (L[k]) art(L[k]);
-    for (const c of Object.values(d.cues || {})) assert.ok(existsSync(at(`music/${c.src}.mp3`)), `没有曲子 ${c.src}`);
+    for (const c of Object.values(d.cues || {})) {
+      assert.ok(existsSync(at(`music/${c.src}.mp3`)), `没有曲子 ${c.src}`);
+      assert.ok(hasKey(c.key) && c.bpm > 40 && c.beat >= 0 && c.beat < 60 / c.bpm, `${c.src} 的调和节拍`);
+    }
     if (d.words.film) assert.ok(existsSync(at(`film/${d.id}.mp4`)), `没有短片 ${d.id}`);
   });
 }

@@ -1,10 +1,22 @@
 // Every effect is synthesised on the spot; the cues are recordings that open up when a fight starts.
 import { clamp, lerp, damp, rnd } from './util.js';
 
-const PENTA = [0, 3, 5, 7, 10],
-  hz = (n) => 440 * 2 ** ((n - 69) / 12),
-  deg = (d, root = 69) => hz(root + PENTA[((d % 5) + 5) % 5] + 12 * Math.floor(d / 5));
-export const CUES = { calm: { src: 'calm', v: 0.6 }, title: { src: 'calm', v: 0.6 } }; // name: { src: assets/music/<src>.mp3, v: loudness }. A dream brings its own, see dreams/index.js
+const hz = (n) => 440 * 2 ** ((n - 69) / 12);
+// Everything with a pitch is written in A and played in the key of the music: up lifts it there, steps are the five notes it may use.
+const FIVE = { minor: [0, 3, 5, 7, 10], major: [0, 2, 4, 7, 9] };
+const KEYS = {
+  Am: { up: 0, steps: FIVE.minor },
+  Dm: { up: 5, steps: FIVE.minor },
+  Gm: { up: -2, steps: FIVE.minor },
+  Em: { up: -5, steps: FIVE.minor },
+  D: { up: 5, steps: FIVE.major },
+};
+// name: { src: assets/music/<src>.mp3, v: loudness, key, bpm, beat: the second its first beat falls on }. A dream brings its own, see dreams/index.js
+const CALM = { src: 'calm', v: 0.6, key: 'Am', bpm: 65.72, beat: 0.124 };
+export const CUES = { calm: CALM, title: CALM };
+export const hasKey = (k) => k in KEYS;
+
+const BED = 0.2; // as loud as it was when it still went through the compressor
 export class Sound {
   constructor() {
     this.muted = false;
@@ -15,6 +27,23 @@ export class Sound {
     this.heat = 0;
     this.last = {};
     this.vol = 1;
+    this.key = KEYS.Am;
+  }
+
+  // the d-th of the five notes above root (69: A), in the key of the music
+  deg(d, root = 69) {
+    const { up, steps } = this.key;
+    return hz(root + up + steps[((d % 5) + 5) % 5] + 12 * Math.floor(d / 5));
+  }
+
+  // seconds from now to where the music would next put a note: `div` of them to a beat, not sooner than `least`
+  next(div = 4, least = 0) {
+    const q = this.cue,
+      t0 = q && q.runs.filter((t) => t <= this.now).pop();
+    if (t0 === undefined || !q.bpm) return least;
+    const step = 60 / q.bpm / div,
+      past = (this.now + least - t0 - q.beat) % step;
+    return least + ((step - past) % step);
   }
 
   unlock() {
@@ -36,7 +65,7 @@ export class Sound {
       g.connect(to);
       return g;
     };
-    const lim = ctx.createDynamicsCompressor();
+    const lim = (this.lim = ctx.createDynamicsCompressor());
     lim.threshold.value = -9;
     lim.ratio.value = 12;
     lim.attack.value = 0.002;
@@ -50,11 +79,12 @@ export class Sound {
     const clip = ctx.createWaveShaper();
     clip.curve = cv;
     clip.connect(ctx.destination);
-    const down = G(0.62 / 3, clip);
-    lim.connect(down); // the compressor adds its own gain: take it back, then round off whatever is left
+    this.main = G(1, clip); // everything passes here, the last rounding-off comes after it
+    const down = G(0.62 / 3, this.main);
+    lim.connect(down); // the compressor adds its own gain: take it back
     this.out = G(0.9, lim);
     this.fx = G(0.85, this.out);
-    this.mus = G(0, this.out);
+    this.mus = G(0, G(BED, this.main)); // the music goes round the compressor: a loud blow must not push it down
     this.lp = ctx.createBiquadFilter();
     this.lp.type = 'lowpass';
     this.lp.frequency.value = 1800;
@@ -290,12 +320,12 @@ export class Sound {
   }
 
   _seam(k = 1) {
-    this.pluck(deg(Math.min(9, k - 1) + 5, 57), 1.1, 0.5, 0.5, 0.02);
-    this.o({ f: deg(Math.min(9, k - 1) + 10, 57), d: 0.5, v: 0.07, wet: 0.7, a: 0.03 });
+    this.pluck(this.deg(Math.min(9, k - 1) + 5, 57), 1.1, 0.5, 0.5, 0.02);
+    this.o({ f: this.deg(Math.min(9, k - 1) + 10, 57), d: 0.5, v: 0.07, wet: 0.7, a: 0.03 });
   }
 
   _hull() {
-    [0, 2, 4].forEach((d, i) => this.pluck(deg(d + 8, 57), 1.3, 0.34, 0.6, 0.05 + i * 0.045));
+    [0, 2, 4].forEach((d, i) => this.pluck(this.deg(d + 8, 57), 1.3, 0.34, 0.6, 0.05 + i * 0.045));
     this.n({ f: 2400, f1: 7000, a: 0.15, d: 0.4, v: 0.1, wet: 0.6, q: 4 });
   }
 
@@ -304,9 +334,23 @@ export class Sound {
     this.o({ f: 1900, f1: 2600, d: 0.06, v: 0.05 });
   }
 
-  _sheath() {
-    this.n({ f: 1900, f1: 5400, sw: 0.2, a: 0.03, d: 0.2, v: 0.3, q: 5, wet: 0.35 });
-    this.n({ f: 3800, f1: 8200, sw: 0.2, a: 0.03, d: 0.18, v: 0.12, q: 7 });
+  // o, for hers: { click: seconds until the blade is home, n seams lighting up, first, gap: when, and how far apart }
+  _sheath(o) {
+    if (!o) {
+      this.n({ f: 1900, f1: 5400, sw: 0.2, a: 0.03, d: 0.2, v: 0.3, q: 5, wet: 0.35 });
+      this.n({ f: 3800, f1: 8200, sw: 0.2, a: 0.03, d: 0.18, v: 0.12, q: 7 });
+      return;
+    }
+    // steel sliding home: one breath that grows until the click and is never broken
+    const T = o.click;
+    this.n({ f: 1500, f1: 5600, sw: T, a: T * 0.9, d: 0.07, v: 0.26, q: 4, wet: 0.3 });
+    this.n({ f: 3400, f1: 8400, sw: T, a: T * 0.9, d: 0.05, v: 0.1, q: 7 });
+    this.n({ f: 420, f1: 900, sw: T, a: T * 0.5, d: T * 0.4, v: 0.16, q: 0.8 });
+    // a hand drawn across the strings, one string to each seam. All of it is laid out now, so that no slow frame can make it stumble
+    for (let i = 0; i < o.n; i++) {
+      this.pluck(this.deg(Math.min(i, 9) + 5, 57), 0.9, 0.2, 0.5, o.first + i * o.gap);
+      this.n({ f: 900 + i * 160, f1: 380, a: 0.03, d: 0.1, v: 0.12, q: 0.8, at: o.first + i * o.gap });
+    }
   }
 
   _sheathSoft() {
@@ -315,39 +359,42 @@ export class Sound {
     this.n({ f: 3000, a: 0.001, d: 0.02, v: 0.22, q: 2, at: 0.17 });
   }
 
-  _stroke(i = 0) {
-    this.n({ f: 900 + i * 160, f1: 380, a: 0.008, d: 0.11, v: 0.34, q: 0.9 });
-  }
-
   _click(k = 0) {
-    // the one sound the whole game leans on
+    // the one sound the whole game leans on: wood on wood, and the home note of the music ringing out of it
     this.n({ f: 3300, a: 0.0006, d: 0.022, v: 0.95, q: 1.2 });
     this.n({ f: 900, a: 0.0006, d: 0.03, v: 0.6, q: 1 });
-    this.bell(2093, 1.15, 0.2, 0.95, 0.002, [1, 1.507, 2.52, 3.9]);
+    this.bell(this.deg(0, 93), 1.15, 0.18, 0.95, 0.002, [1, 1.5, 2.002, 3.01, 4.02]);
     this.o({ f: 330, f1: 210, d: 0.05, v: 0.5 });
     if (k) {
-      this.drum(41, 0.75, 0.95, 0.035, 0.5);
-      this.n({ f: 6500, f1: 500, a: 0.004, d: 0.55, v: 0.34, at: 0.035, wet: 0.7, q: 0.6 });
-      [0, 2, 4].slice(0, k + 1).forEach((d, i) => this.pluck(deg(d + 5, 57), 1.5, 0.3, 0.7, 0.05 + i * 0.03));
+      const low = this.deg(0, 33);
+      this.drum(low > 56 ? low / 2 : low, 0.75, 0.95, 0.035, 0.5);
+      this.n({ f: 6500, f1: 500, a: 0.004, d: 0.55, v: 0.26, at: 0.035, wet: 0.7, q: 0.6 });
+      [0, 3, 5].slice(0, k + 1).forEach((d, i) => this.pluck(this.deg(d + 5, 57), 1.5, 0.28, 0.7, 0.05 + i * 0.03));
+      // what is left of it falls in with the music: two notes, on its next two half beats
+      const at = this.next(2, 0.16),
+        half = this.cue && this.cue.bpm ? 30 / this.cue.bpm : 0.2;
+      this.pluck(this.deg(8, 57), 1.6, 0.17, 0.8, at);
+      this.pluck(this.deg(10, 57), 2, 0.15, 0.9, at + half);
     }
   }
 
   _perfect() {
-    this.bell(1568, 1.5, 0.17, 0.9);
-    this.bell(2349, 1.2, 0.1, 0.9, 0.06);
+    this.bell(this.deg(0, 93), 1.5, 0.17, 0.9);
+    this.bell(this.deg(3, 93), 1.2, 0.1, 0.9, 0.06);
     this.n({ f: 9000, f1: 700, sw: 0.5, a: 0.004, d: 0.6, v: 0.2, wet: 0.5, q: 0.8 });
     this.o({ f: 78, f1: 40, d: 0.5, v: 0.5 });
   }
 
   _wing(n = 1) {
-    this.o({ f: deg(9 + n, 69), d: 0.32, v: 0.075, wet: 0.7, a: 0.004 });
-    this.o({ f: deg(9 + n, 69) * 2.01, d: 0.18, v: 0.03, wet: 0.7 });
+    const at = this.next(4); // they come home in step with the music
+    this.o({ f: this.deg(9 + n, 69), d: 0.32, v: 0.075, wet: 0.7, a: 0.004, at });
+    this.o({ f: this.deg(9 + n, 69) * 2.01, d: 0.18, v: 0.03, wet: 0.7, at });
   }
 
   _lamp() {
     this.n({ f: 500, f1: 1500, a: 0.02, d: 0.24, v: 0.24, q: 0.8 });
-    this.pluck(deg(7, 57), 1.0, 0.4, 0.6);
-    this.pluck(deg(9, 57), 1.0, 0.34, 0.6, 0.06);
+    this.pluck(this.deg(7, 57), 1.0, 0.4, 0.6);
+    this.pluck(this.deg(9, 57), 1.0, 0.34, 0.6, 0.06);
   }
 
   _empty() {
@@ -424,7 +471,7 @@ export class Sound {
   }
 
   _open() {
-    [0, 2, 4, 5].forEach((d, i) => this.pluck(deg(d + 5, 57), 1.5, 0.34, 0.7, i * 0.08));
+    [0, 2, 4, 5].forEach((d, i) => this.pluck(this.deg(d + 5, 57), 1.5, 0.34, 0.7, i * 0.08));
   }
 
   _break() {
@@ -441,7 +488,7 @@ export class Sound {
 
   _die() {
     this.gong(73, 3.2, 0.4, 0, 0.7);
-    for (let i = 0; i < 5; i++) this.pluck(deg(9 - i * 2, 57), 1.6, 0.34, 0.8, i * 0.17);
+    for (let i = 0; i < 5; i++) this.pluck(this.deg(9 - i * 2, 57), 1.6, 0.34, 0.8, i * 0.17);
   }
 
   _wind() {
@@ -455,7 +502,7 @@ export class Sound {
 
   // ---- stone. A chime for every line gone through, one step up each time; and the sound of it coming apart
   _qing(k = 0) {
-    const f = deg(Math.min(12, k) + 5, 57);
+    const f = this.deg(Math.min(12, k) + 5, 57);
     this.bell(f, 1.9, 0.26, 0.8, 0, [1, 2.32, 4.25, 6.6]);
     this.n({ f: 5200, a: 0.001, d: 0.025, v: 0.22, q: 2 });
   }
@@ -463,7 +510,7 @@ export class Sound {
   _jie(k = 0) {
     this.n({ f: 420, f1: 2600, sw: 0.09, a: 0.004, d: 0.14, v: 0.5, q: 1.2, wet: 0.3 });
     this.n({ f: 260, f1: 90, a: 0.002, d: 0.5, v: 0.6, type: 'lowpass', wet: 0.3 });
-    this.bell(deg(Math.min(12, k) + 5, 57), 2.4, 0.2, 0.9, 0.01, [1, 2.32, 4.25]);
+    this.bell(this.deg(Math.min(12, k) + 5, 57), 2.4, 0.2, 0.9, 0.01, [1, 2.32, 4.25]);
   }
 
   _beng() {
@@ -482,7 +529,7 @@ export class Sound {
 
   _snip() {
     this.n({ f: 4200, a: 0.001, d: 0.03, v: 0.5, q: 3 });
-    this.pluck(deg(4, 57), 0.5, 0.4, 0.3);
+    this.pluck(this.deg(4, 57), 0.5, 0.4, 0.3);
     this.o({ f: 900, f1: 240, d: 0.12, v: 0.16 });
   }
 
@@ -509,18 +556,18 @@ export class Sound {
   _say(n = 5) {
     for (let i = 0; i < Math.min(5, Math.ceil(n / 3)); i++)
       this.n({ f: rnd(1900, 2600), f1: 1000, a: 0.03, d: 0.1, v: 0.14, q: 0.9, at: i * 0.17 });
-    this.pluck(deg(4 + Math.floor(rnd(3)), 57), 1.4, 0.26, 0.7);
+    this.pluck(this.deg(4 + Math.floor(rnd(3)), 57), 1.4, 0.26, 0.7);
   }
 
   _sayIt(n = 5) {
     for (let i = 0; i < Math.min(5, Math.ceil(n / 3)); i++)
       this.n({ f: rnd(1100, 1600), f1: 600, a: 0.03, d: 0.12, v: 0.16, q: 0.9, at: i * 0.17 });
-    this.pluck(deg(Math.floor(rnd(3)), 45), 1.8, 0.36, 0.7);
+    this.pluck(this.deg(Math.floor(rnd(3)), 45), 1.8, 0.36, 0.7);
   }
 
   _slip() {
     for (let i = 0; i < 7; i++) this.bell(rnd(620, 980), 0.09, 0.12 - i * 0.012, 0.25, i * 0.045 + rnd(0.02), [1, 2.4]);
-    this.pluck(deg(7, 57), 1.5, 0.2, 0.7, 0.1);
+    this.pluck(this.deg(7, 57), 1.5, 0.2, 0.7, 0.1);
   }
 
   _wood() {
@@ -538,7 +585,7 @@ export class Sound {
     [0.12, 0.21, 0.3].forEach((t, i) =>
       this.o({ f: 210 + i * 34, f1: 330 + i * 40, sw: 0.05, a: 0.008, d: 0.07, v: 0.3, at: t }),
     );
-    [0, 2, 4].forEach((d, i) => this.pluck(deg(d + 5, 57), 1.4, 0.26, 0.7, 0.2 + i * 0.07));
+    [0, 2, 4].forEach((d, i) => this.pluck(this.deg(d + 5, 57), 1.4, 0.26, 0.7, 0.2 + i * 0.07));
   }
 
   _shard() {
@@ -621,6 +668,7 @@ export class Sound {
       return;
     }
     const q = CUES[id];
+    if (q) this.key = KEYS[q.key] || KEYS.Am;
     if (!q || (this.cue && this.cue.src === q.src)) {
       if (this.cue && q) this.cue.v = q.v;
       return;
@@ -644,7 +692,8 @@ export class Sound {
     g.gain.value = 0;
     g.connect(this.lp);
     g.gain.setTargetAtTime(1, c.currentTime + (old ? 0.5 : 0), 0.6);
-    this.cue = { src: q.src, v: q.v, g, S: [], next: c.currentTime + (old ? 0.5 : 0.05), b: this.buf[q.src] };
+    // runs: when the recording was started, once for every time round
+    this.cue = { ...q, g, S: [], runs: [], next: c.currentTime + (old ? 0.5 : 0.05), b: this.buf[q.src] };
   }
 
   hush() {
@@ -719,6 +768,7 @@ export class Sound {
     s.start(t);
     s.stop(t + D + 0.1);
     q.S = q.S.slice(-1).concat(s);
+    q.runs = q.runs.slice(-1).concat(t);
     q.next = t + D - X;
   }
 
@@ -728,12 +778,12 @@ export class Sound {
 
   toggle() {
     this.muted = !this.muted;
-    if (this.out) this.out.gain.setTargetAtTime(this.muted ? 0 : 0.9, this.ctx.currentTime, 0.02);
+    if (this.main) this.main.gain.setTargetAtTime(this.muted ? 0 : 1, this.ctx.currentTime, 0.02);
     if (!this.muted) this.unlock();
   }
 
   update(dt, g) {
-    // calm: far away and soft. fighting: the whole band. blade going home: nothing at all.
+    // calm: far away and soft. fighting: the whole band.
     const c = this.ctx;
     if (!c) return;
     this.feed();
@@ -749,13 +799,22 @@ export class Sound {
                 ? 0.85
                 : 0.12;
     this.heat = damp(this.heat, hot, hot > this.heat ? 2.4 : 0.55, dt);
+    // The blade going home: the music holds its breath with her and lets it go on the click. One movement down and one up; it is never cut off
     const q = this.cue,
-      v = q ? q.v : 0,
-      seq = g.seq && g.seq.big && !g.seq.done,
-      k = seq ? 0 : this.ducked ? 0.25 : 1;
-    const own = q && q.src === 'calm' ? 1 : lerp(0.8, 1.05, this.heat);
-    this.mus.gain.setTargetAtTime(v * own * k, c.currentTime, seq ? 0.012 : 0.09);
-    const f = q && q.src === 'calm' ? 15000 : lerp(2600, 16000, this.heat ** 1.3) * (g.slow > 0.1 ? 0.12 : 1);
-    this.lp.frequency.setTargetAtTime(this.ducked ? 420 : f, c.currentTime, 0.07);
+      held = g.seq && !g.seq.done ? (g.seq.big ? 1 : 0.4) : 0,
+      calm = q && q.src === 'calm',
+      own = calm ? 1 : lerp(0.8, 1.05, this.heat),
+      far = clamp((g.slow - 0.16) / 0.3), // while the world crawls it sounds from far away; the short crawl after a sheath does not count
+      open = (calm ? 15000 : lerp(2600, 16000, this.heat ** 1.3)) * lerp(1, 0.15, far);
+    this.mus.gain.setTargetAtTime(
+      (q ? q.v : 0) * own * (this.ducked ? 0.25 : lerp(1, 0.5, held)),
+      c.currentTime,
+      held ? 0.05 : 0.14,
+    );
+    this.lp.frequency.setTargetAtTime(
+      this.ducked ? 420 : open * (Math.min(900, open) / open) ** held,
+      c.currentTime,
+      held ? 0.05 : 0.12,
+    );
   }
 }

@@ -14,5 +14,8 @@ export default {
   boss: Self,
   hand: Scribe,
   music: 'paper',
-  cues: { paper: { src: 'paper', v: 0.6 }, self: { src: 'paper', v: 0.7 } },
+  cues: {
+    paper: { src: 'paper', v: 0.6, key: 'Am', bpm: 132.01, beat: 0.076 },
+    self: { src: 'paper', v: 0.7, key: 'Am', bpm: 132.01, beat: 0.076 },
+  },
 };
