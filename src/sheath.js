@@ -1,0 +1,202 @@
+// 归鞘. The blade goes home: the world turns to ink, every seam is lit again, and on the click everything they run through comes apart.
+// One object for each time she does it; while it lasts it is g.seq.
+import { clamp, lerp, hyp, rnd, chance, PI, E, inHull, segBox, HAN } from './util.js';
+import { MOVES } from './moves.js';
+import { AU } from './player.js';
+import { EASE } from './ease.js';
+
+export class Sheath {
+  constructor(g) {
+    const p = g.player,
+      S = p.seams,
+      H = p.hull(),
+      hits = [];
+    this.g = g;
+    p.to('sheath');
+    p.rig.play('sheath', MOVES.sheath);
+    p.rig.hot = 1.5;
+    for (const e of g.foes) {
+      if (e.gone || e.lamp || e.hidden || (e.over && !e.parting)) continue;
+      const L = S.filter(
+        (s) => s.hits.has(e) || segBox(s.a[0], s.a[1], s.b[0], s.b[1], e.x - e.w, e.y, e.x + e.w, e.y + e.h),
+      );
+      const ins = H && (inHull(H, e.x, e.cy, 20) || L.length > 0);
+      if (L.length || ins) hits.push({ e, L, ins, gold: L.filter((s) => s.gold).length });
+    }
+    // what the dream's own rules have to add: anything at all makes it a great one
+    const more = g.rules.map((R) => [R, R.sheath(S)]);
+    this.told = more.some((v) => v[1]);
+    this.big =
+      S.length >= 3 ||
+      hits.length >= 2 ||
+      this.told ||
+      S.some((s) => s.gap && s.gap.src.parting) ||
+      (!!H && hits.length > 0);
+    // seams; the closed ring they make; when they light up one after another; when it clicks; how long the ink holds
+    this.S = S.slice();
+    this.H = H;
+    this.hits = hits;
+    this.more = more;
+    this.n = S.length;
+    this.gap = Math.min(0.045, 0.15 / this.n);
+    this.t = 0;
+    this.done = false;
+    this.click = (this.big ? 0.19 : 0.12) + this.n * this.gap;
+    this.hold = this.big ? 0.13 : 0.05;
+    p.seams = [];
+    p.nHull = false;
+    g.sfx('sheath');
+    g.slow = 0;
+  }
+
+  step(real) {
+    const g = this.g,
+      p = g.player,
+      v = g.v,
+      big = this.big;
+    this.t += real;
+    p.t += real;
+    p.rig.update(real, p.x, p.y, p.f, 'sh1');
+    p.inv = 0.25;
+    const k = this.t;
+    this.S.forEach((s, i) => {
+      if (!s.lit && k > 0.05 + i * this.gap) {
+        s.lit = true;
+        g.sfx('stroke', i);
+      }
+    });
+    v.ink = big ? clamp(k / 0.13) : 0;
+    v.sat = big ? 1 : 1 - 0.7 * clamp(k / 0.08);
+    v.dark = big ? 0 : 0.35 * clamp(k / 0.08);
+    g.cam.tz = big ? 1.1 : 1.05;
+    if (!this.done && k >= this.click) this.cut();
+    if (k <= this.click + this.hold) return;
+    const u = clamp((k - this.click - this.hold) / (big ? 0.16 : 0.1));
+    v.ink = big ? 1 - u : 0;
+    v.sat = lerp(big ? 1 : 0.3, 1, u);
+    v.dark *= 1 - u;
+    if (u >= 1) this.end();
+  }
+
+  cut() {
+    const g = this.g,
+      p = g.player,
+      big = this.big;
+    this.done = true;
+    p.rig.play('click', MOVES.click);
+    g.sfx('click', this.hits.length);
+    g.freeze = 0;
+    g.v.flash = big ? 0.5 : 0.25;
+    g.shake(big ? 14 : 6);
+    p.rig.squash(-3);
+    let kills = 0,
+      silent = this.hits.length > 0;
+    for (const h of this.hits) {
+      const e = h.e,
+        asleep = !e.awake,
+        lines = h.L.map((s) => [
+          e.x + rnd(-6, 6),
+          e.cy + rnd(-26, 26),
+          Math.atan2(s.b[1] - s.a[1], s.b[0] - s.a[0]) + rnd(-0.14, 0.14),
+        ]);
+      if (h.ins && lines.length < 2)
+        lines.push([e.x, e.cy + rnd(-20, 20), rnd(-0.9, 0.9)], [e.x, e.cy + rnd(-30, 30), rnd(1, 2)]);
+      if (e.onCut(Math.max(1, h.L.length), lines, h.ins, h.gold, h.L)) {
+        kills++;
+        if (!asleep) silent = false;
+      } else silent = false;
+    }
+    for (const s of this.S) this.release(s);
+    for (const [R, mine] of this.more) R.click(this, mine);
+    // whoever slept through it and is still in one piece has heard the click
+    const others = g.foes.filter((f) => !f.gone && !f.lamp && !f.awake && this.hits.some((h) => h.e === f));
+    if (others.length) g.alarm(others[0]);
+    else if (kills) {
+      const w = g.foes.find((f) => !f.gone && !f.lamp && !f.awake && !f.boss && Math.abs(f.x - p.x) < 560);
+      if (w) g.alarm(w);
+    }
+    g.teach('sheath', { kills, hull: !!this.H });
+    g.stat.best = Math.max(g.stat.best, kills);
+    if (this.H && this.hits.length) g.stat.hulls++;
+    if (kills) p.hp = Math.min(p.maxHp, p.hp + kills * (this.H ? EASE.ringed : EASE.kill));
+    this.say(kills, silent);
+  }
+
+  // a seam gives its butterfly back
+  release(s) {
+    const fx = this.g.fx,
+      p = this.g.player,
+      x = (s.a[0] + s.b[0]) / 2,
+      y = (s.a[1] + s.b[1]) / 2,
+      a = Math.atan2(s.b[1] - s.a[1], s.b[0] - s.a[0]);
+    if (!s.free) fx.fly(x, y, { to: () => [p.x, p.cy], life: 3, size: 15, done: () => p.gain(1) });
+    for (let i = 0; i < 3; i++)
+      fx.spark(
+        lerp(s.a[0], s.b[0], rnd()),
+        lerp(s.a[1], s.b[1], rnd()),
+        a + (chance(0.5) ? 0 : PI),
+        4,
+        s.gold ? AU : [0.5, 0.95, 1, 1],
+        900,
+        0.3,
+      );
+  }
+
+  say(kills, silent) {
+    const g = this.g,
+      p = g.player,
+      ink = this.big ? '#0b0a0c' : '#f6f1e4',
+      many = HAN[Math.min(kills, 10)] + '断';
+    if (kills >= 2 && silent) {
+      g.stat.silent++;
+      g.ui.pop(0.5, 0.25, '无声', { size: 21, color: ink, life: 1100, ls: '.3em' });
+      g.ui.pop(0.5, 0.42, many, { size: 8, color: '#b3201a', life: 1000 });
+    } else if (kills >= 2) g.ui.pop(0.5, 0.27, many, { size: 20, color: ink, life: 1000 });
+    else if (this.big && kills) g.ui.pop(0.5, 0.27, '断', { size: 20, color: ink, life: 900 });
+    else if (kills) g.popAt(p.x, p.cy + 150, '断', { size: 9, color: '#f6f1e4', glow: '0 0 18px #000c', life: 600 });
+  }
+
+  end() {
+    const g = this.g,
+      p = g.player;
+    g.seq = null;
+    g.v.ink = 0;
+    g.v.sat = 1;
+    g.v.dark = 0;
+    g.cam.tz = 1;
+    g.slow = this.hits.length || this.told ? 0.16 : 0;
+    p.to(p.ground ? 'idle' : 'air');
+    p.rig.play('draw', MOVES.draw);
+    p.hang = 0.34;
+    p.vy = 0;
+  }
+
+  // the seams, struck across the ink
+  draw(o) {
+    const u = this.t,
+      big = this.big,
+      fade = clamp(1 - (u - this.click - this.hold) / 0.14);
+    this.S.forEach((s, i) => {
+      const k = clamp((u - 0.05 - i * this.gap) / 0.07);
+      if (k <= 0) return;
+      const dx = s.b[0] - s.a[0],
+        dy = s.b[1] - s.a[1],
+        l = hyp(dx, dy) || 1,
+        x = (dx / l) * 60,
+        y = (dy / l) * 60,
+        w = big ? 13 : 7;
+      o.seam(
+        s.a[0] - x,
+        s.a[1] - y,
+        s.b[0] + x,
+        s.b[1] + y,
+        w * (0.8 + (0.4 * ((i * 7) % 3)) / 2),
+        big ? [0.72, 0.05, 0.03, fade] : [0.8, 0.98, 1, fade],
+        0,
+        0,
+        E.out(k),
+        s.sd,
+      );
+    });
+  }
+}

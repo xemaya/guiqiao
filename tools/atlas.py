@@ -44,7 +44,21 @@ BOSS.update({'sleeve': F('sleeve', 1, .5, 0, 0, 68), 'sleevetip': F('sleeve', 1,
 K = lambda sh, i, *z, **q: F(sh, 2, 1, i, *z, rows=1, **q)
 KITE = {'head': K('kite_head', 0, 40, 440, (735, 240), (920, 300)), 'roar': K('kite_head', 1, 40, 440, (735, 200), (850, 300)), 'body': F('kite_body', 1, 1, 0, 0, 255, rows=1), 'tail': K('kite_tail', 0, 2110, 190), 'claw': K('kite_tail', 1, 20, 150)}
 FOES.update({'slip': F('slip', 1, .3, 0, 165, 705, rows=1), 'mask': F('mask', 1, .26, 0, 115, 140, rows=1), 'yao': F('yao', 1, .2, 0, 75, 230, rows=1)}) # things, not people
-CASTS = {'hero': HERO, 'foes': FOES, 'boss': BOSS, 'kite': KITE}
+# ---- the cook's dream: stones that have a joint in them, the ones who work there, and the cook
+P1 = lambda sh, i, *z, **q: F(sh, 4, .5, i, *z, **q)
+DING = {
+  'slab': F('ding_slab', 2, 1, 0, 140, 996, rows=1), 'pier': F('ding_slab', 2, 1, 1, 61, 996, rows=1), 'chime': F('ding_bits', 1, 1, 0, 683, 471, rows=3), 'beam': F('ding_bits', 1, 1, 1, 717, 86, rows=3), 'block': F('ding_bits', 1, 1, 2, 245, 244, rows=3), 'ox': F('ding_ox', 1, 1, 0, 876, 874, rows=1),
+  'chop.sleep': P1('chop', 0, 125, 398, (165, 70), (120, 390)), 'chop.walk0': P1('chop', 1, 150, 402, (180, 75), (5, 85)), 'chop.walk1': P1('chop', 2, 148, 397, (175, 72), (5, 85)), 'chop.over': P1('chop', 3, 225, 424, (230, 112), (15, 130)), 'chop.crush': P1('chop', 4, 185, 338, (262, 60), (232, 342)), 'chop.side': P1('chop', 5, 215, 392, (280, 60), (10, 225)), 'chop.sweep': P1('chop', 6, 215, 372, (238, 65), (545, 145)), 'chop.hurt': P1('chop', 8, 215, 398, (65, 60), (300, 85)), 'cleaver': P1('chop', 7, 60, 90),
+  'hook.sleep': P1('hook', 0, 100, 418, (195, 70), (195, 350)), 'hook.walk0': P1('hook', 1, 160, 312, (338, 65), (400, 55)), 'hook.walk1': P1('hook', 2, 165, 309, (312, 62), (365, 60)), 'hook.wind': P1('hook', 3, 165, 426, (165, 100), (262, 35)), 'hook.throw': P1('hook', 4, 200, 324, (295, 45), (440, 72)), 'hook.haul': P1('hook', 5, 165, 366, (65, 40), (275, 132)), 'hook.slash': P1('hook', 6, 155, 294, (282, 70), (395, 20)), 'hook.hurt': P1('hook', 7, 265, 366, (100, 22), (330, 110)),
+  'ward.sleep': F('ward', 4, .64, 0, 95, 406, (95, 65), (180, 390)), 'ward.walk0': F('ward', 4, .64, 1, 160, 388, (165, 65), (100, 255)), 'ward.walk1': F('ward', 4, .64, 2, 160, 384, (160, 65), (85, 255)), 'ward.over': F('ward', 4, .64, 3, 225, 409, (200, 110), (30, 130)), 'ward.crush': F('ward', 4, .64, 4, 175, 332, (262, 65), (312, 325)), 'ward.side': F('ward', 4, .64, 5, 215, 368, (245, 65), (30, 170)), 'ward.sweep': F('ward', 4, .64, 6, 215, 368, (220, 62), (505, 140)), 'ward.hurt': F('ward', 4, .64, 7, 170, 268, (258, 65), (332, 245)),
+}
+cook = lambda sh, i, *z, **q: F(sh, 3, .5, i, *z, **q)
+DING.update({
+  'cook.stand': cook('ding_a', 0, 145, 476, (145, 45), (100, 390)), 'cook.wind': cook('ding_a', 1, 250, 488, (225, 105), (210, 15)), 'cook.cut': cook('ding_a', 2, 215, 404, (335, 85), (480, 335)), 'cook.side': cook('ding_a', 3, 215, 420, (310, 45), (8, 175)), 'cook.thrust': cook('ding_a', 4, 260, 332, (355, 45), (645, 100)), 'cook.dance': cook('ding_a', 5, 290, 462, (285, 40), (5, 110)),
+  'cook.rise': cook('ding_b', 0, 185, 474, (180, 70), (392, 15)), 'cook.crush': cook('ding_b', 1, 225, 362, (280, 80), (330, 362)), 'cook.hurt': cook('ding_b', 2, 260, 426, (250, 30), (10, 200)), 'cook.kneel': cook('ding_b', 3, 200, 328, (330, 90), (300, 160)), 'cook.wipe': cook('ding_b', 4, 155, 488, (160, 55), (260, 90)), 'cook.home': cook('ding_b', 5, 150, 488, (165, 55), (250, 300)),
+})
+CASTS = {'hero': HERO, 'foes': FOES, 'boss': BOSS, 'kite': KITE, 'ding': DING}
+STONE = {'slab': 64, 'pier': 64, 'chime': 64, 'beam': 60, 'block': 48, 'ox': 40, 'cleaver': 40} # things: nothing about them hangs, and they need fewer cells
 def soft(q, ax, hip, o, n):
     """how loosely each pixel hangs: hair, sash, cape and hems, more so the farther they are from the body line"""
     p = q.astype(float); R_, G_, B_, A_ = p[..., 0], p[..., 1], p[..., 2], p[..., 3] / 255; lum = (R_ + G_ + B_) / 3; mx = p[..., :3].max(-1); mn = p[..., :3].min(-1)
@@ -54,6 +68,8 @@ def soft(q, ax, hip, o, n):
         if n[0] == 'a': cloth = cloth | ((lum > 140) & (mx - mn < 60) & far) | ((Y < hy) & far)
         elif n[0] == 's': cloth = cloth | ((X < ax - 60) & far)
         else: cloth = cloth | ((X < ax - 50) & far & (Y > hy))
+    if n in STONE: return np.zeros(A_.shape)
+    if n.startswith('cook'): cloth = cloth | ((lum > 135) & (mx - mn < 60) & (X < ax - 40) & (Y < hip + 60)) # the ends of the blindfold and the sash
     w = (red | hair | cloth) * A_ * np.clip((d - 62) / 190, 0, 1); den = nd.uniform_filter(A_, 31) + 1e-3; return np.clip(nd.uniform_filter(w, 31) / den, 0, 1)
 def build(name, frames):
     cache, items = {}, []
@@ -64,7 +80,7 @@ def build(name, frames):
         q = cache[k][o['i']][1]
         if o['wipe']: q = q.copy(); x0, y0, x1, y1 = o['wipe']; q[y0:y1, x0:x1, 3] = 0
         hip = o['base'] - 190 * .4 / o['s'] * 1.15; items.append((n, o, q, soft(q, o['ax'], hip, o, n)))
-    pad = 14; W = 2200 if name == 'kite' else 2560 if name == 'boss' else 2048; order = sorted(items, key=lambda t: -t[2].shape[0]); X = Y = pad; row = 0; pos = {}
+    pad = 14; W = 2200 if name == 'kite' else 2560 if name == 'boss' else 3000 if name == 'ding' else 2048; order = sorted(items, key=lambda t: -t[2].shape[0]); X = Y = pad; row = 0; pos = {}
     for n, o, q, w in order:
         h, wd = q.shape[:2]
         if X + wd + pad > W: X = pad; Y += row + pad; row = 0
@@ -73,7 +89,7 @@ def build(name, frames):
     for n, o, q, w in items:
         x0, y0 = pos[n]; # colour bleeds outward under the soft edge so no pale fringe shows
         a = q[..., 3]; hard = a > 200; idx = nd.distance_transform_edt(~hard, return_distances=False, return_indices=True); rgb = q[..., :3][idx[0], idx[1]]; mixv = (a > 200)[..., None]; q2 = np.dstack([np.where(mixv, q[..., :3], rgb), a]); sheet.paste(Image.fromarray(q2.astype(np.uint8)), (x0, y0))
-        h, wd = a.shape; cl = 46 if name == 'kite' else CELL; nx, ny = max(1, round(wd / cl)), max(1, round(h / cl)); occ = ''; ws = ''
+        h, wd = a.shape; cl = STONE.get(n) or (46 if name == 'kite' else CELL); nx, ny = max(1, round(wd / cl)), max(1, round(h / cl)); occ = ''; ws = ''
         for j in range(ny):
             for i in range(nx):
                 cell = a[j * h // ny:(j + 1) * h // ny, i * wd // nx:(i + 1) * wd // nx]; cv = (cell > 40).mean(); lamp = 0

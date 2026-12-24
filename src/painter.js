@@ -1,0 +1,224 @@
+// One picture: everybody and everything of the play plane laid down in order. What is behind and in front of it is scenery.js, how it is lit is render.js.
+import { clamp, lerp, damp, hash, inHull, PI } from './util.js';
+import { M, STRIDE } from './batch.js';
+import { CYAN, AU } from './player.js';
+
+export class Painter {
+  constructor(g) {
+    this.g = g;
+    this.ringA = 0;
+  }
+
+  draw(real) {
+    const g = this.g,
+      r = g.r,
+      p = g.player,
+      b = r.main,
+      k = r.back,
+      t = g.t,
+      cam = g.cam,
+      env = (g.env = g.scn.env(cam.x)),
+      hw = r.halfW / cam.zoom + 60,
+      seen = (e, more) => Math.abs(e.x - cam.x) < hw + more;
+    r.clear();
+    r.cam = cam;
+    g.scn.edge(k, env, cam, hw, [p, ...g.foes.filter((e) => !e.lamp && !e.vanish)], t);
+    g.fx.ambient(g.mode === 'pause' ? 0 : real * (g.seq ? 0.05 : g.ts || 1), env, cam, hw, r.halfH / cam.zoom + 60);
+    if (g.arena)
+      for (const [x, d] of [
+        [g.arena.lock[0], 1],
+        [g.arena.lock[1], -1],
+      ])
+        this.barrier(b, x, Math.min(1, g.arena.t * 2), t);
+    // the others
+    if (g.bossFoe && g.bossFoe.behind) g.bossFoe.behind(k, b);
+    for (const R of g.rules) R.draw(b, cam.x, hw);
+    for (const e of g.foes) if (e.lamp && seen(e, 80)) e.draw(b);
+    for (const e of g.foes)
+      if (!e.lamp && seen(e, 200)) {
+        e.draw(b);
+        if (!e.noShadow && !e.vanish) this.shadow(k, e.x, e.y, 12 + e.w * 1.1);
+      }
+    // she
+    const end = g.mode === 'end',
+      her = !end && !p.hide;
+    if (her && !g.thin) this.shadow(k, p.x, p.y, 34);
+    if (end) g.end.draw(b);
+    else g.fx.drawGhosts(b);
+    if (her) {
+      if (g.lesson) g.lesson.draw(b);
+      p.draw(b);
+      if (!p.dead && g.mode === 'play' && !g.pro) p.drawWings(b, t, real);
+    }
+    if (g.pro) g.pro.draw(b);
+    // what is laid over them
+    for (const R of g.rules) R.overlay(b, cam.x, hw);
+    for (const e of g.foes) if (!e.gone && e.overlay) e.overlay(b);
+    this.seams(b, t);
+    this.marked(b, t);
+    g.blows.draw(b);
+    for (const h of g.haz) h.draw(b, g);
+    g.fx.draw(b);
+    g.fx.drawAmbient(b, env);
+    this.reflect(r.mirror, env, t);
+    if (g.seq) g.seq.draw(r.over);
+    r.frame({
+      cam,
+      t,
+      env,
+      scene: (q) => {
+        g.scn.back(q, env);
+        g.words.draw(q, env);
+      },
+      near: (q) => g.scn.near(q, env),
+      fore: (q) => g.scn.fore(q, env),
+      fx: this.lens(real),
+    });
+  }
+
+  // what the whole picture goes through at the end
+  lens(real) {
+    const g = this.g,
+      v = g.v,
+      p = g.player,
+      H = g.seq ? g.seq.H : p.hull();
+    this.ringA = damp(this.ringA, H && !g.seq ? 1 : 0, 9, real);
+    const low = p.hp < 26 && g.mode === 'play' ? 0.35 + Math.sin(g.t * 5) * 0.12 : 0;
+    return {
+      ink: v.ink,
+      paper: v.paper,
+      flash: v.flash,
+      flashC: g.seq && g.seq.big ? [1, 0.97, 0.9] : [0.75, 0.95, 1],
+      ab: v.ab,
+      hurt: v.hurt * 0.8 + low,
+      sat: v.sat,
+      dark: v.dark,
+      vig: g.env.vig,
+      hull: H,
+      hullA: this.ringA,
+      focus: g.cam.project(g.r, p.x, p.cy),
+    };
+  }
+
+  shadow(b, x, y, w) {
+    const f = this.g.level.floorAt(x, y + 12);
+    if (f === null) return;
+    const k = clamp(1 - (y - f) / 320);
+    if (k > 0.02) b.quad(x, f + 1, w * 2.6 * (0.6 + 0.4 * k), 13, 0, [0.005, 0.008, 0.02, 0.62 * k], M.INK, 0, 2);
+  }
+
+  // the water shows what each of them really is: hers is a butterfly
+  reflect(m, env, t) {
+    if (env.water < -9000) return;
+    const g = this.g,
+      p = g.player;
+    m.reset();
+    if (g.mode === 'end' || p.hide) return;
+    const s = 64 + p.rig.open * 14,
+      y = p.y + 92;
+    m.quad(
+      p.x,
+      y,
+      s * 2,
+      s * 2,
+      clamp(-p.vx * 0.0007, -0.5, 0.5),
+      [0.3, 0.85, 1, 0.95],
+      M.FLY,
+      0.9,
+      Math.sin(t * (4 + Math.min(12, Math.abs(p.vx) * 0.02))) * 1.05,
+    );
+    m.glow(p.x, y, 120, [0.3, 0.8, 1, 1], 0.3);
+    for (const e of g.foes)
+      if (!e.lamp && !e.gone && e.rig && !e.vanish && Math.abs(e.x - g.cam.x) < 1100 && m.n + e.own.n < m.max) {
+        m.d.set(e.own.d.subarray(0, e.own.n * STRIDE), m.n * STRIDE);
+        m.n += e.own.n;
+      }
+  }
+
+  // over white cloud a bright seam needs a dark stroke beneath it (on white paper seams are drawn in ink, see the shader)
+  under(b, s, a, c) {
+    if (!this.g.dream.look.underSeam || a < 0.05) return;
+    const p = [],
+      w = [],
+      n = 9;
+    for (let i = 0; i <= n; i++) {
+      const u = i / n;
+      p.push([lerp(s.a[0], s.b[0], u), lerp(s.a[1], s.b[1], u)]);
+      w.push((0.6 + 12 * Math.sin(PI * (0.06 + u * 0.9)) ** 0.7 * (0.8 + 0.25 * hash(i * 3.1 + (s.sd || 0)))) * a);
+    }
+    b.tube(p, w, c, M.GLOW, 0, 0);
+  }
+
+  seams(b, t) {
+    const g = this.g,
+      p = g.player;
+    for (const s of g.seq && !g.seq.done ? g.seq.S : p.seams) {
+      const a = clamp((p.seamLife - s.t) * 2, 0, 1) || (g.seq ? 1 : 0.2),
+        k = clamp((s.age = (s.age || 0) + 0.07));
+      this.under(b, s, a * k, s.gold ? [0.3, 0.1, 0, 1] : [0, 0.07, 0.13, 1]);
+      b.seam(
+        s.a[0],
+        s.a[1],
+        s.b[0],
+        s.b[1],
+        s.gold ? 13 : 10,
+        s.gold ? [1, 0.72, 0.25, a] : [0.3, 0.9, 1, a],
+        M.SEAM,
+        0.5 + (1 - k) * 2.5,
+        1,
+        s.sd,
+      );
+      g.fx.butterfly(b, s.b[0], s.b[1] + 8, 13 * a, t * 5 + s.ph, 0.4, s.gold ? AU : CYAN, 1);
+    }
+    if (p.st !== 'dash') return; // the one being drawn right now
+    const dx = p.x - p.da[0],
+      dy = p.cy - p.da[1],
+      l = Math.hypot(dx, dy) || 1,
+      k = Math.max(0, l - 64) / l;
+    if (k > 0)
+      b.seam(
+        p.da[0],
+        p.da[1],
+        p.da[0] + dx * k,
+        p.da[1] + dy * k,
+        17,
+        p.goldDash ? AU : [0.4, 0.95, 1, 1],
+        M.SEAM,
+        1.4,
+        1,
+        1,
+      );
+  }
+
+  // whoever stands inside the ring wears her butterfly
+  marked(b, t) {
+    const g = this.g,
+      H = !g.seq && g.player.hull();
+    if (!H) return;
+    for (const e of g.foes)
+      if (!e.lamp && !e.gone && !e.hidden && !e.over && inHull(H, e.x, e.cy, 20))
+        g.fx.butterfly(
+          b,
+          e.x,
+          (e.rig && e.rig.j.head ? Math.max(e.rig.j.head[1] + 46, e.cy + 60) : e.cy + 90) + Math.sin(t * 4 + e.x) * 4,
+          17,
+          t * 9 + e.x,
+          0,
+          CYAN,
+          1.6,
+        );
+  }
+
+  // a wall of paper charms shuts an arena
+  barrier(b, x, k, t) {
+    for (let i = 0; i < 9; i++) {
+      const y = i * 64 + 20,
+        s = Math.sin(t * 1.7 + i) * 5,
+        red = [0.6, 0.02, 0.02, k];
+      b.quad(x + s, y, 23 * k, 44 * k, Math.sin(t * 1.3 + i * 2) * 0.14, [0.8, 0.56, 0.2, 0.95 * k], M.PAPER, 0.12);
+      b.quad(x + s, y, 3 * k, 30 * k, 0.1, red, M.GLOW, 0.2);
+      b.quad(x + s, y + 6, 13 * k, 2.6 * k, 0.1, red, M.GLOW, 0.2);
+    }
+    b.seam(x, -10, x, 640, 9, [1, 0.3, 0.08, 0.3 * k], M.SEAM, 0, 1, 4);
+  }
+}

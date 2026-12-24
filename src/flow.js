@@ -1,0 +1,327 @@
+// The way through the game: title, into a dream, out of it, the next one, the last page. Nothing here knows how anybody fights.
+import { HAN } from './util.js';
+import { T } from './player.js';
+import { flasks } from './ease.js';
+import { strips } from './talk.js';
+import { OPENING, woke } from './story.js';
+import { ORDER, BEFORE, AFTER, placeOf, nextOf } from './dreams/index.js';
+import { Dawn, LastPage } from './pages.js';
+
+const WHITE = '#f8f3e8',
+  BLACK = '#05070b';
+const SLIPS = ORDER.flatMap((d) => (d.words.slips || []).map((text, i) => ({ d: d.id, i, text }))); // the order they are met in
+const slipText = (q, last) => (typeof q.text === 'function' ? q.text(last) : q.text);
+const button = (a, s) => `<button data-a="${a}">${s}</button>`;
+
+export class Flow {
+  // sum: everything counted over the dreams of one night
+  constructor(g) {
+    this.g = g;
+    this.sum = null;
+  }
+  dark(ms) {
+    this.g.ui.veil.style.background = BLACK;
+    this.g.ui.fade(1, ms);
+  }
+
+  announce() {
+    const g = this.g;
+    g.ui.chapter(g.dream.name, g.dream.sub);
+  }
+
+  // ---- the title. It stands in the first dream
+  home() {
+    this.g.load(ORDER[0].id);
+    this.title();
+  }
+
+  title() {
+    const g = this.g,
+      { game, book, anySlip } = g.save,
+      e = g.ui.title;
+    g.mode = 'title';
+    g.ui.tell(null);
+    g.talk.clear();
+    if (!book.seen.xu) g.film.ready('xu');
+    g.ui.show(false);
+    g.player.ctl = false;
+    const dreams = ORDER.map((d, i) =>
+      i && placeOf(game.reach) >= i ? button(i, `第${HAN[i + 1]}梦 ${d.name}`) : '',
+    ).join('');
+    const rest = `${anySlip || book.seen.xu ? '<i style="flex-basis:100%"></i>' : ''}${anySlip ? button('slips', '旧简') : ''}${book.seen.xu ? button('xu', '序') : ''}`;
+    const keys =
+      '<p style="opacity:.8"><kbd>A</kbd><kbd>D</kbd> 走　<kbd>W</kbd> 跳　<kbd>J</kbd> 斩与格　<kbd>K</kbd> 穿　<kbd>L</kbd> 归鞘　<kbd>H</kbd> 喝药</p>';
+    e.style.opacity = 1;
+    e.innerHTML = `<section><h1>间蝶<em>归鞘</em></h1><div class="menu">${game.id ? button('go', '续梦') : ''}${button('new', '入梦')}${game.learnt ? button('learn', '学步') : ''}${dreams}${rest}</div>${keys}</section>`;
+    g.menu.open([...e.querySelectorAll('button')], (a) => this.begin(a));
+    g.snd.music('title');
+  }
+
+  // a: go on, new, learn, xu (the opening again), slips, or the place of a dream in the line
+  begin(a) {
+    const g = this.g;
+    g.snd.unlock();
+    if (a === 'slips') {
+      this.rack();
+      return;
+    }
+    g.sfx('sheath');
+    const film = a === 'xu' || (a === 'new' && !g.book.seen.xu && !g.fast),
+      enter = async () => {
+        await g.paintings();
+        this.start(a);
+      };
+    g.ui.veil.style.background = film || a !== 'new' ? BLACK : WHITE;
+    g.ui.fade(1, 500);
+    setTimeout(
+      async () => {
+        if (!film) {
+          await enter();
+          return;
+        }
+        g.film.play('xu', OPENING, async () => {
+          g.book.seen.xu = 1;
+          g.save.keep();
+          if (a === 'xu') {
+            this.home();
+            g.ui.fade(0, 1600);
+          } else await enter();
+        });
+      },
+      g.fast ? 0 : 560,
+    );
+  }
+
+  start(a) {
+    const g = this.g,
+      p = g.player,
+      old = g.save.game,
+      back = a === 'go' && old.id,
+      pick = +a ? ORDER[+a] : a === 'learn' || !old.learnt ? BEFORE : ORDER[0],
+      pro = a === 'new' && !g.fast;
+    g.stat = {};
+    this.sum = back ? old.sum : null;
+    p.maxWings = (back ? old.wings : +a ? T.wings + +a : 0) || T.wings; // one more butterfly for every dream before this one
+    if (back) {
+      g.load(old.id, { x: old.x, y: old.y || 0 });
+      Object.assign(g.stat, old.stat);
+    } else {
+      g.load(pick.id, pro ? { x: pick.level().opens, y: 0 } : null, pro);
+      g.save.game = { ...(a === 'learn' ? old : {}), reach: old.reach, learnt: old.learnt };
+    }
+    g.ui.title.style.opacity = 0;
+    g.ui.title.innerHTML = '';
+    g.mode = 'play';
+    p.ctl = true;
+    if (pro) {
+      g.pro = new Dawn(g);
+      g.v.paper = 1;
+      p.hide = true;
+      p.ctl = false;
+      g.ui.show(false);
+      g.snd.music(null);
+      g.ui.fade(0, 1500);
+      return;
+    }
+    g.ui.show(true);
+    g.ui.fade(0, 1200);
+    if (!back) this.announce();
+    g.snd.music(g.dream.music);
+  }
+
+  learnt() {
+    const g = this.g;
+    g.save.put({ ...g.save.game, learnt: 1 });
+    g.player.ctl = false;
+    this.dark(1100);
+    g.after(1.2, () => {
+      g.load(ORDER[0].id);
+      g.player.ctl = true;
+      g.ui.fade(0, 1400);
+      this.announce();
+    });
+  }
+
+  // ---- slips
+  readSlip(d, i) {
+    const g = this.g;
+    g.save.findSlip(d, i);
+    g.talk.slip(
+      slipText(
+        SLIPS.find((q) => q.d === d && q.i === i),
+        g.book.last,
+      ),
+    );
+  }
+
+  rack() {
+    const g = this.g,
+      s = g.ui.stat,
+      one = (q) => (g.save.hasSlip(q.d, q.i) ? strips(slipText(q, g.book.last)) : strips('', 1));
+    g.sfx('slip');
+    g.ui.title.style.opacity = 0;
+    s.classList.add('on');
+    s.innerHTML = `<section><h2>旧简</h2><div class="rack">${SLIPS.map((q) => `<div>${one(q)}</div>`).join('')}</div><div class="menu" style="display:grid;justify-items:center">${button('t', '放回去')}</div></section>`;
+    g.menu.open([...s.querySelectorAll('button')], () => {
+      s.classList.remove('on');
+      this.title();
+    });
+  }
+
+  // ---- inside a dream
+  pause() {
+    const g = this.g,
+      s = g.ui.stat;
+    g.mode = 'pause';
+    g.snd.duck(true);
+    s.classList.add('on');
+    s.innerHTML = `<section><h2>歇</h2><div class="menu" style="margin-top:5vh;display:grid;gap:.8em;justify-items:center">${button('r', '继续')}${g.lesson ? button('s', '跳过学步') : button('c', '回到上一处白纸')}${button('t', '回到开头')}</div></section>`;
+    g.menu.open([...s.querySelectorAll('button')], (a) => {
+      s.classList.remove('on');
+      g.snd.duck(false);
+      g.mode = 'play';
+      if (a === 'c') this.wake();
+      if (a === 's') this.learnt();
+      if (a === 't') this.home();
+    });
+  }
+
+  store() {
+    const g = this.g,
+      id = g.dream.id,
+      far = g.save.game.reach;
+    g.save.put({
+      id,
+      x: g.check.x,
+      y: g.check.y,
+      wings: g.player.maxWings,
+      reach: placeOf(id) > placeOf(far) ? id : far,
+      learnt: 1,
+      sum: this.sum,
+      stat: g.stat,
+    });
+  }
+
+  // again from the last white page
+  wake() {
+    const g = this.g,
+      d = g.stat.deaths;
+    g.player.flaskMax = flasks(g.bossFoe ? g.tries : 0);
+    g.load(g.dream.id, g.check);
+    g.stat.deaths = d;
+    g.player.ctl = true;
+  }
+
+  // ---- from one dream to the next, through the film that leads there; not every dream has one
+  get next() {
+    return nextOf(this.g.dream) || AFTER;
+  }
+
+  reel(d = this.next) {
+    if (d.words.film) this.g.film.ready(d.id);
+  }
+
+  show(d, then) {
+    if (d.words.film) this.g.film.play(d.id, d.words.film, then);
+    else then();
+  }
+
+  leave() {
+    const g = this.g,
+      p = g.player,
+      d = this.next,
+      w = p.maxWings;
+    p.ctl = false;
+    if (d === AFTER) {
+      this.ending();
+      return;
+    }
+    this.reel(d);
+    this.dark(1300);
+    g.after(1.5, () => {
+      this.count(g.stat);
+      this.show(d, () => {
+        g.mode = 'play';
+        g.load(d.id);
+        p.maxWings = p.wings = w;
+        this.store();
+        p.ctl = true;
+        g.ui.show(true);
+        g.ui.fade(0, 1900);
+        this.announce();
+        g.snd.music(g.dream.music);
+      });
+    });
+  }
+
+  count(s) {
+    const S = (this.sum = this.sum || {});
+    for (const k of ['t', 'kills', 'hurt', 'silent', 'hulls', 'deaths']) S[k] = (S[k] || 0) + (s[k] || 0);
+    S.best = Math.max(S.best || 0, s.best || 0);
+  }
+
+  // ---- the last page
+  ending() {
+    const g = this.g;
+    this.count(g.stat);
+    g.stat.deaths = 0;
+    g.book.last = { kills: this.sum.kills, best: this.sum.best };
+    g.book.runs++;
+    g.save.keep();
+    g.save.put({ reach: ORDER[ORDER.length - 1].id, learnt: 1, sum: this.sum, done: 1 });
+    this.reel(AFTER);
+    this.dark(1500);
+    g.ui.show(false);
+    g.snd.music(null);
+    g.after(1.8, () =>
+      this.show(AFTER, () => {
+        g.load(AFTER.id);
+        g.player.ctl = false;
+        g.mode = 'end';
+        g.snd.duck(false);
+        g.end = new LastPage(g);
+        g.ui.fade(0, 2400);
+      }),
+    );
+  }
+
+  closing() {
+    const g = this.g;
+    g.ui.tell(null);
+    g.ui.veil.style.background = WHITE;
+    g.ui.fade(1, 2200);
+    g.after(2.9, () => {
+      g.snd.music('calm');
+      g.ui.last('间蝶');
+    });
+    g.after(8.6, () => this.results());
+  }
+
+  results() {
+    const g = this.g,
+      S = this.sum || {},
+      s = g.ui.stat,
+      m = Math.floor((S.t || 0) / 60),
+      c = Math.floor((S.t || 0) % 60),
+      n = SLIPS.filter((q) => g.save.hasSlip(q.d, q.i)).length,
+      row = ([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`;
+    const rows = [
+      ['梦长', `${m} 分 ${String(c).padStart(2, '0')} 秒`],
+      ['断', S.kills || 0],
+      ['一鞘最多', S.best || 0],
+      ['无声', S.silent || 0],
+      ['成界', S.hulls || 0],
+      ['旧简', `${n} / ${SLIPS.length}`],
+      ['醒来', woke(S.deaths)],
+    ];
+    g.ui.last(null);
+    s.classList.add('on', 'white');
+    s.innerHTML = `<section><dl>${rows.map(row).join('')}</dl><div class="menu" style="display:grid;justify-items:center">${button('t', '再睡一会')}</div></section>`;
+    g.menu.open([...s.querySelectorAll('button')], () => {
+      s.classList.remove('on', 'white');
+      this.sum = null;
+      this.home();
+      g.ui.fade(0, 1400);
+    });
+  }
+}

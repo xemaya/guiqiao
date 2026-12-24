@@ -1,0 +1,101 @@
+#film {
+  position: fixed;
+  inset: 0;
+  background: #05070b;
+  display: none;
+  overflow: hidden;
+  color: #f8f3e6;
+}
+#film.on {
+  display: block;
+}
+#film video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#film .cap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 9.4vh;
+  text-align: center;
+  white-space: nowrap;
+  font:
+    400 clamp(24px, min(6.4vh, 5.2vw), 68px) / 1.2 MSZ,
+    'Kaiti SC',
+    serif;
+  letter-spacing: 0.14em;
+  padding-left: 0.14em;
+  text-shadow:
+    0 0 2px #000c,
+    0 1px 8px #000d,
+    0 0 30px #000c;
+  transition:
+    opacity 0.45s,
+    filter 0.45s;
+}
+#film .cap.dk {
+  color: #151114;
+  text-shadow:
+    0 0 8px #fffaf0,
+    0 0 24px #fffaf0;
+}
+#film .cap.side {
+  left: auto;
+  right: 7vw;
+  top: 13vh;
+  bottom: auto;
+  writing-mode: vertical-rl;
+  font-size: clamp(32px, 8vh, 86px);
+  text-align: left;
+  padding: 0;
+}
+#film .cap.mid {
+  right: 46%;
+  font-size: clamp(20px, min(6.4vh, 3.5vw), 68px);
+  top: 39vh;
+  bottom: auto;
+}
+#film .cap.ctr {
+  top: 44vh;
+  bottom: auto;
+}
+#film .cap.out {
+  opacity: 0;
+  filter: blur(6px);
+}
+#film .cap span {
+  display: inline-block;
+  opacity: 0;
+  animation: wet 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+#film .skip {
+  position: absolute;
+  right: 3.2vw;
+  bottom: 3vh;
+  font:
+    clamp(12px, 1.8vh, 17px) 'Songti SC',
+    serif;
+  letter-spacing: 0.12em;
+  opacity: 0;
+  transition: opacity 0.4s;
+  text-shadow: 0 1px 6px #000;
+  padding: 0.4em 0.9em;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #f4efe24d var(--p, 0%), #0007 var(--p, 0%));
+}
+#film .skip.on {
+  opacity: 0.9;
+}
+#film kbd {
+  font:
+    600 0.9em ui-monospace,
+    monospace;
+  border: 1px solid #f4efe2aa;
+  border-radius: 4px;
+  padding: 0.05em 0.5em;
+  margin: 0 0.25em;
+}

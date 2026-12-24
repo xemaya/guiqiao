@@ -1,44 +1,205 @@
 // Words on the screen. No bars around the action: butterflies are the gauge, one brush line is the life.
-const CSS = `
-#ui .hp{position:absolute;left:4vw;top:4.2vh;width:min(25vw,330px);height:26px;opacity:0;transition:opacity .6s}#ui .hp svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-#ui .yao{position:absolute;transform-origin:0 50%;left:4vw;top:calc(4.2vh + 34px);display:flex;gap:5px;align-items:center;opacity:0;transition:opacity .6s}#ui .yao u{display:block;width:clamp(24px,3.9vh,36px);height:clamp(34px,5.5vh,52px);background:url(assets/art/yao.webp) center/contain no-repeat;filter:drop-shadow(0 1px 3px #000a);transition:opacity .3s,filter .3s}#ui .yao u.off{opacity:.32;filter:brightness(0) invert(1)}#ui .yao kbd{margin-left:7px;font-size:clamp(13px,2vh,18px);opacity:.75}#ui .yao.need kbd{opacity:1;background:#fff3cf;color:#04121a;animation:prs .7s ease-in-out infinite}
-#ui .hint{position:absolute;left:50%;bottom:6.5vh;transform:translate(-50%,14px);opacity:0;transition:all .45s;text-align:center;white-space:nowrap;text-shadow:0 1px 8px #000b,0 0 2px #000a}#ui .hint.on{opacity:1;transform:translate(-50%,0)}
-#ui .hint .big{font-size:clamp(17px,2.5vh,27px);letter-spacing:.24em;margin-bottom:.6em;padding-left:.24em}#ui .hint .row{font-size:clamp(14px,1.9vh,20px);letter-spacing:.1em;display:flex;gap:.55em;justify-content:center;align-items:center}
-#ui kbd{font:600 .82em/1.75 ui-monospace,Menlo,monospace;border:1px solid #f4efe2cc;border-radius:4px;min-width:1.85em;padding:0 .5em;display:inline-block;background:#0a0c12a8;box-shadow:0 2px 0 #f4efe255}#ui .hint i{font-style:normal;margin-right:1em}
-#ui .pop{position:absolute;font-family:MSZ,"Kaiti SC",serif;line-height:1;transform:translate(-50%,-50%);white-space:nowrap;will-change:transform,opacity}
-#ui .boss{position:absolute;left:50%;bottom:4.6vh;transform:translateX(-50%);width:min(56vw,760px);opacity:0;transition:opacity .8s;text-align:center;text-shadow:0 1px 8px #000}#ui .boss.on{opacity:1}#ui .boss b{font:400 clamp(17px,2.6vh,27px) MSZ,serif;letter-spacing:.4em;padding-left:.4em}#ui .boss .bar{height:7px;margin-top:7px;background:#0009;border-radius:9px;position:relative;overflow:hidden;box-shadow:0 0 0 1px #f4d9a055}#ui .boss .bar u,#ui .boss .bar s{position:absolute;inset:0;transform-origin:0 50%;border-radius:9px}#ui .boss .bar s{background:#f7e3b0;transition:transform .5s .25s}#ui .boss .bar u{background:linear-gradient(90deg,#8e1512,#e23b22)}
-#ui .title{position:absolute;inset:0;transition:opacity 1s;display:grid;place-items:center;text-align:center;padding-bottom:21vh}#ui .title h1{font:400 clamp(64px,17vh,190px)/1 MSZ,"Kaiti SC",serif;letter-spacing:.12em;padding-left:.12em;text-shadow:0 2px 34px #0009,0 0 2px #0008}#ui .title h1 em{font-style:normal;font-size:.36em;letter-spacing:.5em;display:block;margin:.55em 0 0 .5em;opacity:.95}#ui .title p{font-size:clamp(14px,2vh,20px);letter-spacing:.2em;text-shadow:0 1px 9px #000c}#ui .title section p{position:absolute;left:0;right:0;bottom:6vh}#ui .title .menu{pointer-events:auto;margin-top:6vh;display:flex;flex-wrap:wrap;gap:.5em 1em;justify-content:center;max-width:92vw}#ui .title button{color:#fffaf0;font-weight:600;text-shadow:0 0 2px #1d0a14,0 0 5px #1d0a14e6,0 0 14px #1d0a14cc,0 1px 26px #1d0a14}
-#ui button{all:unset;cursor:pointer;font-size:clamp(16px,2.4vh,25px);letter-spacing:.3em;padding:.25em 1.2em .25em 1.5em;opacity:.72;transition:all .2s;text-shadow:0 1px 9px #000c;pointer-events:auto}#ui button:hover,#ui button.sel{opacity:1;background:linear-gradient(90deg,#0000,#0b0d14aa 25% 75%,#0000)}#ui button:focus-visible{outline:1px solid #f4efe2aa}#ui button[disabled]{opacity:.28;cursor:default}
-#ui .card{position:absolute;inset:0;display:grid;place-items:center;opacity:0;transition:opacity 1.1s;text-align:center}#ui .card.on{opacity:1}#ui .card div{font:400 clamp(44px,11vh,120px)/1.1 MSZ,serif;letter-spacing:.3em;padding-left:.3em;text-shadow:0 2px 30px #000b}#ui .card p{font-size:clamp(15px,2.3vh,24px);letter-spacing:.5em;padding-left:.5em;margin-top:1.2em;text-shadow:0 1px 9px #000c}
-#ui .nap{position:absolute;inset:0;overflow:hidden;opacity:0;transition:opacity .34s;background:#05070b}#ui .nap.on{opacity:1}#ui .nap img{width:100%;height:100%;object-fit:cover;animation:stir 2.6s ease-out both}@keyframes stir{0%{transform:scale(1.02);filter:brightness(.72)}30%{filter:brightness(1.02)}42%{transform:scale(1.055) translateY(.5vh);filter:brightness(.92)}52%{transform:scale(1.05)}100%{transform:scale(1.09);filter:brightness(.8)}}#ui .fin{position:absolute;inset:0;display:grid;grid-auto-flow:column;place-content:center;font:400 clamp(80px,24vh,260px)/1 MSZ,"Kaiti SC",serif;letter-spacing:.14em;padding-left:.14em;color:#141014;opacity:0;transition:opacity 1.2s}#ui .fin.on{opacity:1}#ui .fin span{opacity:0;animation:wet 1.6s cubic-bezier(.2,.7,.2,1) forwards}#ui .stat.white{background:#f8f3e8;color:#1b1518}#ui .stat.white button{text-shadow:none}#ui .stat.white button.sel{background:linear-gradient(90deg,#0000,#1b151822 25% 75%,#0000)}#ui .veil{position:absolute;inset:0;background:#05070b;opacity:0;pointer-events:none;transition:opacity .5s}#ui .stat{position:absolute;inset:0;display:none;place-items:center;text-align:center;background:#05070bb8;pointer-events:auto}#ui .stat.on{display:grid}#ui .stat h2{font:400 clamp(40px,9vh,96px) MSZ,serif;letter-spacing:.3em;padding-left:.3em}#ui .stat dl{display:grid;grid-template-columns:auto auto;gap:.7em 2.4em;font-size:clamp(15px,2.2vh,22px);margin:4vh auto;justify-content:center;letter-spacing:.1em}#ui .stat dt{text-align:right;opacity:.7}#ui .stat dd{text-align:left;font-variant-numeric:tabular-nums}
-#ui .lesson{position:absolute;left:50%;top:9vh;transform:translate(-50%,-16px);opacity:0;transition:all .5s;text-align:center;white-space:nowrap;padding:2.2vh 7vw 2.4vh;background:radial-gradient(closest-side,#070a12b8,#070a1280 55%,#070a1200)}#ui .lesson.on{opacity:1;transform:translate(-50%,0)}#ui .lesson h3{font:400 clamp(34px,7vh,74px)/1 MSZ,"Kaiti SC",serif;letter-spacing:.2em;padding-left:.2em;text-shadow:0 2px 18px #000c}#ui .lesson .row{display:flex;gap:.5em;justify-content:center;align-items:center;margin:1.7vh 0 1.5vh;font-size:clamp(16px,2.4vh,26px);letter-spacing:.08em}#ui .lesson .row span{display:inline-flex;gap:.22em}#ui .lesson .row i{font-style:normal;margin:0 1em 0 .1em;opacity:.95}#ui .lesson .row i:last-child{margin-right:0}#ui .lesson kbd{font-size:1.16em;line-height:1.8;min-width:2.05em;transition:all .12s}#ui .lesson span.hot kbd,#ui .lesson kbd.hot{background:#58e2ff;color:#04121a;border-color:#fff;box-shadow:0 0 22px #58e2ffcc;transform:translateY(2px)}#ui .lesson p{font-size:clamp(14px,2vh,21px);letter-spacing:.12em;text-shadow:0 1px 8px #000}#ui .lesson b{display:inline-block;width:.62em;height:.62em;border:1px solid #f4efe2;transform:rotate(45deg);margin:0 .5em;vertical-align:middle}#ui .lesson b.ok{background:#ffd48a;box-shadow:0 0 12px #ffb84d}#ui .lesson small{display:block;margin-top:1.3vh;font-size:clamp(11px,1.5vh,15px);opacity:.66;letter-spacing:.14em}
-#ui .press{position:absolute;left:50%;top:83%;transform:translate(-50%,-50%);display:none;place-items:center}#ui .press.on{display:grid}#ui .press kbd{font-size:clamp(48px,10vh,110px);line-height:1.5;min-width:1.6em;border-width:3px;border-radius:.16em;text-align:center;color:#04121a;background:#fff3cf;border-color:#fff;box-shadow:0 .07em 0 #c89a4a,0 0 60px #ffdf9ccc;animation:prs .7s ease-in-out infinite}#ui .press.red kbd{background:#ff6b4a;border-color:#ffd9cc;box-shadow:0 .07em 0 #7c1408,0 0 60px #ff4a2acc}@keyframes prs{50%{transform:translateY(.07em) scale(.96)}}
-#ui .keys{position:absolute;right:3.4vw;top:4vh;font-size:12px;letter-spacing:.1em;opacity:.62;text-shadow:0 1px 6px #000}#ui .combo{position:absolute;right:6vw;top:30vh;font-family:MSZ,serif;text-align:right;text-shadow:0 2px 14px #000a;opacity:0;transition:opacity .4s}#ui .combo b{font-weight:400;font-size:clamp(36px,8vh,84px);line-height:1}#ui .combo span{font-size:clamp(16px,2.6vh,28px);margin-left:.3em}`;
+import CSS from './ui.css';
 export class UI {
   constructor(g) {
-    this.g = g; this.el = document.getElementById('ui'); const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
+    this.g = g;
+    this.el = document.getElementById('ui');
+    const st = document.createElement('style');
+    st.textContent = CSS;
+    document.head.append(st);
     this.el.innerHTML = `<div class="hp"><svg viewBox="0 0 330 26" preserveAspectRatio="none"><path d="M3 15 C60 7 180 20 327 11" stroke="#05060a" stroke-opacity=".55" stroke-width="13" fill="none" stroke-linecap="round"/><path class="lag" d="M3 15 C60 7 180 20 327 11" stroke="#e8573a" stroke-width="7" fill="none" pathLength="100"/><path class="now" d="M3 15 C60 7 180 20 327 11" stroke="#f6f1e4" stroke-width="7.5" fill="none" pathLength="100"/></svg></div><div class="yao"></div><div class="keys"></div><div class="combo"><b></b><span>斩</span></div><div class="hint"></div><div class="lesson"></div><div class="press"></div><div class="boss"><b></b><div class="bar"><s></s><u></u></div></div><div class="pops"></div><div class="card"><section><div></div><p></p></section></div><div class="veil"></div><div class="nap"><img alt=""></div><div class="fin"></div><div class="title"></div><div class="stat"></div>`;
-    const q = (s) => this.el.querySelector(s); this.hp = q('.hp'); this.yao = q('.yao'); this.yk = ''; this.now = q('.now'); this.lag = q('.lag'); this.hint = q('.hint'); this.boss = q('.boss'); this.pops = q('.pops'); this.card = q('.card'); this.veil = q('.veil'); this.title = q('.title'); this.stat = q('.stat'); this.combo = q('.combo'); this.keys = q('.keys'); this.less = q('.lesson'); this.prs = q('.press'); this.napE = q('.nap'); this.fin = q('.fin'); this.lagV = 1; this.pl = [];
+    const q = (s) => this.el.querySelector(s);
+    this.hp = q('.hp');
+    this.yao = q('.yao');
+    this.yk = '';
+    this.now = q('.now');
+    this.lag = q('.lag');
+    this.hint = q('.hint');
+    this.boss = q('.boss');
+    this.pops = q('.pops');
+    this.card = q('.card');
+    this.veil = q('.veil');
+    this.title = q('.title');
+    this.stat = q('.stat');
+    this.combo = q('.combo');
+    this.keys = q('.keys');
+    this.less = q('.lesson');
+    this.prs = q('.press');
+    this.napE = q('.nap');
+    this.fin = q('.fin');
+    this.lagV = 1;
+    this.pl = [];
   }
-  life(v, dt) { if (v !== this.hv) { this.hv = v; this.now.style.strokeDasharray = `${v * 100} 200`; } if (this.lagV > v) { this.lagV = Math.max(v, this.lagV - dt * 0.35); this.lag.style.strokeDasharray = `${this.lagV * 100} 200`; } else if (this.lagV < v) { this.lagV = v; this.lag.style.strokeDasharray = `${v * 100} 200`; } }
-  flasks(max, n, low) { const k = max + '/' + n + (low && n ? '!' : ''); if (k === this.yk) return; this.yk = k; this.yao.innerHTML = max ? '<u></u>'.repeat(max) + '<kbd>H</kbd>' : ''; [...this.yao.querySelectorAll('u')].forEach((e, i) => e.classList.toggle('off', i >= n)); this.yao.classList.toggle('need', !!(low && n)); }
-  gotFlask() { this.yao.animate([{ transform: 'scale(1.3)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' }); }
-  shakeFlask() { this.yao.animate([{ transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], 160); }
-  show(v) { this.yao.style.opacity = this.hp.style.opacity = v ? 1 : 0; this.keys.style.opacity = v ? 0.62 : 0; }
-  shake() { this.hp.animate([{ transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], 160); }
-  tell(h) { if (h === this.cur) return; this.cur = h; this.hint.classList.toggle('on', !!h); if (h) { let s = ''; for (const q of h.k) s += Array.isArray(q) ? (q.length === 2 && q[1] === '' ? `<span style="color:#ffc36b">${q[0]}</span>` : q.map((k) => `<kbd>${k}</kbd>`).join('')) : `<i>${q}</i>`; this.hint.innerHTML = (h.big ? `<div class="big">${h.big}</div>` : '') + `<div class="row">${s}</div>`; } }
+
+  life(v, dt) {
+    if (v !== this.hv) {
+      this.hv = v;
+      this.now.style.strokeDasharray = `${v * 100} 200`;
+    }
+    if (this.lagV > v) {
+      this.lagV = Math.max(v, this.lagV - dt * 0.35);
+      this.lag.style.strokeDasharray = `${this.lagV * 100} 200`;
+    } else if (this.lagV < v) {
+      this.lagV = v;
+      this.lag.style.strokeDasharray = `${v * 100} 200`;
+    }
+  }
+
+  flasks(max, n, low) {
+    const k = max + '/' + n + (low && n ? '!' : '');
+    if (k === this.yk) return;
+    this.yk = k;
+    this.yao.innerHTML = max ? '<u></u>'.repeat(max) + '<kbd>H</kbd>' : '';
+    [...this.yao.querySelectorAll('u')].forEach((e, i) => e.classList.toggle('off', i >= n));
+    this.yao.classList.toggle('need', !!(low && n));
+  }
+
+  gotFlask() {
+    this.yao.animate([{ transform: 'scale(1.3)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
+  }
+
+  shakeFlask() {
+    this.yao.animate([{ transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], 160);
+  }
+
+  show(v) {
+    this.yao.style.opacity = this.hp.style.opacity = v ? 1 : 0;
+    this.keys.style.opacity = v ? 0.62 : 0;
+  }
+
+  shake() {
+    this.hp.animate([{ transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], 160);
+  }
+
+  tell(h) {
+    if (h === this.cur) return;
+    this.cur = h;
+    this.hint.classList.toggle('on', !!h);
+    if (h) {
+      let s = '';
+      for (const q of h.k)
+        s += Array.isArray(q)
+          ? q.length === 2 && q[1] === ''
+            ? `<span style="color:#ffc36b">${q[0]}</span>`
+            : q.map((k) => `<kbd>${k}</kbd>`).join('')
+          : `<i>${q}</i>`;
+      this.hint.innerHTML = (h.big ? `<div class="big">${h.big}</div>` : '') + `<div class="row">${s}</div>`;
+    }
+  }
+
   // one lesson: its name, the keys in order, one line, and how often it still has to be done
-  lesson(L, i = 0, n = 1) { const e = this.less; e.classList.toggle('on', !!L); this.lk = -1; if (!L) return; e.innerHTML = `<h3>${L.name}</h3><div class="row">${L.keys.map((q) => (Array.isArray(q) ? `<span>${q.map((k) => `<kbd data-k="${k}">${k}</kbd>`).join('')}</span>` : `<i>${q}</i>`)).join('')}</div><p>${L.line}</p>${L.need ? '<p style="margin-top:1.4vh">' + '<b></b>'.repeat(L.need) + '</p>' : ''}<small>第${'一二三四五六'[i]}课，共${'一二三四五六'[n - 1]}课　按 Enter 跳过这一课</small>`; }
-  lessonKey(i) { if (i === this.lk) return; this.lk = i; [...this.less.querySelectorAll('.row > *')].forEach((s, k) => s.classList.toggle('hot', k === i && s.tagName === 'SPAN')); }
-  lessonDots(n) { [...this.less.querySelectorAll('b')].forEach((s, k) => s.classList.toggle('ok', k < n)); }
-  press(k) { this.prs.classList.toggle('on', !!k); this.prs.classList.toggle('red', k === 'K'); this.prs.innerHTML = k ? `<kbd>${k}</kbd>` : ''; }
-  bossBar(name, v) { const on = name !== null; this.boss.classList.toggle('on', on); this.hint.style.bottom = on ? '13.5vh' : ''; if (on) { if (this.bn !== name) { this.bn = name; this.boss.querySelector('b').textContent = name; } const t = `scaleX(${Math.max(0, v)})`; this.boss.querySelector('u').style.transform = t; this.boss.querySelector('s').style.transform = t; } }
+  lesson(L, i = 0, n = 1) {
+    const e = this.less;
+    e.classList.toggle('on', !!L);
+    this.lk = -1;
+    if (!L) return;
+    e.innerHTML = `<h3>${L.name}</h3><div class="row">${L.keys.map((q) => (Array.isArray(q) ? `<span>${q.map((k) => `<kbd data-k="${k}">${k}</kbd>`).join('')}</span>` : `<i>${q}</i>`)).join('')}</div><p>${L.line}</p>${L.need ? '<p style="margin-top:1.4vh">' + '<b></b>'.repeat(L.need) + '</p>' : ''}<small>第${'一二三四五六'[i]}课，共${'一二三四五六'[n - 1]}课　按 Enter 跳过这一课</small>`;
+  }
+
+  lessonKey(i) {
+    if (i === this.lk) return;
+    this.lk = i;
+    [...this.less.querySelectorAll('.row > *')].forEach((s, k) =>
+      s.classList.toggle('hot', k === i && s.tagName === 'SPAN'),
+    );
+  }
+
+  lessonDots(n) {
+    [...this.less.querySelectorAll('b')].forEach((s, k) => s.classList.toggle('ok', k < n));
+  }
+
+  press(k) {
+    this.prs.classList.toggle('on', !!k);
+    this.prs.classList.toggle('red', k === 'K');
+    this.prs.innerHTML = k ? `<kbd>${k}</kbd>` : '';
+  }
+
+  bossBar(name, v) {
+    const on = name !== null;
+    this.boss.classList.toggle('on', on);
+    this.hint.style.bottom = on ? '13.5vh' : '';
+    if (on) {
+      if (this.bn !== name) {
+        this.bn = name;
+        this.boss.querySelector('b').textContent = name;
+      }
+      const t = `scaleX(${Math.max(0, v)})`;
+      this.boss.querySelector('u').style.transform = t;
+      this.boss.querySelector('s').style.transform = t;
+    }
+  }
+
   // big brush words
-  pop(x, y, s, o = {}) { const e = document.createElement('div'); e.className = 'pop'; e.textContent = s; const sz = o.size || 13; Object.assign(e.style, { left: x * 100 + '%', top: y * 100 + '%', fontSize: `clamp(40px,${sz}vh,${sz * 14}px)`, color: o.color || '#0b0a0c', letterSpacing: o.ls || '.06em', textShadow: o.glow || 'none', writingMode: o.vert ? 'vertical-rl' : '' }); this.pops.append(e); const L = o.life || 900; e.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(1.5)', filter: 'blur(6px)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', filter: 'blur(0)', offset: 0.1 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.03)', offset: 0.7 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.08)', filter: 'blur(4px)' }], { duration: L, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => e.remove(); }
-  count(n) { this.combo.style.opacity = n >= 2 ? 1 : 0; if (n >= 2 && n !== this.cn) { this.combo.firstChild.textContent = n; this.combo.firstChild.animate([{ transform: 'scale(1.35)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' }); } this.cn = n; }
-  chapter(a, b, ms = 3200) { this.card.querySelector('div').textContent = a; this.card.querySelector('p').textContent = b || ''; this.card.classList.add('on'); clearTimeout(this.ct); this.ct = setTimeout(() => this.card.classList.remove('on'), ms); }
+  pop(x, y, s, o = {}) {
+    const e = document.createElement('div');
+    e.className = 'pop';
+    e.textContent = s;
+    const sz = o.size || 13;
+    Object.assign(e.style, {
+      left: x * 100 + '%',
+      top: y * 100 + '%',
+      fontSize: `clamp(40px,${sz}vh,${sz * 14}px)`,
+      color: o.color || '#0b0a0c',
+      letterSpacing: o.ls || '.06em',
+      textShadow: o.glow || 'none',
+      writingMode: o.vert ? 'vertical-rl' : '',
+    });
+    this.pops.append(e);
+    const L = o.life || 900;
+    e.animate(
+      [
+        { opacity: 0, transform: 'translate(-50%,-50%) scale(1.5)', filter: 'blur(6px)' },
+        { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', filter: 'blur(0)', offset: 0.1 },
+        { opacity: 1, transform: 'translate(-50%,-50%) scale(1.03)', offset: 0.7 },
+        { opacity: 0, transform: 'translate(-50%,-50%) scale(1.08)', filter: 'blur(4px)' },
+      ],
+      { duration: L, easing: 'cubic-bezier(.2,.8,.2,1)' },
+    ).onfinish = () => e.remove();
+  }
+
+  count(n) {
+    this.combo.style.opacity = n >= 2 ? 1 : 0;
+    if (n >= 2 && n !== this.cn) {
+      this.combo.firstChild.textContent = n;
+      this.combo.firstChild.animate([{ transform: 'scale(1.35)' }, { transform: 'none' }], {
+        duration: 160,
+        easing: 'ease-out',
+      });
+    }
+    this.cn = n;
+  }
+
+  chapter(a, b, ms = 3200) {
+    this.card.querySelector('div').textContent = a;
+    this.card.querySelector('p').textContent = b || '';
+    this.card.classList.add('on');
+    clearTimeout(this.ct);
+    this.ct = setTimeout(() => this.card.classList.remove('on'), ms);
+  }
+
   // the room between two dreams, one breath long
-  nap(n) { const e = this.napE; if (n === null) { e.classList.remove('on'); return; } const i = e.firstChild; i.src = `assets/art/room_${'abcd'[n % 4]}.webp`; i.style.animation = 'none'; void i.offsetWidth; i.style.animation = ''; e.classList.add('on'); }
-  last(s) { const e = this.fin; e.classList.toggle('on', !!s); if (s) e.innerHTML = [...s].map((c, i) => `<span style="animation-delay:${i * 0.5}s">${c}</span>`).join(''); }
-  fade(v, ms = 500) { this.veil.style.transitionDuration = ms + 'ms'; this.veil.style.opacity = v; }
+  nap(n) {
+    const e = this.napE;
+    if (n === null) {
+      e.classList.remove('on');
+      return;
+    }
+    const i = e.firstChild;
+    i.src = `assets/art/room_${'abcd'[n % 4]}.webp`;
+    i.style.animation = 'none';
+    void i.offsetWidth;
+    i.style.animation = '';
+    e.classList.add('on');
+  }
+
+  last(s) {
+    const e = this.fin;
+    e.classList.toggle('on', !!s);
+    if (s) e.innerHTML = [...s].map((c, i) => `<span style="animation-delay:${i * 0.5}s">${c}</span>`).join('');
+  }
+
+  fade(v, ms = 500) {
+    this.veil.style.transitionDuration = ms + 'ms';
+    this.veil.style.opacity = v;
+  }
 }

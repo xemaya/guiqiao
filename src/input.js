@@ -1,15 +1,100 @@
 // Keyboard first; a gamepad works too.
-const MAP = { KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', KeyW: 'u', ArrowUp: 'u', KeyS: 'd', ArrowDown: 'd', Space: 'jump', KeyJ: 'atk', KeyX: 'atk', KeyK: 'dash', KeyC: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash', KeyL: 'sheath', KeyH: 'drink', KeyE: 'drink', KeyI: 'drink', KeyV: 'sheath', Enter: 'ok', Escape: 'pause', KeyP: 'pause', KeyM: 'mute' };
+const MAP = {
+  KeyA: 'l',
+  ArrowLeft: 'l',
+  KeyD: 'r',
+  ArrowRight: 'r',
+  KeyW: 'u',
+  ArrowUp: 'u',
+  KeyS: 'd',
+  ArrowDown: 'd',
+  Space: 'jump',
+  KeyJ: 'atk',
+  KeyX: 'atk',
+  KeyK: 'dash',
+  KeyC: 'dash',
+  ShiftLeft: 'dash',
+  ShiftRight: 'dash',
+  KeyL: 'sheath',
+  KeyH: 'drink',
+  KeyE: 'drink',
+  KeyI: 'drink',
+  KeyV: 'sheath',
+  Enter: 'ok',
+  Escape: 'pause',
+  KeyP: 'pause',
+  KeyM: 'mute',
+};
+
 export class Input {
   constructor(on) {
-    this.h = {}; this.on = on; this.pad = {}; this.x = 0; this.y = 0; this.jump = false; this.atk = false;
-    addEventListener('keydown', (e) => { const k = MAP[e.code]; if (!k || e.metaKey || e.ctrlKey) return; e.preventDefault(); if (e.repeat) return; this.h[k] = true; this.fire(k); });
-    addEventListener('keyup', (e) => { const k = MAP[e.code]; if (k) this.h[k] = false; }); addEventListener('blur', () => { this.h = {}; this.on('blur'); });
+    this.h = {};
+    this.on = on;
+    this.pad = {};
+    this.x = 0;
+    this.y = 0;
+    this.jump = false;
+    this.atk = false;
+    addEventListener('keydown', (e) => {
+      const k = MAP[e.code];
+      if (!k || e.metaKey || e.ctrlKey) return;
+      e.preventDefault();
+      if (e.repeat) return;
+      this.h[k] = true;
+      this.fire(k);
+    });
+    addEventListener('keyup', (e) => {
+      const k = MAP[e.code];
+      if (k) this.h[k] = false;
+    });
+    addEventListener('blur', () => {
+      this.h = {};
+      this.on('blur');
+    });
   }
-  fire(k) { if (k === 'u' || k === 'jump') this.on('jump', k); this.on(k); }
+
+  fire(k) {
+    if (k === 'u' || k === 'jump') this.on('jump', k);
+    this.on(k);
+  }
+
   poll() {
-    const h = this.h; let x = (h.r ? 1 : 0) - (h.l ? 1 : 0), y = (h.u ? 1 : 0) - (h.d ? 1 : 0), j = !!(h.jump || h.u), hit = !!h.atk; const p = navigator.getGamepads ? [...navigator.getGamepads()].find((g) => g && g.connected) : null;
-    if (p) { const b = (i) => p.buttons[i] && p.buttons[i].pressed; const ax = p.axes[0] || 0, ay = -(p.axes[1] || 0); if (Math.abs(ax) > 0.3) x = ax > 0 ? 1 : -1; if (Math.abs(ay) > 0.5) y = ay > 0 ? 1 : -1; if (b(14)) x = -1; if (b(15)) x = 1; if (b(12)) y = 1; if (b(13)) y = -1; j = j || b(0); hit = hit || b(2); const now = { jump: b(0), atk: b(2), dash: b(1) || b(7), sheath: b(3) || b(5), drink: b(4) || b(6), pause: b(9), ok: b(0) }; for (const k in now) { if (now[k] && !this.pad[k]) this.on(k, 'pad'); this.pad[k] = now[k]; } }
-    this.x = x; this.y = y; this.jump = j; this.atk = hit; return this;
+    const h = this.h;
+    let x = (h.r ? 1 : 0) - (h.l ? 1 : 0),
+      y = (h.u ? 1 : 0) - (h.d ? 1 : 0),
+      j = !!(h.jump || h.u),
+      hit = !!h.atk;
+    const p = navigator.getGamepads ? [...navigator.getGamepads()].find((g) => g && g.connected) : null;
+    if (p) {
+      const b = (i) => p.buttons[i] && p.buttons[i].pressed;
+      const ax = p.axes[0] || 0,
+        ay = -(p.axes[1] || 0);
+      if (Math.abs(ax) > 0.3) x = ax > 0 ? 1 : -1;
+      if (Math.abs(ay) > 0.5) y = ay > 0 ? 1 : -1;
+      if (b(14)) x = -1;
+      if (b(15)) x = 1;
+      if (b(12)) y = 1;
+      if (b(13)) y = -1;
+      j = j || b(0);
+      hit = hit || b(2);
+      const now = {
+        jump: b(0),
+        atk: b(2),
+        dash: b(1) || b(7),
+        sheath: b(3) || b(5),
+        drink: b(4) || b(6),
+        pause: b(9),
+        ok: b(0),
+      };
+      for (const k in now) {
+        if (now[k] && !this.pad[k]) this.on(k, 'pad');
+        this.pad[k] = now[k];
+      }
+    }
+    this.x = x;
+    this.y = y;
+    this.jump = j;
+    this.atk = hit;
+    return this;
   }
 }

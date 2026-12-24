@@ -2,79 +2,343 @@
 import { initGL, program, target, texture } from './gl.js';
 import { Batch, STRIDE } from './batch.js';
 import { SH } from './shaders.js';
+import { SHEETS } from './figure.js';
 import { clamp } from './util.js';
-export const HALF_H = 376, CAM_Y = 116; // world units from the middle of the screen to its edge; camera height above the path
+
+export const HALF_H = 376,
+  CAM_Y = 116; // world units from the middle of the screen to its edge; camera height above the path
 export class Renderer {
   constructor(canvas) {
-    this.canvas = canvas; const gl = (this.gl = initGL(canvas)); if (!gl) return;
-    this.P = {}; for (const k in SH) this.P[k] = program(gl, SH[k][0], SH[k][1], k);
-    this.back = new Batch(60000); this.main = new Batch(110000); this.mirror = new Batch(50000); this.over = new Batch(4000);
-    this.vao = gl.createVertexArray(); this.vbo = gl.createBuffer(); gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+    this.canvas = canvas;
+    const gl = (this.gl = initGL(canvas));
+    if (!gl) return;
+    this.P = {};
+    for (const k in SH) this.P[k] = program(gl, SH[k][0], SH[k][1], k);
+    this.back = new Batch(60000);
+    this.main = new Batch(110000);
+    this.mirror = new Batch(50000);
+    this.over = new Batch(4000);
+    this.vao = gl.createVertexArray();
+    this.vbo = gl.createBuffer();
+    gl.bindVertexArray(this.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
     gl.bufferData(gl.ARRAY_BUFFER, 110000 * STRIDE * 4, gl.DYNAMIC_DRAW);
-    [[4, 0], [2, 16], [4, 24], [2, 40]].forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, STRIDE * 4, o); });
-    this.empty = gl.createVertexArray(); this.tex = {}; this.quality = 1; this.resize();
+    [
+      [4, 0],
+      [2, 16],
+      [4, 24],
+      [2, 40],
+    ].forEach(([n, o], i) => {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, n, gl.FLOAT, false, STRIDE * 4, o);
+    });
+    this.empty = gl.createVertexArray();
+    this.tex = {};
+    this.seats = {};
+    this.quality = 1;
+    this.resize();
   }
+
   async load(names, url, onProgress) {
     let done = 0;
-    await Promise.all(names.map(async (n) => {
-      if (this.tex[n]) { onProgress && onProgress(++done / names.length); return; }
-      const img = await createImageBitmap(await (await fetch(url(n))).blob(), { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none', imageOrientation: 'flipY' }).catch(() => null);
-      if (img) this.tex[n] = this.upload(img);
-      onProgress && onProgress(++done / names.length);
-    }));
+    await Promise.all(
+      names.map(async (n) => {
+        if (this.tex[n]) {
+          onProgress && onProgress(++done / names.length);
+          return;
+        }
+        const img = await createImageBitmap(await (await fetch(url(n))).blob(), {
+          premultiplyAlpha: 'premultiply',
+          colorSpaceConversion: 'none',
+          imageOrientation: 'flipY',
+        }).catch(() => null);
+        if (img) this.tex[n] = this.upload(img);
+        onProgress && onProgress(++done / names.length);
+      }),
+    );
   }
-  upload(img) { return texture(this.gl, img); }
-  cast(n) { const t = this.tex['cast_' + n]; if (t) return t.tex; if (!this.none) { const gl = this.gl; this.none = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.none); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); } return this.none; }
+
+  upload(img) {
+    return texture(this.gl, img);
+  }
+
+  // every painted person, for the shader that draws them
+  sheets() {
+    SHEETS.forEach((n, i) => (this.seats['uA' + i] = this.cast(n)));
+    return this.seats;
+  }
+
+  cast(n) {
+    const t = this.tex['cast_' + n];
+    if (t) return t.tex;
+    if (!this.none) {
+      const gl = this.gl;
+      this.none = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, this.none);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    }
+    return this.none;
+  }
+
   resize() {
-    const gl = this.gl, c = this.canvas, w = c.clientWidth || innerWidth || 1280, h = c.clientHeight || innerHeight || 720;
-    const dpr = Math.min(devicePixelRatio || 1, 2, 1440 / h) * this.quality, W = Math.max(2, Math.round(w * dpr)), H = Math.max(2, Math.round(h * dpr));
-    if (this.W === W && this.H === H) return; this.W = c.width = W; this.H = c.height = H; this.asp = W / H;
+    const gl = this.gl,
+      c = this.canvas,
+      w = c.clientWidth || innerWidth || 1280,
+      h = c.clientHeight || innerHeight || 720;
+    const dpr = Math.min(devicePixelRatio || 1, 2, 1440 / h) * this.quality,
+      W = Math.max(2, Math.round(w * dpr)),
+      H = Math.max(2, Math.round(h * dpr));
+    if (this.W === W && this.H === H) return;
+    this.W = c.width = W;
+    this.H = c.height = H;
+    this.asp = W / H;
     for (const t of [this.bg, this.ms, this.sc, ...(this.bl || [])]) t && t.free();
-    this.bg = target(gl, W, H); this.ms = target(gl, W, H, { samples: 4 }); this.sc = target(gl, W, H); this.bl = [];
-    let a = W >> 1, b = H >> 1; for (let i = 0; i < 6 && b > 8; i++) { this.bl.push(target(gl, a, b)); a >>= 1; b >>= 1; }
+    this.bg = target(gl, W, H);
+    this.ms = target(gl, W, H, { samples: 4 });
+    this.sc = target(gl, W, H);
+    this.bl = [];
+    let a = W >> 1,
+      b = H >> 1;
+    for (let i = 0; i < 6 && b > 8; i++) {
+      this.bl.push(target(gl, a, b));
+      a >>= 1;
+      b >>= 1;
+    }
     // tall narrow windows still see enough of the path
     this.halfH = HALF_H * Math.max(1, 1.5 / this.asp);
   }
-  get halfW() { return this.halfH * this.asp; }
-  full(p, vals) { const gl = this.gl; p.use(vals); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); }
-  to(t) { const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fbo : null); gl.viewport(0, 0, t ? t.w : this.W, t ? t.h : this.H); }
-  camP(p) { const c = this.cam, z = 1 + (c.zoom - 1) * p; return [c.x * p, CAM_Y + (c.y - CAM_Y) * p, z, c.roll * Math.min(1, 0.4 + p * 0.6)]; }
-  pageTexture(cv) { const gl = this.gl, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, cv); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return { tex: t, free: () => gl.deleteTexture(t) }; }
-  page(P, x, y, w, h, p, o) { const cp = this.camP(p), hw = this.halfW / cp[2] * 1.05; if (x > cp[0] + hw || x + w < cp[0] - hw) return; const gl = this.gl; this.P.page.use({ uTex: P.tex.tex, uRect: [x, y, w, h], uCamP: cp, uRes: [this.halfW, this.halfH], uRev: o.rev, uAlpha: o.alpha, uSeed: o.seed, uCol: o.col || [0, 0, 0], uMist: o.mist || [0, 0, 0, 0] }); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 6); }
+
+  get halfW() {
+    return this.halfH * this.asp;
+  }
+
+  full(p, vals) {
+    const gl = this.gl;
+    p.use(vals);
+    gl.bindVertexArray(this.empty);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  to(t) {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fbo : null);
+    gl.viewport(0, 0, t ? t.w : this.W, t ? t.h : this.H);
+  }
+
+  camP(p) {
+    const c = this.cam,
+      z = 1 + (c.zoom - 1) * p;
+    return [c.x * p, CAM_Y + (c.y - CAM_Y) * p, z, c.roll * Math.min(1, 0.4 + p * 0.6)];
+  }
+
+  pageTexture(cv) {
+    const gl = this.gl,
+      t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return { tex: t, free: () => gl.deleteTexture(t) };
+  }
+
+  page(P, x, y, w, h, p, o) {
+    const cp = this.camP(p),
+      hw = (this.halfW / cp[2]) * 1.05;
+    if (x > cp[0] + hw || x + w < cp[0] - hw) return;
+    const gl = this.gl;
+    this.P.page.use({
+      uTex: P.tex.tex,
+      uRect: [x, y, w, h],
+      uCamP: cp,
+      uRes: [this.halfW, this.halfH],
+      uRev: o.rev,
+      uAlpha: o.alpha,
+      uSeed: o.seed,
+      uCol: o.col || [0, 0, 0],
+      uMist: o.mist || [0, 0, 0, 0],
+    });
+    gl.bindVertexArray(this.empty);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+  }
+
   // a painted layer. x,y = its lower-left corner in the layer's own space, p = parallax
   sprite(name, x, y, w, h, p, o = {}) {
-    const t = this.tex[name]; if (!t) return; const cp = this.camP(p), hw = this.halfW / cp[2] * 1.06, hh = this.halfH / cp[2] * 1.1; if (x > cp[0] + hw || x + w < cp[0] - hw || y > cp[1] + hh || y + h < cp[1] - hh) return;
-    const gl = this.gl, P = this.P.sprite;
-    P.use({ uRect: [x, y, w, h], uCamP: cp, uRes: [this.halfW, this.halfH], uUV: o.uv || [0, 0, 1, 1], uFlip: o.flip ? 1 : 0, uTex: t.tex, uTint: o.tint || [1, 1, 1, 1], uFog: o.fog || [0, 0, 0, 0], uT: this.t, uSway: o.sway || 0, uBias: o.blur || 0, uAlpha: o.alpha === undefined ? 1 : o.alpha, uBase: o.base || 0, uEdge: o.edge || 0, uSeed: o.seed || 0, uGlow: o.glow || 0 });
-    gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 6);
+    const t = this.tex[name];
+    if (!t) return;
+    const cp = this.camP(p),
+      hw = (this.halfW / cp[2]) * 1.06,
+      hh = (this.halfH / cp[2]) * 1.1;
+    if (x > cp[0] + hw || x + w < cp[0] - hw || y > cp[1] + hh || y + h < cp[1] - hh) return;
+    const gl = this.gl,
+      P = this.P.sprite;
+    P.use({
+      uRect: [x, y, w, h],
+      uCamP: cp,
+      uRes: [this.halfW, this.halfH],
+      uUV: o.uv || [0, 0, 1, 1],
+      uFlip: o.flip ? 1 : 0,
+      uTex: t.tex,
+      uTint: o.tint || [1, 1, 1, 1],
+      uFog: o.fog || [0, 0, 0, 0],
+      uT: this.t,
+      uSway: o.sway || 0,
+      uBias: o.blur || 0,
+      uAlpha: o.alpha === undefined ? 1 : o.alpha,
+      uBase: o.base || 0,
+      uEdge: o.edge || 0,
+      uSeed: o.seed || 0,
+      uGlow: o.glow || 0,
+    });
+    gl.bindVertexArray(this.empty);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
   }
-  mist(x, y, w, h, p, col, scale = 0.002) { const gl = this.gl; this.P.mist.use({ uRect: [x, y, w, h], uCamP: this.camP(p), uRes: [this.halfW, this.halfH], uCol: col, uT: this.t, uScale: scale }); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 6); }
+
+  mist(x, y, w, h, p, col, scale = 0.002) {
+    const gl = this.gl;
+    this.P.mist.use({
+      uRect: [x, y, w, h],
+      uCamP: this.camP(p),
+      uRes: [this.halfW, this.halfH],
+      uCol: col,
+      uT: this.t,
+      uScale: scale,
+    });
+    gl.bindVertexArray(this.empty);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+  }
+
   tris(b, env, flipY = -9999, P = this.P.batch) {
-    if (!b.n) return; const gl = this.gl; gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo); gl.bufferData(gl.ARRAY_BUFFER, b.d.byteLength, gl.STREAM_DRAW); gl.bufferSubData(gl.ARRAY_BUFFER, 0, b.d, 0, b.n * STRIDE);
-    P.use({ uCam: [this.cam.x, this.cam.y, this.cam.zoom, this.cam.roll], uRes: [this.halfW, this.halfH], uT: this.t, uFlipY: flipY, uSun: env.sun, uKeyC: env.key, uSkyC: env.sky, uGndC: env.gnd, uRimC: env.rim, uInk: env.ink || 0, uLose: this.lose || [0, 0], uA0: this.cast('hero'), uA1: this.cast('foes'), uA2: this.cast('boss'), uA3: this.cast('kite') });
+    if (!b.n) return;
+    const gl = this.gl;
+    gl.bindVertexArray(this.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, b.d.byteLength, gl.STREAM_DRAW);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, b.d, 0, b.n * STRIDE);
+    P.use({
+      uCam: [this.cam.x, this.cam.y, this.cam.zoom, this.cam.roll],
+      uRes: [this.halfW, this.halfH],
+      uT: this.t,
+      uFlipY: flipY,
+      uSun: env.sun,
+      uKeyC: env.key,
+      uSkyC: env.sky,
+      uGndC: env.gnd,
+      uRimC: env.rim,
+      uInk: env.ink || 0,
+      uLose: this.lose || [0, 0],
+      ...this.sheets(),
+    });
     gl.drawArrays(gl.TRIANGLES, 0, b.n);
   }
+
   // f: { cam, t, env, scene(r) paints background, near(r) paints things right behind the actors, fore(r) in front, fx{} }
   frame(f) {
-    const gl = this.gl; this.cam = f.cam; this.t = f.t; const e = f.env, V = { uCam: [f.cam.x, f.cam.y, f.cam.zoom, f.cam.roll], uRes: [this.halfW, this.halfH] };
-    gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    this.to(this.bg); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); f.scene(this);
-    this.to(this.ms); gl.disable(gl.BLEND); this.full(this.P.blit, { uTex: this.bg.tex, uMul: 1 });
-    if (e.water !== undefined && e.water > -9000) { this.full(this.P.water, { ...V, uTex: this.bg.tex, uWL: e.water, uT: this.t, uRip: e.ripple, uSunX: e.sunX, uDeep: e.deep, uKey: [...e.key.slice(0, 3), e.glint] }); }
+    const gl = this.gl;
+    this.cam = f.cam;
+    this.t = f.t;
+    const e = f.env,
+      V = { uCam: [f.cam.x, f.cam.y, f.cam.zoom, f.cam.roll], uRes: [this.halfW, this.halfH] };
+    gl.disable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
-    if (e.water !== undefined && e.water > -9000) { this.tris(this.back, e, e.water); this.tris(this.mirror, e, e.water); }
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    this.to(this.bg);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    f.scene(this);
+    this.to(this.ms);
+    gl.disable(gl.BLEND);
+    this.full(this.P.blit, { uTex: this.bg.tex, uMul: 1 });
+    if (e.water !== undefined && e.water > -9000) {
+      this.full(this.P.water, {
+        ...V,
+        uTex: this.bg.tex,
+        uWL: e.water,
+        uT: this.t,
+        uRip: e.ripple,
+        uSunX: e.sunX,
+        uDeep: e.deep,
+        uKey: [...e.key.slice(0, 3), e.glint],
+      });
+    }
+    gl.enable(gl.BLEND);
+    if (e.water !== undefined && e.water > -9000) {
+      this.tris(this.back, e, e.water);
+      this.tris(this.mirror, e, e.water);
+    }
     f.near && f.near(this);
-    this.tris(this.back, e); this.tris(this.main, e);
+    this.tris(this.back, e);
+    this.tris(this.main, e);
     f.fore && f.fore(this);
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.ms.fbo); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.sc.fbo); gl.blitFramebuffer(0, 0, this.W, this.H, 0, 0, this.W, this.H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-    gl.disable(gl.BLEND); let src = this.sc;
-    this.bl.forEach((t, i) => { this.to(t); this.full(this.P.down, { uTex: src.tex, uPx: [1 / src.w, 1 / src.h], uThr: i ? 0 : f.fx.thr || 0.85 }); src = t; });
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-    for (let i = this.bl.length - 1; i > 0; i--) { this.to(this.bl[i - 1]); this.full(this.P.up, { uTex: this.bl[i].tex, uPx: [1 / this.bl[i].w, 1 / this.bl[i].h], uMul: 0.85 }); }
-    gl.disable(gl.BLEND); this.to(null); const x = f.fx, H = x.hull || []; const planes = new Float32Array(30);
-    const n = Math.min(H.length, 10); for (let i = 0; i < n; i++) { const a = H[i], b = H[(i + 1) % H.length], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; planes[i * 3] = -dy / l; planes[i * 3 + 1] = dx / l; planes[i * 3 + 2] = (-dy / l) * a[0] + (dx / l) * a[1]; }
-    this.full(this.P.post, { ...V, uTex: this.sc.tex, uBloom: this.bl[0].tex, uT: this.t, uInk: x.ink || 0, uPaper: x.paper || 0, uFlash: x.flash || 0, uFlashC: x.flashC || [1, 1, 1], uAb: x.ab || 0, uAsp: this.asp, uSat: x.sat === undefined ? 1 : x.sat, uExp: (e.exp || 1) * (x.exp || 1), uVig: x.vig === undefined ? 0.55 : x.vig, uHurt: clamp(x.hurt || 0), uFade: x.fade || 0, uDark: x.dark || 0, uLift: e.lift || [0, 0, 0], uGain: e.gain || [1, 1, 1], uFocus: x.focus || [0.5, 0.45], uHull: planes, uHullN: n, uHullA: x.hullA || 0 });
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); this.tris(this.over, e, -9999, this.P.over);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.ms.fbo);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.sc.fbo);
+    gl.blitFramebuffer(0, 0, this.W, this.H, 0, 0, this.W, this.H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.disable(gl.BLEND);
+    let src = this.sc;
+    this.bl.forEach((t, i) => {
+      this.to(t);
+      this.full(this.P.down, { uTex: src.tex, uPx: [1 / src.w, 1 / src.h], uThr: i ? 0 : f.fx.thr || 0.85 });
+      src = t;
+    });
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    for (let i = this.bl.length - 1; i > 0; i--) {
+      this.to(this.bl[i - 1]);
+      this.full(this.P.up, { uTex: this.bl[i].tex, uPx: [1 / this.bl[i].w, 1 / this.bl[i].h], uMul: 0.85 });
+    }
+    gl.disable(gl.BLEND);
+    this.to(null);
+    const x = f.fx,
+      H = x.hull || [];
+    const planes = new Float32Array(30);
+    const n = Math.min(H.length, 10);
+    for (let i = 0; i < n; i++) {
+      const a = H[i],
+        b = H[(i + 1) % H.length],
+        dx = b[0] - a[0],
+        dy = b[1] - a[1],
+        l = Math.hypot(dx, dy) || 1;
+      planes[i * 3] = -dy / l;
+      planes[i * 3 + 1] = dx / l;
+      planes[i * 3 + 2] = (-dy / l) * a[0] + (dx / l) * a[1];
+    }
+    this.full(this.P.post, {
+      ...V,
+      uTex: this.sc.tex,
+      uBloom: this.bl[0].tex,
+      uT: this.t,
+      uInk: x.ink || 0,
+      uPaper: x.paper || 0,
+      uFlash: x.flash || 0,
+      uFlashC: x.flashC || [1, 1, 1],
+      uAb: x.ab || 0,
+      uAsp: this.asp,
+      uSat: x.sat === undefined ? 1 : x.sat,
+      uExp: (e.exp || 1) * (x.exp || 1),
+      uVig: x.vig === undefined ? 0.55 : x.vig,
+      uHurt: clamp(x.hurt || 0),
+      uFade: x.fade || 0,
+      uDark: x.dark || 0,
+      uLift: e.lift || [0, 0, 0],
+      uGain: e.gain || [1, 1, 1],
+      uFocus: x.focus || [0.5, 0.45],
+      uHull: planes,
+      uHullN: n,
+      uHullA: x.hullA || 0,
+    });
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    this.tris(this.over, e, -9999, this.P.over);
   }
-  clear() { this.back.reset(); this.main.reset(); this.mirror.reset(); this.over.reset(); }
+
+  clear() {
+    this.back.reset();
+    this.main.reset();
+    this.mirror.reset();
+    this.over.reset();
+  }
 }

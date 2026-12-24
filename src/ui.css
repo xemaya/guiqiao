@@ -1,0 +1,524 @@
+#ui .hp {
+  position: absolute;
+  left: 4vw;
+  top: 4.2vh;
+  width: min(25vw, 330px);
+  height: 26px;
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+#ui .hp svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+#ui .yao {
+  position: absolute;
+  transform-origin: 0 50%;
+  left: 4vw;
+  top: calc(4.2vh + 34px);
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+#ui .yao u {
+  display: block;
+  width: clamp(24px, 3.9vh, 36px);
+  height: clamp(34px, 5.5vh, 52px);
+  background: url(assets/art/yao.webp) center/contain no-repeat;
+  filter: drop-shadow(0 1px 3px #000a);
+  transition:
+    opacity 0.3s,
+    filter 0.3s;
+}
+#ui .yao u.off {
+  opacity: 0.32;
+  filter: brightness(0) invert(1);
+}
+#ui .yao kbd {
+  margin-left: 7px;
+  font-size: clamp(13px, 2vh, 18px);
+  opacity: 0.75;
+}
+#ui .yao.need kbd {
+  opacity: 1;
+  background: #fff3cf;
+  color: #04121a;
+  animation: prs 0.7s ease-in-out infinite;
+}
+#ui .hint {
+  position: absolute;
+  left: 50%;
+  bottom: 6.5vh;
+  transform: translate(-50%, 14px);
+  opacity: 0;
+  transition: all 0.45s;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow:
+    0 1px 8px #000b,
+    0 0 2px #000a;
+}
+#ui .hint.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+#ui .hint .big {
+  font-size: clamp(17px, 2.5vh, 27px);
+  letter-spacing: 0.24em;
+  margin-bottom: 0.6em;
+  padding-left: 0.24em;
+}
+#ui .hint .row {
+  font-size: clamp(14px, 1.9vh, 20px);
+  letter-spacing: 0.1em;
+  display: flex;
+  gap: 0.55em;
+  justify-content: center;
+  align-items: center;
+}
+#ui kbd {
+  font:
+    600 0.82em/1.75 ui-monospace,
+    Menlo,
+    monospace;
+  border: 1px solid #f4efe2cc;
+  border-radius: 4px;
+  min-width: 1.85em;
+  padding: 0 0.5em;
+  display: inline-block;
+  background: #0a0c12a8;
+  box-shadow: 0 2px 0 #f4efe255;
+}
+#ui .hint i {
+  font-style: normal;
+  margin-right: 1em;
+}
+#ui .pop {
+  position: absolute;
+  font-family: MSZ, 'Kaiti SC', serif;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  will-change: transform, opacity;
+}
+#ui .boss {
+  position: absolute;
+  left: 50%;
+  bottom: 4.6vh;
+  transform: translateX(-50%);
+  width: min(56vw, 760px);
+  opacity: 0;
+  transition: opacity 0.8s;
+  text-align: center;
+  text-shadow: 0 1px 8px #000;
+}
+#ui .boss.on {
+  opacity: 1;
+}
+#ui .boss b {
+  font:
+    400 clamp(17px, 2.6vh, 27px) MSZ,
+    serif;
+  letter-spacing: 0.4em;
+  padding-left: 0.4em;
+}
+#ui .boss .bar {
+  height: 7px;
+  margin-top: 7px;
+  background: #0009;
+  border-radius: 9px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px #f4d9a055;
+}
+#ui .boss .bar u,
+#ui .boss .bar s {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+  border-radius: 9px;
+}
+#ui .boss .bar s {
+  background: #f7e3b0;
+  transition: transform 0.5s 0.25s;
+}
+#ui .boss .bar u {
+  background: linear-gradient(90deg, #8e1512, #e23b22);
+}
+#ui .title {
+  position: absolute;
+  inset: 0;
+  transition: opacity 1s;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding-bottom: 21vh;
+}
+#ui .title h1 {
+  font:
+    400 clamp(64px, 17vh, 190px) / 1 MSZ,
+    'Kaiti SC',
+    serif;
+  letter-spacing: 0.12em;
+  padding-left: 0.12em;
+  text-shadow:
+    0 2px 34px #0009,
+    0 0 2px #0008;
+}
+#ui .title h1 em {
+  font-style: normal;
+  font-size: 0.36em;
+  letter-spacing: 0.5em;
+  display: block;
+  margin: 0.55em 0 0 0.5em;
+  opacity: 0.95;
+}
+#ui .title p {
+  font-size: clamp(14px, 2vh, 20px);
+  letter-spacing: 0.2em;
+  text-shadow: 0 1px 9px #000c;
+}
+#ui .title section p {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6vh;
+}
+#ui .title .menu {
+  pointer-events: auto;
+  margin-top: 6vh;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em 1em;
+  justify-content: center;
+  max-width: 92vw;
+}
+#ui .title button {
+  color: #fffaf0;
+  font-weight: 600;
+  text-shadow:
+    0 0 2px #1d0a14,
+    0 0 5px #1d0a14e6,
+    0 0 14px #1d0a14cc,
+    0 1px 26px #1d0a14;
+}
+#ui button {
+  all: unset;
+  cursor: pointer;
+  font-size: clamp(16px, 2.4vh, 25px);
+  letter-spacing: 0.3em;
+  padding: 0.25em 1.2em 0.25em 1.5em;
+  opacity: 0.72;
+  transition: all 0.2s;
+  text-shadow: 0 1px 9px #000c;
+  pointer-events: auto;
+}
+#ui button:hover,
+#ui button.sel {
+  opacity: 1;
+  background: linear-gradient(90deg, #0000, #0b0d14aa 25% 75%, #0000);
+}
+#ui button:focus-visible {
+  outline: 1px solid #f4efe2aa;
+}
+#ui button[disabled] {
+  opacity: 0.28;
+  cursor: default;
+}
+#ui .card {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition: opacity 1.1s;
+  text-align: center;
+}
+#ui .card.on {
+  opacity: 1;
+}
+#ui .card div {
+  font:
+    400 clamp(44px, 11vh, 120px) / 1.1 MSZ,
+    serif;
+  letter-spacing: 0.3em;
+  padding-left: 0.3em;
+  text-shadow: 0 2px 30px #000b;
+}
+#ui .card p {
+  font-size: clamp(15px, 2.3vh, 24px);
+  letter-spacing: 0.5em;
+  padding-left: 0.5em;
+  margin-top: 1.2em;
+  text-shadow: 0 1px 9px #000c;
+}
+#ui .nap {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.34s;
+  background: #05070b;
+}
+#ui .nap.on {
+  opacity: 1;
+}
+#ui .nap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: stir 2.6s ease-out both;
+}
+@keyframes stir {
+  0% {
+    transform: scale(1.02);
+    filter: brightness(0.72);
+  }
+  30% {
+    filter: brightness(1.02);
+  }
+  42% {
+    transform: scale(1.055) translateY(0.5vh);
+    filter: brightness(0.92);
+  }
+  52% {
+    transform: scale(1.05);
+  }
+  100% {
+    transform: scale(1.09);
+    filter: brightness(0.8);
+  }
+}
+#ui .fin {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-auto-flow: column;
+  place-content: center;
+  font:
+    400 clamp(80px, 24vh, 260px) / 1 MSZ,
+    'Kaiti SC',
+    serif;
+  letter-spacing: 0.14em;
+  padding-left: 0.14em;
+  color: #141014;
+  opacity: 0;
+  transition: opacity 1.2s;
+}
+#ui .fin.on {
+  opacity: 1;
+}
+#ui .fin span {
+  opacity: 0;
+  animation: wet 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+#ui .stat.white {
+  background: #f8f3e8;
+  color: #1b1518;
+}
+#ui .stat.white button {
+  text-shadow: none;
+}
+#ui .stat.white button.sel {
+  background: linear-gradient(90deg, #0000, #1b151822 25% 75%, #0000);
+}
+#ui .veil {
+  position: absolute;
+  inset: 0;
+  background: #05070b;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s;
+}
+#ui .stat {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-items: center;
+  text-align: center;
+  background: #05070bb8;
+  pointer-events: auto;
+}
+#ui .stat.on {
+  display: grid;
+}
+#ui .stat h2 {
+  font:
+    400 clamp(40px, 9vh, 96px) MSZ,
+    serif;
+  letter-spacing: 0.3em;
+  padding-left: 0.3em;
+}
+#ui .stat dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.7em 2.4em;
+  font-size: clamp(15px, 2.2vh, 22px);
+  margin: 4vh auto;
+  justify-content: center;
+  letter-spacing: 0.1em;
+}
+#ui .stat dt {
+  text-align: right;
+  opacity: 0.7;
+}
+#ui .stat dd {
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+#ui .lesson {
+  position: absolute;
+  left: 50%;
+  top: 9vh;
+  transform: translate(-50%, -16px);
+  opacity: 0;
+  transition: all 0.5s;
+  text-align: center;
+  white-space: nowrap;
+  padding: 2.2vh 7vw 2.4vh;
+  background: radial-gradient(closest-side, #070a12b8, #070a1280 55%, #070a1200);
+}
+#ui .lesson.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+#ui .lesson h3 {
+  font:
+    400 clamp(34px, 7vh, 74px) / 1 MSZ,
+    'Kaiti SC',
+    serif;
+  letter-spacing: 0.2em;
+  padding-left: 0.2em;
+  text-shadow: 0 2px 18px #000c;
+}
+#ui .lesson .row {
+  display: flex;
+  gap: 0.5em;
+  justify-content: center;
+  align-items: center;
+  margin: 1.7vh 0 1.5vh;
+  font-size: clamp(16px, 2.4vh, 26px);
+  letter-spacing: 0.08em;
+}
+#ui .lesson .row span {
+  display: inline-flex;
+  gap: 0.22em;
+}
+#ui .lesson .row i {
+  font-style: normal;
+  margin: 0 1em 0 0.1em;
+  opacity: 0.95;
+}
+#ui .lesson .row i:last-child {
+  margin-right: 0;
+}
+#ui .lesson kbd {
+  font-size: 1.16em;
+  line-height: 1.8;
+  min-width: 2.05em;
+  transition: all 0.12s;
+}
+#ui .lesson span.hot kbd,
+#ui .lesson kbd.hot {
+  background: #58e2ff;
+  color: #04121a;
+  border-color: #fff;
+  box-shadow: 0 0 22px #58e2ffcc;
+  transform: translateY(2px);
+}
+#ui .lesson p {
+  font-size: clamp(14px, 2vh, 21px);
+  letter-spacing: 0.12em;
+  text-shadow: 0 1px 8px #000;
+}
+#ui .lesson b {
+  display: inline-block;
+  width: 0.62em;
+  height: 0.62em;
+  border: 1px solid #f4efe2;
+  transform: rotate(45deg);
+  margin: 0 0.5em;
+  vertical-align: middle;
+}
+#ui .lesson b.ok {
+  background: #ffd48a;
+  box-shadow: 0 0 12px #ffb84d;
+}
+#ui .lesson small {
+  display: block;
+  margin-top: 1.3vh;
+  font-size: clamp(11px, 1.5vh, 15px);
+  opacity: 0.66;
+  letter-spacing: 0.14em;
+}
+#ui .press {
+  position: absolute;
+  left: 50%;
+  top: 83%;
+  transform: translate(-50%, -50%);
+  display: none;
+  place-items: center;
+}
+#ui .press.on {
+  display: grid;
+}
+#ui .press kbd {
+  font-size: clamp(48px, 10vh, 110px);
+  line-height: 1.5;
+  min-width: 1.6em;
+  border-width: 3px;
+  border-radius: 0.16em;
+  text-align: center;
+  color: #04121a;
+  background: #fff3cf;
+  border-color: #fff;
+  box-shadow:
+    0 0.07em 0 #c89a4a,
+    0 0 60px #ffdf9ccc;
+  animation: prs 0.7s ease-in-out infinite;
+}
+#ui .press.red kbd {
+  background: #ff6b4a;
+  border-color: #ffd9cc;
+  box-shadow:
+    0 0.07em 0 #7c1408,
+    0 0 60px #ff4a2acc;
+}
+@keyframes prs {
+  50% {
+    transform: translateY(0.07em) scale(0.96);
+  }
+}
+#ui .keys {
+  position: absolute;
+  right: 3.4vw;
+  top: 4vh;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  opacity: 0.62;
+  text-shadow: 0 1px 6px #000;
+}
+#ui .combo {
+  position: absolute;
+  right: 6vw;
+  top: 30vh;
+  font-family: MSZ, serif;
+  text-align: right;
+  text-shadow: 0 2px 14px #000a;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+#ui .combo b {
+  font-weight: 400;
+  font-size: clamp(36px, 8vh, 84px);
+  line-height: 1;
+}
+#ui .combo span {
+  font-size: clamp(16px, 2.6vh, 28px);
+  margin-left: 0.3em;
+}

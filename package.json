@@ -1,1 +1,1 @@
-{ "name": "guiqiao", "private": true, "version": "0.1.0", "type": "module", "description": "间蝶 · 归鞘", "scripts": { "serve": "node tools/build.mjs --serve 5240", "build": "node tools/build.mjs", "test": "node --test" }, "devDependencies": { "esbuild": "^0.25.12" } }
+{ "name": "guiqiao", "private": true, "version": "0.1.0", "type": "module", "description": "间蝶 · 归鞘", "scripts": { "serve": "node tools/build.mjs --serve 5240", "build": "node tools/build.mjs", "test": "node --test", "compare": "node tools/compare.mjs" }, "devDependencies": { "esbuild": "^0.25.12" } }

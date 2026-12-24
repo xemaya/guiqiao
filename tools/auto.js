@@ -1,27 +1,324 @@
 // A player made of rules. Plays silently, without drawing, much faster than real time.
 // usage in the page: eval(bot.js); eval(auto.js); auto('four', { skill: 0.7, max: 400 })
-window.auto = (id, { skill = 0.75, max = 400, at = null, wings = 0, dash = 0.16, ring = 2, atk = 0.75, sip = true } = {}) => {
-  const { g, set } = bot, p = g.player; bot.play(null, id); if (wings) { p.maxWings = wings; p.wings = wings; } if (at) { p.reset(at, 0); g.check = { x: at, y: 0 }; for (const q of g.groups) if (q.at < at - 100) q.st = 'done'; }
-  g.god = false; const log = [], t0 = performance.now(); let s = 0x1234567, R = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff), next = 0, jumpT = 0, hp0 = p.hp, lost = 0, hits = 0, keep = {}, lastK = 0, kx = 0, dead = 0, last = p.x, lastT = 0, hurt0 = 0, bossT = null, hpAt = []; let ax = 0, ay = 0, seen = 0, sips = 0, lastSip = -9;
-  const eye = [], G0 = Object.getPrototypeOf(g.fx).glint, H0 = Object.getPrototypeOf(p).parried; let now = 0, foils = 0, fines = 0; g.fx.glint = function (x, y, c, r) { if (!this.mute) eye.unshift({ t: now, red: c[1] < 0.5 }); if (eye.length > 6) eye.pop(); return G0.call(this, x, y, c, r); }; p.parried = function (d, q, fine) { foils++; if (fine) fines++; g.fx.mute = 1; H0.call(this, d, q, fine); g.fx.mute = 0; };
-  const lv = g.level, fl = (x, y) => lv.floorAt(x, y);
-  for (let f = 0; f < max * 60; f++) {
-    const t = (now = f / 60); if (g.level.id === id) { if (p.hp < hp0 - 0.5) { lost += hp0 - p.hp; hits++; } hp0 = p.hp; if (g.stat.kills !== keep.kills || g.bossFoe) lastK = t; else if (t - lastK > 14 && Math.abs(p.x - kx) < 700) { log.push(`${t.toFixed(0)}s 磨蹭 x${Math.round(p.x)},${Math.round(p.y)} 敌${g.targets().filter((e) => !e.lamp).map((e) => e.kind + (e.awake ? '!' : '') + '@' + Math.round(e.x) + ',' + Math.round(e.y) + e.st).join(' ')}`); lastK = t; } if (lastK === t) kx = p.x; keep = { ...g.stat }; } if (g.level.id !== id || g.mode === 'end') { log.push(`通关 ${t.toFixed(0)}s`); break; } if (p.dead) { if (!dead) { dead = 1; log.push(`${t.toFixed(0)}s 死 x${Math.round(p.x)} ${g.bossFoe ? '首领' + Math.round(g.bossFoe.hp) : ''}`); g.advance(0.5); g.revive(); hurt0 = g.stat.hurt; } dead = 0; }
-    if (g.bossFoe && !bossT) { bossT = t; log.push(`${t.toFixed(0)}s 首领开始 血${Math.round(p.hp)} 断${g.stat.kills}`); } if (g.bossFoe && g.bossFoe.over && bossT !== -1) { log.push(`首领战 ${(t - bossT).toFixed(0)}s 剩血${Math.round(p.hp)}`); bossT = -1; }
-    if (sip && p.hp < 45 && p.flask > 0 && p.ctl && !g.seq && p.heal <= 0 && p.st !== 'drink' && t > lastSip + 1.2) { p.press('drink'); lastSip = t; sips++; }
-    if (t >= next && !g.seq && p.ctl) { next = t + 0.05 + (1 - skill) * 0.16 * R(); const T = g.targets().filter((e) => !e.lamp), near = T.map((e) => ({ e, d: Math.hypot(e.x - p.x, e.cy - p.cy) })).sort((a, b) => a.d - b.d), n = near[0]; ax = 1; ay = 0; jumpT = 0;
-      // what a person has to go by: the glint. White means cut now, red means go through now
-      const sig = eye.find((q) => t - q.t > 0.1 + (1 - skill) * 0.12 && t - q.t < 0.42), fast = g.shots.some((q) => !q.back && Math.hypot(q.x - p.x, q.y - p.cy) < 190), low = g.waves.some((w) => Math.abs(w.x - p.x) < 100 && (p.x - w.x) * w.dir > 0) || g.haz.some((h) => Math.abs(h.x - p.x) < 60 && h.t > (h.wait || h.T || 9) - 0.12) || (g.bossFoe && ['aimAt', 'floor', 'line', 'drop', 'aim', 'mark'].some((k) => { const q = g.bossFoe[k]; return q && q.T && q.t > q.T - 0.1; }));
-      if (sig && !sig.used && R() < skill && n) { sig.used = 1; seen++; const d = n.e.x - p.x; if (sig.red) { if (p.wings > 0 && n.d < 420) { ax = Math.sign(d) || 1; ay = 0; p.press('dash'); } else { p.press('jump'); jumpT = 1; } } else if (n.d < 420) { p.f = Math.sign(d) || p.f; ax = 0; p.press('atk'); next = t + 0.12; } }
-      else if (fast && R() < skill) { p.press('atk'); }
-      else if (low && R() < skill) { if (p.wings > 0 && n) { ax = Math.sign(n.e.x - p.x) || 1; p.press('dash'); } else { p.press('jump'); jumpT = 1; } }
-      else if (p.seams.length && (p.seams.length >= ring || p.wings === 0 || (n && !n.e.awake && n.d > 300)) && T.some((e) => p.seams.some((q) => q.hits.has(e)))) p.press('sheath');
-      else if (n && n.d < 620 && (Math.abs(n.e.x - p.x) < 620)) { const dx = n.e.x - p.x, dy = n.e.cy - p.cy; ax = Math.abs(dx) > 90 ? Math.sign(dx) : 0; if (Math.abs(dx) < 175 && Math.abs(dy) < 110 && n.e.awake && R() < atk) { p.press('atk'); if (R() < 0.2) ay = 1; p.f = Math.sign(dx) || p.f; } if (p.wings > 0 && n.d < 440 && R() < (n.e.awake ? dash : 0.75)) { ax = Math.abs(dx) > Math.abs(dy) * 0.5 ? Math.sign(dx) : 0; ay = Math.abs(dy) > 80 ? Math.sign(dy) : 0; p.press('dash'); } else if (dy > 130 && p.ground && R() < 0.4) { p.press('jump'); jumpT = 1; } }
-      // the road: jump at edges, go up to lamps when the next ground is far
-      const y = p.y + 12; if (!(n && n.d < 500 && fl(p.x, y) !== null && n.e.awake)) { if (p.ground && fl(p.x + 70, y) === null) { ax = 1; p.press('jump'); jumpT = 1; } if (!p.ground && fl(p.x + 40, y + 400) === null && p.vy < 100) { ax = 1; const L = g.foes.filter((e) => e.lamp && e.aim && e.x > p.x + 20 && Math.hypot(e.x - p.x, e.cy - p.cy) < 460)[0]; if (L && p.wings > 0) { ay = L.cy - p.cy > 60 ? 1 : 0; p.press('dash'); } else if (p.jumps > 0) p.press('jump'); else if (p.wings > 0) { ay = 1; p.press('dash'); } } jumpT = 1; } }
-    set(ax, ay, !p.ground && p.vy > 0 ? true : !!jumpT); try { g.update(1 / 60); } catch (e) { log.push('崩溃 ' + e.message + ' ' + (e.stack || '').split('\n')[1]); break; }
-    if (g.bossFoe && !isFinite(g.bossFoe.x + g.bossFoe.cy)) { log.push(`首领坐标坏了 ${t.toFixed(1)}s 招 ${g.bossFoe.last} ${g.bossFoe.st} ang${g.bossFoe.ang} spd${g.bossFoe.spd} py${g.bossFoe.py}`); break; }
-    if (Math.abs(p.x - last) > 260) { last = p.x; lastT = t; } if (t - lastT > 45 && !g.bossFoe && !g.arena) { log.push(`卡住 x${Math.round(p.x)} y${Math.round(p.y)} foes${g.targets().length}`); break; } if (!isFinite(p.x + p.y + g.cam.x)) { log.push('NaN'); break; } if (f === max * 60 - 1) log.push(`超时 x${Math.round(p.x)} 首领${g.bossFoe ? Math.round(g.bossFoe.hp) : '-'} 剩敌${g.targets().map((e) => (e.kind || e.name) + '@' + Math.round(e.x) + ',' + Math.round(e.y)).join(' ')}`);
+const stones = () => (__g.rules.find((r) => r.list) || { list: [] }).list;
+window.auto = (
+  id,
+  { skill = 0.75, max = 400, at = null, wings = 0, dash = 0.16, ring = 2, atk = 0.75, sip = true } = {},
+) => {
+  const { g, set } = bot,
+    p = g.player;
+  bot.play(null, id);
+  if (wings) {
+    p.maxWings = wings;
+    p.wings = wings;
   }
-  delete g.fx.glint; delete p.parried; const S = keep; return { id, sips, foils, fines, skill, log, hits, lost: Math.round(lost), kills: S.kills, best: S.best, silent: S.silent, hulls: S.hulls, hurt: S.hurt, ms: Math.round(performance.now() - t0) };
+  if (at) {
+    p.reset(at, 0);
+    g.check = { x: at, y: 0 };
+    for (const q of g.groups) if (q.at < at - 100) q.st = 'done';
+  }
+  g.god = false;
+  const log = [],
+    t0 = performance.now();
+  let s = 0x1234567,
+    R = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff,
+    next = 0,
+    jumpT = 0,
+    hp0 = p.hp,
+    lost = 0,
+    hits = 0,
+    keep = {},
+    lastK = 0,
+    kx = 0,
+    dead = 0,
+    last = p.x,
+    lastT = 0,
+    hurt0 = 0,
+    bossT = null,
+    hpAt = [];
+  let ax = 0,
+    ay = 0,
+    seen = 0,
+    sips = 0,
+    lastSip = -9;
+  const eye = [],
+    G0 = Object.getPrototypeOf(g.fx).glint,
+    H0 = Object.getPrototypeOf(p).parried;
+  let now = 0,
+    foils = 0,
+    fines = 0;
+  g.fx.glint = function (x, y, c, r) {
+    if (!this.mute) eye.unshift({ t: now, red: c[1] < 0.5 });
+    if (eye.length > 6) eye.pop();
+    return G0.call(this, x, y, c, r);
+  };
+  p.parried = function (d, q, fine) {
+    foils++;
+    if (fine) fines++;
+    g.fx.mute = 1;
+    H0.call(this, d, q, fine);
+    g.fx.mute = 0;
+  };
+  const lv = g.level,
+    fl = (x, y) => lv.floorAt(x, y);
+  // stone: go in along the gold line, sheathe once nothing more stands in the way
+  let go = [0, 0],
+    threads = 0,
+    parted = 0;
+  const gapWork = (t, n, T, R) => {
+    const B = g.bossFoe,
+      held = p.seams.filter((q) => q.gap && !q.gap.src.parting),
+      W = stones().filter((q) => q.wall && q.x > p.x - 60 && q.x < p.x + 330 && !p.seams.some((k) => k.gap === q.q)),
+      C = g.haz.find((h) => h.gap && (h.x - p.x) * h.dir < 0 && Math.abs(h.x - p.x) < 210),
+      K = (q) => {
+        go = [
+          Math.abs(Math.cos(q.a)) > 0.4 ? Math.sign(q.x - p.x) || 1 : 0,
+          Math.abs(Math.cos(q.a)) > 0.4 ? 0 : Math.sign(q.y - p.cy),
+        ];
+        p.press('dash');
+        threads++;
+        return true;
+      };
+    if (B && B.parting) {
+      if (p.seams.some((q) => q.gap === B.road)) {
+        go = [0, 0];
+        p.press('sheath');
+      } else {
+        go = [Math.sign(B.road.x - p.x) || 1, 0];
+        p.press('dash');
+      }
+      return true;
+    }
+    if (C && R() < skill) return K(C.gap);
+    if (n && n.e.kind === 'ward' && n.e.awake) {
+      const q = held.some((k) => k.gap.src === n.e);
+      if (q && R() < 0.5) {
+        go = [0, 0];
+        p.press('sheath');
+        return true;
+      }
+      if (n.d < 300 && R() < 0.4) return K(n.e.gap);
+      go = [Math.abs(n.e.x - p.x) > 200 ? Math.sign(n.e.x - p.x) : 0, 0];
+      return true;
+    }
+    const w = W.sort((a, b) => a.x - b.x)[0];
+    if (w && !w.temp && !(n && n.e.awake && n.d < 260 && p.ground && !w.rib)) {
+      if (Math.abs(w.x - p.x) < 300) return K(w.q);
+      go = [1, 0];
+      return true;
+    }
+    if (held.length && !W.length && !(p.vy > 0 && !p.ground && held.some((q) => q.gap.src.rib) && p.x < 8760)) {
+      go = [0, 0];
+      p.press('sheath');
+      return true;
+    }
+    const up = stones().find(
+      (q) => !q.open && q.k !== 'wall' && Math.abs(q.x - p.x) < 130 && T.some((e) => Math.abs(e.x - q.x) < q.w / 2),
+    );
+    if (up && R() < 0.12) return K(up.q);
+    return false;
+  };
+  for (let f = 0; f < max * 60; f++) {
+    const t = (now = f / 60);
+    if (g.level.id === id) {
+      if (p.hp < hp0 - 0.5) {
+        lost += hp0 - p.hp;
+        hits++;
+      }
+      hp0 = p.hp;
+      if (g.stat.kills !== keep.kills || g.bossFoe) lastK = t;
+      else if (t - lastK > 14 && Math.abs(p.x - kx) < 700) {
+        log.push(
+          `${t.toFixed(0)}s 磨蹭 x${Math.round(p.x)},${Math.round(p.y)} 敌${g
+            .targets()
+            .filter((e) => !e.lamp)
+            .map((e) => e.kind + (e.awake ? '!' : '') + '@' + Math.round(e.x) + ',' + Math.round(e.y) + e.st)
+            .join(' ')}`,
+        );
+        lastK = t;
+      }
+      if (lastK === t) kx = p.x;
+      keep = { ...g.stat };
+    }
+    if (g.level.id !== id || g.mode === 'end') {
+      log.push(`通关 ${t.toFixed(0)}s`);
+      break;
+    }
+    if (p.dead) {
+      if (!dead) {
+        dead = 1;
+        log.push(`${t.toFixed(0)}s 死 x${Math.round(p.x)} ${g.bossFoe ? '首领' + Math.round(g.bossFoe.hp) : ''}`);
+        g.advance(0.5);
+        g.flow.wake();
+        hurt0 = g.stat.hurt;
+      }
+      dead = 0;
+    }
+    if (g.bossFoe && !bossT) {
+      bossT = t;
+      log.push(`${t.toFixed(0)}s 首领开始 血${Math.round(p.hp)} 断${g.stat.kills}`);
+    }
+    if (g.bossFoe && g.bossFoe.over && bossT !== -1) {
+      log.push(`首领战 ${(t - bossT).toFixed(0)}s 剩血${Math.round(p.hp)}`);
+      bossT = -1;
+    }
+    if (sip && p.hp < 45 && p.flask > 0 && p.ctl && !g.seq && p.heal <= 0 && p.st !== 'drink' && t > lastSip + 1.2) {
+      p.press('drink');
+      lastSip = t;
+      sips++;
+    }
+    if (t >= next && !g.seq && p.ctl) {
+      next = t + 0.05 + (1 - skill) * 0.16 * R();
+      const T = g.targets().filter((e) => !e.lamp),
+        near = T.map((e) => ({ e, d: Math.hypot(e.x - p.x, e.cy - p.cy) })).sort((a, b) => a.d - b.d),
+        n = near[0];
+      ax = 1;
+      ay = 0;
+      jumpT = 0;
+      // what a person has to go by: the glint. White means cut now, red means go through now
+      const sig = eye.find((q) => t - q.t > 0.1 + (1 - skill) * 0.12 && t - q.t < 0.42),
+        fast = g.shots.some((q) => !q.back && Math.hypot(q.x - p.x, q.y - p.cy) < 190),
+        low =
+          g.waves.some((w) => Math.abs(w.x - p.x) < 100 && (p.x - w.x) * w.dir > 0) ||
+          g.haz.some((h) => Math.abs(h.x - p.x) < 60 && h.t > (h.wait || h.T || 9) - 0.12) ||
+          (g.bossFoe &&
+            ['aimAt', 'floor', 'line', 'drop', 'aim', 'mark'].some((k) => {
+              const q = g.bossFoe[k];
+              return q && q.T && q.t > q.T - 0.1;
+            }));
+      if (sig && !sig.used && R() < skill && n) {
+        sig.used = 1;
+        seen++;
+        const d = n.e.x - p.x;
+        if (sig.red) {
+          if (p.wings > 0 && n.d < 420) {
+            ax = Math.sign(d) || 1;
+            ay = 0;
+            p.press('dash');
+          } else {
+            p.press('jump');
+            jumpT = 1;
+          }
+        } else if (n.d < 420) {
+          p.f = Math.sign(d) || p.f;
+          ax = 0;
+          p.press('atk');
+          next = t + 0.12;
+        }
+      } else if (gapWork(t, n, T, R)) {
+        ax = go[0];
+        ay = go[1];
+      } else if (fast && R() < skill) {
+        p.press('atk');
+      } else if (low && R() < skill) {
+        if (p.wings > 0 && n) {
+          ax = Math.sign(n.e.x - p.x) || 1;
+          p.press('dash');
+        } else {
+          p.press('jump');
+          jumpT = 1;
+        }
+      } else if (
+        p.seams.length &&
+        (p.seams.length >= ring || p.wings === 0 || (n && !n.e.awake && n.d > 300)) &&
+        T.some((e) => p.seams.some((q) => q.hits.has(e)))
+      )
+        p.press('sheath');
+      else if (n && n.d < 620 && Math.abs(n.e.x - p.x) < 620) {
+        const dx = n.e.x - p.x,
+          dy = n.e.cy - p.cy;
+        ax = Math.abs(dx) > 90 ? Math.sign(dx) : 0;
+        if (Math.abs(dx) < 175 && Math.abs(dy) < 110 && n.e.awake && R() < atk) {
+          p.press('atk');
+          if (R() < 0.2) ay = 1;
+          p.f = Math.sign(dx) || p.f;
+        }
+        if (p.wings > 0 && n.d < 440 && R() < (n.e.awake ? dash : 0.75)) {
+          ax = Math.abs(dx) > Math.abs(dy) * 0.5 ? Math.sign(dx) : 0;
+          ay = Math.abs(dy) > 80 ? Math.sign(dy) : 0;
+          p.press('dash');
+        } else if (dy > 130 && p.ground && R() < 0.4) {
+          p.press('jump');
+          jumpT = 1;
+        }
+      }
+      // the road: jump at edges, go up to lamps when the next ground is far
+      const y = p.y + 12;
+      if (!(n && n.d < 500 && fl(p.x, y) !== null && n.e.awake)) {
+        if (p.ground && fl(p.x + 70, y) === null) {
+          ax = 1;
+          p.press('jump');
+          jumpT = 1;
+        }
+        if (!p.ground && fl(p.x + 40, y + 400) === null && p.vy < 100) {
+          ax = 1;
+          const L = g.foes.filter(
+            (e) => e.lamp && e.aim && e.x > p.x + 20 && Math.hypot(e.x - p.x, e.cy - p.cy) < 460,
+          )[0];
+          if (L && p.wings > 0) {
+            ay = L.cy - p.cy > 60 ? 1 : 0;
+            p.press('dash');
+          } else if (p.jumps > 0) p.press('jump');
+          else if (p.wings > 0) {
+            ay = 1;
+            p.press('dash');
+          }
+        }
+        jumpT = 1;
+      }
+    }
+    set(ax, ay, !p.ground && p.vy > 0 ? true : !!jumpT);
+    try {
+      g.update(1 / 60);
+    } catch (e) {
+      log.push('崩溃 ' + e.message + ' ' + (e.stack || '').split('\n')[1]);
+      break;
+    }
+    if (g.bossFoe && !isFinite(g.bossFoe.x + g.bossFoe.cy)) {
+      log.push(
+        `首领坐标坏了 ${t.toFixed(1)}s 招 ${g.bossFoe.last} ${g.bossFoe.st} ang${g.bossFoe.ang} spd${g.bossFoe.spd} py${g.bossFoe.py}`,
+      );
+      break;
+    }
+    if (Math.abs(p.x - last) > 260) {
+      last = p.x;
+      lastT = t;
+    }
+    if (t - lastT > 45 && !g.bossFoe && !g.arena) {
+      log.push(`卡住 x${Math.round(p.x)} y${Math.round(p.y)} foes${g.targets().length}`);
+      break;
+    }
+    if (!isFinite(p.x + p.y + g.cam.x)) {
+      log.push('NaN');
+      break;
+    }
+    if (f === max * 60 - 1)
+      log.push(
+        `超时 x${Math.round(p.x)} 首领${g.bossFoe ? Math.round(g.bossFoe.hp) : '-'} 剩敌${g
+          .targets()
+          .map((e) => (e.kind || e.name) + '@' + Math.round(e.x) + ',' + Math.round(e.y))
+          .join(' ')}`,
+      );
+  }
+  delete g.fx.glint;
+  delete p.parried;
+  const S = keep;
+  return {
+    id,
+    threads,
+    parted: S.parted,
+    sips,
+    foils,
+    fines,
+    skill,
+    log,
+    hits,
+    lost: Math.round(lost),
+    kills: S.kills,
+    best: S.best,
+    silent: S.silent,
+    hulls: S.hulls,
+    hurt: S.hurt,
+    ms: Math.round(performance.now() - t0),
+  };
 };

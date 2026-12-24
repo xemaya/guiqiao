@@ -5,21 +5,92 @@ import { createServer } from 'node:http';
 import { readFile, writeFile, mkdir, cp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), at = process.argv.indexOf('--serve');
-const opt = { entryPoints: [path.join(root, 'src/main.js')], bundle: true, format: 'esm', target: 'es2022', loader: { '.json': 'json' }, legalComments: 'none' };
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
+  at = process.argv.indexOf('--serve');
+const opt = {
+  entryPoints: [path.join(root, 'src/main.js')],
+  bundle: true,
+  format: 'esm',
+  target: 'es2022',
+  loader: { '.json': 'json', '.css': 'text' },
+  legalComments: 'none',
+};
+
 if (at < 0) {
-  await rm(path.join(root, 'dist'), { recursive: true, force: true }); await mkdir(path.join(root, 'dist'), { recursive: true });
+  await rm(path.join(root, 'dist'), { recursive: true, force: true });
+  await mkdir(path.join(root, 'dist'), { recursive: true });
   await esbuild.build({ ...opt, minify: true, outfile: path.join(root, 'dist/game.js') });
-  await cp(path.join(root, 'index.html'), path.join(root, 'dist/index.html')); for (const d of ['art', 'font', 'music', 'film']) await cp(path.join(root, 'assets', d), path.join(root, 'dist/assets', d), { recursive: true, filter: (f) => !f.endsWith('.ttf') });
+  await cp(path.join(root, 'index.html'), path.join(root, 'dist/index.html'));
+  for (const d of ['art', 'font', 'music', 'film'])
+    await cp(path.join(root, 'assets', d), path.join(root, 'dist/assets', d), {
+      recursive: true,
+      filter: (f) => !f.endsWith('.ttf'),
+    });
   console.log('built dist/');
 } else {
-  const port = Number(process.argv[at + 1]) || 5240, types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.jpg': 'image/jpeg', '.mp4': 'video/mp4' };
+  const port = Number(process.argv[at + 1]) || 5240,
+    types = {
+      '.html': 'text/html; charset=utf-8',
+      '.js': 'text/javascript',
+      '.webp': 'image/webp',
+      '.png': 'image/png',
+      '.woff2': 'font/woff2',
+      '.json': 'application/json',
+      '.mp3': 'audio/mpeg',
+      '.m4a': 'audio/mp4',
+      '.jpg': 'image/jpeg',
+      '.mp4': 'video/mp4',
+    };
   createServer(async (q, s) => {
     const u = new URL(q.url, 'http://x');
-    if (q.method === 'POST' && u.pathname === '/__shot') { const c = []; for await (const d of q) c.push(d); await mkdir(path.join(root, '.shots'), { recursive: true }); const n = (u.searchParams.get('name') || 'shot').replace(/[^\w-]/g, ''); await writeFile(path.join(root, '.shots', n + '.jpg'), Buffer.from(Buffer.concat(c).toString().split(',')[1], 'base64')); s.end('ok'); return; }
+    if (q.method === 'POST' && u.pathname === '/__shot') {
+      const c = [];
+      for await (const d of q) c.push(d);
+      await mkdir(path.join(root, '.shots'), { recursive: true });
+      const n = (u.searchParams.get('name') || 'shot').replace(/[^\w-]/g, '');
+      await writeFile(
+        path.join(root, '.shots', n + '.jpg'),
+        Buffer.from(Buffer.concat(c).toString().split(',')[1], 'base64'),
+      );
+      s.end('ok');
+      return;
+    }
     try {
-      if (u.pathname === '/game.js') { const r = await esbuild.build({ ...opt, write: false, sourcemap: 'inline', logLevel: 'silent' }).catch((e) => ({ err: e })); s.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }); s.end(r.err ? `document.body.innerHTML='<pre style="color:#f88;padding:20px;white-space:pre-wrap">'+${JSON.stringify(String(r.err.message))}+'</pre>'` : r.outputFiles[0].text); if (r.err) console.log(r.err.message); return; }
-      const f = path.join(root, path.normalize(u.pathname === '/' ? '/index.html' : decodeURIComponent(u.pathname))); if (!f.startsWith(root)) throw 0; const d = await readFile(f); const h = { 'content-type': types[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store', 'accept-ranges': 'bytes' }, R = /bytes=(\d+)-(\d*)/.exec(q.headers.range || ''); if (R) { const a = +R[1], b = R[2] ? +R[2] : d.length - 1; s.writeHead(206, { ...h, 'content-range': `bytes ${a}-${b}/${d.length}` }); s.end(d.subarray(a, b + 1)); return; } s.writeHead(200, h); s.end(d);
-    } catch { s.writeHead(404); s.end('not found'); }
+      if (u.pathname === '/game.js') {
+        const r = await esbuild
+          .build({ ...opt, write: false, sourcemap: 'inline', logLevel: 'silent' })
+          .catch((e) => ({ err: e }));
+        s.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' });
+        s.end(
+          r.err
+            ? `document.body.innerHTML='<pre style="color:#f88;padding:20px;white-space:pre-wrap">'+${JSON.stringify(String(r.err.message))}+'</pre>'`
+            : r.outputFiles[0].text,
+        );
+        if (r.err) console.log(r.err.message);
+        return;
+      }
+      const f = path.join(root, path.normalize(u.pathname === '/' ? '/index.html' : decodeURIComponent(u.pathname)));
+      if (!f.startsWith(root)) throw 0;
+      const d = await readFile(f);
+      const h = {
+          'content-type': types[path.extname(f)] || 'application/octet-stream',
+          'cache-control': 'no-store',
+          'accept-ranges': 'bytes',
+        },
+        R = /bytes=(\d+)-(\d*)/.exec(q.headers.range || '');
+      if (R) {
+        const a = +R[1],
+          b = R[2] ? +R[2] : d.length - 1;
+        s.writeHead(206, { ...h, 'content-range': `bytes ${a}-${b}/${d.length}` });
+        s.end(d.subarray(a, b + 1));
+        return;
+      }
+      s.writeHead(200, h);
+      s.end(d);
+    } catch {
+      s.writeHead(404);
+      s.end('not found');
+    }
   }).listen(port, '127.0.0.1', () => console.log('http://localhost:' + port));
 }

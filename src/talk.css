@@ -1,0 +1,172 @@
+#ui .bars {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+#ui .bars::before,
+#ui .bars::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 8.4vh;
+  background: #05060a;
+  transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+#ui .bars::before {
+  top: 0;
+  transform: translateY(-101%);
+}
+#ui .bars::after {
+  bottom: 0;
+  transform: translateY(101%);
+}
+#ui .bars.on::before,
+#ui .bars.on::after {
+  transform: none;
+}
+#ui .ln {
+  position: absolute;
+  writing-mode: vertical-rl;
+  font:
+    400 clamp(26px, 5.6vh, 60px) / 1.34 MSZ,
+    'Kaiti SC',
+    serif;
+  letter-spacing: 0.09em;
+  white-space: pre;
+  color: #f8f3e6;
+  text-shadow:
+    0 0 2px #000,
+    0 1px 5px #000c,
+    0 0 22px #000b,
+    0 0 44px #0009;
+  transition:
+    opacity 0.3s,
+    filter 0.3s;
+}
+#ui .ln.dk {
+  color: #141014;
+  text-shadow:
+    0 0 6px #fbf4e6,
+    0 0 16px #fbf4e6,
+    0 0 34px #fbf4e6;
+}
+#ui .ln.it {
+  font-size: clamp(28px, 6.2vh, 66px);
+}
+#ui .ln span,
+#ui .cap span {
+  display: inline-block;
+  opacity: 0;
+  animation: wet 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+#ui .ln.all span {
+  animation-duration: 0.01s !important;
+  animation-delay: 0s !important;
+}
+#ui .ln.out {
+  opacity: 0;
+  filter: blur(5px);
+}
+#ui .ln .pt,
+#ui .strip .pt,
+#film .side .pt {
+  position: relative;
+  left: 0.34em;
+  top: -0.42em;
+}
+@keyframes wet {
+  0% {
+    opacity: 0;
+    filter: blur(0.2em);
+    transform: scale(1.3);
+  }
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+    transform: none;
+  }
+}
+#ui .turn {
+  position: absolute;
+  right: 3.4vw;
+  bottom: 2.2vh;
+  font-size: clamp(12px, 1.7vh, 16px);
+  letter-spacing: 0.12em;
+  opacity: 0;
+  transition: opacity 0.4s;
+  color: #f4efe2;
+}
+#ui .turn.on {
+  opacity: 0.66;
+}
+#ui .bamboo {
+  position: absolute;
+  right: 7vw;
+  top: 12vh;
+  display: flex;
+  flex-direction: row-reverse;
+  transform: translateY(-12vh) rotate(1.4deg);
+  opacity: 0;
+  transition: all 0.55s cubic-bezier(0.2, 0.9, 0.2, 1);
+  filter: drop-shadow(0 10px 18px #000a);
+}
+#ui .bamboo.on {
+  opacity: 1;
+  transform: rotate(-0.6deg);
+}
+#ui .strip {
+  writing-mode: vertical-rl;
+  text-align: start;
+  font:
+    400 clamp(23px, 4.5vh, 46px) / 1 MSZ,
+    'Kaiti SC',
+    serif;
+  letter-spacing: 0.1em;
+  color: #1d0d05;
+  height: min(62vh, 600px);
+  padding: 3.6vh 0.24em 3vh;
+  border-radius: 5px;
+  margin: 0 1px;
+  background: linear-gradient(90deg, #7c4a1c, #c48a44 14% 30%, #b5793a 62%, #c08541 84%, #6f3f16);
+  box-shadow: inset 0 1.9vh 0 -1.7vh #5b3110;
+  position: relative;
+}
+#ui .strip::before,
+#ui .strip::after {
+  content: '';
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  height: 4px;
+  background: repeating-linear-gradient(90deg, #8e1a12 0 5px, #5f0d08 5px 8px);
+}
+#ui .strip::before {
+  top: 2vh;
+}
+#ui .strip::after {
+  bottom: 2vh;
+}
+#ui .strip.no {
+  filter: brightness(0.62) saturate(0.7);
+}
+#ui .rack {
+  display: flex;
+  gap: min(1.4vw, 26px);
+  justify-content: center;
+  align-items: flex-start;
+  margin: 4vh 0 5vh;
+  flex-direction: row-reverse;
+}
+#ui .rack > div {
+  display: flex;
+  flex-direction: row-reverse;
+}
+#ui .rack .strip {
+  height: min(54vh, 520px);
+  font-size: clamp(14px, min(3.3vh, 1.9vw), 34px);
+  padding: 3.2vh 0.22em 2.4vh;
+}

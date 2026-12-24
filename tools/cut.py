@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""cut.py xu|a|b|c [preview]   cut one story film: painted clips (assets/raw/film/clip), takes from the game itself (assets/raw/film/take), and what only a compositor can do.
+"""cut.py xu|ding|kun|paper|room [preview]   cut one story film: painted clips (assets/raw/film/clip), takes from the game itself (assets/raw/film/take), and what only a compositor can do.
    Every cut of the opening sits on a bar of its music: 113.9 beats a minute, a bar every 2.106 s, counted from the hit at 9.1 s."""
 import sys, os, subprocess, math, numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps
@@ -104,6 +104,11 @@ def snow(a, t):
     for x, y, r, v, p, q in FLAKES:
         r = 1.2 + 2.6 * r * r; v = 70 + 95 * v; Y = (y * (H + 60) + v * t) % (H + 60) - 30; X = (x * W + 26 * math.sin(t * (.7 + q) + p * 6.3) + 18 * t) % W; d.ellipse([X - r, Y - r, X + r, Y + r], fill=int(120 + 110 * p))
     m = np.asarray(im.filter(ImageFilter.GaussianBlur(1.1)), np.float32)[..., None] / 255; return a * (1 - m) + np.array([238, 242, 250], np.float32) * m
+def d(t): # after the actor: the empty stage, the cook, his knife, the line in the stone
+    if t < 4: return mix(play('p1', t / 4.6), [5, 7, 11], 1 - smooth(0, .7, t))
+    if t < 7.7: return mix(play('p2', (t - 4) / 4.4), play('p1', .87), 1 - smooth(4, 4.35, t))
+    if t < 11.4: return zoom(play('p4', (t - 7.7) / 3.7, 38), 1 + .05 * smooth(7.7, 11.4, t))
+    return mix(play('p3', (t - 11.4) / 4.6), PAPER, smooth(15, 16.1, t))
 def a(t):
     if t < 4.4: return mix(play('a1', t / 4.4), [5, 7, 11], 1 - smooth(0, .7, t))
     if t < 16.7:
@@ -124,7 +129,8 @@ def c(t):
     if t < 6.9: return mix(play('c1', t / 6.1), [5, 7, 11], 1 - smooth(0, .8, t) + smooth(5.6, 6.8, t))
     if t < 13.6: return np.tile(np.array([5, 7, 11], np.float32), (H, W, 1))
     return mix(mix(play('d1', (t - 13.6) / 5.17), [5, 7, 11], 1 - smooth(13.6, 15, t)), PAPER, smooth(18, 18.8, t))
-FILMS = {'xu': (xu, B(22) + 4.2), 'a': (a, 23.), 'b': (b, 20.9), 'c': (c, 18.9)}
+# each film is called after the dream it leads into
+FILMS = {'xu': (xu, B(22) + 4.2), 'ding': (d, 16.2), 'kun': (a, 23.), 'paper': (b, 20.9), 'room': (c, 18.9)}
 def main():
     name = sys.argv[1]; prev = len(sys.argv) > 2; fn, T = FILMS[name]; T = float(os.environ.get('UNTIL', T)); os.makedirs(R + '/assets/film', exist_ok=True)
     if prev: # one frame each half second, on a sheet
