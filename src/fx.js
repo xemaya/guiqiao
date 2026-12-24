@@ -1,0 +1,73 @@
+// Short-lived things: petals, sparks, crescents, seams' butterflies, ink, falling halves.
+import { rnd, lerp, clamp, damp, hyp, PI, TAU, wob, pick, chance, hex, mix, hash } from './util.js';
+import { M, STRIDE } from './batch.js';
+import { LOOKS } from './scenery.js';
+const WHITE = [1, 1, 1, 1];
+export class FX {
+  constructor(g) { this.g = g; this.p = []; this.slashes = []; this.rings = []; this.ghosts = []; this.debris = []; this.flies = []; this.air = []; this.texts = []; }
+  clear() { for (const k of ['p', 'slashes', 'rings', 'ghosts', 'debris', 'flies', 'air', 'texts']) this[k].length = 0; }
+  add(o) { if (this.p.length < 900) this.p.push({ t: 0, vx: 0, vy: 0, g: 0, drag: 0, r: 0, vr: 0, size: 6, c: WHITE, e: 1, m: M.DISC, life: 0.5, u: rnd(6), ...o }); }
+  spark(x, y, a, n = 8, c = [1, 0.8, 0.45, 1], sp = 700, spread = 0.6) { for (let i = 0; i < n; i++) { const q = a + rnd(-spread, spread), v = sp * rnd(0.25, 1); this.add({ x, y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, g: 1300, drag: 2.2, life: rnd(0.16, 0.42), size: rnd(1.4, 3), c, e: 3.2, streak: 1, m: M.GLOW }); } }
+  burst(x, y, r, c, e = 3, life = 0.16) { this.add({ x, y, size: r, c, e, life, grow: 1.4 }); }
+  glint(x, y, c, r = 1) { for (const [a, l] of [[0.12, 96], [1.69, 60]]) this.add({ x, y, w: l * r, size: 3.2 * r, r: a, c, e: 3.4, life: 0.2, star: 1, m: M.GLOW }); this.add({ x, y, size: 26 * r, c, e: 1.6, life: 0.18 }); }
+  ring(x, y, r, c, e = 2, life = 0.35, sq = 1) { this.rings.push({ x, y, r, c, e, life, t: 0, sq }); }
+  slash(o) { this.slashes.push({ t: 0, life: 0.2, sq: 1, rot: 0, rin: 40, rout: 130, c: [0.3, 0.85, 1, 1], sd: rnd(9), ...o }); }
+  petals(x, y, n, c, sp = 420, e = 0.2) { for (let i = 0; i < n; i++) { const a = rnd(TAU), v = rnd(0.15, 1) * sp; this.add({ x: x + rnd(-14, 14), y: y + rnd(-26, 26), vx: Math.cos(a) * v, vy: Math.sin(a) * v + 80, g: 190, drag: 2.4, sway: 90, life: rnd(0.9, 2.1), size: rnd(5, 10), c: Array.isArray(c[0]) ? pick(c) : c, e, m: M.PETAL, vr: rnd(-7, 7), r: rnd(6), fl: rnd(3, 9) }); } }
+  ink(x, y, n, sp = 300) { for (let i = 0; i < n; i++) { const a = rnd(TAU), v = rnd(sp); this.add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 5, life: rnd(0.35, 0.8), size: rnd(8, 26), grow: 1.2, c: [0.015, 0.012, 0.02, 0.85], m: M.INK, u: rnd(9) }); } }
+  dust(x, y, n, dir = 0, c = [0.8, 0.8, 0.85, 0.28]) { for (let i = 0; i < n; i++) this.add({ x: x + rnd(-10, 10), y: y + rnd(0, 6), vx: dir * rnd(40, 240) + rnd(-60, 60), vy: rnd(20, 110), drag: 4, life: rnd(0.3, 0.7), size: rnd(9, 24), grow: 1.6, c, m: M.INK, u: rnd(9) }); }
+  // free butterflies: fly off, or home to a moving target
+  fly(x, y, o = {}) { this.flies.push({ x, y, vx: rnd(-160, 160), vy: rnd(-60, 220), t: 0, life: rnd(1.1, 2.4), ph: rnd(6), sp: rnd(13, 20), size: rnd(12, 20), c: [0.35, 0.9, 1, 1], e: 0.9, ...o }); }
+  text(x, y, s, o = {}) { this.g.ui && this.g.ui.pop(x, y, s, o); }
+  shed(verts, o) { this.debris.push({ v: verts, t: 0, x: 0, y: 0, vx: 0, vy: 0, r: 0, vr: 0, wait: 0, slide: [0, 0], life: 1.5, g: 1900, ...o }); }
+  ghost(verts, c, life = 0.26) { this.ghosts.push({ v: verts, c, life, t: 0 }); }
+  ambient(dt, env, cam, hw, hh) { // weather of the current season, kept at a steady count round the camera
+    const lv = this.g.level, looks = LOOKS[lv.look], s = env.season, A = this.air, want = lv.look === 'paper' || lv.look === 'room' ? 26 : 95;
+    while (A.length < want) A.push({ x: cam.x + rnd(-hw, hw) * 1.2, y: cam.y + rnd(-hh, hh) * 1.1, z: rnd(0.75, 1.7), a: rnd(9), k: 0, s: rnd(0.6, 1.3), h: rnd() });
+    for (const q of A) {
+      q.a += dt; const kind = lv.look === 'room' ? 6 : lv.look === 'paper' ? 5 : lv.look === 'kun' ? 4 : Math.round(clamp(s + (q.h - 0.5) * 0.6, 0, 3)); let vx = -60, vy = -60;
+      if (kind === 0) { vx = -70 - 50 * q.s; vy = -62 * q.s; } else if (kind === 1) { vx = wob(q.a * 0.8, q.h * 60) * 60; vy = wob(q.a * 0.7, q.h * 90 + 4) * 46; } else if (kind === 2) { vx = -130 * q.s; vy = -95 * q.s; } else if (kind === 3) { vx = -46 - 30 * q.s; vy = -85 * q.s; } else if (kind === 4) { vx = -620 * q.s * (this.g.wind === undefined ? 1 : this.g.wind); vy = 12; } else if (kind === 6) { vx = 9; vy = -7; } else { vx = 20; vy = -26 * q.s; }
+      q.kind = kind; q.x += (vx + Math.sin(q.a * 1.7 + q.h * 20) * 36 - cam.vx * (q.z - 1)) * dt; q.y += (vy + Math.cos(q.a * 2.1 + q.h * 9) * 18) * dt;
+      const W = hw * 1.25, H = hh * 1.15; if (q.x < cam.x - W) q.x += W * 2; if (q.x > cam.x + W) q.x -= W * 2; if (q.y < cam.y - H) q.y += H * 2; if (q.y > cam.y + H) q.y -= H * 2;
+    }
+  }
+  drawAmbient(b, env) {
+    const looks = LOOKS[this.g.level.look];
+    for (const q of this.air) { const z = q.z, k = q.kind, t = q.a;
+      if (k === 0) b.quad(q.x, q.y, 9 * z, 9 * z, t * 1.4 + q.h * 6, mix(looks[0].bloom, WHITE, 0.25 + q.h * 0.4), M.PETAL, 0.12, t * 3 * q.s);
+      else if (k === 1) { const f = Math.max(0, Math.sin(t * 1.9 + q.h * 30)) ** 2; b.glow(q.x, q.y, 15 * z, [0.75, 1, 0.35, 1], 0.95 * f); b.glow(q.x, q.y, 3.6 * z, [1, 1, 0.8, 1], 4 * f); }
+      else if (k === 2) b.quad(q.x, q.y, 13 * z, 11 * z, t * 1.8 + q.h * 6, mix([0.9, 0.12, 0.02, 1], [1, 0.55, 0.06, 1], q.h), M.PETAL, 0.12, t * 3.4 * q.s);
+      else if (k === 3) b.glow(q.x, q.y, 3.4 * z * q.s + 1.4, [0.85, 0.92, 1, 1], 0.85);
+      else if (k === 4) b.quad(q.x, q.y, 90 * z, 1.5 * z, 0, [0.9, 0.95, 1, 0.16], M.GLOW, 0.3);
+      else if (k === 6) b.glow(q.x, q.y, 3.2 * z, [1, 0.8, 0.5, 1], 0.4 + 0.3 * Math.sin(t * 2 + q.h * 9));
+      else if (q.h > 0.55) b.quad(q.x, q.y, 10 * z, 9 * z, t * 1.3 + q.h * 6, [0.75, 0.03, 0.03, 1], M.PETAL, 0.05, t * 3 * q.s); else b.quad(q.x, q.y, 6 * z, 6 * z, t, [0.03, 0.03, 0.03, 0.7], M.INK, 0, q.h * 9);
+    }
+  }
+  update(dt, real) {
+    const upd = (arr, f) => { let n = 0; for (const o of arr) { o.t += o.rt ? real : dt; if (o.t < o.life && f(o) !== false) arr[n++] = o; } arr.length = n; };
+    upd(this.p, (o) => { const d = Math.exp(-o.drag * dt); o.vx *= d; o.vy = o.vy * d - o.g * dt; if (o.sway) o.vx += Math.sin(o.t * 5 + o.u * 9) * o.sway * dt * 3; o.x += o.vx * dt; o.y += o.vy * dt; o.r += o.vr * dt; if (o.floor !== undefined && o.y < o.floor) { o.y = o.floor; o.vy *= -0.3; o.vx *= 0.7; } });
+    upd(this.slashes, () => {}); upd(this.rings, () => {}); upd(this.ghosts, () => {});
+    upd(this.debris, (o) => { if (o.t < o.wait) return; const k = o.t - o.wait; if (k < o.hold) { o.x += o.slide[0] * dt; o.y += o.slide[1] * dt; return; } o.vy -= o.g * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.r += o.vr * dt; const fl = this.g.level.floorAt(o.ox + o.x, o.oy + 60); if (fl !== null && o.oy + o.y < fl + o.half && o.vy < 0) { o.y = fl + o.half - o.oy; o.vy *= -0.22; o.vx *= 0.75; o.vr *= 0.5; }
+      if (!o.shedding && o.t > o.life * 0.45) { o.shedding = 1; } if (o.shedding && this.flies.length < 90 && chance(dt * 26 * Math.min(1, 14 / this.debris.length))) this.fly(o.ox + o.x + rnd(-16, 16), o.oy + o.y + rnd(-16, 16), { c: o.fc || [1, 0.4, 0.15, 1], e: 0.4, size: rnd(8, 14), vy: rnd(60, 200), life: rnd(0.8, 1.6) }); });
+    upd(this.flies, (o) => {
+      if (o.to) { const [tx, ty] = o.to(), dx = tx - o.x, dy = ty - o.y, d = hyp(dx, dy) || 1, k = clamp(o.t * 2.2) * 2600; o.vx += (dx / d) * k * dt - o.vx * 5 * dt; o.vy += (dy / d) * k * dt - o.vy * 5 * dt; if (d < 26 && o.t > 0.12) { o.done && o.done(); return false; } }
+      else { o.vx += (wob(o.t * 3, o.ph) * 900 - o.vx * 2.2) * dt; o.vy += (wob(o.t * 2.6, o.ph + 9) * 700 + 90 - o.vy * 2) * dt; }
+      o.x += o.vx * dt; o.y += o.vy * dt; o.ph += o.sp * dt;
+    });
+  }
+  drawGhosts(b) { // the air she has just left: always behind her
+    for (const o of this.ghosts) { const k = 1 - o.t / o.life; b.put(o.v, 0, 0, 0, 0, 0, (d, i) => { d[i + 6] = o.c[0] * k * 0.6; d[i + 7] = o.c[1] * k * 0.6; d[i + 8] = o.c[2] * k * 0.6; d[i + 9] = 0.42 * k; d[i + 10] = d[i + 10] > 15 ? (d[i + 10] % 4) + 20 : M.GLOW; d[i + 11] = 0.15; }); }
+  }
+  draw(b) {
+    for (const o of this.debris) { const k = clamp((o.life - o.t) / (o.life * 0.4)); b.put(o.v, o.x, o.y, o.r, o.ox, o.oy, k < 1 ? (d, i) => { d[i + 9] *= k; } : null); }
+    for (const o of this.p) { const k = o.t / o.life, a = 1 - k, s = o.size * (o.grow ? 1 + o.grow * (1 - (1 - k) ** 3) : 1);
+      if (o.streak) { const l = hyp(o.vx, o.vy); b.quad(o.x, o.y, Math.max(3, l * 0.032), o.size * a, Math.atan2(o.vy, o.vx), o.c, M.GLOW, o.e); }
+      else if (o.star) { const q = Math.sin(PI * Math.min(1, k * 1.15 + 0.12)); b.shape([[o.x + Math.cos(o.r) * o.w * q, o.y + Math.sin(o.r) * o.w * q], [o.x - Math.sin(o.r) * o.size, o.y + Math.cos(o.r) * o.size], [o.x - Math.cos(o.r) * o.w * q, o.y - Math.sin(o.r) * o.w * q], [o.x + Math.sin(o.r) * o.size, o.y - Math.cos(o.r) * o.size]], o.c, M.GLOW, o.e * q, 1); }
+      else if (o.m === M.DISC) b.glow(o.x, o.y, s, o.c, o.e * a * a);
+      else if (o.m === M.PETAL) b.quad(o.x, o.y, s, s, o.r, [o.c[0], o.c[1], o.c[2], clamp(a * 3)], M.PETAL, o.e, o.t * o.fl);
+      else b.quad(o.x, o.y, s * 2, s * 2, o.r, [o.c[0], o.c[1], o.c[2], o.c[3] * a], o.m, o.e, o.u); }
+    for (const o of this.rings) { const k = o.t / o.life, r = o.r * (1 - (1 - k) ** 3) + 6; b.quad(o.x, o.y, r * 2, r * 2 * o.sq, 0, [o.c[0], o.c[1], o.c[2], 1 - k], M.RING, o.e, k); }
+    for (const o of this.slashes) b.arc(o.x, o.y, o.rin, o.rout, o.a0, o.a1, o.sq, o.rot, o.c, 0.12 + 0.88 * (o.t / o.life), o.sd);
+    for (const o of this.flies) { const k = Math.min(1, (o.life - o.t) * 3, o.t * 12 + 0.3); this.butterfly(b, o.x, o.y, o.size * k, o.ph, clamp(o.vx * 0.0016, -0.6, 0.6), o.c, o.e); }
+  }
+  butterfly(b, x, y, s, ph, rot, c, e) { b.quad(x, y, s * 2, s * 2, -rot, c, M.FLY, e, Math.sin(ph) * 1.25); b.glow(x, y, s * 1.7, c, 0.22 * e); }
+}
