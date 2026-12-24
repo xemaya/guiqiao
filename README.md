@@ -75,7 +75,7 @@ npm run serve      # http://localhost:5240
 - 流程：`game.js` 每一步和进梦；`flow.js` 标题、出梦、死亡、暂停；`stage.js` 敌人何时醒、擂台何时关；`pages.js` 开头的白纸和尾页；`save.js` 存档（记梦的名字，不记第几个）
 - 难度：`ease.js`，药瓶几只、回多少血、输一次首领少几成血
 - 打：`blows.js` `hazards.js` 飞来的和落下的
-- 画：`painter.js` 每一帧按什么次序画；`figure.js` 整张画的姿势怎么动起来；`slice.js` 真切；`render.js` `shaders.js` `gl.js` `batch.js` 材质、水面、水墨世界；`scenery.js` `look.js` 景与天色；`fx.js` `rubble.js` `camera.js`
+- 画：`painter.js` 每一帧按什么次序画；`figure.js` 整张画的姿势怎么动起来；`slice.js` 真切；`render.js` `shaders.js` `gl.js` `batch.js` 材质、水面、水墨世界；`scenery.js` `look.js` 景与天色；`fx.js` `rubble.js` `camera.js`；`pace.js` 机器慢时少画一点像素，没用就还原，缓过来就升回去
 - 说和听：`ui.js` `menu.js` `talk.js` `film.js` `words.js`，样式在同名的 `.css`；`story.js` 不属于哪个梦的文字；`sound.js` 音效现场合成，音乐在 `assets/music`
 
 **加一个梦**：把 `tools/empty-dream/` 拷到 `src/dreams/<名字>/`，在 `src/dreams/index.js` 引进来、放进顺序表。别的文件不用动，`npm test` 每次都会真的这样加一个空梦走一遍。
@@ -86,7 +86,8 @@ npm run serve      # http://localhost:5240
   以及真打一遍：四个梦各由三种水平的自动玩家走到底，再从标题走到尾页；最后在一份拷贝里插进一个空的第五梦走一遍。不开窗口，约半分钟
 - `npm run compare` 整理代码前先 `-- --save` 存一次，改完再跑：逐项比较动作、画面（送给显卡的每个数）、界面、声音、着色器有没有变；`tools/headless.mjs` 是那个没有窗口的游戏
 - `tools/bot.js` `tools/auto.js` `tools/film.js` 贴进页面用的无声自动玩家与逐帧截图，例如 `auto('kun', { skill: 0.5 })`；`tools/walk.js` `tools/fight.js` 按步骤走一段、单看某一招；`tools/tally.js` 统计伤害从哪来；`tools/react.js` 量每一招从闪光到命中的时长，并检验「看见闪光就按」能不能接住
-- `tools/font.mjs` 改了界面文字后重做字体子集；`tools/art.py` `tools/pack.sh` 重做背景；`tools/chars.py` 画角色姿势、`tools/atlas.py` 装成图集；`tools/music.py` 配乐的谱
+- `tools/font.mjs` 改了界面文字后重做字体子集；`tools/art.py` `tools/pack.sh` 重做背景；`tools/chars.py` 画角色姿势、`tools/atlas.py` 装成图集；`tools/music.py` 配乐的谱；`tools/beat.py four=144` 听出一首曲子的调、速度和第一拍，填进梦的 `cues`，音效就跟着它的调和拍子走
+- `tools/hear.js` 不出声地录下游戏里的一段声音，存成波形来量
 - 排版：prettier，规则在 `.prettierrc.json`（一行 120 字，单引号）
 - 过场：`tools/stills.py` 画关键帧，`tools/shots.py` 是每个镜头的运动说明（图生视频），`tools/film.js` 的 `reel()` 录实机镜头，`tools/cut.py xu|ding|kun|paper|room` 剪成片，名字就是它带进去的那个梦
 

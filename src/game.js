@@ -29,6 +29,7 @@ import { Sheath } from './sheath.js';
 import { Stage } from './stage.js';
 import { Blows } from './blows.js';
 import { Painter } from './painter.js';
+import { Pace } from './pace.js';
 import { Flow } from './flow.js';
 import { Nap } from './pages.js';
 import { ORDER, dreamOf, placeOf, lostBefore } from './dreams/index.js';
@@ -89,6 +90,7 @@ export class Game {
     this.stage = new Stage(this);
     this.blows = new Blows(this);
     this.painter = new Painter(this);
+    this.pace = new Pace(this.r);
     // lasts longer than a stay: how often she lost to this boss, how often she has seen the room, what has been counted
     this.mode = 'boot';
     this.tries = 0;
@@ -472,7 +474,7 @@ export class Game {
   }
 
   tick(real) {
-    this.spare(real);
+    if (this.mode === 'play' && !this.fast && real > 0) this.pace.step(real);
     if (this.mode === 'film') {
       this.film.tick(real);
       this.snd.update(real, this);
@@ -480,19 +482,6 @@ export class Game {
     }
     if (this.mode !== 'pause') this.update(real);
     this.render(real);
-  }
-
-  // a slow machine gets fewer pixels, never fewer frames
-  spare(real) {
-    if (this.fast || real <= 0 || this.mode !== 'play') return;
-    this.ema = (this.ema || real) * 0.985 + real * 0.015;
-    this.emaT = (this.emaT || 0) + real;
-    if (this.emaT > 3 && this.ema > 1 / 46 && this.r.quality > 0.5) {
-      this.r.quality *= 0.8;
-      this.r.resize();
-      this.emaT = 0;
-      this.ema = 1 / 60;
-    }
   }
 
   update(real) {
