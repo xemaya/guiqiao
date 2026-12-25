@@ -10,7 +10,7 @@ const rooms = [
   ['迎红', '红色双斜线合拢时，朝对手按 K。穿准会退气并留下金痕。'],
   ['返箭', '箭头出现空心圈，等它靠近再按 J 斩回。'],
   ['庖丁', '四连破刃　破刃后按住 ↓ + J　最后沿金缝 K，按 L 收刀。'],
-  ['化蝶', '已预充　按一次 U 化蝶　·　R 重来'],
+  ['化蝶', '已预充　按一次 U 三穿归鞘　·　R 重来'],
 ];
 
 class Practice extends Game {
@@ -236,7 +236,8 @@ class Practice extends Game {
     this.timer += dt;
     this.deck.classList.toggle('casting', !!this.combat.ultimate);
     if (this.current > 0 && this.current < 4 && !this.foes.some((e) => !e.gone && !e.lamp) && !this.seq) this.enemy();
-    this.deck.classList.toggle('fighting', this.current >= 4 && (this.timer > 5 || !!this.combat.ultimate));
+    // Only advertise a full gauge before the first press.
+    this.deck.classList.toggle('fighting', this.current === 5 ? !this.waitForU : this.current === 4 && this.timer > 5);
   }
 }
 window.__g = new Practice(document.querySelector('#c'));

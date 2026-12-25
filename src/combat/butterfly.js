@@ -21,7 +21,9 @@ export function strength(lines, e) {
   return 0.5;
 }
 
-const { duration: END, click: CLICK } = TUNE.ultimate;
+const { duration: END, click: CLICK, strokes } = TUNE.ultimate;
+const ARRIVAL = strokes.at(-1).end;
+const beats = [ARRIVAL, CLICK, END];
 const mix = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
 const ease = (t) => t * t * (3 - 2 * t);
 
@@ -31,16 +33,48 @@ function flight(p, target) {
     y = target.cy;
   const dir = Math.sign(x - p.x) || p.f;
   const point = (u, v) => [x + u * dir, y + v];
-  const low = Math.max(-90, -target.h * 0.39),
-    high = Math.min(188, target.h * 0.86);
-  // Each pair of strokes draws one wing. The diagonals intersect at the actual enemy,
-  // independent of held keys or where the cursor happens to be.
-  return [
-    { start: 0, end: 0.17, a: start, b: point(272, 24) },
-    { start: 0.31, end: 0.465, a: point(235, high), b: point(-286, low) },
-    { start: 0.59, end: 0.725, a: point(-258, high), b: point(288, low) },
-    { start: 0.84, end: 0.995, a: point(268, 22), b: start },
+  const drop = clamp(target.h * 0.93, 135, 223);
+  const low = Math.min(-Math.min(67, target.h * 0.27), target.h * 0.25 - drop * 0.5);
+  const high = low + drop;
+  // Start at the real body. For an aerial target, extend the first cut along
+  // its line of sight so that even a nearly vertical flight still hits it.
+  const dx = Math.abs(x - start[0]),
+    dy = y - start[1];
+  const run = Math.abs(dy) <= target.h * 0.4 ? 272 : Math.min(272, (dx * (dy > 0 ? high : low)) / dy);
+  const end = point(run, clamp((dy * 272) / Math.max(dx, 1), low, high));
+  const paths = [
+    [start, end],
+    [point(254, high), point(-254, low)],
+    [point(-269, high), point(269, low)],
   ];
+  return paths.map(([a, b], i) => {
+    const timing = strokes[i],
+      vx = b[0] - a[0],
+      vy = b[1] - a[1];
+    // Project the hit point onto each actual cut. The opening distance is variable.
+    const contact = i ? 0.5 : clamp(((x - a[0]) * vx + (y - a[1]) * vy) / Math.max(1, vx * vx + vy * vy));
+    const at = timing.start + (0.5 - Math.sin(Math.asin(1 - 2 * contact) / 3)) * (timing.end - timing.start);
+    // The brightest part of the recorded cut lands 100ms into the sample.
+    return {
+      ...timing,
+      a,
+      b,
+      contact,
+      at,
+      point: mix(a, b, contact),
+      cue: Math.max(timing.start, at - 0.1 / timing.rate),
+    };
+  });
+}
+
+// Ease into each turn, but also dwell at the enemy. The same clock drives the
+// figure, the tip of the brush and the flock, so none run ahead of the cut.
+function travel(s, t) {
+  const q = smooth(s.start, s.end, t);
+  if (q === 0 || q === 1) return q;
+  const d = q - s.contact,
+    span = d < 0 ? s.contact : 1 - s.contact;
+  return span === 0 ? q : q - (0.68 * span * Math.sin((PI * d) / span)) / PI;
 }
 
 export class Butterfly {
@@ -69,7 +103,7 @@ export class Butterfly {
     p.combo = p.comboT = p.airN = p.freshAttack = p.holdT = 0;
     p.vx = p.vy = 0;
     p.f = this.face;
-    p.rig.play('huadie-out', [[0.17, 'dash', {}, {}]]);
+    p.rig.play('huadie-out', [[strokes[0].end, 'dash', {}, {}]]);
     combat.audio.play('wing');
     this.snapCamera(0);
   }
@@ -80,7 +114,7 @@ export class Butterfly {
 
   // The gap between cuts is traversed as a continuous bank, never a teleport.
   at(time) {
-    if (time < 0 || time >= this.trails.at(-1).end) return this.origin;
+    if (time <= 0) return this.origin;
     for (let i = 0; i < this.trails.length; i++) {
       const a = this.trails[i];
       if (time < a.start) {
@@ -90,9 +124,15 @@ export class Butterfly {
         q[0] += this.face * (i === 2 ? -1 : 1) * Math.sin(PI * u) * 82;
         return q;
       }
-      if (time <= a.end) return mix(a.a, a.b, ease((time - a.start) / (a.end - a.start)));
+      if (time <= a.end) return mix(a.a, a.b, travel(a, time));
     }
-    return this.origin;
+    // The third crossing dissolves into the flock. The physical body is
+    // already at its original foothold, so there is no fourth return slash.
+    return this.trails.at(-1).b;
+  }
+
+  progressOn(line) {
+    return travel(line, this.t);
   }
 
   resolve() {
@@ -146,13 +186,18 @@ export class Butterfly {
     const span = Math.abs(this.origin[0] - x);
     const midY = (y + this.origin[1]) / 2;
     const lean = clamp((r.halfW - span / 2 - 90) / Math.max(1, span), 0, 0.5);
-    const weight = 0.5 + lean * 0.42 * (1 - smooth(0.63, 0.96, t));
-    const swing = this.at(t);
+    // Leave room for the sword beyond the third endpoint; only then frame
+    // the returned body and its target for the sheath.
+    const settle = smooth(ARRIVAL - 0.012, CLICK, t);
+    const weight = 0.5 + lean * 0.42 * (1 - settle);
+    const swing = mix(this.at(t), this.origin, settle);
     const focusX = lerp(this.origin[0], x, weight);
     const echo = t - CLICK;
     const jolt = echo >= 0 ? Math.exp(-echo * 15) : 0;
-    const punch = 1 + 0.16 * move + 0.1 * smooth(0.86, 1.16, t) - 0.17 * smooth(CLICK, CLICK + 0.1, t);
-    const fit = r.halfW / Math.max(Math.abs(focusX - this.origin[0]) + 72, Math.abs(focusX - x) + 298);
+    const punch =
+      1 + 0.16 * move + 0.1 * smooth(ARRIVAL - 0.12, CLICK - 0.03, t) - 0.17 * smooth(CLICK, CLICK + 0.1, t);
+    const fit =
+      r.halfW / Math.max(Math.abs(focusX - this.origin[0]) + 116, Math.abs(focusX - x) + lerp(426, 298, settle));
     const z = Math.min(punch, Math.max(0.62, fit), r.halfH / 294);
     const a = move * (1 - zoomOut),
       sign = this.face;
@@ -166,25 +211,27 @@ export class Butterfly {
   step(dt) {
     const g = this.g,
       p = g.player;
-    const old = this.t,
-      t = (this.t = Math.min(END, old + dt));
-    const arrival = this.trails.at(-1).end;
-    while (this.cuts < this.trails.length && t >= this.trails[this.cuts].start) {
+    const old = this.t;
+    // Snap shared boundaries that land on a frame, including 2.05 at 60 Hz.
+    let t = Math.min(END, old + dt);
+    for (const beat of beats) if (Math.abs(t - beat) < 1e-9) t = beat;
+    this.t = t;
+    while (this.cuts < this.trails.length && t >= this.trails[this.cuts].cue) {
       this.combat.audio.play('slice', this.cuts++);
     }
-    if (old < arrival && t >= arrival) {
+    if (old < ARRIVAL && t >= ARRIVAL) {
       p.rig.play('huadie-sheath', MOVES.sheath);
       this.combat.audio.play('wing');
     }
-    p.rig.update(dt, p.x, p.y, p.f, t < arrival ? 'dash' : 'sh1');
+    p.rig.update(dt, p.x, p.y, p.f, t < ARRIVAL ? 'dash' : 'sh1');
     if (t >= CLICK) this.resolve();
     if (this.hit && t >= CLICK + 0.12) for (const enemy of g.foes) if (enemy.rig) enemy.rig.flash = 0;
     this.snapCamera(t);
     g.snd.update(dt, g);
     const fade = 1 - smooth(CLICK + 0.12, END, t);
     g.v.sat = 1 - smooth(0, 0.13, t) * 0.22 * fade;
-    g.v.dark = smooth(0, 0.12, t) * 0.14 * (1 - smooth(0.98, CLICK, t));
-    g.v.ink = smooth(1.095, CLICK + 0.005, t) * (1 - smooth(CLICK + 0.122, CLICK + 0.34, t));
+    g.v.dark = smooth(0, 0.12, t) * 0.14 * (1 - smooth(ARRIVAL, CLICK, t));
+    g.v.ink = smooth(CLICK - 0.095, CLICK + 0.005, t) * (1 - smooth(CLICK + 0.122, CLICK + 0.34, t));
     g.v.ab =
       0.4 * (1 - smooth(0.02, 0.185, t)) +
       0.55 * smooth(CLICK - 0.018, CLICK, t) * (1 - smooth(CLICK, CLICK + 0.21, t));
@@ -209,7 +256,9 @@ export class Butterfly {
           vy: 70 + hash(n) * 180,
           life: 0.45 + hash(n + 2) * 0.53,
           size: 8 + 13 * hash(n + 77),
-          c: n % 4 ? [0.29, 0.89, 1] : [1, 0.74, 0.31],
+          // FX.fly draws both the butterfly and its halo using RGBA.
+          c: n % 4 ? [0.29, 0.89, 1, 0.92] : [1, 0.74, 0.31, 0.92],
+          e: 0.68,
         });
       }
     }

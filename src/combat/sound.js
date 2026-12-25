@@ -1,5 +1,7 @@
 // Recorded, non-musical Sound effects. The same three short samples are used by
 // the normal game and the offline practice bundle. No clock runs ahead during pause.
+import { TUNE } from './tuning.js';
+const { strokes } = TUNE.ultimate;
 const clips = ['wing', 'slice', 'seal'];
 export class ButterflyAudio {
   constructor(sound) {
@@ -12,7 +14,7 @@ export class ButterflyAudio {
     for (const name of clips) {
       const url = this.sound?.samples?.[name] || 'assets/sfx/' + name + '.wav';
       const nodes = [];
-      for (let i = 0; i < (name === 'slice' ? 4 : 1); i++) {
+      for (let i = 0; i < (name === 'slice' ? strokes.length : 1); i++) {
         const clip = new Audio();
         clip.preload = 'auto';
         clip.src = url;
@@ -27,8 +29,8 @@ export class ButterflyAudio {
     const node = this.pool[name][index];
     if (!node) return;
     node.currentTime = 0;
-    node.volume = name === 'wing' ? 0.76 : name === 'seal' ? 0.85 : [0.43, 0.33, 0.4, 0.53][index];
-    node.playbackRate = name === 'slice' ? [0.9, 1.16, 1.02, 0.77][index] : 1;
+    node.volume = name === 'wing' ? 0.76 : name === 'seal' ? 0.85 : strokes[index].volume;
+    node.playbackRate = name === 'slice' ? strokes[index].rate : 1;
     node.play()?.catch(() => {});
   }
   stop() {

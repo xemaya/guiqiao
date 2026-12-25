@@ -183,7 +183,7 @@ export class Flow {
       'K 穿行耗一格　迎红退气　白光按 J 格挡回气',
       'J 四连破刃　L 归鞘断痕',
       combat.hasHeavy ? '地面 ↓ + J 蓄力重击　破刃后蓄满追击' : '',
-      combat.hasButterfly ? 'U 化蝶　按一次自动连穿归鞘　手柄按下右摇杆发动' : '',
+      combat.hasButterfly ? 'U 化蝶　按一次连穿三次，自动归鞘　手柄按下右摇杆发动' : '',
     ]
       .filter(Boolean)
       .join('<br>');

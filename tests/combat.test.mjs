@@ -5,12 +5,14 @@ import { TUNE, progress, skills } from '../src/combat/tuning.js';
 import { keepSeam, breathe, ordinary } from '../src/combat/qi.js';
 import { placed } from '../src/combat/blade.js';
 import { strength } from '../src/combat/butterfly.js';
+import { Batch, M, STRIDE } from '../src/batch.js';
 import { Input } from '../src/input.js';
 
 const { g, bot, seedWorld, store } = await boot();
 const p = g.player,
   c = g.combat;
 const dt = 1 / 120;
+const { click: sealAt, duration: ultimateEnd } = TUNE.ultimate;
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' != ' + b);
 
 function room(id = 'ding') {
@@ -460,7 +462,7 @@ test('化蝶未解锁、无目标、对白、首领收尾、承重或断柱中�
   assert.equal(c.focus, 100);
 });
 
-test('单按 U 自动四穿。无控制指令也能打完，归鞘前不结算，K/L 不会抢断或排队', () => {
+test('单按 U 自动三穿。无控制指令也能打完，归鞘前不结算，K/L 不会抢断或排队', () => {
   const b = cook();
   c.unlock('butterfly');
   c.focus = 100;
@@ -468,9 +470,9 @@ test('单按 U 自动四穿。无控制指令也能打完，归鞘前不结算�
   const start = [p.x, p.y];
   g.key('ult');
   const move = c.ultimate;
-  assert(move && move.trails.length === 4);
+  assert(move && move.trails.length === 3);
   assert.equal(c.focus, 0);
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < Math.round(sealAt * 60) - 1; i++) {
     if (i % 4 === 0) for (const k of ['dash', 'sheath', 'jump', 'atk', 'ult', 'drink']) g.key(k);
     g.update(1 / 60);
     if (i % 6 === 0) g.render(1 / 60);
@@ -478,9 +480,8 @@ test('单按 U 自动四穿。无控制指令也能打完，归鞘前不结算�
     assert.equal(p.dashN, 0);
     close(p.mp, 12);
   }
-  assert.equal(move.cuts, 4);
+  assert.equal(move.cuts, 3);
   assert.equal(move.hit, false);
-  g.update(1 / 60);
   g.update(1 / 60);
   g.render(1 / 60);
   assert(move.hit);
@@ -488,7 +489,7 @@ test('单按 U 自动四穿。无控制指令也能打完，归鞘前不结算�
   close(b.poise, b.need * 0.4);
   move.resolve();
   close(b.hp, 6144);
-  seconds(0.5);
+  seconds(ultimateEnd - sealAt);
   assert.equal(c.ultimate, null);
   assert.deepEqual([p.x, p.y], start);
   assert.equal(p.dashN, 0);
@@ -505,6 +506,9 @@ test('手动触发大招后地面、近身和空中目标都被交错路径穿�
     [0, 0],
     [-180, 80],
     [420, 300],
+    [6, 320],
+    [0, 360],
+    [-720, 140],
     [-350, 10],
   ]) {
     const b = cook();
@@ -516,17 +520,92 @@ test('手动触发大招后地面、近身和空中目标都被交错路径穿�
     const u = c.ultimate;
     assert(u);
     assert.equal(strength(u.trails, b), 1);
+    for (const line of u.trails) assert.equal(strength([line], b), 0.5, '三道刀痕都要穿过锁定目标');
     seconds(0.4);
     const time = u.t;
     g.mode = 'pause';
     for (let i = 0; i < 4; i++) g.tick(1 / 60);
     assert.equal(u.t, time);
     g.mode = 'play';
-    seconds(1.45);
+    seconds(ultimateEnd - 0.4);
     assert.equal(c.ultimate, null);
     assert.equal(u.power, 1);
     assert(Number.isFinite(g.cam.x + g.cam.y + g.cam.zoom + g.cam.roll));
   }
+});
+
+test('三次穿行各自放慢过身，转向连续，第三道之后不再补回程斩', () => {
+  cook();
+  c.unlock('butterfly');
+  c.focus = 100;
+  const audio = [];
+  const prior = c.audio.play;
+  try {
+    c.audio.play = (name, i = 0) => audio.push(name + i);
+    g.key('ult');
+    const u = c.ultimate;
+    assert.equal(u.trails.length, 3);
+    assert.deepEqual([...u.at(0)], [p.x, p.cy]);
+    for (const line of u.trails) {
+      const { start, end, at, a, b, point } = line;
+      assert.ok(end - start >= 0.4);
+      const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const progress = (t) => Math.hypot(u.at(t)[0] - a[0], u.at(t)[1] - a[1]) / length;
+      close(progress(start), 0);
+      close(progress(end), 1);
+      close(u.at(at)[0], point[0]);
+      close(u.at(at)[1], point[1]);
+      // Slower at contact than the mean speed of this already elongated cut.
+      assert.ok((progress(at + 0.01) - progress(at - 0.01)) / 0.02 < 0.65 / (end - start));
+      let prev = 0;
+      for (let t = start; t <= end; t += 1 / 240) {
+        const current = progress(t);
+        assert.ok(current >= prev - 1e-6 && current <= 1.000001);
+        prev = current;
+      }
+      for (const v of [start, end]) {
+        const [x, y] = u.at(v - 0.00001),
+          [x1, y1] = u.at(v + 0.00001);
+        assert.ok(Math.hypot(x - x1, y - y1) < 0.08);
+      }
+    }
+    const final = u.trails.at(-1);
+    assert.deepEqual([...u.at(sealAt)], [...final.b]);
+    seconds(ultimateEnd);
+    assert.deepEqual(audio, ['wing0', 'slice0', 'slice1', 'slice2', 'wing0', 'seal0']);
+  } finally {
+    c.audio.play = prior;
+  }
+});
+
+test('化蝶收招后每只散蝶和光晕均有有效透明度，直至散尽', () => {
+  cook();
+  c.unlock('butterfly');
+  c.focus = 100;
+  g.fx.clear();
+  g.key('ult');
+  seconds(ultimateEnd);
+  assert.equal(c.ultimate, null);
+  assert.equal(g.fx.flies.length, 16);
+  const quad = new Batch(15000);
+  for (let f = 0; f < 90; f++) {
+    quad.reset();
+    g.fx.draw(quad);
+    let wings = 0,
+      lights = 0;
+    for (let i = 0; i < quad.n * STRIDE; i += STRIDE) {
+      const mat = quad.d[i + 10];
+      if (mat === M.FLY) wings++;
+      if (mat === M.DISC) lights++;
+      assert.ok(Number.isFinite(quad.d[i + 9]), '顶点缺少透明度，材质 ' + mat + '，收招后第 ' + f + ' 帧');
+    }
+    if (!f) {
+      assert.equal(wings, 16 * 6);
+      assert.ok(lights >= 16 * 6);
+    }
+    g.update(1 / 60);
+  }
+  assert.equal(g.fx.flies.length, 0);
 });
 
 test('破刃化蝶最多削一成，跨阶段处只到前一线，保住最后一击', () => {
@@ -536,7 +615,7 @@ test('破刃化蝶最多削一成，跨阶段处只到前一线，保住最后�
   c.unlock('butterfly');
   c.focus = 100;
   assert(c.activate());
-  seconds(1.5);
+  seconds(sealAt + 0.18);
   close(b.hp, 5760);
   close(b.stunT, remain);
   b.hp = b.maxHp * b.turns[0] + 14;
@@ -564,7 +643,7 @@ test('多部位同属一个首领只结一次，命中多个普通目标各结�
   c.unlock('butterfly');
   c.focus = 100;
   g.key('ult');
-  seconds(1.25);
+  seconds(sealAt + 0.06);
   close(b.hp, 6144);
   assert.equal(got.length, 2);
   assert(got.every((v) => v.move === 'butterfly' && !v.committed));
@@ -582,7 +661,7 @@ test('化蝶不进机关回调，不自动收起机关痕，重开不遗留镜�
   const protectedLine = { gap: q, a: [p.x, 82], b: [b.x, 82], free: 1, hits: new Set(), t: 0, sd: 0, ph: 0 };
   p.seams = [protectedLine];
   g.key('ult');
-  seconds(1.42);
+  seconds(sealAt + 0.22);
   assert(p.seams.includes(protectedLine));
   assert.equal(clicks, 0);
   g.load('four');
@@ -695,10 +774,10 @@ test('化蝶没有朝空处浪费，三种采样率均只在合鞘时结算一�
     };
     g.key('ult');
     let i = 0;
-    while (c.ultimate && i < 2 * fps) {
+    while (c.ultimate && i < Math.ceil(ultimateEnd * fps) + 1) {
       g.update(1 / fps);
       i++;
-      if (i / fps < TUNE.ultimate.click - 1e-6) assert.equal(n, 0);
+      assert.equal(n, i / fps < sealAt - 1e-6 ? 0 : 1);
     }
     assert.equal(n, 1);
     assert.equal(c.ultimate, null);

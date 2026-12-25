@@ -30,7 +30,20 @@ export const TUNE = {
   pillarStep: 0.05,
   focus: { max: 100, parry: 20, reflect: 15, red: 20, chain: 6, placed: 10, weak: 20 },
   // The performance is timed in real seconds, independent of slow motion.
-  ultimate: { guarded: 0.04, broken: 0.1, pressure: 40, normal: 76, duration: 1.68, click: 1.19 },
+  ultimate: {
+    guarded: 0.04,
+    broken: 0.1,
+    pressure: 40,
+    normal: 76,
+    // Three slow crossings, 0.25s to sheathe, then the original half-second release.
+    strokes: [
+      { start: 0, end: 0.45, rate: 0.86, volume: 0.44 },
+      { start: 0.6, end: 1.1, rate: 0.8, volume: 0.48 },
+      { start: 1.25, end: 1.8, rate: 0.72, volume: 0.54 },
+    ],
+    click: 2.05,
+    duration: 2.55,
+  },
 };
 
 // Public predicate for the jade shell and temporary combat pillars.

@@ -12,7 +12,8 @@ const CINNABAR = [0.87, 0.13, 0.045],
   INK = [0.023, 0.066, 0.102],
   TEAL = [0.04, 0.48, 0.56];
 const CLICK = TUNE.ultimate.click,
-  END = TUNE.ultimate.duration;
+  END = TUNE.ultimate.duration,
+  ARRIVAL = TUNE.ultimate.strokes.at(-1).end;
 const pigments = new WeakMap();
 
 // Load the program at the unlock, not on the first contact frame.
@@ -174,6 +175,10 @@ function star(b, [x, y], r, power) {
   }
 }
 
+function bodyOpacity(path, t) {
+  return (1 - smooth(path.end - 0.093, path.end + 0.035, t)) * smooth(path.start, path.start + 0.067, t);
+}
+
 function silhouette(b, x, y, f, frame, alpha, solid, roll) {
   const fr = frameOf('hero', frame);
   if (!fr || alpha <= 0.01) return;
@@ -202,19 +207,18 @@ export class ButterflyInk {
     const m = this.move,
       p = m.g.player,
       t = m.t;
-    if (t <= 0.11) p.rig.draw(b, 1 - smooth(0.01, 0.11, t));
-    if (t >= 0.937) p.rig.draw(b, smooth(0.937, 1.06, t));
+    if (t <= 0.1) p.rig.draw(b, 1 - smooth(0.01, 0.1, t));
+    if (t >= ARRIVAL) p.rig.draw(b, smooth(ARRIVAL, ARRIVAL + 0.105, t));
     for (let i = 0; i < m.trails.length; i++) {
-      const path = m.trails[i],
-        u = (t - path.start) / (path.end - path.start);
-      if (u < 0 || u > 1.55) continue;
+      const path = m.trails[i];
+      if (t < path.start || t > path.end + 0.06) continue;
       const f = (i % 2 ? -1 : 1) * m.face;
       const roll = Math.atan2(path.b[1] - path.a[1], Math.abs(path.b[0] - path.a[0]) + 110) * f * 0.62;
-      const pose = ['dash', 'airB', 'airC', 'dash'][i];
+      const pose = ['dash', 'airB', 'airC'][i];
+      const a = bodyOpacity(path, t);
       for (let j = 2; j >= 0; j--) {
-        const [x, y] = m.at(clamp(t - j * 0.019, path.start, path.end));
-        const a = (1 - smooth(0.78, 1.48, u)) * smooth(0, 0.17, u);
-        silhouette(b, x, y, f, pose, a * [1, 0.34, 0.14][j], [null, TEAL, MINT][j], roll);
+        const [x, y] = m.at(clamp(t - j * 0.038, path.start, path.end));
+        silhouette(b, x, y, f, pose, a * [1, 0.24, 0.105][j], [null, TEAL, MINT][j], roll);
       }
     }
   }
@@ -238,8 +242,8 @@ export class ButterflyInk {
       2,
       t,
     );
-    const size = lerp(42, 244, 1 - (1 - smooth(0.21, 1.075, t)) ** 2);
-    const open = smooth(0.23, 0.88, t) * (1 - smooth(-0.06, 0.045, u));
+    const size = lerp(42, 244, 1 - (1 - smooth(0.32, ARRIVAL + 0.08, t)) ** 2);
+    const open = smooth(0.31, ARRIVAL - 0.14, t) * (1 - smooth(-0.06, 0.045, u));
     b.quad(x, y, 1150, 860, 0, [...TEAL, 0.13 * fade], 4, 0);
     b.quad(x, y, 710, 710, -0.15 + t * 0.25, [...GOLD, open * 0.52], 6, t);
     wingPair(
@@ -247,13 +251,13 @@ export class ButterflyInk {
       x,
       y,
       size,
-      -0.84 + (1 - smooth(0.43, 1.1, t)) * 3.9,
+      -0.84 + (1 - smooth(0.6, ARRIVAL + 0.09, t)) * 3.9,
       0,
       MINT,
       open * 0.86,
       true,
       0,
-      clamp((t - 0.54) * 1.46),
+      clamp((t - 0.89) / (CLICK - 0.89)),
     );
     r.tris(b, env, -9999, p);
     // The paper pass uses the alpha channel as its silhouette mask. Keep all
@@ -280,20 +284,19 @@ export class ButterflyInk {
     for (const s of m.retired) brush(b, s.a, s.b, 0, 3, GOLD, 0.57 * life);
     for (let i = 0; i < m.trails.length; i++) {
       const s = m.trails[i],
-        v = clamp((t - s.start) / (s.end - s.start)),
-        head = v * v * (3 - 2 * v);
+        head = m.progressOn(s);
       if (!head) continue;
       const k = t - s.end,
         fade = 1 - smooth(-0.018, 0.19, k);
       const bow = (i % 2 ? -1 : 1) * m.face;
-      const e = (1 - smooth(-0.078, 0.14, u)) * (0.33 + 0.36 * smooth(0.85, 1.08, t));
+      const e = (1 - smooth(-0.078, 0.14, u)) * (0.33 + 0.36 * smooth(ARRIVAL - 0.14, ARRIVAL + 0.12, t));
       brush(b, s.a, s.b, 0, 7, GOLD, e, head, 20 + i);
       if (fade > 0) {
         brush(b, s.a, s.b, bow * 18, 50, TEAL, fade * 0.79, head, i + 1);
         brush(b, s.a, s.b, 0, 18, IVORY, fade, head, i + 3);
         brush(b, s.a, s.b, bow * 32, 3.5, MINT, fade, head, i + 5);
-        const contact = 1 - smooth(0, 0.092, Math.abs(t - (s.start + s.end) * 0.5));
-        star(b, m.centre, 126, contact);
+        const contact = 1 - smooth(0, 0.123, Math.abs(t - s.at));
+        star(b, s.point, 111, contact);
       }
       if (u > -0.02 && (i === 1 || i === 2)) {
         const expand = 1.8 * smooth(-0.02, 0.06, u);
@@ -303,15 +306,19 @@ export class ButterflyInk {
         brush(b, a, z, 0, 4, CINNABAR, ink, 1, 10 + i, 1);
       }
     }
-    if (t < 1.11) {
+    // Let the small lead butterfly take over in the turns. During a slow
+    // crossing leave the face, sword hand and red sash easy to read.
+    const body = m.trails.reduce((visible, path) => visible + bodyOpacity(path, t), 0);
+    if (t < ARRIVAL + 0.09) {
       const [fx, fy] = m.at(t);
-      b.quad(fx, fy, 142, 142, 0, [...IVORY, 0.65], 4, 0);
-      if (t < 0.94) wingPair(b, fx, fy + 7, 33, t * 25, 0.15 * m.face, MINT, 0.9, true, 0, 0.76);
+      const a = 1 - smooth(ARRIVAL - 0.065, ARRIVAL + 0.09, t);
+      b.quad(fx, fy, 120, 120, 0, [...IVORY, (0.48 - 0.3 * body) * a], 4, 0);
+      wingPair(b, fx, fy + 7, 29, t * 16, 0.15 * m.face, MINT, (0.86 - 0.77 * body) * a, true, 0, 0.76);
     }
-    this.swarm(b, life, ink);
-    if (t > 1.02) {
+    this.swarm(b, life, ink, body);
+    if (t > ARRIVAL + 0.035) {
       const [hx, hy] = m.g.player.rig.j.tip;
-      const power = smooth(1.02, CLICK, t) * (1 - smooth(0.008, 0.13, u));
+      const power = smooth(ARRIVAL + 0.035, CLICK, t) * (1 - smooth(0.008, 0.13, u));
       star(b, [hx, hy], 76, power);
     }
     if (u >= 0) {
@@ -326,12 +333,13 @@ export class ButterflyInk {
     }
     r.tris(b, env, -9999, p);
   }
-  swarm(b, life, ink) {
+  swarm(b, life, ink, body) {
     const m = this.move,
       [x, y] = m.centre,
       t = m.t,
       u = t - CLICK;
-    const gather = smooth(0.77, 1.125, t);
+    const gather = smooth(ARRIVAL - 0.26, CLICK - 0.068, t);
+    const [leadX, leadY] = m.at(t);
     for (let i = 0; i < 62; i++) {
       const q = hash(i + 93),
         h = hash(3 * i + 27),
@@ -362,10 +370,11 @@ export class ButterflyInk {
         angle += side * u * 4;
       }
       const depth = 4 + j * j * 16 + Math.max(0, u) * 19;
-      const appear = smooth(0, 0.092, t - q * 0.054) * life * (0.64 + 0.36 * h);
+      const space = 1 - 0.93 * body * (1 - smooth(42, 112, hyp(px - leadX, py - leadY)));
+      const appear = smooth(0, 0.092, t - q * 0.054) * life * (0.64 + 0.36 * h) * space;
       const color = ink > 0.36 ? (i % 8 === 0 ? CINNABAR : INK) : [MINT, IVORY, TEAL, GOLD, MINT][i % 5];
       if (i % 3 === 0) b.quad(px, py, depth * 4, depth * 4, 0, [...color, 0.19 * appear], 4, 0);
-      wingPair(b, px, py, depth, TAU * h + t * (18 + q * 14), angle, color, appear);
+      wingPair(b, px, py, depth, TAU * h + t * (11 + q * 10), angle, color, appear);
     }
 
     // Short, deterministic sparks follow the moving cut. The impact has one falling ink burst.
@@ -377,7 +386,8 @@ export class ButterflyInk {
       const [ox, oy] = u > 0 ? [x, y] : m.at(Math.max(0, t - rate));
       const d = (u > 0 ? 1650 : 460) * (0.23 + j) * rate;
       const l = u > 0 ? 10 + 36 * h : 3 + 11 * h;
-      const alpha = u > 0 ? life : smooth(0, 0.12, t) * (1 - smooth(0.82, 1.07, t)) * (1 - rate / 0.28);
+      const alpha =
+        u > 0 ? life : smooth(0, 0.12, t) * (1 - smooth(ARRIVAL - 0.1, ARRIVAL + 0.1, t)) * (1 - rate / 0.28);
       b.quad(
         ox + Math.cos(a) * d,
         oy + Math.sin(a) * d - 318 * rate * rate,
