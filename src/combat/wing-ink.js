@@ -256,13 +256,19 @@ function star(b, [x, y], r, power) {
   }
 }
 
+// Blade axes on the planted paintings, measured from their foot anchors.
+function bladeHeight(frame, x) {
+  if (frame === 'skid') return 39 + 0.48 * (x + 136);
+  if (frame === 'glide') return 73;
+  if (frame === 'land') return 56;
+  return 78 + 0.2 * (x + 122); // run0 and run4
+}
+
 // A complete painted key pose, pinned at the feet. Cloth trails from the
 // source mesh weights and settles during the two holds.
-function pose(b, frame, x, y, f, alpha = 1, tilt = 0, wind = 0, solid = null) {
-  const fr = frameOf('hero', frame);
+function pose(b, frame, x, y, f, alpha = 1, wind = 0, solid = null) {
   if (alpha <= 0.005) return;
-  const c = Math.cos(tilt),
-    s = Math.sin(tilt);
+  const fr = frameOf('hero', frame);
   stamp(
     b,
     'hero',
@@ -270,12 +276,9 @@ function pose(b, frame, x, y, f, alpha = 1, tilt = 0, wind = 0, solid = null) {
     (u, v, w) => {
       const dx = (u - fr.o[0]) * fr.s;
       const h = (fr.o[1] - v) * fr.s;
-      // These three planted paintings have a trailing blade near the sash.
-      // Suppress cloth lag on the blade and the mesh cells touching its edge.
-      const bladeY = frame === 'skid' ? 39 + 0.48 * (dx + 136) : frame === 'glide' ? 73 : frame === 'land' ? 56 : null;
-      const cloth = bladeY === null ? 1 : smooth(21, 43, Math.abs(h - bladeY));
-      const a = dx - w * cloth * wind;
-      return [x + f * (a * c - (h - 74) * s), y + 74 + (h - 74) * c + a * s];
+      // Keep the trailing sword rigid. The silk flows on after the feet stop.
+      const cloth = smooth(21, 43, Math.abs(h - bladeHeight(frame, dx))) * smooth(6, 26, h);
+      return [x + f * (dx - w * cloth * wind), y + h];
     },
     { alpha, solid },
   );
@@ -292,9 +295,11 @@ export class ButterflyInk {
       p = m.g.player,
       t = m.displayTime,
       f = m.face;
-    const [x, y] = m.at(t);
+    const [x] = m.at(t);
+    const base = m.base;
+    if (p.ground && t < STRIKE) m.g.painter.shadow(m.g.r.back, x, base, 45);
     if (t < LIGHT.start) {
-      p.rig.sheet(b, p.rig.fr, p.rig.m, 1 - smooth(LIGHT.start - 0.043, LIGHT.start, t));
+      p.rig.sheet(b, p.rig.fr, p.rig.m, 1);
       return;
     }
     if (t >= ARRIVAL) {
@@ -320,12 +325,16 @@ export class ButterflyInk {
       const s = m.trails[i],
         d = Math.sign(s.b[0] - s.a[0]);
       if (t < s.start || t > s.end) continue;
-      const poseName = i ? 'airC' : 'dash';
+      // The two long strides have a planted foot and a waist-high sword.
+      // Start braking on the last frame of travel, not after the stop.
+      const stride = i ? 'run4' : 'run0';
+      const stop = i ? 'glide' : 'skid';
       for (let j = 2; j >= 0; j--) {
-        const [u, v] = m.at(Math.max(s.start, t - j * 0.018));
+        const at = Math.max(s.start, t - j * 0.018);
+        const [u] = m.at(at);
         const fade = j ? smooth(s.start, s.start + 0.042, t) * (1 - smooth(s.end - 0.03, s.end, t)) : 1;
-        // Align both painted blade tips to the single world-space cut.
-        pose(b, poseName, u, v - (i ? 95 : 92), d, [1, 0.245, 0.105][j] * fade, 0, 23, j ? TEAL : null);
+        const poseName = at < s.end - 0.021 ? stride : stop;
+        pose(b, poseName, u, base, d, [1, 0.245, 0.105][j] * fade, 24, j ? TEAL : null);
       }
       return;
     }
@@ -333,30 +342,16 @@ export class ButterflyInk {
     const end = out ? LIGHT.end : RETURN.end;
     const turn = out ? TUNE.ultimate.turn : CHARGE;
     const d = out ? f : -f;
-    const base = m.target.y;
-    const plant = smooth(end, end + 0.061, t);
     const settle = smooth(end, turn, t);
     if (!out && t >= CHARGE + 0.055) {
       const wind = smooth(STRIKE - 0.05, STRIKE, t);
-      pose(b, 'land', x - 8 * f * wind, base, f, 1 - smooth(STRIKE - 0.016, STRIKE, t), 0.043 * wind, 8 + 18 * wind);
+      pose(b, 'land', x - 8 * f * wind, base, f, 1 - smooth(STRIKE - 0.016, STRIKE, t), 8 + 18 * wind);
     } else if (out && t >= turn + 0.05) {
       const spring = smooth(turn + 0.05, RETURN.start, t);
-      pose(b, 'land', x, base + spring * 6, -f, 1, 0, -10 + 23 * spring);
+      pose(b, 'land', x, base, -f, 1, -10 + 23 * spring);
     } else {
-      // The step ends at a fixed pin. A little weight settles into the bent
-      // knee and the silk streams on. The rest of the pose holds until turn.
-      const fall = (1 - plant) * Math.max(0, y - base - 105);
       const windup = smooth(turn, turn + 0.05, t);
-      pose(
-        b,
-        out ? 'skid' : 'glide',
-        x,
-        base + fall,
-        d,
-        1,
-        0.038 * (1 - plant) + windup * 0.046,
-        24 - 21 * settle + 7 * windup,
-      );
+      pose(b, out ? 'skid' : 'glide', x, base, d, 1, 24 - 21 * settle + 7 * windup);
     }
   }
 
@@ -464,7 +459,7 @@ export class ButterflyInk {
       for (const [i, s] of m.trails.entries()) {
         if (i === 2 || t <= s.start) continue;
         const head = smooth(s.start, s.end, t),
-          hit = 1 - smooth(0.005, 0.061, Math.abs(t - s.at));
+          hit = t < s.at ? 0 : 1 - smooth(0.012, 0.061, t - s.at);
         const dim =
           1 - 0.77 * smooth(STRIKE - 0.03, STRIKE + 0.046, t) * (1 - smooth(ARRIVAL + 0.05, ARRIVAL + 0.14, t));
         const color = i === 0 ? MINT : IVORY;
@@ -502,7 +497,7 @@ export class ButterflyInk {
       t >= ARRIVAL
         ? m.exit
         : (t > LIGHT.end && t < RETURN.start) || (t > RETURN.end && t < STRIKE)
-          ? [m.at(t)[0], m.target.y + 82]
+          ? [m.at(t)[0], m.origin[1]]
           : null;
     bindInk(r, p, guard, env.water, 0, t);
     r.tris(b, env, -9999, p);
@@ -526,7 +521,7 @@ export class ButterflyInk {
     const travel = smooth(STRIKE, ARRIVAL + 0.016, t);
     const ramp = smooth(STRIKE, STRIKE + 0.046, t),
       life = 1 - smooth(ARRIVAL + 0.012, ARRIVAL + 0.172, t);
-    const head = x + f * lerp(-284, 685, travel),
+    const head = lerp(m.emblem[0] - f * 20, x + f * 685, travel),
       edge = x - f * ((1.29 * r.halfW) / r.cam.zoom);
     const width = 12 + 106 * ramp * life;
     swath(b, [edge, y], [head, y], width, [0.27, 0.89, 0.86], 0.89 * life, 9, 0.28);
@@ -555,7 +550,7 @@ export class ButterflyInk {
         j = hash(i + 92),
         a = hash(i + 783);
       const u = smooth(STRIKE + 0.045 * j, ARRIVAL + 0.124 + 0.042 * j, t);
-      const px = x + f * lerp(-249 - 245 * a, 310 + k * 672, 1 - (1 - u) ** 2);
+      const px = lerp(m.emblem[0] - f * 245 * a, x + f * (310 + k * 672), 1 - (1 - u) ** 2);
       const py = y + (i % 2 ? 1 : -1) * (18 + j * 172) * (0.35 + 0.72 * Math.sin(u * PI)) + (k - 0.5) * 32;
       const alpha = smooth(0, 0.1, u) * (1 - smooth(0.56, 0.99, u)) * (0.53 + 0.42 * k);
       wingPair(
@@ -578,7 +573,7 @@ export class ButterflyInk {
     const [x, y] = rig.fr === 'sh1' ? rig.to(fr, rig.m, fr.o[0] + 42 / fr.s, fr.o[1] - 54 / fr.s) : rig.j.tip;
     const align = smooth(ARRIVAL + 0.052, PAPER - 0.065, t);
     const glint = smooth(PAPER - 0.111, PAPER - 0.066, t) * (1 - smooth(PAPER - 0.051, PAPER - 0.002, t));
-    const [a, z] = this.longLine(m.trails[2], 308);
+    const [a, z] = this.longLine(m.trails[2], TUNE.ultimate.reach);
     const pull = smooth(ARRIVAL + 0.135, PAPER, t);
     paint(b, a, z, 54 - 13 * pull, IVORY, 0.69 * align, 1, 1, 1 - 0.58 * pull, 18);
     paint(b, a, z, 26, MINT, 0.49 * align, 0, 1, 0.76 - 0.24 * pull, -13, true);

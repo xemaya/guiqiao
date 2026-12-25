@@ -58,11 +58,15 @@ function flight(m) {
     centre: [x, y],
     origin,
   } = m;
-  const reach = clamp(target.h * 1.42, 168, 246);
-  m.exit = [landing(m.g, target, face, reach), origin[1]];
+  // The stroke travels past the spot where she reappears after the wing
+  // sweep. Keep the combat landing and its safety checks at their old range.
+  const footing = clamp(target.h * 1.42, 168, 246);
+  m.exit = [landing(m.g, target, face, footing), origin[1]];
   m.crossed = m.exit[0] !== origin[0];
-  const front = [x - face * reach, y],
-    back = [m.crossed ? m.exit[0] : x + face * reach, y];
+  const { minApproach, reach } = TUNE.ultimate;
+  const approach = clamp(Math.abs(x - origin[0]), minApproach, reach);
+  const front = [x - face * approach, y],
+    back = [x + face * reach, y];
   // The second stroke starts exactly where the first has settled. No
   // interpolation across the opponent is allowed between the three cuts.
   const paths = [
@@ -88,11 +92,17 @@ export class Butterfly {
       p = g.player;
     this.target = target;
     this.origin = [p.x, p.cy];
-    this.centre = [target.x, target.cy + Math.min(36, target.h * 0.15)];
+    // Her feet stay on the take-off plane. Only the ink follows a target
+    // whose body is above or below the height of her horizontal draw.
+    this.base = p.y;
+    const top = target.y + target.h;
+    const inset = Math.min(24, target.h * 0.25);
+    const bladeY = p.cy < target.y ? target.y + inset : p.cy > top ? top - inset : p.cy;
+    this.centre = [target.x, bladeY];
     this.face = Math.sign(target.x - p.x) || p.f;
     this.trails = flight(this);
     const takeoff = this.trails[2].a;
-    this.brace = [takeoff[0], target.y + 82];
+    this.brace = [takeoff[0], p.cy];
     this.emblem = [this.brace[0] - this.face * 18, this.brace[1] + 42];
     this.struck = new Map();
     this.displayTime = 0;
@@ -111,8 +121,8 @@ export class Butterfly {
     p.vx = p.vy = 0;
     p.f = this.face;
     p.rig.play('huadie-out', [
-      [0.085, 'guard', {}, { r: 0.045, sy: 0.94 }],
-      [0.065, 'land', { y: 4 }, { x: -9 }],
+      [0.085, 'guard', {}, { sy: 0.94 }],
+      [0.065, 'land', { x: -9 }, {}],
     ]);
     this.snapCamera(0);
   }
@@ -138,7 +148,9 @@ export class Butterfly {
   // Holds and turns are planted; the centre of the blade only moves on a cut.
   at(t) {
     const first = this.trails[0];
-    if (t < first.start) return mix(this.origin, first.a, smooth(0.078, first.start, t));
+    // At close range, make room over the full wind-up instead of snapping
+    // backwards in the last four frames. In range, this is a planted start.
+    if (t < first.start) return mix(this.origin, first.a, smooth(0, first.start, t));
     for (const s of this.trails) {
       if (t < s.start) return s.a;
       if (t <= s.end) return mix(s.a, s.b, smooth(s.start, s.end, t));
@@ -185,7 +197,7 @@ export class Butterfly {
     this.combat.audio.play('seal');
     g.freeze = 0; // contact hold is part of this sequence, not an extra stun after it
     g.player.rig.play('huadie-click', MOVES.click);
-    g.player.rig.update(0, this.exit[0], this.exit[1] - 82, this.face, 'sh2');
+    g.player.rig.update(0, this.exit[0], this.base, this.face, 'sh2');
     g.player.rig.squash(-3);
     g.ui.bossBar(g.bossFoe && !g.bossFoe.over ? g.bossFoe.say : null, g.bossFoe ? g.bossFoe.hp / g.bossFoe.maxHp : 0);
   }
@@ -202,15 +214,26 @@ export class Butterfly {
     const intro = smooth(0, 0.17, t),
       charge = smooth(CHARGE, STRIKE - 0.038, t);
     const whip = smooth(STRIKE + 0.003, ARRIVAL + 0.073, t);
-    const wideX = x + f * (-78 + 115 * first - 125 * second - 10 * charge);
-    const wideY = y + 9 - 30 * second - 37 * charge;
+    const wingX = lerp(x, this.emblem[0], 0.55);
+    const wideX = lerp(x + f * (-78 + 115 * first - 125 * second), wingX, charge);
+    // Only reframe vertically for distant targets. A short enemy must
+    // not drag the ground up the screen when the blade dips to meet it.
+    const level = this.base + 101;
+    const dy = y - this.origin[1];
+    const lift = dy * smooth(180, 320, Math.abs(dy));
+    const wideY = lerp(clamp(prev.y, level - 24, level + 24), level, charge) + lift * 0.5;
     const closeX = (this.exit[0] + x) / 2,
-      closeY = lerp(y, this.exit[1], 0.55) + 4;
+      closeY = this.base + 121 + lift * 0.45;
     const echo = t - CLICK,
       kick = echo >= 0 ? Math.exp(-16 * echo) : 0;
     const reserve = smooth(0.025, 0.179, echo);
     const release = smooth(0.132, END - CLICK, echo);
-    const wideZoom = Math.min(1.01 + 0.19 * charge, r.halfW / 521, r.halfH / 303);
+    const wingRoom = Math.abs(this.emblem[0] - wingX) + 315;
+    const wideZoom = Math.min(
+      1 + 0.2 * charge,
+      r.halfW / Math.max(521, wingRoom),
+      r.halfH / (303 + Math.abs(lift) * 0.5),
+    );
     const closeZoom = Math.min(
       1.24 + 0.16 * smooth(ARRIVAL, PAPER - 0.045, t),
       r.halfW / (Math.abs(this.exit[0] - x) * 0.5 + 174),

@@ -46,6 +46,9 @@ export const TUNE = {
     broken: 0.1,
     pressure: 40,
     normal: 76,
+    // Distance from the target to each end of the path, in world units.
+    minApproach: 246,
+    reach: 408,
     // Out, back and through on one horizontal path. Damage waits for
     // the scabbard click. Stroke and sound peak times are in seconds.
     turn,

@@ -618,6 +618,91 @@ test('两轻一重。一条直线连续往、返、往，三击之间真正停�
   }
 });
 
+// A collider check alone would miss the floating dash and the drop on braking.
+// Read the lower edge of the opaque character mesh, excluding afterimages.
+function checkFooting(u, mesh) {
+  mesh.reset();
+  g.r.back.reset();
+  u.draw(mesh);
+  let foot = Infinity;
+  for (let j = 0; j < mesh.n * STRIDE; j += STRIDE) {
+    if (mesh.d[j + 9] > 0.5) foot = Math.min(foot, mesh.d[j + 1]);
+  }
+  assert(Math.abs(foot - p.y) < 7, '足点偏离地面，时刻 ' + u.t + '，高度 ' + foot);
+}
+
+test('化蝶两轻贴地长穿，左右起手都稳住双脚，重穿保留原有安全收刀距离', () => {
+  const mesh = new Batch(16000);
+  for (const face of [1, -1]) {
+    const b = cook();
+    p.reset(b.x - face * 373, 0);
+    g.cam.cut(p.x);
+    p.ctl = true;
+    c.unlock('butterfly');
+    c.focus = 100;
+    g.key('ult');
+    const u = c.ultimate;
+    const [out, back] = u.trails;
+    close(out.a[0], p.x);
+    close((out.b[0] - b.x) * face, TUNE.ultimate.reach);
+    assert((out.b[0] - out.a[0]) * face > 760);
+    assert.deepEqual(back.b, out.a);
+    assert.deepEqual(back.a, out.b);
+    close((u.exit[0] - b.x) * face, 246);
+    const floor = g.cam.y;
+    const wingFrame = Math.round(u.trails[2].start * 60);
+    for (let frame = 1; frame < wingFrame; frame++) {
+      g.update(1 / 60);
+      if (u.t < TUNE.ultimate.charge) close(g.cam.y, floor);
+      const [x, y] = u.at(u.t);
+      close(y, p.cy);
+      if (u.t < out.start) close(x, p.x);
+      checkFooting(u, mesh);
+    }
+    seconds(ultimateEnd - u.t);
+    close(p.x, u.exit[0]);
+    close(p.y, 0);
+  }
+});
+
+test('化蝶以蝶的出刀高度为准，极矮或悬空目标只改变刀气，脚底不追目标', () => {
+  const mesh = new Batch(16000);
+  for (const [h, y] of [
+    [420, 0],
+    [246, 0],
+    [106, 0],
+    [82, 0],
+    [46, 0],
+    [110, 240],
+    [165, -120],
+  ]) {
+    const b = cook();
+    b.h = h;
+    b.y = y;
+    c.unlock('butterfly');
+    c.focus = 100;
+    g.key('ult');
+    const u = c.ultimate;
+    const cut = u.centre[1];
+    if (y <= p.cy && y + h >= p.cy) close(cut, p.cy);
+    else assert(cut > y && cut < y + h);
+    close(u.brace[1], p.cy);
+    close(b.x - u.trails[0].a[0], TUNE.ultimate.minApproach);
+    close(u.trails[0].b[0] - b.x, TUNE.ultimate.reach);
+    for (const s of u.trails) {
+      close(s.a[1], cut);
+      close(s.b[1], cut);
+    }
+    assert.equal(strength(u.trails, b), 1);
+    for (const t of [0.21, 0.29, 0.81, 0.92, 1, 1.35]) {
+      u.step(t - u.t);
+      checkFooting(u, mesh);
+    }
+    u.step(ultimateEnd - u.t);
+    assert.equal(u.power, 1);
+  }
+});
+
 test('化蝶两次过身后人物和镜头各有清晰的停顿，再开始下一拍', () => {
   cook();
   c.unlock('butterfly');
@@ -871,20 +956,26 @@ test('多部位同属一个首领只结一次，命中多个普通目标各结�
   const part = { boss: true, d: b, awake: true, x: b.x + 1, cy: b.cy, y: 0, w: 44, h: 200 };
   g.foes.push(part);
   const e1 = foe(b.x + 14),
-    e2 = foe(b.x - 40);
+    e2 = foe(b.x - 40),
+    far = foe(b.x + 360),
+    outside = foe(b.x + 530);
   const got = [];
-  for (const e of [e1, e2])
+  for (const e of [e1, e2, far, outside])
     e.onHit = (v) => {
-      got.push(v);
+      assert(v.move === 'butterfly' && !v.committed);
+      got.push(e);
       return true;
     };
   c.unlock('butterfly');
   c.focus = 100;
   g.key('ult');
-  seconds(sealAt + 0.06);
+  seconds(sealAt - 1 / 60);
+  assert.equal(got.length, 0);
+  seconds(5 / 60);
   close(b.hp, 6144);
-  assert.equal(got.length, 2);
-  assert(got.every((v) => v.move === 'butterfly' && !v.committed));
+  assert.equal(got.length, 3);
+  assert(got.includes(e1) && got.includes(e2) && got.includes(far));
+  assert(!got.includes(outside));
 });
 
 test('化蝶不进机关回调，不自动收起机关痕，重开不遗留镜头或蓄力', () => {
