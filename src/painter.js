@@ -26,7 +26,7 @@ export class Painter {
     g.scn.edge(k, env, cam, hw, [p, ...g.foes.filter((e) => !e.lamp && !e.vanish)], t);
     if (!ult)
       g.fx.ambient(g.mode === 'pause' ? 0 : real * (g.seq ? 0.05 : g.ts || 1), env, cam, hw, r.halfH / cam.zoom + 60);
-    if (g.arena)
+    if (g.arena && !ult)
       for (const [x, d] of [
         [g.arena.lock[0], 1],
         [g.arena.lock[1], -1],
@@ -41,7 +41,7 @@ export class Painter {
         const start = b.n;
         e.draw(b);
         ult?.view.recoil(b, e, start);
-        if (!e.noShadow && !e.vanish) this.shadow(k, e.x, e.y, 12 + e.w * 1.1);
+        if (!e.noShadow && !e.vanish && (!ult || g.v.ink < 0.5)) this.shadow(k, e.x, e.y, 12 + e.w * 1.1);
       }
     // she
     const end = g.mode === 'end',

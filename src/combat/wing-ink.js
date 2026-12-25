@@ -1,4 +1,5 @@
-import { Batch, STRIDE } from '../batch.js';
+import { Batch } from '../batch.js';
+import { react, recoilAt } from './wing-impact.js';
 import { program } from '../gl.js';
 import { stamp, frameOf } from '../figure.js';
 import { clamp, hash, hyp, lerp, PI, TAU, smooth } from '../util.js';
@@ -17,8 +18,21 @@ const CLICK = TUNE.ultimate.click,
   ARRIVAL = HEAVY.end,
   STRIKE = HEAVY.start,
   CHARGE = RETURN.end,
-  AFTER = END - CLICK - TUNE.ultimate.hold;
+  PAPER = TUNE.ultimate.paper,
+  AFTER = END - CLICK;
 const pigments = new WeakMap();
+
+function bindInk(r, p, guard, water, pass, t) {
+  // Sampling a blank texture is safe during a late chapter load. Never
+  // sample the previous scene as a brush, even when a resource is missing.
+  p.use({
+    uActors: r.sc.tex,
+    uBristles: r.tex.blade_ink?.tex || r.cast('empty'),
+    uSplash: r.tex.break_ink?.tex || r.cast('empty'),
+    uGuard: guard ? [...guard, 123, 96] : [0, 0, 0, 0],
+    uLake: [water ?? -9999, pass, t],
+  });
+}
 
 // Load the program at the unlock, not on the first contact frame.
 export function prepareWings(r) {
@@ -80,7 +94,7 @@ function border(outline, count) {
 const close = [border(tops, 64), border(tails, 64)];
 const far = [border(tops, 8), border(tails, 9)];
 
-function wingPair(b, x, y, radius, flap, pitch, color, alpha, detailed = false, ink = 0, wave = 0) {
+function wingPair(b, x, y, radius, flap, pitch, color, alpha, detailed = false, ink = 0, wave = 0, rush = 0) {
   if (alpha <= 0.005 || radius < 0.1) return;
   const co = Math.cos(pitch),
     si = Math.sin(pitch);
@@ -98,8 +112,8 @@ function wingPair(b, x, y, radius, flap, pitch, color, alpha, detailed = false, 
           ? 1.506 - 1.445 * smooth(0.0, 0.91, flap - (d * 0.105 + lobe * 0.046) * Math.sin(flap * PI))
           : 0.55 + 0.69 * Math.sin(flap - d * 0.64 - lobe * 0.38);
         const z = d * Math.sin(angle) + 0.065 * r * Math.sin(PI * q);
-        const width = side * d * Math.cos(angle),
-          height = r * v + 0.09 * z;
+        const width = side * d * Math.cos(angle) - rush * (0.84 * d * d + Math.abs(v) * r * 0.63);
+        const height = (r * v + 0.09 * z) * (1 - 0.49 * Math.abs(rush));
         const s = radius / (1 - 0.18 * z);
         return [
           x + (width * co - height * si) * s,
@@ -131,7 +145,7 @@ function wingPair(b, x, y, radius, flap, pitch, color, alpha, detailed = false, 
       }
     }
   b.quad(x, y + radius * 0.035, 0.07 * radius, 0.68 * radius, pitch, [...INK, alpha], 7, 0);
-  if (detailed) {
+  if (detailed && Math.abs(rush) < 0.08) {
     b.quad(x, y + radius * 0.08, 0.028 * radius, 0.44 * radius, pitch, [...IVORY, alpha], 7, 0);
     for (const s of [-1, 1])
       brush(
@@ -172,19 +186,63 @@ function brush(b, a, z, bow, width, color, opacity, head = 1, seed = 0, solid = 
     add(i, 1);
   }
 }
-function filament(b, a, z, reach, halfWidth, colour, alpha, head = 1) {
-  const dx = (z[0] - a[0]) * head,
-    dy = (z[1] - a[1]) * head;
-  if (head <= 0 || alpha <= 0.002) return;
+// A bristle plate on a curved ribbon. Reveal the wet end as the hand
+// moves. The pressure varies across the stroke, never a constant-width bar.
+function paint(b, a, z, diameter, color, alpha, row, head = 1, shine = 1.3, bow = 0, reverse = false) {
+  const dx = z[0] - a[0],
+    dy = z[1] - a[1],
+    len = hyp(dx, dy);
+  if (len < 1 || head < 0.002 || alpha < 0.002) return;
+  const nx = -dy / len,
+    ny = dx / len,
+    steps = 36,
+    tint = [...color, alpha];
+  const point = (i, side) => {
+    const at = i / steps,
+      u = at * head;
+    const tip = 4 * u * (1 - u);
+    const weight = (0.32 + 0.72 * tip) * (0.86 + 0.15 * Math.sin(5.2 * u + 0.48 * row));
+    const trail = bow * 4 * (u - 0.5) * (u - 0.5);
+    const center = [0.17, 0.32, 0.4, 0.17][row];
+    const r = diameter * 0.5 * weight * (side - center) + trail;
+    b.v(
+      a[0] + u * dx + nx * r,
+      a[1] + u * dy + ny * r,
+      center,
+      0,
+      reverse ? 1 - at : at,
+      side,
+      tint,
+      12 + row,
+      reverse ? 1 - shine : shine,
+    );
+  };
+  for (let i = 0; i < steps; i++) {
+    point(i, -1);
+    point(i + 1, -1);
+    point(i + 1, 1);
+    point(i, -1);
+    point(i + 1, 1);
+    point(i, 1);
+  }
+}
+
+// Widen a travelling brush in its own coordinates. Near and far strokes
+// share the same nib so the diagonal scores turn into wet ink on release.
+function swath(b, a, z, width, colour, opacity, kind, seed = 0) {
+  const dx = z[0] - a[0],
+    dy = z[1] - a[1];
+  if (opacity <= 0.003 || width <= 0) return;
   b.quad(
-    a[0] + dx * 0.5,
-    a[1] + dy * 0.5,
+    (a[0] + z[0]) * 0.5,
+    (a[1] + z[1]) * 0.5,
     hyp(dx, dy),
-    reach * 2,
+    width * 2,
     Math.atan2(dy, dx),
-    [...colour, alpha],
-    8,
-    halfWidth / reach,
+    [...colour, opacity],
+    kind,
+    0,
+    seed,
   );
 }
 
@@ -235,90 +293,147 @@ export class ButterflyInk {
       return;
     }
     if (t >= ARRIVAL) {
-      p.rig.sheet(b, p.rig.fr, p.rig.m, smooth(ARRIVAL - 0.017, ARRIVAL + 0.039, t));
+      const rig = p.rig;
+      if (rig.fr === 'sh1') {
+        const fr = rig.frame(),
+          close = smooth(ARRIVAL + 0.069, PAPER - 0.01, t);
+        // The gloved hand drives the guard to the fixed brass collar. Use the
+        // original hero.sh1 joint coordinates rather than the scabbard tip.
+        stamp(b, 'hero', 'sh1', (px, py, w) => {
+          const dx = (px - fr.o[0]) * fr.s,
+            dy = (fr.o[1] - py) * fr.s;
+          const grip = smooth(-26, 5, dx) * (1 - smooth(19, 45, dx)) * smooth(39, 56, dy) * (1 - smooth(71, 92, dy));
+          return rig.to(fr, rig.m, px + (12 * grip * close) / fr.s, py + (2.4 * grip * close) / fr.s, w);
+        });
+      } else rig.sheet(b, rig.fr, rig.m, smooth(ARRIVAL - 0.017, ARRIVAL + 0.039, t));
       return;
     }
     if (t >= STRIKE) return;
     for (let i = 0; i < 2; i++) {
-      const s = m.trails[i],
-        d = i ? -f : f;
+      const s = m.trails[i];
       if (t < s.start || t > s.end) continue;
       for (let j = 2; j >= 0; j--) {
-        const [u, v] = m.at(Math.max(s.start, t - j * 0.019));
-        const fade = j ? smooth(s.start, s.start + 0.049, t) * (1 - smooth(s.end - 0.03, s.end, t)) : 1;
-        // This pose has a pointed boot 23 units below the rig origin.
-        // Give the boot room when the next cut starts just over a platform.
+        const [u, v] = m.at(Math.max(s.start, t - j * 0.018));
+        const fade = j ? smooth(s.start, s.start + 0.042, t) * (1 - smooth(s.end - 0.03, s.end, t)) : 1;
         const surface = m.g.level.floorAt(u, m.target.y + 8);
-        const foot = surface === null ? v - 67 : Math.max(surface + 23, v - 67);
-        pose(b, 'airB', u, foot, d, [1, 0.27, 0.1][j] * fade, -0.055, 22, j === 0 ? null : TEAL);
+        const foot = Math.max((surface ?? -10000) + (i ? 33 : 36), v - 72);
+        pose(b, i ? 'airA' : 'airB', u, foot, f, [1, 0.24, 0.096][j] * fade, i ? -0.26 : 0.175, 24, j ? TEAL : null);
       }
       return;
     }
     if (t < RETURN.start) {
-      const turn = smooth(LIGHT.end + 0.047, RETURN.start, t);
-      if (turn < 0.52) pose(b, 'apex', x, y - 65, f, 1, 0.1 - turn * 0.24, 24 - 19 * turn);
-      else pose(b, 'glide', x, y - 50, -f, 1, 0.14 * (1 - turn), -24 * (1 - turn));
+      const k = smooth(LIGHT.end + 0.038, RETURN.start, t);
+      if (k < 0.155) pose(b, 'apex', x, y - 68, f, 1, 0.12, 21);
+      else if (k < 0.84) pose(b, 'tuck', x, y - 60, f, 1, -Math.PI * 2 * smooth(0.14, 0.87, k), 14);
+      else pose(b, 'airA', x, y - 70, f, 1, -0.19, 8);
       return;
     }
-    const drop = smooth(CHARGE + 0.018, CHARGE + 0.168, t);
-    if (drop < 0.72) {
-      pose(b, 'apex', x, y - 64, -f, 1, -0.2 * drop, 24 * (1 - drop));
-    } else {
-      const wind = smooth(CHARGE + 0.12, STRIKE, t);
-      pose(b, 'land', x - 8 * f * wind, y - 82, f, 1 - smooth(STRIKE - 0.025, STRIKE, t), 0.028 * wind, 6 + 12 * wind);
-    }
+    // The spent projection breaks up; the body gathers beneath the wings.
+    const spent = 1 - smooth(CHARGE, CHARGE + 0.075, t);
+    if (spent > 0) pose(b, 'heavy', m.trails[1].b[0], m.target.y, f, spent, 0, 22);
+    const gather = smooth(CHARGE + 0.046, CHARGE + 0.142, t);
+    const brace = smooth(STRIKE - 0.05, STRIKE, t);
+    pose(
+      b,
+      'land',
+      m.brace[0] - f * brace * 10,
+      m.brace[1] - 82,
+      f,
+      gather * (1 - smooth(STRIKE - 0.016, STRIKE, t)),
+      0.043 * brace,
+      8 + 18 * gather,
+    );
   }
 
-  // Rotate the opponent's submitted painting about its planted foot. The
-  // collision model and the AI stay still for the duration of the impact.
   recoil(b, e, first) {
-    const m = this.move,
-      k = m.struck.get(e),
-      u = m.displayTime - CLICK;
-    if (!k || u < 0 || !e.rig) return;
-    const bend = (1 - smooth(0.034, 0.276, u)) * (1 + 0.21 * Math.sin(36 * u)) * k;
-    const pivot = e.x + m.face * Math.min(35, e.w * 0.8);
-    const angle = -m.face * bend * 0.187,
-      co = Math.cos(angle),
-      si = Math.sin(angle);
-    for (let i = first * STRIDE; i < b.n * STRIDE; i += STRIDE) {
-      if (b.d[i + 10] < 16) continue;
-      const dx = b.d[i] - pivot,
-        dy = b.d[i + 1] - e.y;
-      b.d[i] = pivot + co * dx - si * dy;
-      b.d[i + 1] = e.y + si * dx + co * dy;
-    }
+    react(this, b, e, first);
   }
 
   back(r, env) {
     const m = this.move,
       t = m.displayTime,
-      [x, y] = m.emblem;
+      u = t - CLICK,
+      [x, y] = m.emblem,
+      f = m.face;
     const { b, p } = pigments.get(r);
     b.reset();
-    const night = smooth(0, 0.115, t) * (1 - smooth(0.045, AFTER, t - CLICK));
-    const opening = smooth(CHARGE + 0.036, STRIKE - 0.072, t);
-    const closing = smooth(STRIKE - 0.012, STRIKE + 0.058, t);
-    const open = opening * (1 - closing);
-    const light = smooth(CHARGE + 0.03, CHARGE + 0.151, t) * (1 - closing);
+    const night = smooth(0, 0.115, t) * (1 - smooth(0.018, 0.254, u));
+    const opening = smooth(CHARGE + 0.031, STRIKE - 0.077, t);
+    const compress = smooth(STRIKE - 0.05, STRIKE, t);
+    const sweep = smooth(STRIKE - 0.009, ARRIVAL + 0.065, t);
+    const rush = smooth(STRIKE, STRIKE + 0.089, t);
+    const light = smooth(CHARGE + 0.045, CHARGE + 0.188, t) * (1 - smooth(ARRIVAL + 0.012, ARRIVAL + 0.133, t));
+    const lake = env.water ?? -9999;
     b.quad(
       r.cam.x,
       r.cam.y,
       (4 * r.halfW) / r.cam.zoom,
       (4 * r.halfH) / r.cam.zoom,
       0,
-      [0.04, 0.08, 0.13, 0.992 * night],
+      [0.04, 0.08, 0.13, 0.978 * night],
       2,
       t,
     );
     if (light > 0) {
-      b.quad(x, y + 33, 1040, 830, 0, [...TEAL, light * 0.22], 4, 0);
-      const radius = lerp(91, 259, Math.sqrt(opening)) * (1 - 0.38 * closing);
-      wingPair(b, x, y, radius, open, 0, MINT, light * 0.97, true, 0, smooth(CHARGE + 0.105, STRIKE, t));
+      const bodyX = lerp(x, m.centre[0] + f * 685, sweep);
+      const bodyY = lerp(y, m.centre[1], rush);
+      const radius = lerp(91, 258, Math.sqrt(opening)) * (1 - 0.1 * compress + 0.12 * rush);
+      const fold = opening * (1 - 0.12 * compress - 0.3 * rush);
+      b.quad(bodyX, bodyY + 37, 1020, 797, 0, [...TEAL, light * 0.19], 4, 0);
+      if (rush > 0) {
+        // The tip crosses the target first. Tension then pulls the veins and tails after it.
+        wingPair(
+          b,
+          bodyX - f * 122 * rush,
+          bodyY,
+          radius * 0.98,
+          fold,
+          0.03 * f,
+          MINT,
+          light * 0.32 * rush,
+          true,
+          0,
+          0.68,
+          f * rush,
+        );
+        swath(
+          b,
+          [bodyX - f * (440 + 620 * rush), bodyY],
+          [bodyX + f * 90, bodyY],
+          173,
+          TEAL,
+          0.92 * rush * light,
+          9,
+          0.24,
+        );
+      }
+      wingPair(
+        b,
+        bodyX,
+        bodyY,
+        radius,
+        fold,
+        -f * 0.053 * rush,
+        MINT,
+        light * 0.98,
+        true,
+        0,
+        smooth(CHARGE + 0.081, STRIKE, t),
+        f * rush,
+      );
     }
-    p.use({ uActors: r.sc.tex, uGuard: [0, 0, 0, 0] });
+    bindInk(r, p, null, lake, -1, t);
     r.tris(b, env, -9999, p);
-    // The paper effect uses alpha to extract actors. Sky and wings leave no ink.
+    // The same deformed vertices are projected onto the water, including
+    // the crossed threads. The lake shader ripples their coverage.
+    if (lake > -9000 && t < PAPER) {
+      for (const s of m.trails) {
+        paint(b, s.a, s.b, 41, MINT, 0.88, s === m.trails[0] ? 0 : 1, smooth(s.start, s.end, t), 1.4, 6);
+      }
+      p.use({ uLake: [lake, 1, t] });
+      r.tris(b, env, -9999, p);
+    }
+    // Only actor coverage belongs in the paper mask.
     const gl = r.gl;
     gl.colorMask(false, false, false, true);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -328,49 +443,140 @@ export class ButterflyInk {
   over(r, env) {
     const m = this.move,
       t = m.displayTime,
-      [x, y] = m.centre;
-    const u = t - CLICK,
-      { b, p } = pigments.get(r);
+      age = t - CLICK;
+    const { b, p } = pigments.get(r);
     b.reset();
-    // Two thin, persistent scores. No burst, camera shake or red telegraph.
-    for (const s of m.trails.slice(0, 2)) {
-      if (t <= s.start) continue;
-      const head = smooth(s.start, s.end, t);
-      const sliding = 1 - smooth(s.end - 0.01, s.end + 0.085, t);
-      const dim = 1 - 0.85 * smooth(STRIKE - 0.012, STRIKE + 0.03, t) * (1 - smooth(ARRIVAL, ARRIVAL + 0.07, t));
-      const energy = (0.78 + 0.22 * smooth(ARRIVAL + 0.09, CLICK, t)) * dim * (1 - smooth(-0.006, 0.015, u));
-      const under = s === m.trails[0] ? MINT : IVORY;
-      filament(b, s.a, s.b, 10, 0.49, under, energy, head);
-      if (sliding > 0) {
-        brush(b, s.a, s.b, 0, 20, TEAL, 0.64 * sliding, head, 3);
-        star(b, m.centre, 32, 0.61 * (1 - smooth(0, 0.054, Math.abs(t - s.at))));
+    if (t < PAPER) {
+      for (const [i, s] of m.trails.entries()) {
+        if (i === 2 || t <= s.start) continue;
+        const head = smooth(s.start, s.end, t),
+          hit = 1 - smooth(0.005, 0.061, Math.abs(t - s.at));
+        const dim =
+          1 - 0.77 * smooth(STRIKE - 0.03, STRIKE + 0.046, t) * (1 - smooth(ARRIVAL + 0.05, ARRIVAL + 0.14, t));
+        const color = i === 0 ? MINT : IVORY;
+        const tail = 1 - smooth(s.end - 0.01, s.end + 0.085, t);
+        const still = 1 - smooth(ARRIVAL + 0.067, PAPER - 0.009, t);
+        const slow = smooth(s.end, ARRIVAL + 0.22, t);
+        const shine = lerp(1, i ? 0.61 : 0.38, smooth(PAPER - 0.201, PAPER - 0.008, t));
+        const width = (43 + 21 * tail + 14 * hit) * (1 - 0.18 * slow);
+        paint(
+          b,
+          s.a,
+          s.b,
+          width,
+          color,
+          (0.75 + 0.24 * tail) * dim * (0.7 + 0.3 * still),
+          i,
+          head,
+          t < ARRIVAL ? head + 0.12 : shine,
+          (i ? 1 : -1) * 8,
+        );
+        if (tail > 0.01) paint(b, s.a, s.b, 24, IVORY, 0.72 * tail, i, head, 0.45, (i ? -1 : 1) * 4, true);
+        if (hit > 0.01) star(b, m.centre, 57, 0.86 * hit);
       }
-    }
-    if (t >= CHARGE && t < STRIKE) this.gather(b, t);
-    if (t >= STRIKE && t < ARRIVAL + 0.145) {
-      // A single contour sweeps the full screen. Actor and wings disappear together.
-      const wipe = smooth(STRIKE, STRIKE + 0.041, t) * (1 - smooth(STRIKE + 0.073, ARRIVAL + 0.05, t));
-      const trail = 1 - smooth(ARRIVAL, ARRIVAL + 0.145, t);
-      b.quad(r.cam.x, y, (2.14 * r.halfW) / r.cam.zoom, (5 * r.halfH) / r.cam.zoom, 0, [...INK, 0.98 * wipe], 2, t);
-      const l = (1.13 * r.halfW) / r.cam.zoom;
-      const a = [r.cam.x - m.face * l, y],
-        z = [r.cam.x + m.face * l, y];
-      const head = smooth(STRIKE, ARRIVAL, t);
-      filament(b, a, z, 73, 1.3, TEAL, 0.78 * trail, head);
-      filament(b, a, z, 20, 1.34, IVORY, trail, head);
-      if (t >= m.trails[2].at) star(b, m.centre, 103, 0.84 * wipe);
-    }
-    if (t > ARRIVAL && u < 0) {
-      const sheath = smooth(ARRIVAL + 0.04, CLICK, t);
-      const s = m.trails[2];
-      filament(b, s.a, s.b, 11, 0.54, GOLD, 0.29 + 0.49 * sheath);
-      const [hx, hy] = m.g.player.rig.j.tip;
-      star(b, [hx, hy], lerp(10, 55, sheath), sheath);
-    }
-    if (u >= 0) this.breakInk(b, u);
-    const guard = t >= ARRIVAL ? m.exit : t >= CHARGE + 0.085 && t < STRIKE ? m.brace : null;
-    p.use({ uActors: r.sc.tex, uGuard: guard ? [guard[0], guard[1], 123, 96] : [0, 0, 0, 0] });
+      if (t >= CHARGE && t < STRIKE) this.gather(b, t);
+      if (t >= STRIKE && t < ARRIVAL + 0.19) this.surge(r, b, t);
+      if (t > ARRIVAL + 0.044) this.scabbard(r, b, t);
+    } else if (age < 0) {
+      // Five completely still frames of paper, held thread and two silhouettes.
+      for (const [i, s] of m.trails.entries()) {
+        const [a, z] = this.longLine(s, i === 2 ? 789 : 495);
+        paint(b, a, z, i === 2 ? 17 : 14, IVORY, 0.99, 3, 1, 1.4, i ? 16 : -13, i === 1);
+      }
+    } else this.breakInk(b, age);
+    const guard = t >= ARRIVAL ? m.exit : t >= CHARGE + 0.084 && t < STRIKE ? m.brace : null;
+    bindInk(r, p, guard, env.water, 0, t);
     r.tris(b, env, -9999, p);
+  }
+
+  longLine(s, extent) {
+    const [x, y] = this.move.centre;
+    const dx = s.b[0] - s.a[0],
+      dy = s.b[1] - s.a[1],
+      d = extent / hyp(dx, dy);
+    return [
+      [x - dx * d, y - dy * d],
+      [x + dx * d, y + dy * d],
+    ];
+  }
+
+  surge(r, b, t) {
+    const m = this.move,
+      [x, y] = m.centre,
+      f = m.face;
+    const travel = smooth(STRIKE, ARRIVAL + 0.016, t);
+    const ramp = smooth(STRIKE, STRIKE + 0.046, t),
+      life = 1 - smooth(ARRIVAL + 0.012, ARRIVAL + 0.172, t);
+    const head = x + f * lerp(-284, 685, travel),
+      edge = x - f * ((1.29 * r.halfW) / r.cam.zoom);
+    const width = 12 + 106 * ramp * life;
+    swath(b, [edge, y], [head, y], width, [0.27, 0.89, 0.86], 0.89 * life, 9, 0.28);
+    swath(b, [edge, y + 6], [head + f * 28, y - 6], width * 0.49, [0.77, 1, 0.96], 0.94 * life, 9, 3.7);
+    paint(b, [edge, y], [head + f * 31, y], 155 * ramp + 11, [0.48, 1, 0.94], 0.83 * life, 0, 1, 0.71, 16);
+    paint(b, [edge, y - 12], [head + f * 74, y + 4], 55 * ramp + 18, IVORY, 0.93 * life, 1, 1, 0.86, -10);
+    for (let i = 0; i < 7; i++) {
+      const v = hash(i + 65),
+        side = i % 2 === 0 ? 1 : -1;
+      const h = width * v * side;
+      brush(
+        b,
+        [edge + h, y + h],
+        [head - f * 80 * v, y + h * 0.14],
+        side * 21,
+        2 + 3 * v,
+        i % 3 ? MINT : GOLD,
+        0.76 * life * ramp,
+        1,
+        i + 1,
+      );
+    }
+    // Two families of small wings peel off the large hinge in its wake.
+    for (let i = 0; i < 42; i++) {
+      const k = hash(i + 205),
+        j = hash(i + 92),
+        a = hash(i + 783);
+      const u = smooth(STRIKE + 0.045 * j, ARRIVAL + 0.124 + 0.042 * j, t);
+      const px = x + f * lerp(-249 - 245 * a, 310 + k * 672, 1 - (1 - u) ** 2);
+      const py = y + (i % 2 ? 1 : -1) * (18 + j * 172) * (0.35 + 0.72 * Math.sin(u * PI)) + (k - 0.5) * 32;
+      const alpha = smooth(0, 0.1, u) * (1 - smooth(0.56, 0.99, u)) * (0.53 + 0.42 * k);
+      wingPair(
+        b,
+        px,
+        py,
+        6 + 13 * j,
+        t * 23 + 8 * k,
+        f * (1.36 + a * 0.29),
+        i % 6 === 0 ? GOLD : i % 3 ? MINT : IVORY,
+        alpha,
+      );
+    }
+  }
+
+  scabbard(r, b, t) {
+    const m = this.move,
+      rig = m.g.player.rig;
+    const fr = rig.frame();
+    const [x, y] = rig.fr === 'sh1' ? rig.to(fr, rig.m, fr.o[0] + 42 / fr.s, fr.o[1] - 54 / fr.s) : rig.j.tip;
+    const align = smooth(ARRIVAL + 0.052, PAPER - 0.065, t);
+    const glint = smooth(PAPER - 0.111, PAPER - 0.066, t) * (1 - smooth(PAPER - 0.051, PAPER - 0.002, t));
+    const [a, z] = this.longLine(m.trails[2], 308);
+    const pull = smooth(ARRIVAL + 0.135, PAPER, t);
+    paint(b, a, z, 54 - 13 * pull, IVORY, 0.69 * align, 1, 1, 1 - 0.58 * pull, 18);
+    paint(b, a, z, 26, MINT, 0.49 * align, 0, 1, 0.76 - 0.24 * pull, -13, true);
+    const [cx, cy] = m.centre;
+    b.quad(cx, cy, 131, 66, 0.04, [1, 0.84, 0.44, (0.4 + pull * 0.22) * align], 4, 0);
+    for (let i = 0; i < 12; i++) {
+      const k = hash(i + 99),
+        h = hash(i + 499);
+      const r = (13 + 130 * k) * (1 - 0.48 * pull),
+        a = TAU * h;
+      b.quad(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.5, 5 + 14 * k, 2 + k, a, [...IVORY, 0.96 * align], 7, 0);
+    }
+    // The source is the brass mouth. The falloff is soft and local even
+    // when the glint reaches its maximum, never a full-width guide line.
+    b.quad(x, y, 112 + 319 * glint, 89 + 60 * glint, -0.105, [0.57, 0.94, 1, align * (0.58 + 0.4 * glint)], 16, 0);
+    b.quad(x, y, 117, 102, 0.57, [1, 0.84, 0.46, glint * 0.8], 16, 0);
+    b.quad(x, y, 39, 34, 0, [1, 0.95, 0.73, align], 4, 0);
   }
 
   gather(b, t) {
@@ -394,37 +600,97 @@ export class ButterflyInk {
 
   breakInk(b, u) {
     const m = this.move,
-      [x, y] = m.centre,
-      life = 1 - smooth(0.077, 0.28, u);
-    // The split follows all three actual strokes. Only the click gets full ink and vermilion.
-    const gain = 1 + smooth(0, 0.122, u) * 0.45;
+      [x, y] = m.centre;
+    const blast = smooth(-0.014, 0.054, u),
+      life = 1 - smooth(0.068, 0.218, u);
+    const gain = 0.47 + 0.74 * (1 - Math.exp(-20 * u));
     for (const [i, s] of m.trails.entries()) {
-      const v = [s.b[0] - s.a[0], s.b[1] - s.a[1]],
-        len = hyp(...v);
       const long = i === 2,
-        reach = (long ? 1610 : 552) * gain;
-      const pt = (side) => [x + (side * reach * v[0]) / len, y + (side * reach * v[1]) / len];
-      const a = pt(-1),
-        z = pt(1);
-      brush(b, a, z, 0, long ? 46 : 15, INK, life, 1, 6 + i, 1);
-      filament(b, a, z, long ? 8 : 4.5, long ? 1.55 : 0.72, CINNABAR, life);
+        [a, z] = this.longLine(s, (long ? 871 : 554) * gain);
+      const w = (long ? 78 : 56) * (0.35 + 0.72 * blast) * (1 - 0.72 * smooth(0.023, 0.115, u));
+      swath(b, a, z, w * 0.52, INK, 0.76 * life, 10, i * 4.4 + 1);
+      paint(b, a, z, w * 1.3, CINNABAR, life, 2, 1, 0.75, i ? 14 : -22, i === 1);
+      paint(b, a, z, w * 0.66, CINNABAR, 0.63 * life, 2, 1, 0.75, i ? -24 : 14, i !== 1);
     }
-    b.quad(x, y, 365 * gain, 286 * gain, 0.12, [...INK, 0.73 * life], 6, 2.77);
-    star(b, m.centre, 109, 0.87 * life);
-    // A directional fan of wet ink; individual drops turn to gold at the edge.
-    const glow = smooth(0.059, 0.207, u);
-    for (let i = 0; i < 55; i++) {
-      const h = hash(i + 192),
-        q = hash(i + 11),
-        a = hash(i + 280) * TAU;
-      const vel = 150 + q * 1480;
-      const dist = 24 + h * 118 + (vel * (1 - Math.exp(-5 * u))) / 5;
-      const dx = Math.cos(a) * dist * 1.26,
-        dy = Math.sin(a) * dist * 0.85 - 440 * u * u;
-      const radius = 1.2 + q * q * 7;
-      const alpha = (1 - smooth(0.105 + h * 0.05, AFTER - 0.012, u)) * 0.9;
-      const c = glow > 0.4 ? (i % 7 ? GOLD : MINT) : i % 9 ? INK : CINNABAR;
-      b.quad(x + dx, y + dy, (2.1 + 3.5 * h) * radius, radius, a, [...c, alpha], 7, 0);
+    const diam = 116 + 1130 * (1 - Math.exp(-12.4 * u));
+    b.quad(x, y, diam, diam * 0.88, -0.24 + 0.8 * u, [...INK, 0.91 * life], 6, 1.74);
+    b.quad(x, y, diam * 0.77, diam * 0.86, 0.35 + u, [...CINNABAR, 0.48 * life], 6, 4.21);
+    this.splash(b, u, 0);
+    star(b, m.centre, 119, life * 0.87);
+    if (u > 0.116) this.splash(b, u - 0.116, 1);
+  }
+
+  splash(b, u, color) {
+    const m = this.move,
+      [cx, cy] = m.centre,
+      f = m.face;
+    const burst = 1 - Math.exp(-21 * u),
+      weight = recoilAt(0.146);
+    const x = cx + (color ? f * (40 * weight.step + 33 * weight.bend) : 0),
+      y = cy - (color ? 13 : 0);
+    const life = 1 - smooth(color ? 0.105 : 0.052, color ? 0.302 : 0.198, u);
+    if (life <= 0) return;
+    const entrance = color ? smooth(0, 0.039, u) : smooth(-0.016, 0.036, u);
+    // Irregular clumps of ink escape along the stroke directions; fast
+    // flecks peel away as the dense wash breaks apart.
+    const peak = 1 - Math.exp(-23 * u);
+    const spread = (color ? 331 : 239) * (0.37 + 0.65 * peak);
+    b.quad(
+      x + f * spread * 0.18,
+      y + spread * 0.085,
+      spread * f,
+      spread * 0.79,
+      0.18 * f,
+      [...INK, 0.93 * life * entrance],
+      17,
+      u * 5,
+      3,
+    );
+    if (color)
+      b.quad(
+        x - f * spread * 0.12,
+        y - 7,
+        -spread * f * 0.81,
+        spread * 0.57,
+        -0.1 * f,
+        [...INK, 0.72 * life * entrance],
+        17,
+        u * 5.8,
+        6,
+      );
+    for (let i = 0; i < (color ? 114 : 57); i++) {
+      const h = hash(i + 409),
+        q = hash(i + 32),
+        v = hash(i + 87),
+        a = TAU * hash(i + 180);
+      const dir = Math.cos(a),
+        rise = Math.sin(a);
+      const distance = (12 + q * q * (color ? 169 : 307)) * burst + u * (98 + 281 * v);
+      const width = (i % 17 === 0 ? 6 : 1.4) + v * v * (q < 0.35 ? 6 : 4.5);
+      const px = x + distance * (dir + (color ? 0.19 * f : 0)),
+        py = y + distance * rise * (color ? 0.69 : 0.97) - 668 * u * u;
+      const c = color
+        ? i % 4 === 0
+          ? INK
+          : i % 4 === 1
+            ? [0.83, 0.16, 0.044]
+            : [1, 0.78, 0.29]
+        : i % 5 === 0
+          ? CINNABAR
+          : INK;
+      const opacity = life * (0.76 + 0.24 * q) * entrance;
+      b.quad(px, py, width * (1 + 2.08 * h * (1 - smooth(0.032, 0.164, u))), width, a, [...c, opacity], 11, 0, h * 9);
+    }
+    if (color) {
+      for (let i = 0; i < 18; i++) {
+        const q = hash(i + 164),
+          a = hash(i + 67) * TAU;
+        const distance = burst * (28 + q * 98) + u * 161;
+        const px = x + Math.cos(a) * distance,
+          py = y + Math.sin(a) * distance * 0.81 - 170 * u * u;
+        b.quad(px, py, (15 + q * 16) * life, 2.8 + q * 3, a, [...GOLD, life * entrance], 7, 0);
+        b.quad(px, py, 33, 33, 0, [1, 0.55, 0.13, 0.53 * life * entrance], 4, 0);
+      }
     }
   }
 }

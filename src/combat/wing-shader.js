@@ -7,6 +7,7 @@ layout(location=2)in vec4 aC;
 layout(location=3)in vec2 aM;
 uniform vec4 uCam;
 uniform vec2 uRes;
+uniform vec3 uLake;
 out vec2 uv;
 out vec2 pos;
 out vec2 n;
@@ -14,17 +15,24 @@ out vec4 color;
 flat out int mode;
 out float phase;
 void main() {
-  vec2 q=(aP.xy-uCam.xy)*uCam.z;
+  pos=aP.xy;
+  if(uLake.y>.5){
+    float depth=(pos.y-uLake.x)*.265;
+    pos.y=uLake.x-depth;
+    pos.x+=(2.7+max(depth,0.)*.035)*sin(depth*.51+uLake.z*5.5);
+  }
+  vec2 q=(pos-uCam.xy)*uCam.z;
   float c=cos(uCam.w),s=sin(uCam.w);
   gl_Position=vec4(vec2(c*q.x-s*q.y,s*q.x+c*q.y)/uRes,0.,1.);
-  pos=aP.xy;n=aP.zw;uv=aU;color=aC;mode=int(aM.x+.5);phase=aM.y;
+  n=aP.zw;uv=aU;color=aC;mode=int(aM.x+.5);phase=aM.y;
 }`;
 
 export const fragment = `
 in vec2 uv;
 in vec2 pos;
 in vec2 n;
-uniform sampler2D uActors;
+uniform sampler2D uActors,uBristles,uSplash;
+uniform vec3 uLake;
 uniform vec4 uGuard;
 in vec4 color;
 in float phase;
@@ -49,6 +57,8 @@ vec3 black=vec3(.015,.044,.077);
 void main(){
   float u=uv.x,v=uv.y,a=color.a;
   vec3 c=color.rgb;
+  if(uLake.y>.5 && (mode==2 || pos.y>uLake.x))discard;
+  if(uLake.y<-.5 && pos.y<uLake.x && mode!=2)discard;
   if(mode<=1){
     // u follows a vein to the scalloped edge, v traverses that edge.
     float paper=noise(uv*vec2(15.,23.));
@@ -94,6 +104,9 @@ void main(){
     float ink=noise(uv*4.+vec2(phase*.32,0.))*.64+noise(uv*9.5)*.36;
     c=mix(vec3(.046,.215,.259),vec3(.009,.031,.075),smoothstep(.03,.76,d+.17*ink));
     a*=.78+.22*smoothstep(.06,.82,d+ink*.14);
+    float shore=1.-smoothstep(-51.,39.,pos.y-uLake.x);
+    c=mix(c,vec3(.006,.066,.10),shore);
+    a*=1.-.227*shore;
   }
   else if(mode==3){
     // Narrow luminous filaments riding a broad brush of uneven wash.
@@ -132,21 +145,102 @@ void main(){
     float d=length(uv);
     a*=1.-smoothstep(.4,.99,d+noise(uv*2.)*.13);
   }
-  else if(mode==8){
-    // Satin-thin, continuous cut, feathered at pixel scale even at low resolution.
-    float d=abs(v),px=max(fwidth(v),.0001);
-    float edge=1.-smoothstep(.835,1.,abs(u));
-    float core=1.-smoothstep(max(0.,phase-px*.5),phase+px*.65,d);
-    float halo=(exp(-6.*d)*.27+exp(-30.*d)*.4)*(1.-smoothstep(.53,1.,d));
-    c=mix(c*.84,c+vec3(.15,.18,.21),core);
-    a*=min(1.,core+halo)*edge;
+  // A dry-edged swath of light. The wider shoulder sits behind the tip.
+  else if(mode==9||mode==10){
+    float k=clamp(.5+.5*u,0.,1.);
+    float bristle=noise(vec2(k*8.,v*45.+n.x))*.56+noise(vec2(k*28.,v*122.))*.44;
+    float fiber=noise(vec2(k*4.,v*312.+n.x));
+    float width=pow(max(.00001,sin(3.14159*k)),.58)*(.40+.66*smoothstep(.14,.84,k));
+    float tooth=(noise(vec2(k*5.,n.x))-.5)*.12;
+    float curve=sin(k*6.28318+n.x)*width*.12;
+    float d=abs(v+curve+tooth)/max(.001,width);
+    float wet=1.-smoothstep(.09,.86,d+(bristle-.5)*.47);
+    float air=smoothstep(.13,.52,bristle*.74+fiber*.37-.17*d);
+    float shed=smoothstep(.92,.999,bristle+.25*fiber)*ridge(d-.74,.04,.29);
+    float core=ridge(v+.045*curve,.01,.11*width+.004);
+    float base=clamp(wet*air+.82*shed+.87*core,0.,1.);
+    if(mode==9){
+      c=mix(vec3(.012,.147,.22),c,clamp(1.-d+.35*fiber,0.,1.));
+      c=mix(c,cream,min(1.,.88*core+.17*smoothstep(.5,.98,bristle)));
+      a*=clamp(base+.14*exp(-3.*d),0.,1.);
+    }else{
+      c*=.74+.3*bristle;
+      a*=base;
+    }
+  }
+  else if(mode==11){
+    float n0=noise(uv*3.8+n.x);
+    float d=length(uv*vec2(1.02,1.04));
+    float wet=1.-smoothstep(.58,.87,d+.49*(n0-.48));
+    a*=wet*(.85+.15*noise(uv*6.));
+  }
+  else if(mode>=12 && mode<=15){
+    // Transparent wet-brush plates. The actual bristles supply both the
+    // outline and the reflective paint, with a moving highlight along the fibers.
+    int id=mode==15?0:mode-12;
+    vec2 bounds=id==0?vec2(45.,327.):(id==1?vec2(331.,585.):vec2(590.,883.));
+    vec2 at=vec2((22.+1738.*u)/1774.,1.-mix(bounds.y,bounds.x,.5+.5*v)/887.);
+    vec4 src=texture(uBristles,at);
+    vec3 dye=src.rgb/max(.006,src.a);
+    float ink=dot(dye,vec3(.25,.63,.12));
+    float w=noise(vec2(24.*u,62.*v));
+    float glint=ridge(u-phase+.02*w,.008,.143);
+    float grain=noise(vec2(u*43.,v*188.));
+    float dry=.52+.48*smoothstep(.16,.52,w*.78+grain*.27);
+    float light=1.-texture(uBristles,at+vec2(0.,.007)).a;
+    float bristle=pow(clamp(src.a,0.,1.),.7);
+    float taper=smoothstep(.0,.25,u)*(1.-smoothstep(.82,1.,u));
+    a*=bristle*dry*smoothstep(.0,.075,u);
+    if(mode!=14)a*=.045+.955*taper;
+    if(mode==14){
+      c=mix(dye,dye*c*1.35,.42)*(.82+.23*grain);
+      a*=.78+.22*grain;
+    }else if(mode==15){
+      c=vec3(1.,.988,.925);a*=.70+.30*grain;
+    }else{
+      c=mix(c*(.39+ink*.79),dye*1.18,.29);
+      c=mix(c,cream,clamp(.23*light+.12*grain+.42*glint,0.,1.));
+      float hot=pow(max(0.,1.-abs((v-n.x)+.07*sin(9.*u+w*.55))),5.);
+      float gleam=(.3+.68*glint)*hot;
+      c+=vec3(.13,.22,.27)*glint+gleam*vec3(.27,.22,.13);
+      a*=clamp(.56+ink*.54+glint*.42+light*.37,0.,1.);
+    }
+  }
+  else if(mode==16){
+    // Light at the mouth of the scabbard: hot diamond in the middle, rapidly tapering rays.
+    vec2 q=abs(uv);float d=length(uv);
+    float halo=exp(-6.*d)*.83;
+    float ray1=exp(-q.y*(12.+q.x*99.))*exp(-q.x*3.2);
+    float ray2=exp(-q.x*(32.+q.y*116.))*exp(-q.y*4.2);
+    float center=exp(-26.*(q.x+q.y));
+    c=mix(c,vec3(1.,.996,.94),clamp(1.6*ray1+1.5*ray2+center,0.,1.));
+    a*=smoothstep(.0,.23,1.-d)*clamp(halo+2.5*ray1+2.3*ray2+center,0.,1.);
+  }
+  else if(mode==17){
+    vec4 s=texture(uSplash,.5+.5*uv);
+    vec3 pigment=s.rgb/max(.01,s.a);
+    float bloom=noise(uv*7.+n.x)*.34+noise(uv*19.)*.15;
+    float dist=length((uv-vec2(-.40,0.))*vec2(.64,1.06));
+    float reveal=1.-smoothstep(.03,.23,dist-phase*1.60+bloom*.42);
+    float dry=1.-smoothstep(.66,1.,phase+bloom*.28-dist*.20);
+    c=mix(c,pigment,.86);
+    a*=s.a*reveal*dry;
+  }
+  if(uLake.y>.5){
+    float depth=max(0.,uLake.x-pos.y);
+    float wave=noise(vec2(pos.x*.021,depth*.92+uLake.z*5.));
+    float gleam=smoothstep(.72,.95,wave);
+    c=mix(c*vec3(.5,.95,1.04),vec3(.8,1.,.93),gleam*.77);
+    a*=clamp(.08+wave*.99+gleam*.42,0.,.86)*exp(-depth*.003);
   }
   // In the post pass the resolved scene's alpha still records the actors.
   // Keep the cut on the target, behind the resting hero.
-  if(uGuard.z>0. && all(lessThan(abs(pos-uGuard.xy),uGuard.zw))){
+  if(mode!=16 && uGuard.z>0. && all(lessThan(abs(pos-uGuard.xy),uGuard.zw))){
     float mask=texelFetch(uActors,ivec2(gl_FragCoord.xy),0).a;
-    a*=1.-smoothstep(.03,.88,mask);
+    vec2 q=abs(pos-uGuard.xy)/uGuard.zw;
+    a*=1.-smoothstep(.03,.88,mask)*(1.-smoothstep(.67,1.,max(q.x,q.y)));
   }
   if(a<.002)discard;
-  frag=vec4(c*a,a);
+  float lightPass=mode==12||mode==13?.27:mode==16?.19:0.;
+  frag=vec4(c*a,a*(1.-lightPass));
 }`;

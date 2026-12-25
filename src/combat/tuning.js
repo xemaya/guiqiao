@@ -1,5 +1,7 @@
 // One table for the single-blade rules. All durations are world seconds unless noted.
 // Gauge values use a full bar of 100. Bosses keep their own native poise units.
+const paperFrame = 87,
+  stillFrames = 5;
 export const TUNE = {
   health: 100,
   qi: 100,
@@ -40,11 +42,12 @@ export const TUNE = {
     strokes: [
       { start: 0.15, end: 0.28, sound: 'slice', rate: 1.32, volume: 0.34, peak: 0.1 },
       { start: 0.48, end: 0.61, sound: 'slice', rate: 1.14, volume: 0.39, peak: 0.1 },
-      { start: 1.05, end: 1.15, sound: 'gust', rate: 1, volume: 0.93, peak: 0.34 },
+      { start: 1.05, end: 1.15, sound: 'gust', rate: 1, volume: 0.85, peak: 0.34 },
     ],
-    click: 1.45,
-    hold: 5 / 60,
-    duration: 1.9,
+    paper: paperFrame / 60,
+    hold: stillFrames / 60,
+    click: (paperFrame + stillFrames) / 60,
+    duration: 2,
   },
 };
 

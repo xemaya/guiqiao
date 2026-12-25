@@ -23,4 +23,6 @@ function usedBy(d) {
 
 const soon = usedBy(ORDER[0]),
   later = new Set([...ORDER, AFTER].flatMap((d) => [...usedBy(d)]).filter((n) => !soon.has(n)));
+later.add('blade_ink');
+later.add('break_ink');
 export const FIRST = PAINTINGS.filter((n) => (n.startsWith('cast_') ? EARLY_CASTS.includes(n) : !later.has(n)));

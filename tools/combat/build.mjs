@@ -9,6 +9,8 @@ const base = new URL('../../', import.meta.url);
 const showcase = process.argv.includes('--butterfly');
 const resources = [
   'cast_hero',
+  'blade_ink',
+  'break_ink',
   'cast_foes',
   'cast_ding',
   'far_ribs',

@@ -2,7 +2,7 @@
 // the normal game and the offline practice bundle. No clock runs ahead during pause.
 import { TUNE } from './tuning.js';
 const { strokes } = TUNE.ultimate;
-export const butterflyClips = ['wing', 'slice', 'gust', 'seal'];
+export const butterflyClips = ['wing', 'slice', 'gust', 'latch', 'seal'];
 const hits = Object.fromEntries(butterflyClips.map((name) => [name, strokes.filter((s) => s.sound === name)]));
 export class ButterflyAudio {
   constructor(sound) {
@@ -34,6 +34,11 @@ export class ButterflyAudio {
     node.volume = hit?.volume ?? 0.95;
     node.playbackRate = hit?.rate ?? 1;
     node.play()?.catch(() => {});
+  }
+  seat() {
+    // Even at low frame rates the attack bus must be quiet before the latch.
+    for (const key of ['slice', 'gust', 'wing']) for (const node of this.pool[key] || []) node.pause();
+    this.play('latch');
   }
   stop() {
     for (const nodes of Object.values(this.pool)) for (const clip of nodes) clip.pause();

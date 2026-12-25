@@ -21,11 +21,11 @@ export function strength(lines, e) {
   return 0.5;
 }
 
-const { duration: END, click: CLICK, hold: HOLD, strokes } = TUNE.ultimate;
+const { duration: END, click: CLICK, paper: PAPER, strokes } = TUNE.ultimate;
 const ARRIVAL = strokes[2].end,
   CHARGE = strokes[1].end,
   STRIKE = strokes[2].start;
-const beats = [CHARGE, STRIKE, ARRIVAL, CLICK, CLICK + HOLD, END];
+const beats = [CHARGE, STRIKE, ARRIVAL, PAPER, CLICK, END];
 const mix = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
 
 // Finish on the far side only on a continuous, solid arena floor. The flight
@@ -61,17 +61,17 @@ function flight(m) {
     origin,
   } = m;
   const reach = clamp(target.h * 1.42, 168, 246);
-  const rise = clamp(target.h * 0.36, 57, 104);
-  const first = clamp(Math.abs(x - origin[0]), reach * 0.96, reach * 1.62);
+  const lift = Math.tan((38 * PI) / 180);
+  const floorRoom = clamp(y - target.y - 50, 36, 139);
   const point = (dx, dy) => [x + face * dx, y + dy];
   m.exit = [landing(m.g, target, face, reach), origin[1]];
   m.crossed = m.exit[0] !== origin[0];
   const right = m.crossed ? Math.abs(m.exit[0] - x) : reach;
-  // All three lines meet at one point on the enemy. The long white flash
-  // beyond the last endpoint is light only, never a screen-wide hitbox.
+  // The actual crossings are steep and share a point at the sternum.
+  // Their ink may run past an endpoint, but damage only uses the finite segments.
   const paths = [
-    [point(-first, -rise), point(reach, (rise * reach) / first)],
-    [point(reach, -rise), point(-reach, rise)],
+    [point(-floorRoom / lift, -floorRoom), point(211, 211 * lift)],
+    [point(-191, 191), point(floorRoom, -floorRoom)],
     [point(-reach, 0), point(right, 0)],
   ];
   return paths.map(([a, b], i) => {
@@ -92,11 +92,11 @@ export class Butterfly {
       p = g.player;
     this.target = target;
     this.origin = [p.x, p.cy];
-    this.centre = [target.x, target.cy + Math.min(22, target.h * 0.1)];
+    this.centre = [target.x, target.cy + Math.min(36, target.h * 0.15)];
     this.face = Math.sign(target.x - p.x) || p.f;
     this.trails = flight(this);
     const takeoff = this.trails[2].a;
-    this.brace = [takeoff[0], Math.max(target.y + 82, takeoff[1] - 65)];
+    this.brace = [takeoff[0], target.y + 82];
     this.emblem = [this.brace[0] - this.face * 18, this.brace[1] + 42];
     this.struck = new Map();
     this.displayTime = 0;
@@ -128,7 +128,7 @@ export class Butterfly {
   get wake() {
     const age = this.displayTime - CLICK;
     if (age <= 0) return null;
-    const span = END - CLICK - HOLD;
+    const span = END - CLICK;
     return [
       this.centre[0],
       70 + 760 * (1 - Math.exp(-5.2 * age)),
@@ -136,23 +136,28 @@ export class Butterfly {
     ];
   }
   get hush() {
-    return 0.11 - 0.102 * smooth(STRIKE, ARRIVAL, this.t) + 0.242 * smooth(CLICK, END, this.t);
+    return 0.095 * (1 - smooth(STRIKE, ARRIVAL, this.t)) + 0.25 * smooth(CLICK + 0.02, END, this.t);
   }
 
-  // The blade stops completely between strokes. The slight arc on the first
-  // turn and the landing before the third are unarmed; they leave no new line.
+  // The unarmed turn is above the foe. The spirit dissolves after the dive;
+  // only the third, much wider crossing carries the giant wings.
   at(t) {
     const [first, second, last] = this.trails;
-    if (t < first.start) return mix(this.origin, first.a, smooth(first.start - 0.065, first.start, t));
+    if (t < first.start) return mix(this.origin, first.a, smooth(0.078, first.start, t));
     if (t <= first.end) return mix(first.a, first.b, smooth(first.start, first.end, t));
     if (t < second.start) {
-      const k = smooth(first.end + 0.065, second.start, t);
+      const k = smooth(first.end + 0.042, second.start - 0.012, t);
       const q = mix(first.b, second.a, k);
-      q[0] += this.face * 30 * Math.sin(PI * k);
+      q[1] += Math.sin(PI * k) * 53;
       return q;
     }
     if (t <= second.end) return mix(second.a, second.b, smooth(second.start, second.end, t));
-    if (t < STRIKE - 0.044) return mix(second.b, this.brace, smooth(CHARGE + 0.018, CHARGE + 0.168, t));
+    if (t < STRIKE - 0.044) {
+      const k = smooth(CHARGE + 0.012, CHARGE + 0.161, t);
+      const q = mix(second.b, this.brace, k);
+      q[1] -= Math.sin(PI * k) * 30;
+      return q;
+    }
     if (t < STRIKE) return mix(this.brace, last.a, smooth(STRIKE - 0.044, STRIKE, t));
     if (t < ARRIVAL) return mix(last.a, last.b, smooth(STRIKE, ARRIVAL, t));
     return last.b;
@@ -207,31 +212,36 @@ export class Butterfly {
       [x, y] = this.centre,
       prev = this.previous,
       f = this.face;
-    // A locked wide shot reads both diagonals. The camera only travels on the final pass.
-    const focusIn = smooth(0, 0.186, t),
-      follow = smooth(STRIKE - 0.012, ARRIVAL + 0.157, t);
-    const charge = smooth(CHARGE, STRIKE - 0.028, t);
-    const wideX = x - f * 91,
-      closeX = (this.exit[0] + x) / 2;
-    const centreX = lerp(wideX, closeX, follow);
-    const wideY = y + 28,
-      closeY = lerp(y, this.exit[1], 0.58) + 9;
+    // Track the ascent slightly, push in on the opening wings, then whip
+    // across to the sheath. The paper composition locks before the impact.
+    const first = smooth(0.11, 0.28, t),
+      second = smooth(0.432, 0.65, t);
+    const intro = smooth(0, 0.17, t),
+      charge = smooth(CHARGE, STRIKE - 0.038, t);
+    const whip = smooth(STRIKE + 0.003, ARRIVAL + 0.073, t);
+    const wideX = x + f * (-78 + 115 * first - 125 * second - 10 * charge);
+    const wideY = y + 16 + 77 * first - 109 * second - 29 * charge;
+    const closeX = (this.exit[0] + x) / 2,
+      closeY = lerp(y, this.exit[1], 0.55) + 4;
     const echo = t - CLICK,
-      kick = echo >= 0 ? Math.exp(-17 * echo) : 0;
-    const release = smooth(0.034, END - CLICK - HOLD, echo);
-    const wideZoom = Math.min(1.08 + 0.082 * charge, r.halfW / 508, r.halfH / 309);
+      kick = echo >= 0 ? Math.exp(-16 * echo) : 0;
+    const reserve = smooth(0.025, 0.179, echo);
+    const release = smooth(0.132, END - CLICK, echo);
+    const wideZoom = Math.min(1.01 + 0.19 * charge, r.halfW / 521, r.halfH / 303);
     const closeZoom = Math.min(
-      1.25 + 0.15 * smooth(ARRIVAL, CLICK, t),
-      r.halfW / (Math.abs(this.exit[0] - x) * 0.5 + 178),
-      r.halfH / (Math.abs(this.exit[1] - y) * 0.58 + 182),
+      1.24 + 0.16 * smooth(ARRIVAL, PAPER - 0.045, t),
+      r.halfW / (Math.abs(this.exit[0] - x) * 0.5 + 174),
+      r.halfH / (Math.abs(this.exit[1] - y) * 0.58 + 171),
     );
-    const travel = lerp(prev.x, centreX, focusIn);
-    const exitCam = this.crossed ? closeX : prev.x;
-    cam.x = lerp(travel, exitCam, release) + f * kick * 14 * Math.cos(echo * 78);
+    const track = lerp(prev.x, lerp(wideX, closeX, whip), intro);
+    const tilt = 0.023 * (first - second) - 0.023 * Math.sin(PI * whip);
+    cam.x =
+      lerp(track, this.crossed ? closeX : prev.x, release) +
+      f * (20 * kick * Math.cos(echo * 85) + reserve * (1 - release) * 21);
     cam.y =
-      lerp(lerp(prev.y, lerp(wideY, closeY, follow), focusIn), prev.y, release) + kick * (7 * Math.sin(echo * 96) - 4);
-    cam.zoom = lerp(lerp(prev.zoom, lerp(wideZoom, closeZoom, follow), focusIn), prev.zoom, release) + kick * 0.071;
-    cam.roll = prev.roll * (1 - focusIn + release) + f * 0.014 * kick * Math.cos(echo * 71);
+      lerp(lerp(prev.y, lerp(wideY, closeY, whip), intro), prev.y, release) + kick * (11 * Math.sin(echo * 97) - 6);
+    cam.zoom = lerp(lerp(prev.zoom, lerp(wideZoom, closeZoom, whip), intro), prev.zoom, release) + 0.12 * kick;
+    cam.roll = prev.roll * (1 - intro + release) + f * (tilt + 0.023 * kick * Math.cos(85 * echo));
     if (this.crossed) {
       const [a, b] = this.g.bounds();
       const hw = r.halfW / cam.zoom;
@@ -248,35 +258,37 @@ export class Butterfly {
     let t = Math.min(END, old + dt);
     for (const beat of beats) if (Math.abs(t - beat) < 1e-9) t = beat;
     this.t = t;
-    // Time for the renderer stops for exactly five 60Hz frames. UI, input and
-    // the clip clock keep running. No extra freeze leaks back into combat.
-    const age = t - CLICK;
-    const v = (this.displayTime = age < 0 ? t : CLICK + Math.max(0, age - HOLD));
+    // Five silent frames on paper. HP and all three cuts wait for the click.
+    const v = (this.displayTime = t >= PAPER && t < CLICK ? PAPER : t);
     const release = v - CLICK;
     if (old < CHARGE && t >= CHARGE) this.combat.audio.play('wing');
     for (const line of this.trails) {
       if (old < line.cue && t >= line.cue) this.combat.audio.play(line.sound, line.index);
-      if (old < line.at && t >= line.at) this.cuts++;
+      if (old + 1e-9 < line.at && t + 1e-9 >= line.at) this.cuts++;
     }
+    if (old < ARRIVAL + 0.092 && t >= ARRIVAL + 0.092) this.combat.audio.seat();
     if (old < ARRIVAL && t >= ARRIVAL) p.rig.play('huadie-sheath', MOVES.sheath);
     if (t < ARRIVAL) {
       const lead = this.at(Math.min(t, strokes[0].start));
       p.rig.update(dt, lead[0], Math.max(lead[1] - 82, Math.min(p.y, this.target.y)), this.face, 'guard');
-    } else if (t < CLICK) p.rig.update(dt, this.exit[0], p.y, this.face, 'sh1');
-    else {
+    } else if (t < CLICK) {
+      if (old < PAPER) p.rig.update(Math.min(dt, PAPER - old), this.exit[0], p.y, this.face, 'sh1');
+    } else {
       if (!this.hit) this.resolve();
       if (release > 0) p.rig.update(Math.min(dt, release), this.exit[0], p.y, this.face, 'sh2');
       if (release > 0.08) for (const e of this.struck.keys()) if (e.rig) e.rig.flash = 0;
     }
     this.snapCamera(v);
     g.snd.update(dt, g);
-    const fade = 1 - smooth(0.062, END - CLICK - HOLD, release);
+    const fade = 1 - smooth(0.038, END - CLICK, release);
     g.v.sat = 1 - smooth(0, 0.105, v) * 0.2 * fade;
     g.v.dark = smooth(0, 0.105, v) * 0.115 * (1 - smooth(ARRIVAL, CLICK, v));
-    g.v.ink = release >= 0 ? 1 - smooth(0.067, 0.206, release) : 0;
+    g.v.ink = v >= PAPER ? 1 - smooth(0.067, 0.17, release) : 0;
+    g.v.paper = v >= PAPER ? 1 - smooth(0.008, 0.085, release) : 0;
     g.v.ab =
-      0.14 * (1 - smooth(0, 0.09, v)) +
-      0.2 * smooth(STRIKE, STRIKE + 0.045, v) * (1 - smooth(STRIKE + 0.052, ARRIVAL, v));
+      0.11 * (1 - smooth(0, 0.09, v)) +
+      0.22 * smooth(STRIKE, STRIKE + 0.05, v) * (1 - smooth(STRIKE + 0.061, ARRIVAL + 0.01, v)) +
+      (release < 0 ? 0 : 0.56 * (1 - smooth(0.004, 0.091, release)));
     g.v.flash = 0;
     if (t >= END) this.finish();
   }
@@ -286,7 +298,7 @@ export class Butterfly {
       p = g.player;
     this.combat.ultimate = null;
     g.snd.duck(this.priorDuck);
-    Object.assign(g.v, { sat: 1, dark: 0, ink: 0, ab: 0, flash: 0 });
+    Object.assign(g.v, { sat: 1, dark: 0, ink: 0, paper: 0, ab: 0, flash: 0 });
     Object.assign(g.cam, { bx: g.cam.x, by: g.cam.y, vx: 0, sh: 0, sx: 0, sy: 0, tz: 1 });
     if (this.crossed) p.x = this.exit[0];
     p.inv = Math.max(p.inv, 0.26);

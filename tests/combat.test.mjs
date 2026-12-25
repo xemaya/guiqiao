@@ -1,4 +1,7 @@
 import test from 'node:test';
+import { existsSync } from 'node:fs';
+import { PAINTINGS, FIRST, paintingUrl } from '../src/paintings.js';
+import { butterflyClips } from '../src/combat/sound.js';
 import assert from 'node:assert/strict';
 import { boot } from '../tools/headless.mjs';
 import { TUNE, progress, skills } from '../src/combat/tuning.js';
@@ -67,6 +70,9 @@ function cook() {
   b.x = 12000;
   b.y = 0;
   b.f = -1;
+  // The fixture moves the boss out of the intro. Match the pose to its collision box before freezing.
+  b.rig.stop();
+  b.rig.update(0.001, b.x, b.y, b.f, 'stand');
   p.reset(11880, 0);
   p.ctl = true;
   return b;
@@ -438,6 +444,15 @@ test('旧版无气存档和错误字段不会带入无限上限或已断柱子',
   assert(!c.unlock('other'));
 });
 
+test('化蝶笔触和音效都能随游戏载入，不挤占标题首屏', () => {
+  for (const key of ['blade_ink', 'break_ink']) {
+    assert(PAINTINGS.includes(key));
+    assert(!FIRST.includes(key));
+    assert(existsSync(new URL('../' + paintingUrl(key), import.meta.url)));
+  }
+  for (const cue of butterflyClips) assert(existsSync(new URL('../assets/sfx/' + cue + '.wav', import.meta.url)), cue);
+});
+
 test('化蝶未解锁、无目标、对白、首领收尾、承重或断柱中按 U 不消耗', () => {
   room();
   c.focus = 100;
@@ -548,8 +563,11 @@ test('两轻一重。两斜痕在目标身上交叉，第三穿水平，三击�
     assert.equal(u.trails.length, 3);
     assert.deepEqual([...u.at(0)], [p.x, p.cy]);
     const [one, two, three] = u.trails;
-    assert(one.b[0] > one.a[0] && two.b[0] < two.a[0]);
-    assert(one.b[1] > one.a[1] && two.b[1] > two.a[1]);
+    const angle = (line) => (Math.atan2(line.b[1] - line.a[1], line.b[0] - line.a[0]) * 180) / Math.PI;
+    close(angle(one), 38);
+    close(angle(two), -45);
+    assert(one.a[1] < one.b[1] && two.a[1] > two.b[1]);
+    assert.ok(u.centre[1] > u.target.cy);
     close(three.a[1], three.b[1]);
     assert(two.start - one.end >= 0.18 && three.start - two.end >= 0.4);
     assert.deepEqual([...u.at(0.32)], [...one.b]);
@@ -583,49 +601,102 @@ test('两轻一重。两斜痕在目标身上交叉，第三穿水平，三击�
     assert.equal(u.hit, false);
     seconds(ultimateEnd - 0.96);
     assert.equal(u.cuts, 3);
-    assert.deepEqual(audio, ['slice0', 'slice1', 'wing0', 'gust0', 'seal0']);
+    assert.deepEqual(audio, ['slice0', 'slice1', 'wing0', 'gust0', 'latch0', 'seal0']);
   } finally {
     c.audio.play = prior;
   }
 });
 
-test('归鞘咔哒帧定住五帧，受力只改画面，不挪敌人的判定框', () => {
+test('化蝶先定五帧白线，第六帧才归鞘、裁裂和扣血，回彩后仍有反应', () => {
   const foe = cook(),
     pos = [foe.x, foe.y],
     start = g.t;
   c.unlock('butterfly');
   c.focus = 100;
   g.key('ult');
-  const u = c.ultimate;
-  seconds(sealAt - 1 / 60);
+  const u = c.ultimate,
+    b = new Batch(16000);
+  const { paper, hold } = TUNE.ultimate;
+  close(hold, 5 / 60);
+  close(paper + hold, sealAt);
+  seconds(paper - 1 / 60);
   assert.equal(g.v.ink, 0);
-  assert.equal(foe.hp, 6400);
-  g.update(1 / 60);
-  assert.equal(g.v.ink, 1);
-  assert.equal(foe.hp, 6144);
-  close(TUNE.ultimate.hold, 5 / 60);
-  const fixed = [g.cam.x, g.cam.y, g.cam.zoom, g.cam.roll];
-  const b = new Batch(12000);
-  foe.draw(b);
-  const before = b.d.slice(0, b.n * STRIDE);
-  u.view.recoil(b, foe, 0);
-  assert.ok(before.some((v, i) => Math.abs(v - b.d[i]) > 10));
+  let fixed;
   for (let i = 0; i < 5; i++) {
     g.update(1 / 60);
     g.render(1 / 60);
     close(g.t, start);
-    close(u.displayTime, sealAt);
+    close(u.displayTime, paper);
+    assert.equal(u.hit, false);
+    assert.equal(foe.hp, 6400);
+    assert.equal(g.v.ink, 1);
+    assert.equal(g.v.paper, 1);
     assert.deepEqual([foe.x, foe.y], pos);
-    assert.deepEqual([g.cam.x, g.cam.y, g.cam.zoom, g.cam.roll], fixed);
+    const view = [g.cam.x, g.cam.y, g.cam.zoom, g.cam.roll, g.player.rig.mt];
+    if (i === 0) fixed = view;
+    assert.deepEqual(view, fixed);
     assert.equal(u.wake, null);
+    assert.equal(u.hush, 0);
   }
   g.update(1 / 60);
-  assert(u.wake && u.wake[2] > 0);
-  assert(u.displayTime > sealAt);
+  g.render(1 / 60);
+  assert.equal(u.hit, true);
+  close(u.t, sealAt);
+  assert.equal(foe.hp, 6144);
   assert.equal(g.freeze, 0);
-  seconds(ultimateEnd - sealAt - 0.1);
+  assert(u.view.cracks.data.length >= 4);
+  const fracture = u.view.cracks;
+  g.update(1 / 60);
+  g.render(1 / 60);
+  assert.equal(u.view.cracks, fracture);
+  assert(u.wake && u.wake[2] > 0);
+  seconds(14 / 60);
+  assert.equal(g.v.ink, 0);
+  assert.equal(g.v.paper, 0);
+  foe.draw(b);
+  const before = b.d.slice(0, b.n * STRIDE);
+  u.view.recoil(b, foe, 0);
+  let feet = 0,
+    head = 0;
+  for (let j = 0; j < before.length; j += STRIDE) {
+    const y = before[j + 1] - foe.y,
+      dx = b.d[j] - before[j];
+    if (y < 18) feet = Math.max(feet, dx);
+    if (y > foe.h * 0.7) head = Math.max(head, dx);
+  }
+  assert(feet > 20 && head > feet + 25, '回彩后脚底还在滑退，肩背应比脚下后仰更多');
+  assert.deepEqual([foe.x, foe.y], pos);
+  seconds(ultimateEnd - sealAt - 0.25);
   assert.equal(c.ultimate, null);
   assert.equal(g.v.ink, 0);
+});
+
+test('三次接触都有白闪、微颤和短暂钉住，画面停住时生命与碰撞保持不变', () => {
+  const e = cook(),
+    pos = [e.x, e.y];
+  c.unlock('butterfly');
+  c.focus = 100;
+  g.key('ult');
+  const u = c.ultimate,
+    b = new Batch(16000);
+  for (const s of u.trails) {
+    u.step(s.at - u.t);
+    b.reset();
+    e.draw(b);
+    const orig = b.d.slice(0, b.n * STRIDE);
+    u.view.recoil(b, e, 0);
+    assert.ok(orig.some((v, i) => i % STRIDE === 11 && b.d[i] > v + 0.23));
+    assert.ok(orig.some((v, i) => i % STRIDE === 0 && Math.abs(b.d[i] - v) > 1.5));
+    assert.equal(e.hp, 6400);
+    assert.deepEqual([e.x, e.y], pos);
+    const x = b.d.slice(0, b.n * STRIDE);
+    u.step(1 / 60);
+    b.reset();
+    e.draw(b);
+    u.view.recoil(b, e, 0);
+    assert(x.some((v, i) => i % STRIDE === 0 && Math.abs(b.d[i] - v) > 3));
+  }
+  u.step(ultimateEnd - u.t);
 });
 
 test('化蝶只在同段安全擂台落到敌后。悬崖、石墙、承重机关和离地时都保住原位', () => {
