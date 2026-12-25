@@ -2,7 +2,7 @@
 // the AI clock, stun duration or position may change because of the camera.
 import { STRIDE } from '../batch.js';
 import { sizeOf } from '../figure.js';
-import { shatter, centre } from '../slice.js';
+import { cut } from '../slice.js';
 import { clamp, smooth, PI } from '../util.js';
 import { TUNE } from './tuning.js';
 
@@ -16,20 +16,18 @@ export function recoilAt(age) {
   return { bend, step, lift };
 }
 
-// The two diagonals intersect a transparent sheet only once. Retain this
+// Three passes score the same horizontal seam. Split it once. Retain this
 // temporary cut mesh while the picture is ink, then return to the live rig.
 function split(view, b, first, age) {
   const m = view.move;
   if (!view.cracks) {
-    const lines = m.trails.map(({ a, b }) => [...m.centre, Math.atan2(b[1] - a[1], b[0] - a[0])]);
     const source = b.d.subarray(first * STRIDE, b.n * STRIDE);
-    const pieces = shatter(source, lines, 15);
-    const data = pieces.map(({ v }, i) => {
-      const [x, y] = centre(v),
-        a = Math.atan2(y - m.centre[1], x - m.centre[0]);
-      const offset = i % 2 ? -1.5 : 1.5;
-      return { v, dx: Math.cos(a) * 6 + offset, dy: Math.sin(a) * 6 - offset };
-    });
+    // The upper half follows the heavy stroke, the lower half resists.
+    const data = cut(source, ...m.centre, 0).map((v, i) => ({
+      v,
+      dx: m.face * (i === 0 ? 13 : -4),
+      dy: i === 0 ? 6 : -3,
+    }));
     view.cracks = { data, count: data.reduce((n, o) => n + o.v.length / STRIDE, 0) };
   }
   const { data, count } = view.cracks;
@@ -71,7 +69,8 @@ export function react(view, b, e, first) {
       if (d[j + 10] < 16) continue;
       const h = clamp((d[j + 1] - e.y) / e.h);
       const w = smooth(0, 0.67, h);
-      d[j] += w * (dir * shock * 6 + f * pin * e.h);
+      // A return pass reverses both the impulse and the held tension.
+      d[j] += w * dir * (shock * 6 + pin * e.h);
       d[j + 1] -= w * (shock * 2 + 3 * pin * e.h * (1 - h));
       d[j + 11] = Math.max(d[j + 11], Math.min(0.85, force * 0.62));
     }

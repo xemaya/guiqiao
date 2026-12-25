@@ -516,7 +516,7 @@ test('单按 U 自动三穿。无控制指令也能打完，归鞘前不结算�
   assert.equal(g.v.sat, 1);
 });
 
-test('手动触发大招后地面、近身和空中目标都被交错路径穿过，暂停不会偷跑', () => {
+test('手动触发大招后地面、近身和空中目标都被同一道刀痕来回穿过，暂停不会偷跑', () => {
   for (const [dx, dy] of [
     [100, 0],
     [0, 0],
@@ -550,7 +550,7 @@ test('手动触发大招后地面、近身和空中目标都被交错路径穿�
   }
 });
 
-test('两轻一重。两斜痕在目标身上交叉，第三穿水平，三击之间真正停住', () => {
+test('两轻一重。一条直线连续往、返、往，三击之间真正停住', () => {
   cook();
   c.unlock('butterfly');
   c.focus = 100;
@@ -563,20 +563,25 @@ test('两轻一重。两斜痕在目标身上交叉，第三穿水平，三击�
     assert.equal(u.trails.length, 3);
     assert.deepEqual([...u.at(0)], [p.x, p.cy]);
     const [one, two, three] = u.trails;
-    const angle = (line) => (Math.atan2(line.b[1] - line.a[1], line.b[0] - line.a[0]) * 180) / Math.PI;
-    close(angle(one), 38);
-    close(angle(two), -45);
-    assert(one.a[1] < one.b[1] && two.a[1] > two.b[1]);
-    assert.ok(u.centre[1] > u.target.cy);
-    close(three.a[1], three.b[1]);
+    for (const s of u.trails) {
+      close(s.a[1], u.centre[1]);
+      close(s.b[1], u.centre[1]);
+    }
+    assert.deepEqual(one.a, two.b);
+    assert.deepEqual(one.b, two.a);
+    assert.deepEqual(three.a, one.a);
+    assert.deepEqual(three.b, one.b);
+    assert(one.a[0] < one.b[0] && two.b[0] < two.a[0]);
+    assert.equal(strength([one, one], u.target), 0.5);
+    assert.equal(strength([one, two], u.target), 1);
     assert(two.start - one.end >= 0.18 && three.start - two.end >= 0.4);
     close(one.end - one.start, 0.13);
     close(two.end - two.start, 0.13);
     close(three.end - three.start, 0.1);
-    close(TUNE.ultimate.turn - one.end, 0.32);
-    close(TUNE.ultimate.charge - two.end, 0.18);
-    for (let i = 0; i < 19; i++) assert.deepEqual([...u.at(one.end + 0.005 + i / 60)], [...one.b]);
-    for (let i = 0; i < 10; i++) assert.deepEqual([...u.at(two.end + 0.005 + i / 60)], [...two.b]);
+    close(TUNE.ultimate.turn - one.end, 0.45);
+    close(TUNE.ultimate.charge - two.end, 0.28);
+    for (let i = 0; i < 27; i++) assert.deepEqual([...u.at(one.end + 0.005 + i / 60)], [...one.b]);
+    for (let i = 0; i < 17; i++) assert.deepEqual([...u.at(two.end + 0.005 + i / 60)], [...two.b]);
     assert.deepEqual([...u.at(TUNE.ultimate.charge + 0.19)], [...u.at(three.start - 0.08)]);
     for (const line of u.trails) {
       const { start, end, at, a, b } = line;
@@ -602,10 +607,10 @@ test('两轻一重。两斜痕在目标身上交叉，第三穿水平，三击�
     }
     const final = u.trails.at(-1);
     assert.deepEqual([...u.at(sealAt)], [...final.b]);
-    seconds(0.96);
+    seconds(1.12);
     assert.equal(u.cuts, 2);
     assert.equal(u.hit, false);
-    seconds(ultimateEnd - 0.96);
+    seconds(ultimateEnd - 1.12);
     assert.equal(u.cuts, 3);
     assert.deepEqual(audio, ['slice0', 'slice1', 'wing0', 'gust0', 'latch0', 'seal0']);
   } finally {
@@ -623,7 +628,7 @@ test('化蝶两次过身后人物和镜头各有清晰的停顿，再开始下�
   const holds = [[], []];
   for (let i = 1; i <= Math.round(ultimateEnd * 60); i++) {
     g.update(1 / 60);
-    const k = i >= 17 && i <= 36 ? 0 : i >= 53 && i <= 63 ? 1 : -1;
+    const k = i >= 17 && i <= 43 ? 0 : i >= 59 && i <= 75 ? 1 : -1;
     if (k < 0) continue;
     assert.equal(u.cuts, k + 1);
     const pose = [...u.at(u.t), ...camera()];
@@ -632,7 +637,7 @@ test('化蝶两次过身后人物和镜头各有清晰的停顿，再开始下�
   }
   assert.deepEqual(
     holds.map((h) => h.length),
-    [20, 11],
+    [27, 17],
   );
   assert.equal(c.ultimate, null);
 });
@@ -674,7 +679,7 @@ test('化蝶先定五帧白线，第六帧才归鞘、裁裂和扣血，回彩�
   close(u.t, sealAt);
   assert.equal(foe.hp, 6144);
   assert.equal(g.freeze, 0);
-  assert(u.view.cracks.data.length >= 4);
+  assert.equal(u.view.cracks.data.length, 2);
   const fracture = u.view.cracks;
   g.update(1 / 60);
   g.render(1 / 60);

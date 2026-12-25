@@ -309,44 +309,50 @@ export class ButterflyInk {
       return;
     }
     if (t >= STRIKE) return;
+    // Reverse on the same track, without an overhead transition. The sword,
+    // body and afterimages face the actual direction of each pass.
     for (let i = 0; i < 2; i++) {
-      const s = m.trails[i];
+      const s = m.trails[i],
+        d = Math.sign(s.b[0] - s.a[0]);
       if (t < s.start || t > s.end) continue;
+      const poseName = i ? 'airC' : 'dash';
       for (let j = 2; j >= 0; j--) {
         const [u, v] = m.at(Math.max(s.start, t - j * 0.018));
         const fade = j ? smooth(s.start, s.start + 0.042, t) * (1 - smooth(s.end - 0.03, s.end, t)) : 1;
-        const surface = m.g.level.floorAt(u, m.target.y + 8);
-        const foot = Math.max((surface ?? -10000) + (i ? 33 : 36), v - 72);
-        pose(b, i ? 'airA' : 'airB', u, foot, f, [1, 0.24, 0.096][j] * fade, i ? -0.26 : 0.175, 24, j ? TEAL : null);
+        // Align both painted blade tips to the single world-space cut.
+        pose(b, poseName, u, v - (i ? 95 : 92), d, [1, 0.245, 0.105][j] * fade, 0, 23, j ? TEAL : null);
       }
       return;
     }
-    if (t < RETURN.start) {
-      // Keep the blade out at the first exit. Only the trailing fabric
-      // loses momentum; the camera and the arm do not begin the turn yet.
-      const k = smooth(TUNE.ultimate.turn, RETURN.start, t);
-      if (k < 0.1) {
-        const settle = smooth(LIGHT.end, LIGHT.end + 0.22, t);
-        pose(b, 'airB', x, y - 72, f, 1, 0.175, 24 - 20 * settle);
-      } else if (k < 0.87) pose(b, 'tuck', x, y - 60, f, 1, -Math.PI * 2 * smooth(0.08, 0.89, k), 12);
-      else pose(b, 'airA', x, y - 72, f, 1, -0.26, 8);
-      return;
+    const out = t < RETURN.start;
+    const end = out ? LIGHT.end : RETURN.end;
+    const turn = out ? TUNE.ultimate.turn : CHARGE;
+    const d = out ? f : -f;
+    const base = m.target.y;
+    const plant = smooth(end, end + 0.061, t);
+    const settle = smooth(end, turn, t);
+    if (!out && t >= CHARGE + 0.055) {
+      const wind = smooth(STRIKE - 0.05, STRIKE, t);
+      pose(b, 'land', x - 8 * f * wind, base, f, 1 - smooth(STRIKE - 0.016, STRIKE, t), 0.043 * wind, 8 + 18 * wind);
+    } else if (out && t >= turn + 0.05) {
+      const spring = smooth(turn + 0.05, RETURN.start, t);
+      pose(b, 'land', x, base + spring * 6, -f, 1, 0, -10 + 23 * spring);
+    } else {
+      // The step ends at a fixed pin. A little weight settles into the bent
+      // knee and the silk streams on. The rest of the pose holds until turn.
+      const fall = (1 - plant) * Math.max(0, y - base - 105);
+      const windup = smooth(turn, turn + 0.05, t);
+      pose(
+        b,
+        out ? 'skid' : 'glide',
+        x,
+        base + fall,
+        d,
+        1,
+        0.038 * (1 - plant) + windup * 0.046,
+        24 - 21 * settle + 7 * windup,
+      );
     }
-    // The spent projection breaks up; the body gathers beneath the wings.
-    const spent = 1 - smooth(CHARGE, CHARGE + 0.075, t);
-    if (spent > 0) pose(b, 'heavy', m.trails[1].b[0], m.target.y, f, spent, 0, 22 - 18 * smooth(RETURN.end, CHARGE, t));
-    const gather = smooth(CHARGE + 0.046, CHARGE + 0.142, t);
-    const brace = smooth(STRIKE - 0.05, STRIKE, t);
-    pose(
-      b,
-      'land',
-      m.brace[0] - f * brace * 10,
-      m.brace[1] - 82,
-      f,
-      gather * (1 - smooth(STRIKE - 0.016, STRIKE, t)),
-      0.043 * brace,
-      8 + 18 * gather,
-    );
   }
 
   recoil(b, e, first) {
@@ -428,12 +434,11 @@ export class ButterflyInk {
     }
     bindInk(r, p, null, lake, -1, t);
     r.tris(b, env, -9999, p);
-    // The same deformed vertices are projected onto the water, including
-    // the crossed threads. The lake shader ripples their coverage.
+    // Reflect a single wet stroke, never three stacked tracks.
     if (lake > -9000 && t < PAPER) {
-      for (const s of m.trails) {
-        paint(b, s.a, s.b, 41, MINT, 0.88, s === m.trails[0] ? 0 : 1, smooth(s.start, s.end, t), 1.4, 6);
-      }
+      const i = t >= STRIKE ? 2 : t >= RETURN.start ? 1 : 0,
+        s = m.trails[i];
+      paint(b, s.a, s.b, i === 2 ? 74 : 49, MINT, 0.86, i ? 1 : 0, smooth(s.start, s.end, t), 1.3, 0);
       p.use({ uLake: [lake, 1, t] });
       r.tris(b, env, -9999, p);
     }
@@ -459,21 +464,23 @@ export class ButterflyInk {
           1 - 0.77 * smooth(STRIKE - 0.03, STRIKE + 0.046, t) * (1 - smooth(ARRIVAL + 0.05, ARRIVAL + 0.14, t));
         const color = i === 0 ? MINT : IVORY;
         const tail = 1 - smooth(s.end - 0.01, s.end + 0.085, t);
-        const still = 1 - smooth(ARRIVAL + 0.067, PAPER - 0.009, t);
+        const next = m.trails[i + 1];
+        const still = 1 - smooth(next.start, next.end, t);
+        if (still <= 0.002) continue;
         const slow = smooth(s.end, ARRIVAL + 0.22, t);
-        const shine = lerp(1, i ? 0.61 : 0.38, smooth(PAPER - 0.201, PAPER - 0.008, t));
-        const width = (43 + 21 * tail + 14 * hit) * (1 - 0.18 * slow);
+        const shine = lerp(1.12, 0.39, smooth(s.end, next.start, t));
+        const width = (i ? 55 : 47) + 22 * tail + 14 * hit - 7 * slow;
         paint(
           b,
           s.a,
           s.b,
           width,
           color,
-          (0.75 + 0.24 * tail) * dim * (0.7 + 0.3 * still),
+          (0.82 + 0.18 * tail) * dim * still,
           i,
           head,
-          t < ARRIVAL ? head + 0.12 : shine,
-          (i ? 1 : -1) * 8,
+          t < s.end ? head + 0.12 : shine,
+          (i ? 1 : -1) * 3,
         );
         if (tail > 0.01) paint(b, s.a, s.b, 24, IVORY, 0.72 * tail, i, head, 0.45, (i ? -1 : 1) * 4, true);
         if (hit > 0.01) star(b, m.centre, 57, 0.86 * hit);
@@ -482,13 +489,16 @@ export class ButterflyInk {
       if (t >= STRIKE && t < ARRIVAL + 0.19) this.surge(r, b, t);
       if (t > ARRIVAL + 0.044) this.scabbard(r, b, t);
     } else if (age < 0) {
-      // Five completely still frames of paper, held thread and two silhouettes.
-      for (const [i, s] of m.trails.entries()) {
-        const [a, z] = this.longLine(s, i === 2 ? 789 : 495);
-        paint(b, a, z, i === 2 ? 17 : 14, IVORY, 0.99, 3, 1, 1.4, i ? 16 : -13, i === 1);
-      }
+      // The three passes tighten into one torn white score.
+      const [a, z] = this.longLine(m.trails[2], 786);
+      paint(b, a, z, 21, IVORY, 0.99, 3, 1, 1.4, 8);
     } else this.breakInk(b, age);
-    const guard = t >= ARRIVAL ? m.exit : t >= CHARGE + 0.084 && t < STRIKE ? m.brace : null;
+    const guard =
+      t >= ARRIVAL
+        ? m.exit
+        : (t > LIGHT.end && t < RETURN.start) || (t > RETURN.end && t < STRIKE)
+          ? [m.at(t)[0], m.target.y + 82]
+          : null;
     bindInk(r, p, guard, env.water, 0, t);
     r.tris(b, env, -9999, p);
   }
@@ -608,14 +618,11 @@ export class ButterflyInk {
     const blast = smooth(-0.014, 0.054, u),
       life = 1 - smooth(0.068, 0.218, u);
     const gain = 0.47 + 0.74 * (1 - Math.exp(-20 * u));
-    for (const [i, s] of m.trails.entries()) {
-      const long = i === 2,
-        [a, z] = this.longLine(s, (long ? 871 : 554) * gain);
-      const w = (long ? 78 : 56) * (0.35 + 0.72 * blast) * (1 - 0.72 * smooth(0.023, 0.115, u));
-      swath(b, a, z, w * 0.52, INK, 0.76 * life, 10, i * 4.4 + 1);
-      paint(b, a, z, w * 1.3, CINNABAR, life, 2, 1, 0.75, i ? 14 : -22, i === 1);
-      paint(b, a, z, w * 0.66, CINNABAR, 0.63 * life, 2, 1, 0.75, i ? -24 : 14, i !== 1);
-    }
+    const [a, z] = this.longLine(m.trails[2], 966 * gain);
+    const width = 100 * (0.38 + 0.76 * blast) * (1 - 0.62 * smooth(0.023, 0.115, u));
+    swath(b, a, z, width * 0.66, INK, 0.85 * life, 10, 3);
+    paint(b, a, z, width * 1.4, CINNABAR, life, 2, 1, 0.75, -8);
+    paint(b, a, z, width * 0.73, CINNABAR, 0.67 * life, 2, 1, 0.75, 6, true);
     const diam = 116 + 1130 * (1 - Math.exp(-12.4 * u));
     b.quad(x, y, diam, diam * 0.88, -0.24 + 0.8 * u, [...INK, 0.91 * life], 6, 1.74);
     b.quad(x, y, diam * 0.77, diam * 0.86, 0.35 + u, [...CINNABAR, 0.48 * life], 6, 4.21);

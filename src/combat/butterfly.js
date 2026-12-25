@@ -1,24 +1,22 @@
-// 化蝶. Press once. Two quick crosses and one decisive stroke, all resolved at the click.
+// 化蝶. Press once. Out, back and through on one path, all resolved at the click.
 // Flight uses an independent real-time clock. No simulated dash, hit or puzzle callbacks.
-import { PI, clamp, hyp, lerp, segBox, smooth, hash } from '../util.js';
+import { clamp, lerp, segBox, smooth, hash } from '../util.js';
 import { MOVES } from '../moves.js';
 import { TUNE } from './tuning.js';
 import { ButterflyInk } from './wing-ink.js';
 
 const touches = (s, e) => segBox(...s.a, ...s.b, e.x - e.w - 9, e.y - 7, e.x + e.w + 9, e.y + e.h + 7);
+// Only the ultimate builds up a single cut by retracing it. Ordinary
+// K + L still needs distinct directions to form a crossing.
 export function strength(lines, e) {
-  const hits = lines.filter((s) => touches(s, e));
-  if (!hits.length) return 0;
-  if (hits.length < 2) return 0.5;
-  for (const a of hits)
-    for (const b of hits) {
-      const x = a.b[0] - a.a[0],
-        y = a.b[1] - a.a[1];
-      const u = b.b[0] - b.a[0],
-        v = b.b[1] - b.a[1];
-      if (Math.abs(x * v - y * u) > 0.38 * hyp(x, y) * hyp(u, v)) return 1;
-    }
-  return 0.5;
+  let first = 0;
+  for (const line of lines) {
+    if (!touches(line, e)) continue;
+    const dir = Math.sign(line.b[0] - line.a[0]);
+    if (first && dir === -first) return 1;
+    first = dir;
+  }
+  return first ? 0.5 : 0;
 }
 
 const { duration: END, click: CLICK, paper: PAPER, strokes } = TUNE.ultimate;
@@ -61,18 +59,16 @@ function flight(m) {
     origin,
   } = m;
   const reach = clamp(target.h * 1.42, 168, 246);
-  const lift = Math.tan((38 * PI) / 180);
-  const floorRoom = clamp(y - target.y - 50, 36, 139);
-  const point = (dx, dy) => [x + face * dx, y + dy];
   m.exit = [landing(m.g, target, face, reach), origin[1]];
   m.crossed = m.exit[0] !== origin[0];
-  const right = m.crossed ? Math.abs(m.exit[0] - x) : reach;
-  // The actual crossings are steep and share a point at the sternum.
-  // Their ink may run past an endpoint, but damage only uses the finite segments.
+  const front = [x - face * reach, y],
+    back = [m.crossed ? m.exit[0] : x + face * reach, y];
+  // The second stroke starts exactly where the first has settled. No
+  // interpolation across the opponent is allowed between the three cuts.
   const paths = [
-    [point(-floorRoom / lift, -floorRoom), point(211, 211 * lift)],
-    [point(-191, 191), point(floorRoom, -floorRoom)],
-    [point(-reach, 0), point(right, 0)],
+    [front, back],
+    [back, front],
+    [front, back],
   ];
   return paths.map(([a, b], i) => {
     const timing = strokes[i];
@@ -139,28 +135,15 @@ export class Butterfly {
     return 0.095 * (1 - smooth(STRIKE, ARRIVAL, this.t)) + 0.25 * smooth(CLICK + 0.02, END, this.t);
   }
 
-  // The unarmed turn is above the foe. The spirit dissolves after the dive;
-  // only the third, much wider crossing carries the giant wings.
+  // Holds and turns are planted; the centre of the blade only moves on a cut.
   at(t) {
-    const [first, second, last] = this.trails;
+    const first = this.trails[0];
     if (t < first.start) return mix(this.origin, first.a, smooth(0.078, first.start, t));
-    if (t <= first.end) return mix(first.a, first.b, smooth(first.start, first.end, t));
-    if (t < second.start) {
-      const k = smooth(TUNE.ultimate.turn, second.start - 0.006, t);
-      const q = mix(first.b, second.a, k);
-      q[1] += Math.sin(PI * k) * 53;
-      return q;
+    for (const s of this.trails) {
+      if (t < s.start) return s.a;
+      if (t <= s.end) return mix(s.a, s.b, smooth(s.start, s.end, t));
     }
-    if (t <= second.end) return mix(second.a, second.b, smooth(second.start, second.end, t));
-    if (t < STRIKE - 0.044) {
-      const k = smooth(CHARGE + 0.012, CHARGE + 0.161, t);
-      const q = mix(second.b, this.brace, k);
-      q[1] -= Math.sin(PI * k) * 30;
-      return q;
-    }
-    if (t < STRIKE) return mix(this.brace, last.a, smooth(STRIKE - 0.044, STRIKE, t));
-    if (t < ARRIVAL) return mix(last.a, last.b, smooth(STRIKE, ARRIVAL, t));
-    return last.b;
+    return this.trails.at(-1).b;
   }
 
   resolve() {
@@ -212,7 +195,7 @@ export class Butterfly {
       [x, y] = this.centre,
       prev = this.previous,
       f = this.face;
-    // Track the ascent slightly, push in on the opening wings, then whip
+    // Track the two passes gently, push in on the opening wings, then whip
     // across to the sheath. The paper composition locks before the impact.
     const first = smooth(0.11, strokes[0].end, t),
       second = smooth(strokes[1].start - 0.05, strokes[1].end, t);
@@ -220,7 +203,7 @@ export class Butterfly {
       charge = smooth(CHARGE, STRIKE - 0.038, t);
     const whip = smooth(STRIKE + 0.003, ARRIVAL + 0.073, t);
     const wideX = x + f * (-78 + 115 * first - 125 * second - 10 * charge);
-    const wideY = y + 16 + 77 * first - 109 * second - 29 * charge;
+    const wideY = y + 9 - 30 * second - 37 * charge;
     const closeX = (this.exit[0] + x) / 2,
       closeY = lerp(y, this.exit[1], 0.55) + 4;
     const echo = t - CLICK,
@@ -234,7 +217,7 @@ export class Butterfly {
       r.halfH / (Math.abs(this.exit[1] - y) * 0.58 + 171),
     );
     const track = lerp(prev.x, lerp(wideX, closeX, whip), intro);
-    const tilt = 0.023 * (first - second) - 0.023 * Math.sin(PI * whip);
+    const tilt = -0.017 * Math.sin(Math.PI * whip);
     cam.x =
       lerp(track, this.crossed ? closeX : prev.x, release) +
       f * (20 * kick * Math.cos(echo * 85) + reserve * (1 - release) * 21);
@@ -270,7 +253,7 @@ export class Butterfly {
     if (old < ARRIVAL && t >= ARRIVAL) p.rig.play('huadie-sheath', MOVES.sheath);
     if (t < ARRIVAL) {
       const lead = this.at(Math.min(t, strokes[0].start));
-      p.rig.update(dt, lead[0], Math.max(lead[1] - 82, Math.min(p.y, this.target.y)), this.face, 'guard');
+      p.rig.update(dt, lead[0], p.y, this.face, 'guard');
     } else if (t < CLICK) {
       if (old < PAPER) p.rig.update(Math.min(dt, PAPER - old), this.exit[0], p.y, this.face, 'sh1');
     } else {

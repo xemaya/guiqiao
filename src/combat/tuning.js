@@ -3,10 +3,10 @@
 // Choreography in real seconds. Holds live between cuts so changing the
 // duration of a pose cannot slow the weapon or the contact flash.
 const firstEnd = 0.28,
-  turn = firstEnd + 0.32,
-  secondStart = turn + 0.15,
+  turn = firstEnd + 0.45,
+  secondStart = turn + 0.12,
   secondEnd = secondStart + 0.13,
-  charge = secondEnd + 0.18,
+  charge = secondEnd + 0.28,
   thirdStart = charge + 0.49,
   thirdEnd = thirdStart + 0.1,
   paperAt = thirdEnd + 0.3,
@@ -46,7 +46,7 @@ export const TUNE = {
     broken: 0.1,
     pressure: 40,
     normal: 76,
-    // Two quick diagonals and a horizontal crossing. Damage waits for
+    // Out, back and through on one horizontal path. Damage waits for
     // the scabbard click. Stroke and sound peak times are in seconds.
     turn,
     charge,
