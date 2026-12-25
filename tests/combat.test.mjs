@@ -570,8 +570,14 @@ test('两轻一重。两斜痕在目标身上交叉，第三穿水平，三击�
     assert.ok(u.centre[1] > u.target.cy);
     close(three.a[1], three.b[1]);
     assert(two.start - one.end >= 0.18 && three.start - two.end >= 0.4);
-    assert.deepEqual([...u.at(0.32)], [...one.b]);
-    assert.deepEqual([...u.at(0.82)], [...u.at(0.97)]);
+    close(one.end - one.start, 0.13);
+    close(two.end - two.start, 0.13);
+    close(three.end - three.start, 0.1);
+    close(TUNE.ultimate.turn - one.end, 0.32);
+    close(TUNE.ultimate.charge - two.end, 0.18);
+    for (let i = 0; i < 19; i++) assert.deepEqual([...u.at(one.end + 0.005 + i / 60)], [...one.b]);
+    for (let i = 0; i < 10; i++) assert.deepEqual([...u.at(two.end + 0.005 + i / 60)], [...two.b]);
+    assert.deepEqual([...u.at(TUNE.ultimate.charge + 0.19)], [...u.at(three.start - 0.08)]);
     for (const line of u.trails) {
       const { start, end, at, a, b } = line;
       assert.ok(end - start <= 0.14 && end - start >= 0.09);
@@ -605,6 +611,30 @@ test('两轻一重。两斜痕在目标身上交叉，第三穿水平，三击�
   } finally {
     c.audio.play = prior;
   }
+});
+
+test('化蝶两次过身后人物和镜头各有清晰的停顿，再开始下一拍', () => {
+  cook();
+  c.unlock('butterfly');
+  c.focus = 100;
+  g.key('ult');
+  const u = c.ultimate;
+  const camera = () => [g.cam.x, g.cam.y, g.cam.roll, g.cam.zoom];
+  const holds = [[], []];
+  for (let i = 1; i <= Math.round(ultimateEnd * 60); i++) {
+    g.update(1 / 60);
+    const k = i >= 17 && i <= 36 ? 0 : i >= 53 && i <= 63 ? 1 : -1;
+    if (k < 0) continue;
+    assert.equal(u.cuts, k + 1);
+    const pose = [...u.at(u.t), ...camera()];
+    if (holds[k].length) assert.deepEqual(pose, holds[k][0]);
+    holds[k].push(pose);
+  }
+  assert.deepEqual(
+    holds.map((h) => h.length),
+    [20, 11],
+  );
+  assert.equal(c.ultimate, null);
 });
 
 test('化蝶先定五帧白线，第六帧才归鞘、裁裂和扣血，回彩后仍有反应', () => {

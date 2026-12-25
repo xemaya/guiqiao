@@ -17,7 +17,7 @@ const CLICK = TUNE.ultimate.click,
   [LIGHT, RETURN, HEAVY] = TUNE.ultimate.strokes,
   ARRIVAL = HEAVY.end,
   STRIKE = HEAVY.start,
-  CHARGE = RETURN.end,
+  CHARGE = TUNE.ultimate.charge,
   PAPER = TUNE.ultimate.paper,
   AFTER = END - CLICK;
 const pigments = new WeakMap();
@@ -322,15 +322,19 @@ export class ButterflyInk {
       return;
     }
     if (t < RETURN.start) {
-      const k = smooth(LIGHT.end + 0.038, RETURN.start, t);
-      if (k < 0.155) pose(b, 'apex', x, y - 68, f, 1, 0.12, 21);
-      else if (k < 0.84) pose(b, 'tuck', x, y - 60, f, 1, -Math.PI * 2 * smooth(0.14, 0.87, k), 14);
-      else pose(b, 'airA', x, y - 70, f, 1, -0.19, 8);
+      // Keep the blade out at the first exit. Only the trailing fabric
+      // loses momentum; the camera and the arm do not begin the turn yet.
+      const k = smooth(TUNE.ultimate.turn, RETURN.start, t);
+      if (k < 0.1) {
+        const settle = smooth(LIGHT.end, LIGHT.end + 0.22, t);
+        pose(b, 'airB', x, y - 72, f, 1, 0.175, 24 - 20 * settle);
+      } else if (k < 0.87) pose(b, 'tuck', x, y - 60, f, 1, -Math.PI * 2 * smooth(0.08, 0.89, k), 12);
+      else pose(b, 'airA', x, y - 72, f, 1, -0.26, 8);
       return;
     }
     // The spent projection breaks up; the body gathers beneath the wings.
     const spent = 1 - smooth(CHARGE, CHARGE + 0.075, t);
-    if (spent > 0) pose(b, 'heavy', m.trails[1].b[0], m.target.y, f, spent, 0, 22);
+    if (spent > 0) pose(b, 'heavy', m.trails[1].b[0], m.target.y, f, spent, 0, 22 - 18 * smooth(RETURN.end, CHARGE, t));
     const gather = smooth(CHARGE + 0.046, CHARGE + 0.142, t);
     const brace = smooth(STRIKE - 0.05, STRIKE, t);
     pose(

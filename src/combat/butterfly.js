@@ -23,7 +23,7 @@ export function strength(lines, e) {
 
 const { duration: END, click: CLICK, paper: PAPER, strokes } = TUNE.ultimate;
 const ARRIVAL = strokes[2].end,
-  CHARGE = strokes[1].end,
+  CHARGE = TUNE.ultimate.charge,
   STRIKE = strokes[2].start;
 const beats = [CHARGE, STRIKE, ARRIVAL, PAPER, CLICK, END];
 const mix = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
@@ -146,7 +146,7 @@ export class Butterfly {
     if (t < first.start) return mix(this.origin, first.a, smooth(0.078, first.start, t));
     if (t <= first.end) return mix(first.a, first.b, smooth(first.start, first.end, t));
     if (t < second.start) {
-      const k = smooth(first.end + 0.042, second.start - 0.012, t);
+      const k = smooth(TUNE.ultimate.turn, second.start - 0.006, t);
       const q = mix(first.b, second.a, k);
       q[1] += Math.sin(PI * k) * 53;
       return q;
@@ -214,8 +214,8 @@ export class Butterfly {
       f = this.face;
     // Track the ascent slightly, push in on the opening wings, then whip
     // across to the sheath. The paper composition locks before the impact.
-    const first = smooth(0.11, 0.28, t),
-      second = smooth(0.432, 0.65, t);
+    const first = smooth(0.11, strokes[0].end, t),
+      second = smooth(strokes[1].start - 0.05, strokes[1].end, t);
     const intro = smooth(0, 0.17, t),
       charge = smooth(CHARGE, STRIKE - 0.038, t);
     const whip = smooth(STRIKE + 0.003, ARRIVAL + 0.073, t);

@@ -1,6 +1,15 @@
 // One table for the single-blade rules. All durations are world seconds unless noted.
 // Gauge values use a full bar of 100. Bosses keep their own native poise units.
-const paperFrame = 87,
+// Choreography in real seconds. Holds live between cuts so changing the
+// duration of a pose cannot slow the weapon or the contact flash.
+const firstEnd = 0.28,
+  turn = firstEnd + 0.32,
+  secondStart = turn + 0.15,
+  secondEnd = secondStart + 0.13,
+  charge = secondEnd + 0.18,
+  thirdStart = charge + 0.49,
+  thirdEnd = thirdStart + 0.1,
+  paperAt = thirdEnd + 0.3,
   stillFrames = 5;
 export const TUNE = {
   health: 100,
@@ -39,15 +48,17 @@ export const TUNE = {
     normal: 76,
     // Two quick diagonals and a horizontal crossing. Damage waits for
     // the scabbard click. Stroke and sound peak times are in seconds.
+    turn,
+    charge,
     strokes: [
-      { start: 0.15, end: 0.28, sound: 'slice', rate: 1.32, volume: 0.34, peak: 0.1 },
-      { start: 0.48, end: 0.61, sound: 'slice', rate: 1.14, volume: 0.39, peak: 0.1 },
-      { start: 1.05, end: 1.15, sound: 'gust', rate: 1, volume: 0.85, peak: 0.34 },
+      { start: 0.15, end: firstEnd, sound: 'slice', rate: 1.32, volume: 0.34, peak: 0.1 },
+      { start: secondStart, end: secondEnd, sound: 'slice', rate: 1.14, volume: 0.39, peak: 0.1 },
+      { start: thirdStart, end: thirdEnd, sound: 'gust', rate: 1, volume: 0.85, peak: 0.34 },
     ],
-    paper: paperFrame / 60,
+    paper: paperAt,
     hold: stillFrames / 60,
-    click: (paperFrame + stillFrames) / 60,
-    duration: 2,
+    click: paperAt + stillFrames / 60,
+    duration: paperAt + 0.55,
   },
 };
 
