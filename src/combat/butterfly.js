@@ -112,6 +112,9 @@ export class Butterfly {
     this.priorDuck = !!g.snd.ducked;
     g.snd.duck(true);
     this.view = new ButterflyInk(this);
+    // Finish short pose crossfades before the world freezes. Otherwise the
+    // previous painting stays superimposed for the entire performance.
+    for (const e of g.foes) if (e.rig?.oldT > 0) e.rig.oldT = 0;
     this.retired = p.seams.filter((s) => !s.gap);
     p.seams = p.seams.filter((s) => s.gap);
     p.syncWings();
@@ -164,8 +167,16 @@ export class Butterfly {
     const g = this.g;
     // Group multi-part enemies by their actual owner. No normal onCut, pillar,
     // door or puzzle callback is called from the automatic finisher.
+    // Lock-on searches near the player. The far end of the cut can reach
+    // past that search radius, but only within the current encounter.
+    const candidates = new Set(g.targets());
+    const [lo, hi] = g.bounds();
+    for (const e of g.foes) {
+      if (!e.awake || e.x < lo || e.x > hi || candidates.has(e)) continue;
+      if (touches(this.trails[0], e)) candidates.add(e);
+    }
     const touched = new Map();
-    for (const e of g.targets()) {
+    for (const e of candidates) {
       if (e.lamp || e.hidden || e.over || e.gone || !e.awake || e.st === 'intro') continue;
       const parent = e.boss && e.d?.boss ? e.d : e;
       const marked = this.retired.some((line) => line.hits.has(e) || touches(line, e));

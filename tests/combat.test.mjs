@@ -978,6 +978,53 @@ test('多部位同属一个首领只结一次，命中多个普通目标各结�
   assert(!got.includes(outside));
 });
 
+test('远距离发动化蝶，越过普通锁定距离的刀尾仍能命中同场敌人', () => {
+  const b = cook();
+  p.reset(b.x - 610, 0);
+  p.ctl = true;
+  const tail = foe(b.x + 360, 'hook');
+  const beyond = foe(b.x + 520, 'hook');
+  const asleep = foe(b.x + 350, 'hook');
+  asleep.awake = false;
+  const outsideArena = foe(b.x + 405, 'hook');
+  g.arena.lock[1] = b.x + 385;
+  c.unlock('butterfly');
+  c.focus = 100;
+  assert(!g.targets().includes(tail));
+  g.key('ult');
+  const u = c.ultimate;
+  assert.equal(u.target, b);
+  assert.equal(strength(u.trails, tail), 1);
+  seconds(sealAt - 1 / 60);
+  assert.equal(tail.hp, 1000);
+  g.update(1 / 60);
+  assert.equal(tail.hp, 1000 - TUNE.ultimate.normal);
+  assert.equal(beyond.hp, 1000);
+  assert.equal(asleep.hp, 1000);
+  assert.equal(outsideArena.hp, 1000);
+  assert.equal(u.struck.size, 2);
+});
+
+test('化蝶定住换姿中的敌人时不把上一帧残影留在画面上', () => {
+  const b = cook();
+  const hook = foe(b.x - 210, 'hook');
+  hook.rig.update(1 / 60, hook.x, hook.y, -1, 'walk0');
+  assert(hook.rig.oldT > 0);
+  const state = [hook.rig.fr, hook.rig.t, hook.x, hook.y, hook.hp];
+  c.unlock('butterfly');
+  c.focus = 100;
+  g.key('ult');
+  seconds(0.5);
+  const mesh = new Batch(16000);
+  hook.draw(mesh);
+  let fades = 0;
+  for (let j = 0; j < mesh.n * STRIDE; j += STRIDE) {
+    if (mesh.d[j + 10] >= 16 && mesh.d[j + 9] < 1) fades++;
+  }
+  assert.equal(fades, 0);
+  assert.deepEqual([hook.rig.fr, hook.rig.t, hook.x, hook.y, hook.hp], state);
+});
+
 test('化蝶不进机关回调，不自动收起机关痕，重开不遗留镜头或蓄力', () => {
   const b = cook();
   c.unlock('butterfly');
