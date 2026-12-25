@@ -87,8 +87,9 @@ void main(){
   if((vM&4)!=0){col=c.rgb*(1.+vE);add=clamp(vE*.3,0.,.8);}
   else{vec3 L=uSkyC*.9+uKeyC*.7+uGndC*.25;L/=max(dot(L,vec3(.3,.59,.11)),.05);float lum=dot(p,vec3(.3,.59,.11));
    vec2 t=(ux*uSun.x+uy*uSun.y)/px;float r1=s.a-art(k,vU+t*2.2,ux,uy).a,r2=s.a-art(k,vU+t*5.,ux,uy).a;float rim=clamp(r1*.6+r2*.6,0.,1.);
+   if(k==${SHEETS.indexOf('people')}){rim*=.10;p*=.89;} // cream robes and paper lamps retain their painted detail
    col=p*c.rgb*mix(vec3(1.),min(L,vec3(2.2)),.38)*1.12+(uKeyC*.75+uRimC*.35)*rim*(.3+p*1.2);
-   if(k==1||k==4){float m=vN.x*smoothstep(.12,.55,lum);col=mix(col,p*mix(vec3(1.5,1.05,.6),vec3(2.4,.24,.12),vN.y)*(1.+.08*sin(uT*13.)),m);}
+   if(k==1||k==4||k==${SHEETS.indexOf('valley')}){float m=vN.x*smoothstep(.12,.55,lum);col=mix(col,p*mix(vec3(1.5,1.05,.6),vec3(2.4,.24,.12),vN.y)*(1.+.08*sin(uT*13.)),m);}
    if(k==2){float g=smoothstep(.04,.3,min(p.b,p.g*1.3)-p.r*.72)*vN.x;col+=p*g*1.3;}
    col=mix(col,vec3(1.5,1.4,1.25),clamp(vE,0.,1.)*.85);}
   if(uFlipY>-9000.){float d=uFlipY-vW.y;col*=.62;a*=.78*exp(-d*.0035);}

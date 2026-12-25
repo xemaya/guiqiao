@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>间蝶 · 归鞘　藏画册</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --silk: #f4ead4;
+      --gold: #d9b677;
+      --soft: #a2b3ae;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #101918;
+      color: var(--silk);
+      font:
+        14px/1.55 'Songti SC',
+        'Noto Serif SC',
+        serif;
+    }
+    main {
+      margin: 0 auto;
+      width: min(96vw, 1520px, max(820px, (100vh - 192px) * 16/9));
+      padding: 16px 0;
+    }
+    header,
+    footer,
+    nav,
+    .tools {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    header,
+    footer {
+      justify-content: space-between;
+    }
+    header {
+      padding: 0 0 12px;
+    }
+    footer {
+      padding: 15px 0 8px;
+    }
+    h1 {
+      font-size: 20px;
+      letter-spacing: 0.14em;
+      font-weight: 500;
+      margin: 0;
+    }
+    small {
+      font-size: 13px;
+      color: var(--soft);
+      letter-spacing: 0.18em;
+    }
+    button,
+    select {
+      font: inherit;
+      background: none;
+      color: var(--soft);
+      border: 1px solid #384743;
+      min-height: 35px;
+      padding: 5px 12px;
+      cursor: pointer;
+      letter-spacing: 0.05em;
+    }
+    button:focus-visible,
+    button:hover {
+      color: var(--silk);
+      border-color: var(--gold);
+    }
+    button[aria-pressed='true'] {
+      background: var(--gold);
+      color: #131d19;
+      border-color: var(--gold);
+    }
+    nav button {
+      border-color: transparent;
+    }
+    select {
+      background: #16211f;
+      color: #ecddbd;
+      max-width: 220px;
+    }
+    button:disabled,
+    input:disabled {
+      opacity: 0.36;
+      cursor: default;
+    }
+    figure {
+      margin: 0;
+      position: relative;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16/9;
+      background: #142422;
+      touch-action: pan-y;
+    }
+    #status {
+      position: absolute;
+      inset: 40% 0 0;
+      text-align: center;
+      pointer-events: none;
+    }
+    input {
+      max-width: 30vw;
+      width: 160px;
+      accent-color: var(--gold);
+    }
+    #info {
+      color: var(--soft);
+      font:
+        13px/1.65 system-ui,
+        sans-serif;
+      letter-spacing: 0.03em;
+    }
+    strong {
+      font-weight: normal;
+      color: var(--gold);
+      margin-right: 8px;
+    }
+    @media (max-width: 880px) {
+      main {
+        padding: 10px 0 14px;
+      }
+      h1 {
+        font-size: 17px;
+      }
+      nav,
+      .tools {
+        gap: 3px;
+      }
+      button {
+        font-size: 13px;
+        padding: 4px 7px;
+      }
+      footer {
+        padding: 8px 0;
+      }
+      #info {
+        font-size: 12px;
+      }
+      nav {
+        width: 100%;
+      }
+      input {
+        width: 110px;
+      }
+      header {
+        padding-bottom: 6px;
+      }
+    }
+    @media (max-height: 540px) and (min-aspect-ratio: 3/2) {
+      main {
+        display: grid;
+        grid-template-columns: 80px minmax(0, 1fr) 124px;
+        width: min(98vw, calc(176vh + 186px));
+        min-height: 100svh;
+        gap: 6px;
+        align-items: center;
+        padding: 4px 0;
+      }
+      h1,
+      #info {
+        display: none;
+      }
+      header,
+      footer {
+        padding: 0;
+      }
+      header,
+      footer,
+      nav {
+        flex-direction: column;
+        justify-content: center;
+        gap: 4px;
+      }
+      .tools {
+        gap: 4px;
+        justify-content: center;
+      }
+      nav button {
+        width: 100%;
+      }
+      button,
+      select {
+        font-size: 12px;
+        padding: 4px;
+        min-height: 32px;
+      }
+      select {
+        max-width: 118px;
+      }
+      .tools button {
+        min-width: 56px;
+      }
+      input {
+        max-width: 110px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <h1>间蝶 · 归鞘　<small>藏画册</small></h1>
+      <nav aria-label="场景"></nav>
+    </header>
+    <figure>
+      <canvas aria-label="游戏画面"></canvas>
+      <div id="status">展卷中…</div>
+    </figure>
+    <footer>
+      <div class="tools" id="variants"></div>
+      <div class="tools">
+        <button id="actors" aria-pressed="true">人物</button><button id="guides" aria-pressed="false">锚点</button>
+        <button id="mirror" aria-pressed="false">翻面</button><button id="play">暂停</button>
+        <input id="seek" type="range" aria-label="进度" min="0" max="1000" value="0" />
+      </div>
+    </footer>
+    <div id="info"></div>
+  </main>
+  <script>
+    /* app */
+  </script>
+</html>
