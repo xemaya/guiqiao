@@ -1,0 +1,292 @@
+/* Review tools sit away from the field. The actual gauges come from ui.css. */
+:root {
+  --paper: #ffefcf;
+  --mist: #b9dbd4;
+  --line: #fff6d449;
+  --ink: #0b181be0;
+}
+#practice {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  font:
+    14px/1.65 'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
+}
+#practice button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  border: 0;
+  pointer-events: auto;
+  min-height: 34px;
+  touch-action: manipulation;
+}
+#practice button:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
+}
+#practice button:hover {
+  color: #fff0b7;
+}
+#practice nav,
+#practice footer,
+#practice .settings,
+#practice .note,
+#practice .stats {
+  display: flex;
+  align-items: center;
+}
+#practice nav {
+  position: absolute;
+  right: 3.5vw;
+  top: 4.2vh;
+  background: linear-gradient(90deg, #0c1b1dbd, #0c191cf0);
+  border-block: 1px solid var(--line);
+  padding-inline: 6px;
+  box-shadow: 0 4px 20px #0003;
+}
+#practice nav button {
+  position: relative;
+  color: #e2e7dc;
+  padding: 5px clamp(9px, 1.1vw, 20px);
+  letter-spacing: 0.09em;
+  font:
+    18px MSZ,
+    'Songti SC',
+    serif;
+}
+#practice nav button i {
+  font:
+    11px Georgia,
+    serif;
+  opacity: 0.72;
+  vertical-align: middle;
+  padding-right: 6px;
+}
+#practice nav .active {
+  color: #ffde96;
+  background: #ffce7724;
+  box-shadow: inset 0 -2px #e5ad62;
+}
+#practice .settings {
+  position: absolute;
+  right: 3.6vw;
+  top: calc(4.2vh + 51px);
+  gap: 17px;
+  color: #fffaea;
+  text-shadow: 0 1px 5px #000;
+  font-size: 13px;
+}
+#practice .settings button {
+  text-shadow: inherit;
+}
+#practice .stats {
+  position: absolute;
+  top: calc(4.2vh + 56px);
+  left: calc(4vw + 143px);
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 13px;
+  text-shadow: 1px 1px 4px #031418;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#practice .stats b {
+  font-weight: 500;
+  color: #bcf8e8;
+}
+#practice .note {
+  position: absolute;
+  bottom: 15%;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 15px;
+  justify-content: center;
+  white-space: nowrap;
+  max-width: 95vw;
+}
+#practice .note span {
+  box-shadow: 0 3px 18px #00161730;
+  color: #fff6dc;
+  background: linear-gradient(90deg, transparent, #0a171edb 9% 91%, transparent);
+  padding: 8px 50px;
+  font-size: clamp(13px, 1.75vh, 20px);
+  letter-spacing: 0.04em;
+}
+#practice footer {
+  position: absolute;
+  bottom: 3.8vh;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 9px;
+  white-space: nowrap;
+  font-size: 14px;
+  text-shadow: 0 1px 4px #001013;
+}
+#practice footer kbd {
+  margin-left: 14px;
+  font:
+    12px Menlo,
+    monospace;
+  padding: 4px 6px;
+  border-radius: 3px;
+  background: #061722b3;
+  border: 1px solid #dbcda18c;
+  color: #ffedc5;
+}
+#practice.bossRoom footer,
+#practice.fighting .note {
+  display: none;
+}
+#practice .settings,
+#practice .stats {
+  background: linear-gradient(to right, transparent, #0c1d22bd 8% 92%, transparent);
+  padding-inline: 14px;
+}
+#practice .stats {
+  padding-block: 2px;
+}
+#practice footer {
+  background: linear-gradient(90deg, transparent, #0b1c22b8 12% 88%, transparent);
+  padding: 6px 40px;
+}
+#practice footer kbd:first-child {
+  margin-left: 0;
+}
+#practice #sheet {
+  position: absolute;
+  inset: 0;
+  background: #071617be;
+  place-items: center;
+  display: grid;
+  pointer-events: auto;
+  text-align: center;
+}
+#practice #sheet[hidden] {
+  display: none;
+}
+#practice #sheet h2 {
+  font:
+    clamp(42px, 9vh, 90px) MSZ,
+    serif;
+  letter-spacing: 0.12em;
+  margin-bottom: 18px;
+}
+#practice #sheet p {
+  line-height: 2;
+  font:
+    17px/2 'Songti SC',
+    serif;
+  letter-spacing: 0.07em;
+}
+#practice #sheet button {
+  padding: 4px 23px;
+  border: 1px solid #f3ddbb85;
+  margin: 24px 5px 0;
+  font-size: 16px;
+  color: var(--paper);
+}
+#practice.showcase .note span {
+  cursor: pointer;
+  pointer-events: auto;
+  border-block: 1px solid #deb6718c;
+  font:
+    clamp(16px, 2.5vh, 22px) MSZ,
+    'Songti SC',
+    serif;
+}
+#practice.casting .note span {
+  pointer-events: none;
+}
+#practice.bossRoom #instruction {
+  margin-bottom: 10px;
+}
+#practice.casting nav,
+#practice.casting .stats,
+#practice.casting .settings,
+#practice.casting footer,
+#practice.casting .note {
+  opacity: 0;
+  pointer-events: none;
+}
+#practice.casting nav button,
+#practice.casting .settings button {
+  pointer-events: none;
+}
+#practice button[disabled] {
+  pointer-events: none;
+  opacity: 0.45;
+}
+@media (max-height: 550px), (max-width: 980px) {
+  #practice nav button {
+    font-size: 15px;
+    padding: 5px 8px;
+  }
+  #practice .stats {
+    left: 4vw;
+    top: calc(4.2vh + 92px);
+    font-size: 11px;
+  }
+  #practice .settings {
+    font-size: 12px;
+    gap: 10px;
+    top: calc(4.2vh + 42px);
+  }
+  #practice footer {
+    font-size: 12px;
+    gap: 4px;
+  }
+  #practice footer kbd {
+    font-size: 10px;
+    margin-left: 8px;
+  }
+  #practice .note {
+    bottom: 16%;
+  }
+}
+@media (max-width: 790px) {
+  #practice nav button i {
+    display: none;
+  }
+  #practice nav button {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 610px) {
+  #practice nav {
+    top: 5px;
+    right: 4%;
+    width: 92%;
+    justify-content: space-around;
+  }
+  #practice .settings {
+    top: 51px;
+    flex-direction: column;
+    gap: 0;
+    align-items: end;
+  }
+  #practice .stats {
+    top: 151px;
+  }
+  #practice .note {
+    white-space: normal;
+    width: 95%;
+    text-align: center;
+  }
+  #practice .note span {
+    padding: 8px 16px;
+  }
+  #practice footer {
+    display: none;
+  }
+  #ui .hp {
+    top: 57px;
+  }
+  #ui .yao {
+    top: 97px;
+  }
+}

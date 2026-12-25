@@ -126,6 +126,8 @@ export class Moth {
     return this.y;
   }
 
+  get reflectable() { return true; }
+
   onParry() {
     this.back = 1;
   }
@@ -160,8 +162,9 @@ export class Moth {
         return false;
       }
     } else {
-      if (p.atk && p.atk.hits && p.t < p.atk.t1 + 0.05 && hyp(this.x - p.x - p.f * 44, this.y - p.cy) < 118) {
+      if (p.atk && p.atk.hits && !p.atk.committed && p.t < p.atk.t1 + 0.05 && hyp(this.x - p.x - p.f * 44, this.y - p.cy) < 118) {
         this.back = 1;
+        g.combat.reflect(this);
         this.t = Math.max(this.t, 0.2);
         g.sfx('clang');
         g.stop(0.025);
@@ -169,14 +172,12 @@ export class Moth {
         return true;
       }
       if (d < 34) {
-        const q = p.hurt(this.dmg, sign(this.vx), this, !this.petal);
+        const q = p.hurt(this.dmg, sign(this.vx), this, !this.petal, true);
         if (q === 'hit') {
           g.fx.petals(this.x, this.y, 5, RED, 260, 0.6);
           return false;
         }
-        if (q === 'pass') {
-          this.back = 1;
-        }
+        if (q === 'pass') return false;
       }
     }
     return this.t < this.life && this.y > -140;

@@ -63,6 +63,7 @@ const N = {
 export class Actor extends Boss {
   constructor(g, o) {
     super(g, { name: '伶人', hp: N.hp, w: 40, h: 226, need: N.need, ...o });
+    this.turns = N.turn;
     this.rig = new Figure('boss', 'actor', { scale: 1.1, hip: 100, first: 'veil' });
     this.lash = [];
     this.f = -1;
@@ -637,14 +638,14 @@ export class Actor extends Boss {
     this.rig.stop();
   }
 
-  onCut(n, lines, ins, gold) {
+  onCut(n, lines, ins, gold, seams) {
     const g = this.g;
     if (this.lash.length && this.st !== 'stun') {
       for (const [x, y] of this.lash[0].pts || []) if (chance(0.7)) g.fx.petals(x, y, 1, BLUSH, 200, 0.2);
       this.poise += N.cut;
     }
     if (this.faced) this.poise += N.faces.give;
-    return super.onCut(n, lines, ins, gold);
+    return super.onCut(n, lines, ins, gold, seams);
   }
 
   finish() {

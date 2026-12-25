@@ -2,6 +2,7 @@
 // A figure of light shows the move first; for 格 and 无厚 the world stops a hair before the blade lands and waits for the right key.
 import { clamp, lerp, damp, sign, rnd, PI } from '../../util.js';
 import { M } from '../../batch.js';
+import { TUNE } from '../../combat/tuning.js';
 import { Figure } from '../../figure.js';
 import { FOES } from '../../foes/index.js';
 
@@ -131,7 +132,7 @@ const LESSONS = [
     lock: [2650, 3900],
     name: '穿',
     keys: [['K'], '穿过去', ['L'], '归鞘'],
-    line: '刀过无声。能连穿三次，再一起收',
+    line: '穿一次耗一格气，满气连穿四次。收鞘不回气',
     foes: [
       ['spear', 3180, 1],
       ['bow', 3300, 1],
@@ -174,7 +175,7 @@ const LESSONS = [
     lock: [5470, 6720],
     name: '格',
     keys: [['J'], '白光一闪就斩'],
-    line: '刀碰刀，把他弹开。远处射来的箭也能斩回去',
+    line: '白光按斩，格挡回气。空心圈里的箭可以斩回去',
     want: 'parry',
     teacher: ['spear', 6260, 'thrust'],
     need: 2,
@@ -185,7 +186,7 @@ const LESSONS = [
     lock: [6810, 8120],
     name: '无厚',
     keys: [['K'], '红光一闪就穿'],
-    line: '红光格不住。迎着它穿过去，时间会慢下来',
+    line: '红光格不住。迎着穿过，退回一格气，留下金痕',
     want: 'pass',
     teacher: ['brute', 7640, 'slam'],
     need: 2,
@@ -225,6 +226,7 @@ export class Learn {
   enter() {
     const L = this.L,
       g = this.g;
+    g.player.mp = g.player.maxMp;
     this.on_ = true;
     for (const e of g.foes)
       if (!e.gone) {
@@ -326,7 +328,7 @@ export class Learn {
       p.f = sign(src.x - p.x) || p.f;
       p.to('idle');
       p.buf.atk = p.buf.dash = 0;
-      if (w === 'pass' && p.wings < 1) p.gain(1);
+      if (w === 'pass') p.mp = Math.max(p.mp, TUNE.dash);
       this.g.sfx('glint');
       this.g.v.ab = 0.2;
       this.g.ui.press(w === 'parry' ? 'J' : 'K');

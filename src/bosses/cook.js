@@ -50,6 +50,7 @@ const N = {
 export class Cook extends Boss {
   constructor(g, o) {
     super(g, { name: '庖丁', hp: N.hp, w: 42, h: 246, need: N.need, ...o });
+    this.turns = N.turn;
     this.rig = new Figure('ding', 'cook', { scale: 1.14, hip: 108, first: 'stand', lamp: 0.001 });
     this.f = -1;
     this.stage = [o.lock[0], o.lock[1]];
@@ -488,7 +489,7 @@ export class Cook extends Boss {
     const down = this.st === 'stun',
       k = this.poise;
     if (down) this.poise = -1e3;
-    const r = super.onCut(n, lines, ins, gold);
+    const r = super.onCut(n, lines, ins, gold, L);
     if (down) this.poise = k;
     return r;
   }
@@ -585,6 +586,7 @@ export class Cook extends Boss {
     this.f = sign(p.x - this.x || 1);
     this.road = gapOf(this, 0, 0, 0, 900);
     this.parting = true;
+    g.combat.armPillar(2, this.road);
     this.rdT = 0;
     g.sfx('perfect');
     p.ctl = true;

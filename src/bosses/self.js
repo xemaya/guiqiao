@@ -55,6 +55,7 @@ const N = {
 export class Self extends Boss {
   constructor(g, o) {
     super(g, { name: '另一只', hp: N.hp, w: 26, h: 178, need: N.need, ...o });
+    this.turns = N.turn;
     this.rig = new Figure('boss', 'self', { scale: 0.98, hip: 82, first: 'stand' });
     this.roads = [];
     this.f = -1;
@@ -148,6 +149,7 @@ export class Self extends Boss {
       yield Math.max(0.02, first - 0.3);
       g.sfx('glint');
       const t = this.rig.j.tip;
+      g.combat.signal(this, false, 0.3);
       g.fx.glint(t[0], t[1], PALE, 1.3);
       yield 0.3;
     }
@@ -414,6 +416,7 @@ export class Self extends Boss {
       [2, 'plunge', { y: 14 }, { y: 16 }],
     ]);
     const J = this.rig.j.tip;
+    g.combat.signal(this, true, this.mark.T);
     g.fx.glint(J[0], J[1], RED);
     g.sfx('glint');
     yield this.mark.T;

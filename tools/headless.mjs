@@ -316,7 +316,10 @@ export async function boot({ seed = 20261224, store = {} } = {}) {
   }));
   set('createImageBitmap', async (b) => ({ width: 2048, height: 1024, name: b.name, close() {} }));
   const built = await esbuild.build({
-    entryPoints: [path.join(ROOT, 'src/main.js')],
+    stdin: {
+      resolveDir: ROOT,
+      contents: "import './src/main.js'; import {seed} from './src/util.js'; globalThis.__seedWorld = seed;",
+    },
     bundle: true,
     format: 'iife',
     target: 'es2022',
@@ -348,6 +351,7 @@ export async function boot({ seed = 20261224, store = {} } = {}) {
     auto: globalThis.auto,
     bot: globalThis.bot,
     store,
+    seedWorld: globalThis.__seedWorld,
     reseed: () => {
       s = seed;
     },

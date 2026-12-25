@@ -1,0 +1,707 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { boot } from '../tools/headless.mjs';
+import { TUNE, progress, skills } from '../src/combat/tuning.js';
+import { keepSeam, breathe, ordinary } from '../src/combat/qi.js';
+import { placed } from '../src/combat/blade.js';
+import { strength } from '../src/combat/butterfly.js';
+import { Input } from '../src/input.js';
+
+const { g, bot, seedWorld, store } = await boot();
+const p = g.player,
+  c = g.combat;
+const dt = 1 / 120;
+const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' != ' + b);
+
+function room(id = 'ding') {
+  seedWorld(20261225);
+  c.restore({});
+  g.tries = g.slow = g.freeze = g.acc = g.t = 0;
+  g.ts = 1;
+  g.input.atk = false;
+  g.input.h = {};
+  bot.set(0, 0);
+  bot.play(10200, id);
+  g.god = false;
+  g.groups = [];
+  g.level.boss = null;
+  g.level.x0 = 8500;
+  g.level.x1 = 13000;
+  g.level.plats = [{ x0: 8500, x1: 13000, y: 0, t: 'stone' }];
+  g.level.hints = [];
+  g.foes = [];
+  g.shots = [];
+  g.haz = [];
+  g.rules = [];
+  g.arena = null;
+  g.lesson = null;
+  g.words.wait = [];
+  g.combat.focus = 0;
+}
+function seconds(s) {
+  for (let i = 0; i < Math.round(s * 60); i++) g.update(1 / 60);
+}
+function dash(x = 1, y = 0) {
+  bot.set(x, y);
+  g.key('dash');
+  seconds(0.15);
+  bot.set();
+}
+function foe(x = p.x + 120, k = 'brute') {
+  const e = g.spawn({ k, x, y: 0, f: -1 }, true);
+  e.hp = e.maxHp = 1000;
+  e.awake = true;
+  return e;
+}
+function cook() {
+  room();
+  bot.play(11700, 'ding');
+  g.update(1 / 60);
+  const b = g.bossFoe;
+  assert.equal(b.hp, 6400);
+  b.halt();
+  b.onBreak();
+  b.st = 'fight';
+  b.x = 12000;
+  b.y = 0;
+  b.f = -1;
+  p.reset(11880, 0);
+  p.ctl = true;
+  return b;
+}
+function path(x = p.x + 230, extra = {}) {
+  const q = { x, y: 82, len: 220, a: 0, src: { onThread() {} }, ...extra };
+  g.rules.push({
+    gaps: (out) => out.push(q),
+    block() {},
+    threaded() {},
+    crossed() {},
+    step() {},
+    sheath() {},
+    click() {},
+    landed() {},
+    fell() {},
+    draw() {},
+    overlay() {},
+  });
+  return q;
+}
+
+test('普通 K 每次仅耗 25，第四穿能出，第五穿不留痕、不移动、不变无敌', () => {
+  room();
+  for (const value of [75, 50, 25, 0]) {
+    dash();
+    close(p.mp, value);
+  }
+  assert.equal(p.dashN, 4);
+  assert.equal(p.seams.length, 4);
+  assert.equal(p.wings, 0);
+  const before = [p.x, p.y, p.st, p.inv, p.dashN, p.seams.length];
+  assert.equal(p.startDash(1, 0), false);
+  assert.deepEqual([p.x, p.y, p.st, p.inv, p.dashN, p.seams.length], before);
+  assert.equal(p.canDash, false);
+  assert(p.qiWarning > 0);
+});
+
+test('恢复以世界时间计算。战中约 1.59 秒回第一穿，跑图约 0.95 秒', () => {
+  for (const combat of [true, false]) {
+    room();
+    if (combat) foe();
+    p.mp = 0;
+    p.breathDelay = TUNE.breathDelay;
+    const duration = TUNE.breathDelay + TUNE.dash / (combat ? TUNE.regen : TUNE.travelRegen);
+    for (let t = 0; t + dt < duration - 0.001; t += dt) breathe(p, dt);
+    assert(!p.canDash);
+    breathe(p, dt * 2);
+    assert(p.canDash);
+    breathe(p, 30);
+    assert.equal(p.mp, p.maxMp);
+  }
+});
+
+test('归鞘、空鞘、回蝶、暂停、对白、失控不直接返气', () => {
+  room();
+  dash();
+  g.key('sheath');
+  seconds(0.1);
+  assert(g.seq);
+  close(p.mp, 75);
+  p.gain(4);
+  close(p.mp, 75);
+  seconds(0.16);
+  close(p.mp, 75);
+  room();
+  p.mp = 0;
+  p.emptySheath();
+  close(p.mp, 0);
+  g.mode = 'pause';
+  breathe(p, 3);
+  g.mode = 'play';
+  g.talk.on = true;
+  breathe(p, 3);
+  g.talk.on = false;
+  p.ctl = false;
+  breathe(p, 3);
+  assert(!p.startDash(1, 0));
+  close(p.mp, 0);
+  p.ctl = true;
+  p.dead = true;
+  assert(!p.startDash(1, 0));
+  close(p.mp, 0);
+  p.dead = false;
+});
+
+test('四蝶只表示挂痕余量。提升上限后第五穿替换最早普通痕，保留结构痕', () => {
+  room();
+  c.setRanks({ breath: 3 });
+  const held = { t: 0, a: [10000, 82], b: [10001, 82], gap: { bearing: true }, free: 1, hits: new Set() };
+  p.seams.push(held);
+  dash();
+  const first = p.seams.at(-1);
+  for (let i = 0; i < 3; i++) dash();
+  assert.equal(p.wings, 0);
+  assert(p.canDash);
+  dash(-1);
+  assert.equal(p.dashN, 5);
+  close(p.mp, 5);
+  assert.equal(p.seams.filter(ordinary).length, 4);
+  assert(p.seams.includes(held) && !p.seams.includes(first));
+});
+
+test('承重断口不花气也不超时，普通痕到期独立退去，手动收鞘会断', () => {
+  room();
+  p.mp = 0;
+  const q = path(undefined, { bearing: true });
+  assert(p.startDash(1, 0));
+  close(p.mp, 0); // Check at dispatch, before out-of-combat regeneration resumes.
+  p.dashStep(1);
+  assert.equal(p.seams[0].gap, q);
+  p.freeSeam(p.x, 82, p.x + 60, 82, []);
+  seconds(10);
+  assert.equal(p.seams.length, 1);
+  assert.equal(p.seams[0].gap, q);
+  g.key('sheath');
+  seconds(1);
+  assert.equal(p.seams.length, 0);
+});
+
+test('战斗弱点用气，最后一穿无气可用，重试不重复发放断柱成长', () => {
+  room();
+  const q = path();
+  p.mp = 0;
+  assert(!p.startDash(1, 0));
+  assert(c.armPillar(2, q));
+  dash();
+  assert.equal(p.seams.at(-1).gap, q);
+  g.sheath();
+  seconds(0.8);
+  assert.equal(c.record.pillars, 0);
+  assert(c.armed);
+  p.reset(10200, 0);
+  p.mp = 0;
+  dash();
+  g.key('sheath');
+  seconds(0.8);
+  assert.equal(c.record.pillars, 2);
+  close(c.cutScale, 1.05);
+  assert(!c.armPillar(2, q));
+  assert(!c.armPillar(7, q));
+  c.restore({ pillars: 63 });
+  close(c.cutScale, 1.3);
+});
+
+test('迎红只退当前一次，白招闪避、背身逃离、可返弹体都不给金痕', () => {
+  for (const [red, dir, projectile, reward] of [
+    [true, -1, false, true],
+    [false, -1, false, false],
+    [true, 1, false, false],
+    [true, -1, true, false],
+  ]) {
+    room();
+    const e = foe();
+    p.mp = 25;
+    assert(p.startDash(1, 0));
+    assert.equal(p.hurt(25, dir, e, red, projectile), 'pass');
+    p.hurt(25, dir, e, red, projectile);
+    close(p.mp, reward ? 25 : 0);
+    assert.equal(!!p.goldDash, reward);
+    p.dashStep(1);
+    assert.equal(!!p.seams[0].gold, reward);
+    close(p.hp, 100);
+  }
+});
+
+test('穿后宽限只点亮刚才那道痕，不把金痕串给下一穿', () => {
+  room();
+  assert(p.startDash(1, 0));
+  p.dashStep(1);
+  const e = foe();
+  p.hurt(10, -1, e, true);
+  assert.equal(p.seams[0].gold, true);
+  assert.equal(p.mp, 100);
+  assert(p.startDash(-1, 0));
+  p.dashStep(1);
+  assert.equal(!!p.seams[1].gold, false);
+  close(p.mp, 75);
+});
+
+test('提前出手只算普通格，新按 J 命中精格。红光无法格挡', () => {
+  for (const [t, gain] of [
+    [0.04, TUNE.precise],
+    [0.15, TUNE.parry],
+  ]) {
+    room();
+    const e = foe();
+    p.mp = 0;
+    p.press('atk');
+    p.attack(0, 0);
+    p.t = t;
+    assert.equal(p.hurt(10, -1, e, false), 'foil');
+    close(p.mp, gain);
+  }
+  room();
+  p.press('atk');
+  p.attack(0, 0);
+  assert.equal(p.hurt(10, -1, foe(), true), 'hit');
+  close(p.hp, 90);
+});
+
+test('斩回箭一次返气，连发同一时刻只给一次，普攻空挥无奖励', () => {
+  room();
+  const e = foe(p.x + 360);
+  p.mp = 0;
+  p.press('atk');
+  p.attack(0, 0);
+  p.t = 0.07;
+  p.hitScan(p.atk);
+  close(p.mp, 0);
+  for (let i = 0; i < 2; i++) {
+    g.shoot(p.x + 85, p.cy, Math.PI, 800, 10, e);
+    const s = g.shots.at(-1);
+    g.blows.arrow(s, dt);
+    assert(s.back);
+  }
+  close(p.mp, TUNE.reflect);
+});
+
+test('一刀扫到三人只回一次气，格盾拒伤时不会回气', () => {
+  room();
+  p.mp = 0;
+  const targets = [foe(), foe(), foe()];
+  p.press('atk');
+  p.attack(0, 0);
+  p.hitScan(p.atk);
+  assert.equal(p.atk.hits.size, 3);
+  close(p.mp, TUNE.strike);
+  for (const e of targets) e.onHit = () => false;
+  p.to('idle');
+  p.press('atk');
+  p.attack(0, 0);
+  p.hitScan(p.atk);
+  close(p.mp, TUNE.strike);
+});
+
+test('第二章下方向加 J 松手和蓄满两档，第一章不提前开放，按住普通 J 仍四连', () => {
+  room('four');
+  bot.set(0, -1);
+  g.input.atk = true;
+  g.key('atk');
+  seconds(0.1);
+  assert.equal(p.atk.n, 'a1');
+  room();
+  bot.set(0, -1);
+  g.key('atk');
+  seconds(0.16);
+  assert(p.atk.committed && !p.atk.charged);
+  room();
+  bot.set(0, -1);
+  g.input.atk = true;
+  g.key('atk');
+  seconds(0.52);
+  assert(p.atk.committed && p.atk.charged);
+  seconds(0.9);
+  assert(!p.atk);
+  room();
+  g.input.atk = true;
+  g.key('atk');
+  seconds(0.73);
+  assert.equal(p.atk.n, 'a4');
+  assert(!p.atk.committed);
+});
+
+test('蓄势时 K 能取消，气不足拒绝 K 时不吞正在蓄的刀', () => {
+  for (const mp of [100, 0]) {
+    room();
+    p.mp = mp;
+    bot.set(0, -1);
+    g.input.atk = true;
+    g.key('atk');
+    seconds(0.12);
+    assert(p.atk.charging);
+    bot.set(1, 0);
+    g.key('dash');
+    seconds(0.05);
+    assert.equal(p.dashing, !!mp);
+    if (!mp) assert(p.atk.charging);
+  }
+});
+
+test('四连累计 24% 破刃，破刃奖励仅属于一记蓄满的主动重击', () => {
+  const b = cook();
+  for (const n of ['a1', 'a2', 'a3', 'a4']) b.onHit({ dmg: 1, dir: 1, from: p, move: n, heavy: n === 'a4' });
+  close(b.poise / b.need, 0.24);
+  b.stagger();
+  for (const a of [
+    { move: 'a4', heavy: 1 },
+    { move: 'slam', heavy: 1 },
+    { move: 'reflect', heavy: 1, reflected: true },
+    { move: 'charged', committed: true, charged: false },
+  ]) {
+    b.onHit({ ...a, dmg: 10, dir: 1, from: p });
+    assert(b.payoff);
+  }
+  const a = { dmg: 78, dir: 1, from: p, move: 'charged', committed: true, charged: true };
+  const old = b.hp;
+  b.onHit(a);
+  assert(!b.payoff);
+  close(old - b.hp, (78 + TUNE.breakBonus) * 1.35);
+  const next = b.hp;
+  b.onHit(a);
+  close(next - b.hp, 78 * 1.35);
+});
+
+test('同路折返不算交痕，红穿、穿弱点与交叉成界分别有效', () => {
+  const a = { a: [0, 0], b: [1, 0] },
+    e = {};
+  assert(!placed([a, { a: a.b, b: a.a }], e, 0, true));
+  assert(placed([a, { a: [0, 0], b: [0, 2] }], e, 0, true));
+  assert(placed([a], e, 1, false));
+  assert(placed([{ ...a, gap: { src: e } }], e, 0, false));
+});
+
+test('庖丁临时石柱可由完整重击推倒，普通第四刀与永久解谜石不触发', () => {
+  const b = cook();
+  const stones = g.rules.find((r) => r.raise);
+  const p0 = { k: 'wall', n: 'pier', x: p.x + 90, y: -20, w: 84, h: 520, gap: [0, 106, 0] };
+  const far = stones.raise({ ...p0, x: p.x + 200, temp: 8 }),
+    temp = stones.raise({ ...p0, temp: 8 }),
+    fixed = stones.raise(p0);
+  p.combo = 3;
+  p.comboT = 1;
+  p.attack(0, 0);
+  p.hitScan(p.atk);
+  assert(!temp.open);
+  p.beginCharge();
+  p.t = TUNE.chargeFull;
+  p.heavy();
+  p.hitScan(p.atk);
+  p.hitScan(p.atk); // the same attack is active for several physics ticks
+  assert(temp.open && !fixed.open && !far.open);
+  assert(!b.over);
+});
+
+test('HP 和气使用独立的绝对等级，重复应用不回血，不靠读档叠加', () => {
+  room();
+  g.flow.store();
+  p.hp = 60;
+  p.mp = 36;
+  c.setRanks({ vitality: 2, breath: 3 });
+  assert.deepEqual([p.hp, p.maxHp, p.mp, p.maxMp], [80, 120, 66, 130]);
+  c.setRanks({ vitality: 2, breath: 3 });
+  assert.deepEqual([p.hp, p.maxHp, p.mp, p.maxMp], [80, 120, 66, 130]);
+  const saved = JSON.parse(store['guiqiao.v1']);
+  assert.deepEqual([saved.combat.vitality, saved.combat.breath], [2, 3]);
+  g.flow.wake();
+  assert.deepEqual([p.hp, p.maxHp, p.mp, p.maxMp], [120, 120, 130, 130]);
+  g.save.game = saved;
+  g.flow.start('go');
+  assert.deepEqual([p.maxWings, p.maxHp, p.maxMp], [4, 120, 130]);
+  g.flow.start('new');
+  assert.deepEqual([p.maxWings, p.maxHp, p.maxMp], [4, 100, 100]);
+});
+
+test('旧版无气存档和错误字段不会带入无限上限或已断柱子', () => {
+  room();
+  g.save.game = { id: 'four', x: 100, y: 0, stat: {}, wings: 11, learnt: 1 };
+  g.flow.start('go');
+  assert.deepEqual([p.maxWings, p.maxMp, p.maxHp, p.mp], [4, 100, 100, 100]);
+  const record = progress({ pillars: -1, breath: Infinity, vitality: -20, heavy: 1 });
+  assert.deepEqual(record, progress());
+  assert.equal(progress({ breath: 999 }).breath, 6);
+  assert.equal(skills({ id: 'ding', chapter: 2 }, record).heavy, false);
+  assert.equal(skills({ id: 'kun', chapter: 5 }, record).butterfly, false);
+  assert(c.unlock('heavy'));
+  assert(!c.unlock('heavy'));
+  assert(c.unlock('butterfly'));
+  assert(!c.unlock('other'));
+});
+
+test('化蝶未解锁、无目标、对白、首领收尾、承重或断柱中按 U 不消耗', () => {
+  room();
+  c.focus = 100;
+  assert(!c.activate());
+  c.unlock('butterfly');
+  assert(!c.activate());
+  assert.equal(c.focus, 100);
+  const b = cook();
+  c.unlock('butterfly');
+  c.focus = 100;
+  g.talk.on = true;
+  assert(!c.activate());
+  g.talk.on = false;
+  b.parting = true;
+  assert(!c.activate());
+  b.parting = false;
+  p.seams.push({ gap: { bearing: true } });
+  assert(!c.activate());
+  p.seams = [];
+  assert(c.armPillar(5, { src: b }));
+  assert(!c.activate());
+  assert.equal(c.focus, 100);
+});
+
+test('单按 U 自动四穿。无控制指令也能打完，归鞘前不结算，K/L 不会抢断或排队', () => {
+  const b = cook();
+  c.unlock('butterfly');
+  c.focus = 100;
+  p.mp = 12;
+  const start = [p.x, p.y];
+  g.key('ult');
+  const move = c.ultimate;
+  assert(move && move.trails.length === 4);
+  assert.equal(c.focus, 0);
+  for (let i = 0; i < 70; i++) {
+    if (i % 4 === 0) for (const k of ['dash', 'sheath', 'jump', 'atk', 'ult', 'drink']) g.key(k);
+    g.update(1 / 60);
+    if (i % 6 === 0) g.render(1 / 60);
+    assert.equal(b.hp, 6400);
+    assert.equal(p.dashN, 0);
+    close(p.mp, 12);
+  }
+  assert.equal(move.cuts, 4);
+  assert.equal(move.hit, false);
+  g.update(1 / 60);
+  g.update(1 / 60);
+  g.render(1 / 60);
+  assert(move.hit);
+  close(b.hp, 6144);
+  close(b.poise, b.need * 0.4);
+  move.resolve();
+  close(b.hp, 6144);
+  seconds(0.5);
+  assert.equal(c.ultimate, null);
+  assert.deepEqual([p.x, p.y], start);
+  assert.equal(p.dashN, 0);
+  assert(!g.seq);
+  assert.equal(p.flask, p.flaskMax);
+  assert.equal(g.v.ink, 0);
+  assert.equal(g.v.dark, 0);
+  assert.equal(g.v.sat, 1);
+});
+
+test('手动触发大招后地面、近身和空中目标都被交错路径穿过，暂停不会偷跑', () => {
+  for (const [dx, dy] of [
+    [100, 0],
+    [0, 0],
+    [-180, 80],
+    [420, 300],
+    [-350, 10],
+  ]) {
+    const b = cook();
+    b.x = p.x + dx;
+    b.y = p.y + dy;
+    c.unlock('butterfly');
+    c.focus = 100;
+    g.key('ult');
+    const u = c.ultimate;
+    assert(u);
+    assert.equal(strength(u.trails, b), 1);
+    seconds(0.4);
+    const time = u.t;
+    g.mode = 'pause';
+    for (let i = 0; i < 4; i++) g.tick(1 / 60);
+    assert.equal(u.t, time);
+    g.mode = 'play';
+    seconds(1.45);
+    assert.equal(c.ultimate, null);
+    assert.equal(u.power, 1);
+    assert(Number.isFinite(g.cam.x + g.cam.y + g.cam.zoom + g.cam.roll));
+  }
+});
+
+test('破刃化蝶最多削一成，跨阶段处只到前一线，保住最后一击', () => {
+  const b = cook();
+  b.stagger();
+  const remain = b.stunT;
+  c.unlock('butterfly');
+  c.focus = 100;
+  assert(c.activate());
+  seconds(1.5);
+  close(b.hp, 5760);
+  close(b.stunT, remain);
+  b.hp = b.maxHp * b.turns[0] + 14;
+  b.onButterfly(1);
+  close(b.hp, b.maxHp * b.turns[0] + 1);
+  b.phase = 3;
+  b.hp = 90;
+  b.onButterfly(1);
+  close(b.hp, 1);
+  assert(!b.over);
+});
+
+test('多部位同属一个首领只结一次，命中多个普通目标各结一次', () => {
+  const b = cook();
+  const part = { boss: true, d: b, awake: true, x: b.x + 1, cy: b.cy, y: 0, w: 44, h: 200 };
+  g.foes.push(part);
+  const e1 = foe(b.x + 14),
+    e2 = foe(b.x - 40);
+  const got = [];
+  for (const e of [e1, e2])
+    e.onHit = (v) => {
+      got.push(v);
+      return true;
+    };
+  c.unlock('butterfly');
+  c.focus = 100;
+  g.key('ult');
+  seconds(1.25);
+  close(b.hp, 6144);
+  assert.equal(got.length, 2);
+  assert(got.every((v) => v.move === 'butterfly' && !v.committed));
+});
+
+test('化蝶不进机关回调，不自动收起机关痕，重开不遗留镜头或蓄力', () => {
+  const b = cook();
+  c.unlock('butterfly');
+  c.focus = 100;
+  const q = path();
+  let clicks = 0;
+  g.rules.at(-1).click = () => {
+    clicks++;
+  };
+  const protectedLine = { gap: q, a: [p.x, 82], b: [b.x, 82], free: 1, hits: new Set(), t: 0, sd: 0, ph: 0 };
+  p.seams = [protectedLine];
+  g.key('ult');
+  seconds(1.42);
+  assert(p.seams.includes(protectedLine));
+  assert.equal(clicks, 0);
+  g.load('four');
+  assert(!c.ultimate && !p.atk);
+  assert.equal(g.cam.zoom, 1);
+  assert.equal(g.v.ink, 0);
+  assert.equal(g.v.sat, 1);
+});
+
+test('手柄按下右摇杆只触发一次，B 和 RT 仍为普通穿行', () => {
+  const buttons = Array.from({ length: 16 }, () => ({ pressed: false }));
+  const hits = [],
+    input = new Input((k) => hits.push(k));
+  const original = navigator.getGamepads;
+  navigator.getGamepads = () => [{ axes: [0, 0], buttons, connected: true }];
+  try {
+    for (const idx of [11, 1, 7]) {
+      buttons[idx].pressed = true;
+      input.poll();
+      input.poll();
+      buttons[idx].pressed = false;
+      input.poll();
+    }
+    assert.deepEqual(hits, ['ult', 'dash', 'dash']);
+  } finally {
+    navigator.getGamepads = original;
+  }
+});
+
+test('一轮只有九道痕时，新增第四刀也不会把承重痕提前挤走', () => {
+  room();
+  const seam = { gap: { bearing: true }, free: 1 };
+  p.seams.push(seam);
+  for (let i = 0; i < 15; i++) keepSeam(p, { free: 1 });
+  assert.equal(p.seams.length, 9);
+  assert.ok(p.seams.includes(seam));
+});
+
+test('在 K 尾段按 U 不打断穿行，失败和暂停时不会留下待发大招', () => {
+  cook();
+  c.unlock('butterfly');
+  c.focus = 100;
+  g.key('dash');
+  seconds(0.05);
+  assert(p.dashing);
+  g.key('ult');
+  assert(!c.ultimate && c.queued > 0);
+  seconds(0.15);
+  assert(c.ultimate);
+  assert.equal(p.mp, 75);
+  assert.equal(p.dashN, 1);
+  g.load('four');
+  assert.equal(g.snd.ducked, false);
+  assert.equal(c.queued, 0);
+  room();
+  c.unlock('butterfly');
+  c.focus = 100;
+  g.key('dash');
+  seconds(0.05);
+  g.key('ult');
+  g.flow.pause();
+  assert.equal(c.queued, 0);
+  assert.equal(c.focus, 100);
+  g.mode = 'play';
+  g.menu.close();
+});
+
+test('灯是探索接力。一次 K 只退一次，战斗中灯不吸走瞄准也不回气', () => {
+  room();
+  bot.play(null, 'four');
+  const lamp = g.foes.find((e) => e.lamp && e.constructor.name === 'Lamp');
+  assert(lamp);
+  g.foes = [lamp];
+  g.arena = null;
+  g.groups = [];
+  p.mp = 50;
+  assert(p.startDash(1, 0));
+  assert.equal(p.mp, 25);
+  lamp.onPass(p);
+  lamp.onPass(p);
+  assert.equal(p.mp, 50);
+  lamp.off = 0;
+  g.arena = { lock: [-5000, 5000], t: 0 };
+  assert(!lamp.aim);
+  lamp.onPass(p);
+  assert.equal(p.mp, 50);
+});
+
+test('穿行不足时拒绝的输入不会因下一次回气自动触发', () => {
+  room();
+  p.mp = 20;
+  g.key('dash');
+  seconds(0.28);
+  assert(p.canDash && p.dashN === 0);
+  g.key('dash');
+  seconds(0.08);
+  assert.equal(p.dashN, 1);
+});
+
+test('化蝶没有朝空处浪费，三种采样率均只在合鞘时结算一次', () => {
+  for (const fps of [30, 60, 120]) {
+    const b = cook();
+    c.unlock('butterfly');
+    c.focus = 100;
+    const base = b.onButterfly.bind(b);
+    let n = 0;
+    b.onButterfly = (value) => {
+      n++;
+      return base(value);
+    };
+    g.key('ult');
+    let i = 0;
+    while (c.ultimate && i < 2 * fps) {
+      g.update(1 / fps);
+      i++;
+      if (i / fps < TUNE.ultimate.click - 1e-6) assert.equal(n, 0);
+    }
+    assert.equal(n, 1);
+    assert.equal(c.ultimate, null);
+    assert(Math.abs(i / fps - TUNE.ultimate.duration) <= 1 / fps + 1e-6);
+  }
+});
