@@ -268,8 +268,13 @@ function pose(b, frame, x, y, f, alpha = 1, tilt = 0, wind = 0, solid = null) {
     'hero',
     frame,
     (u, v, w) => {
-      const a = (u - fr.o[0]) * fr.s - w * wind;
+      const dx = (u - fr.o[0]) * fr.s;
       const h = (fr.o[1] - v) * fr.s;
+      // These three planted paintings have a trailing blade near the sash.
+      // Suppress cloth lag on the blade and the mesh cells touching its edge.
+      const bladeY = frame === 'skid' ? 39 + 0.48 * (dx + 136) : frame === 'glide' ? 73 : frame === 'land' ? 56 : null;
+      const cloth = bladeY === null ? 1 : smooth(21, 43, Math.abs(h - bladeY));
+      const a = dx - w * cloth * wind;
       return [x + f * (a * c - (h - 74) * s), y + 74 + (h - 74) * c + a * s];
     },
     { alpha, solid },
