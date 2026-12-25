@@ -35,14 +35,16 @@ export const TUNE = {
     broken: 0.1,
     pressure: 40,
     normal: 76,
-    // Three slow crossings, 0.25s to sheathe, then the original half-second release.
+    // Two quick diagonals and a horizontal crossing. Damage waits for
+    // the scabbard click. Stroke and sound peak times are in seconds.
     strokes: [
-      { start: 0, end: 0.45, rate: 0.86, volume: 0.44 },
-      { start: 0.6, end: 1.1, rate: 0.8, volume: 0.48 },
-      { start: 1.25, end: 1.8, rate: 0.72, volume: 0.54 },
+      { start: 0.15, end: 0.28, sound: 'slice', rate: 1.32, volume: 0.34, peak: 0.1 },
+      { start: 0.48, end: 0.61, sound: 'slice', rate: 1.14, volume: 0.39, peak: 0.1 },
+      { start: 1.05, end: 1.15, sound: 'gust', rate: 1, volume: 0.93, peak: 0.34 },
     ],
-    click: 2.05,
-    duration: 2.55,
+    click: 1.45,
+    hold: 5 / 60,
+    duration: 1.9,
   },
 };
 

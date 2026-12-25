@@ -258,6 +258,7 @@ export class Renderer {
         ...V,
         uTex: this.bg.tex,
         uWL: e.water,
+        uWake: f.fx.wake || [0, 0, 0],
         uT: this.t,
         uRip: e.ripple,
         uSunX: e.sunX,

@@ -498,13 +498,13 @@ export class Game {
     const v = this.v,
       p = this.player;
     this.input.poll();
-    this.t += real;
     this.combat.flush(real);
     if (this.combat.ultimate && this.mode === 'play') {
       this.combat.ultimate.step(real);
       this.gauges(real, 0);
       return;
     }
+    this.t += real;
     if (this.dying) this.dying.step(real);
     if (this.pro) this.pro.step(real);
     this.talk.update(real);

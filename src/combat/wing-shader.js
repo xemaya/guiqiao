@@ -8,6 +8,7 @@ layout(location=3)in vec2 aM;
 uniform vec4 uCam;
 uniform vec2 uRes;
 out vec2 uv;
+out vec2 pos;
 out vec2 n;
 out vec4 color;
 flat out int mode;
@@ -16,12 +17,15 @@ void main() {
   vec2 q=(aP.xy-uCam.xy)*uCam.z;
   float c=cos(uCam.w),s=sin(uCam.w);
   gl_Position=vec4(vec2(c*q.x-s*q.y,s*q.x+c*q.y)/uRes,0.,1.);
-  n=aP.zw;uv=aU;color=aC;mode=int(aM.x+.5);phase=aM.y;
+  pos=aP.xy;n=aP.zw;uv=aU;color=aC;mode=int(aM.x+.5);phase=aM.y;
 }`;
 
 export const fragment = `
 in vec2 uv;
+in vec2 pos;
 in vec2 n;
+uniform sampler2D uActors;
+uniform vec4 uGuard;
 in vec4 color;
 in float phase;
 flat in int mode;
@@ -88,7 +92,7 @@ void main(){
     // Air behind the duel. The edge falls into indigo and the centre keeps a pool of light.
     float d=length(uv*vec2(1.,1.36));
     float ink=noise(uv*4.+vec2(phase*.32,0.))*.64+noise(uv*9.5)*.36;
-    c=mix(vec3(.08,.34,.38),vec3(.012,.038,.082),smoothstep(.03,.76,d+.17*ink));
+    c=mix(vec3(.046,.215,.259),vec3(.009,.031,.075),smoothstep(.03,.76,d+.17*ink));
     a*=.78+.22*smoothstep(.06,.82,d+ink*.14);
   }
   else if(mode==3){
@@ -96,7 +100,7 @@ void main(){
     float p=noise(vec2(18.*u,v*2.1+n.y));
     float w=pow(max(.0001,sin(3.1415926*clamp(u,0.,1.))),.55);
     float d=abs(v+.15*(p-.5))/max(w,.001);
-    float fine=1.-smoothstep(.014,.048,d);
+    float fine=1.-smoothstep(.01,max(.048,fwidth(v)*.75),d);
     float bristle=noise(vec2(u*12.+n.y,v*47.))*.65+p*.35;
     float wash=(1.-smoothstep(.18,.78,d))*(.08+.76*bristle);
     float hot=ridge(v-.13*w-.04*p,.002,.014)*w;
@@ -127,6 +131,21 @@ void main(){
   } else if(mode==7) {
     float d=length(uv);
     a*=1.-smoothstep(.4,.99,d+noise(uv*2.)*.13);
+  }
+  else if(mode==8){
+    // Satin-thin, continuous cut, feathered at pixel scale even at low resolution.
+    float d=abs(v),px=max(fwidth(v),.0001);
+    float edge=1.-smoothstep(.835,1.,abs(u));
+    float core=1.-smoothstep(max(0.,phase-px*.5),phase+px*.65,d);
+    float halo=(exp(-6.*d)*.27+exp(-30.*d)*.4)*(1.-smoothstep(.53,1.,d));
+    c=mix(c*.84,c+vec3(.15,.18,.21),core);
+    a*=min(1.,core+halo)*edge;
+  }
+  // In the post pass the resolved scene's alpha still records the actors.
+  // Keep the cut on the target, behind the resting hero.
+  if(uGuard.z>0. && all(lessThan(abs(pos-uGuard.xy),uGuard.zw))){
+    float mask=texelFetch(uActors,ivec2(gl_FragCoord.xy),0).a;
+    a*=1.-smoothstep(.03,.88,mask);
   }
   if(a<.002)discard;
   frag=vec4(c*a,a);

@@ -1,6 +1,7 @@
 // Offline combat review. Uses the shipped player, enemy actors, HUD and renderer.
-// Only art for the practice site travels with it. Only the three new action cues. No music, videos or existing saves.
+// Only art for the practice site travels with it. Only action cues. No music, videos or existing saves.
 import { build } from 'esbuild';
+import { butterflyClips } from '../../src/combat/sound.js';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -28,7 +29,7 @@ for (const key of resources)
 const shore = existsSync(new URL('src/dreams/haoliang/scene.js', base));
 const extra = {},
   samples = {};
-for (const clip of ['wing', 'slice', 'seal']) {
+for (const clip of butterflyClips) {
   const s = await readFile(new URL('assets/sfx/' + clip + '.wav', base));
   samples[clip] = 'data:audio/wav;base64,' + s.toString('base64');
 }

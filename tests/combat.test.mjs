@@ -491,7 +491,8 @@ test('单按 U 自动三穿。无控制指令也能打完，归鞘前不结算�
   close(b.hp, 6144);
   seconds(ultimateEnd - sealAt);
   assert.equal(c.ultimate, null);
-  assert.deepEqual([p.x, p.y], start);
+  assert(move.crossed && p.x > b.x && start[0] < b.x);
+  assert.deepEqual([p.x, p.y], [move.exit[0], start[1]]);
   assert.equal(p.dashN, 0);
   assert(!g.seq);
   assert.equal(p.flask, p.flaskMax);
@@ -534,7 +535,7 @@ test('手动触发大招后地面、近身和空中目标都被交错路径穿�
   }
 });
 
-test('三次穿行各自放慢过身，转向连续，第三道之后不再补回程斩', () => {
+test('两轻一重。两斜痕在目标身上交叉，第三穿水平，三击之间真正停住', () => {
   cook();
   c.unlock('butterfly');
   c.focus = 100;
@@ -546,17 +547,23 @@ test('三次穿行各自放慢过身，转向连续，第三道之后不再补�
     const u = c.ultimate;
     assert.equal(u.trails.length, 3);
     assert.deepEqual([...u.at(0)], [p.x, p.cy]);
+    const [one, two, three] = u.trails;
+    assert(one.b[0] > one.a[0] && two.b[0] < two.a[0]);
+    assert(one.b[1] > one.a[1] && two.b[1] > two.a[1]);
+    close(three.a[1], three.b[1]);
+    assert(two.start - one.end >= 0.18 && three.start - two.end >= 0.4);
+    assert.deepEqual([...u.at(0.32)], [...one.b]);
+    assert.deepEqual([...u.at(0.82)], [...u.at(0.97)]);
     for (const line of u.trails) {
-      const { start, end, at, a, b, point } = line;
-      assert.ok(end - start >= 0.4);
+      const { start, end, at, a, b } = line;
+      assert.ok(end - start <= 0.14 && end - start >= 0.09);
       const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const progress = (t) => Math.hypot(u.at(t)[0] - a[0], u.at(t)[1] - a[1]) / length;
       close(progress(start), 0);
       close(progress(end), 1);
-      close(u.at(at)[0], point[0]);
-      close(u.at(at)[1], point[1]);
-      // Slower at contact than the mean speed of this already elongated cut.
-      assert.ok((progress(at + 0.01) - progress(at - 0.01)) / 0.02 < 0.65 / (end - start));
+      close(u.at(at)[0], u.centre[0]);
+      close(u.at(at)[1], u.centre[1]);
+      assert.ok((progress(at + 0.01) - progress(at - 0.01)) / 0.02 > 1.1 / (end - start));
       let prev = 0;
       for (let t = start; t <= end; t += 1 / 240) {
         const current = progress(t);
@@ -571,10 +578,135 @@ test('三次穿行各自放慢过身，转向连续，第三道之后不再补�
     }
     const final = u.trails.at(-1);
     assert.deepEqual([...u.at(sealAt)], [...final.b]);
-    seconds(ultimateEnd);
-    assert.deepEqual(audio, ['wing0', 'slice0', 'slice1', 'slice2', 'wing0', 'seal0']);
+    seconds(0.96);
+    assert.equal(u.cuts, 2);
+    assert.equal(u.hit, false);
+    seconds(ultimateEnd - 0.96);
+    assert.equal(u.cuts, 3);
+    assert.deepEqual(audio, ['slice0', 'slice1', 'wing0', 'gust0', 'seal0']);
   } finally {
     c.audio.play = prior;
+  }
+});
+
+test('归鞘咔哒帧定住五帧，受力只改画面，不挪敌人的判定框', () => {
+  const foe = cook(),
+    pos = [foe.x, foe.y],
+    start = g.t;
+  c.unlock('butterfly');
+  c.focus = 100;
+  g.key('ult');
+  const u = c.ultimate;
+  seconds(sealAt - 1 / 60);
+  assert.equal(g.v.ink, 0);
+  assert.equal(foe.hp, 6400);
+  g.update(1 / 60);
+  assert.equal(g.v.ink, 1);
+  assert.equal(foe.hp, 6144);
+  close(TUNE.ultimate.hold, 5 / 60);
+  const fixed = [g.cam.x, g.cam.y, g.cam.zoom, g.cam.roll];
+  const b = new Batch(12000);
+  foe.draw(b);
+  const before = b.d.slice(0, b.n * STRIDE);
+  u.view.recoil(b, foe, 0);
+  assert.ok(before.some((v, i) => Math.abs(v - b.d[i]) > 10));
+  for (let i = 0; i < 5; i++) {
+    g.update(1 / 60);
+    g.render(1 / 60);
+    close(g.t, start);
+    close(u.displayTime, sealAt);
+    assert.deepEqual([foe.x, foe.y], pos);
+    assert.deepEqual([g.cam.x, g.cam.y, g.cam.zoom, g.cam.roll], fixed);
+    assert.equal(u.wake, null);
+  }
+  g.update(1 / 60);
+  assert(u.wake && u.wake[2] > 0);
+  assert(u.displayTime > sealAt);
+  assert.equal(g.freeze, 0);
+  seconds(ultimateEnd - sealAt - 0.1);
+  assert.equal(c.ultimate, null);
+  assert.equal(g.v.ink, 0);
+});
+
+test('化蝶只在同段安全擂台落到敌后。悬崖、石墙、承重机关和离地时都保住原位', () => {
+  const cases = [
+    [
+      '左侧敌人',
+      (b) => {
+        b.x = p.x - 205;
+      },
+      true,
+    ],
+    ['右侧敌人', () => {}, true],
+    [
+      '墙边',
+      (b) => {
+        g.arena.lock = [p.x - 300, b.x + 100];
+      },
+    ],
+    [
+      '离地',
+      () => {
+        p.ground = false;
+        p.y = 175;
+      },
+    ],
+    [
+      '分段平台',
+      (b) => {
+        g.level.plats = [
+          { x0: 11000, x1: b.x + 35, y: 0 },
+          { x0: b.x + 85, x1: 13000, y: 0 },
+        ];
+      },
+    ],
+    [
+      '障碍',
+      () => {
+        g.rules.push({ block: () => ({ x: 11980 }) });
+      },
+    ],
+    [
+      '有机关痕',
+      () => {
+        p.seams = [{ gap: {}, hits: new Set() }];
+      },
+    ],
+    [
+      '危险区域',
+      (b) => {
+        g.haz = [{ x: b.x + 246, w: 118 }];
+      },
+    ],
+    [
+      '飞箭',
+      (b) => {
+        g.shots = [{ x: b.x + 246 }];
+      },
+    ],
+    [
+      '非战斗擂台',
+      () => {
+        g.arena = null;
+      },
+    ],
+  ];
+  for (const [label, arrange, allowed = false] of cases) {
+    const b = cook();
+    arrange(b);
+    const start = [p.x, p.y];
+    c.unlock('butterfly');
+    c.focus = 100;
+    g.key('ult');
+    const u = c.ultimate;
+    assert.equal(u.crossed, allowed, label);
+    seconds(sealAt);
+    assert.deepEqual([p.x, p.y], start, label);
+    seconds(ultimateEnd - sealAt);
+    if (allowed) assert.ok((p.x - b.x) * (start[0] - b.x) < 0, label);
+    else assert.deepEqual([p.x, p.y], start, label);
+    assert.equal(p.dashN, 0);
+    assert.equal(p.mp, 100);
   }
 });
 
