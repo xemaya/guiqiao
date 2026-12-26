@@ -5,6 +5,7 @@ import { Figure, ribbon } from '../figure.js';
 import { M, STRIDE } from '../batch.js';
 import { Foe } from '../foes/foe.js';
 import { WARN } from '../boss.js';
+import { roomFor, glide } from './footwork.js';
 import { turn } from '../gap.js';
 import { Keeper, Pillar } from './pillar.js';
 import { blot } from './blot.js';
@@ -42,7 +43,7 @@ const N = {
   need: 17,
   turn: [0.75, 0.5, 0.25],
   slow: [1, 0.96, 0.92, 0.88],
-  rest: [0.7, 0.6, 0.55, 0.45],
+  rest: [0.39, 0.34, 0.33, 0.29],
   // each part asks for something else: turn his white silk; go across it; find him among three; and then two of what he has shown, one on the heels of the other
   moves: [
     ['stab', 'spear', 'leap'],
@@ -74,7 +75,7 @@ const N = {
     opening: 0.075,
     n: 2,
     through: 0.28,
-    open: 4.4,
+    open: 3.15,
     worth: 1.9,
     tell: { k: [['白光', ''], ['J'], '格开，袖子就裂'], big: '水袖是他的甲' },
   },
@@ -219,20 +220,29 @@ export class Actor extends Keeper {
   *think(w) {
     const g = this.g,
       slow = this.by(N.slow);
-    this.to_('stand');
-    const want = rnd(270, 420);
-    this.tick = (dt) => {
-      const p = g.player,
-        dx = p.x - this.x,
-        d = Math.abs(dx);
-      this.f = sign(dx || 1);
-      let v = 0;
-      if (d > want + 60) v = this.f;
-      else if (d < want - 90) v = -this.f;
-      this.vx = damp(this.vx, v * 260, 5, dt);
-    };
-    yield w * slow;
-    this.tick = null;
+    // A turning step gives the long sleeves room after a close exchange.
+    // Commit to the landing first. Crossing behind during the red light
+    // must still take the player out of the forward sleeve.
+    if (this.last && this.ground && Math.abs(g.player.x - this.x) < 210 && w > 0) {
+      this.rig.play('t', this.twirl(0.09, 4));
+      g.fx.petals(this.x, this.y + 76, 8, BLUSH, 240, 0.3);
+      yield* glide(this, roomFor(this, 445, 280), 0.36);
+    } else {
+      this.to_('stand');
+      const want = rnd(270, 420);
+      this.tick = (dt) => {
+        const p = g.player,
+          dx = p.x - this.x,
+          d = Math.abs(dx);
+        this.f = sign(dx || 1);
+        let v = 0;
+        if (d > want + 60) v = this.f;
+        else if (d < want - 90) v = -this.f;
+        this.vx = damp(this.vx, v * 490, 8, dt);
+      };
+      yield w * slow;
+      this.tick = null;
+    }
     this.vx = 0;
     if (g.player.dead) {
       this.next(1);
@@ -313,7 +323,7 @@ export class Actor extends Keeper {
       const A = (this.aimAt = { t: 0, T: (i ? N.stab.wind.then : N.stab.wind.first) * sl });
       this.tick = (dt) => {
         A.t += dt;
-        if (A.t < A.T - 0.17) {
+        if (!A.o || A.t < A.T - 0.34) {
           this.f = sign(p.x - this.x || 1);
           const sx = this.x + this.f * 20,
             sy = this.y + 148;
@@ -336,6 +346,9 @@ export class Actor extends Keeper {
         from: A.o,
         at: () => {
           const j = this.rig.j.tip;
+          // The first collision step still sees the trailing hand of the
+          // wind-up. Never stretch a striking sleeve behind the shoulder.
+          if ((j[0] - this.x) * f < 0) return A.o;
           return [j[0] - Math.cos(a) * 46, j[1] - Math.sin(a) * 46];
         },
       });
@@ -344,7 +357,7 @@ export class Actor extends Keeper {
         this.vx = damp(this.vx, 0, 10, dt);
         q.k = E.out(clamp(t / 0.12));
         q.taut = clamp(t / 0.07);
-        if (t < 0.17) this.touch(q, 44, N.stab.d, false);
+        if (t < 0.17 && (this.rig.j.tip[0] - this.x) * f >= 0) this.touch(q, 44, N.stab.d, false);
       };
       yield 0.36;
       const k0 = q.k;
@@ -380,7 +393,7 @@ export class Actor extends Keeper {
     g.shake(9);
     const q = this.lashTo(this.f > 0 ? 0 : PI, N.sweep.reach, {
         w: 1.15,
-        at: () => [this.x + this.f * 120, this.y + 24],
+        at: () => [this.x + this.f * 8, this.y + 24],
       }),
       q2 = this.lashTo(this.f > 0 ? PI : 0, N.sweep.reach, { w: 1.15, at: () => [this.x - this.f * 10, this.y + 24] });
     let t = 0;
@@ -436,7 +449,7 @@ export class Actor extends Keeper {
     this.tick = null;
     this.vx = 0;
     this.rig.play('e', [[0.6, 'kneel', { sy: 0.92 }, {}]]);
-    yield 0.62;
+    yield 0.37;
   }
 
   // 枪花: the spear comes out from under the sleeve. Three thrusts, all of them can be turned
@@ -511,7 +524,7 @@ export class Actor extends Keeper {
       const a = a0 + (i - (n - 1) / 2) * 0.34;
       g.haz.push(new Moth(j[0], j[1], a, N.bloom.v, N.bloom.d, this, { petal: 1, fan, wait: i * 0.05, turn: 2.3 }));
     }
-    yield 0.85;
+    yield 0.48;
   }
 
   // 翻身: up out of frame, down where you stood
@@ -555,7 +568,7 @@ export class Actor extends Keeper {
     this.landing = 1;
     yield 0.27;
     this.drop = null;
-    yield 0.8;
+    yield 0.46;
   }
 
   onLand() {
@@ -752,7 +765,7 @@ export class Actor extends Keeper {
     ]);
     g.sfx('silk');
     g.shake(6);
-    const q = this.lashTo(f > 0 ? 0 : PI, B.reach, { w: 1.2, at: () => [this.x + f * 130, this.y + B.y] });
+    const q = this.lashTo(f > 0 ? 0 : PI, B.reach, { w: 1.2, at: () => [this.x + f * 34, this.y + B.y] });
     let t = 0;
     this.tick = (dt) => {
       t += dt;
@@ -1022,7 +1035,8 @@ export class Actor extends Keeper {
     g.fx.petals(this.x, this.cy, 60, cloth, 900, 0.3);
     g.fx.ring(this.x, this.cy, 420, ring, 2, 0.7);
     g.ui.chapter(name, '', 1500);
-    yield 0.9;
+    // Carry the change of costume across the stage, even when cornered.
+    yield* glide(this, roomFor(this, 480, 325), 0.72);
     this.bark(this.script['p' + ph]);
     this.force = N.first[ph];
     this.sinceFaces = 9;

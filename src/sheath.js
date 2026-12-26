@@ -45,6 +45,23 @@ export class Sheath {
     this.click = (this.big ? 0.19 : 0.12) + this.n * this.gap;
     this.hold = this.big ? 0.13 : 0.05;
     g.combat.sheathe(this);
+    // Keep the click and screen reversal. A straight cut spent into a
+    // standing guard shouldn't buy another quarter second of safety.
+    const b = g.bossFoe;
+    // Several hoops on one dragon (or two swords on a loose cord)
+    // still share a single guard. A real multi-enemy cut keeps its reward.
+    if (
+      b?.G?.school &&
+      b.st === 'fight' &&
+      !this.told &&
+      this.n === 1 &&
+      !this.S[0].gold &&
+      !this.S[0].gap &&
+      !this.counterTarget &&
+      hits.every(({ e }) => e === b || e.d === b || e.of === b)
+    ) {
+      this.guarded = { b, left: b.left, inv: p.inv };
+    }
     p.seams = [];
     p.combo = p.airN = p.comboT = 0;
     p.syncWings();
@@ -164,7 +181,11 @@ export class Sheath {
     g.v.sat = 1;
     g.v.dark = 0;
     g.cam.tz = 1;
-    g.slow = this.hits.length || this.told ? 0.16 : 0;
+    const h = this.guarded;
+    if (h && h.b.st === 'fight' && h.b.left === h.left && !h.b.over && !this.focusPaid) {
+      p.inv = Math.max(h.inv, 0.08);
+      g.slow = 0;
+    } else g.slow = this.hits.length || this.told ? 0.16 : 0;
     p.to(p.ground ? 'idle' : 'air');
     p.rig.play('draw', MOVES.draw);
     p.hang = 0.34;

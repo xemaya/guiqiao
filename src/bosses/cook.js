@@ -19,14 +19,14 @@ const N = {
   need: 18,
   turn: [0.68, 0.34],
   slow: [1, 0.94, 0.88],
-  rest: [0.62, 0.56, 0.46],
+  rest: [0.42, 0.34, 0.29],
   // one that stands twice comes twice as often
   moves: [
     ['zou', 'pi', 'zu', 'dao', 'zou'],
     ['pi', 'zu', 'dao', 'lian', 'lian', 'you'],
     ['pi', 'dao', 'lian', 'sang', 'zu', 'you'],
   ],
-  far: [520, ['pi', 'zou']],
+  far: [380, ['pi', 'zou', 'zu', 'sang']],
   low: ['zu', 'dao'],
   zou: { wind: 0.7, d: 14 },
   pi: { wind: { first: 0.62, then: 0.68 }, d: { first: 12, then: 15 }, v: 1150 },
@@ -55,7 +55,7 @@ const N = {
     opening: 0.085,
     n: 2,
     through: 0.44,
-    open: 4,
+    open: 2.82,
     worth: 1.5,
     tell: { k: [['K'], '顺着他身上的金线', ['L'], '归鞘'], big: '砍不进去，就顺着来' },
   },
@@ -145,13 +145,13 @@ export class Cook extends Keeper {
     const g = this.g,
       slow = this.by(N.slow);
     this.to_('stand');
-    const want = rnd(230, 350);
+    const want = rnd(220, 306);
     this.tick = (dt) => {
       const p = g.player,
         dx = p.x - this.x,
         d = Math.abs(dx);
       this.f = sign(dx || 1);
-      this.vx = damp(this.vx, d > want + 50 ? this.f * 270 : d < want - 110 ? -this.f * 200 : 0, 5, dt);
+      this.vx = damp(this.vx, d > want + 50 ? this.f * 530 : d < want - 65 ? -this.f * 410 : 0, 9, dt);
     };
     yield w * slow;
     this.tick = null;
@@ -230,6 +230,19 @@ export class Cook extends Keeper {
     };
   }
 
+  // Close an overlong reach before the silver flash, then commit to
+  // the cut. The defender can still cross the ruler after the flash.
+  measure(wind) {
+    const d = Math.abs(this.g.player.x - this.x);
+    if (d < 285) return;
+    const T = wind - 0.34;
+    const v = Math.min(530, (d - 240) / T);
+    let t = 0;
+    this.tick = (dt) => {
+      this.vx = (t += dt) < T ? this.f * v : 0;
+    };
+  }
+
   // 奏刀: one cut, straight, with all the time in the world before it
   *zou(sl) {
     this.face();
@@ -237,6 +250,7 @@ export class Cook extends Keeper {
       [0.3, 'wind', { x: 0 }, { x: -12, r: 0.03 }],
       [0.8, 'wind', { x: -12, r: 0.03 }, { x: -20, r: 0.06 }],
     ]);
+    this.measure(N.zou.wind * sl);
     yield* this.white(N.zou.wind * sl);
     this.down(N.zou.d);
     yield 0.42;
@@ -288,6 +302,7 @@ export class Cook extends Keeper {
       [0.3, 'side', { x: 0 }, { x: -10, r: 0.03 }],
       [0.6, 'side', { x: -10, r: 0.03 }, { x: -18, r: 0.05 }],
     ]);
+    this.measure(N.pi.wind.first * sl);
     yield* this.white(N.pi.wind.first * sl);
     this.up(N.pi.d.first);
     yield 0.3;
@@ -350,7 +365,7 @@ export class Cook extends Keeper {
         g.after(4.6, () => (g.hintNow = null));
       }
     }
-    yield 0.62;
+    yield 0.44;
   }
 
   // 导窾: into the empty place. It looks like a thrust; it is him, following the blade
@@ -376,10 +391,10 @@ export class Cook extends Keeper {
     this.vx = this.f * N.dao.v;
     this.swingAt(true, N.dao.d, [120, 92, 130, 46], 0.3, 4.2);
     g.fx.dust(this.x, this.y, 9, -this.f);
-    yield 0.5;
+    yield 0.42;
     this.tick = null;
     this.vx = 0;
-    yield 0.42;
+    yield 0.21;
   }
 
   // 游刃: a seam left hanging is a road, and he takes it

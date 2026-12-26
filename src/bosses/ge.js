@@ -18,7 +18,7 @@ const N = {
   cast: 'ford',
   as: 'ge',
   fig: { scale: 1.16, lamp: 0 },
-  rest: 0.75,
+  rest: 0.42,
   heng: { wind: 0.8, d: 14, v: 520 },
   ci: { wind: 0.95, d: 18, v: 1650 },
   dun: { wind: 1.0, d: 16, wave: 9, at: 150, r: 170 },
@@ -87,18 +87,20 @@ export class Ge extends Mid {
   *think(w) {
     const g = this.g,
       p = g.player;
-    this.pace(210, 330, 230);
+    const taught = this.learnt.heng && this.learnt.ci;
+    this.pace(220, 310, taught ? 450 : 340);
     const m = this.force || this.choose();
     this.force = null;
     g.hintNow = (!this.learnt[m] && TELL[m]) || null;
     yield w;
-    for (let i = 0; i < 200 && Math.abs(p.x - this.x) > 420; i++) yield 0.02;
+    const range = m === 'heng' ? 350 : m === 'ci' ? 540 : 380;
+    for (let i = 0; i < 200 && Math.abs(p.x - this.x) > range; i++) yield 0.02;
     this.still();
     this.f = sign(p.x - this.x || 1);
     this.move = this.last = m;
     yield* this[m]();
     this.move = null;
-    this.next(N.rest);
+    this.next(taught ? N.rest : 0.75);
   }
 
   // first only the white one, then only the red one; after that whatever the plates he still wears ask for, and the ground in between
@@ -135,7 +137,7 @@ export class Ge extends Mid {
       this.vx = damp(this.vx, 0, 8, dt);
       if (t < 0.13 && !done && this.strike([this.x + f * 150, this.y + 100, 170, 50], N.heng.d, false)) done = 1;
     };
-    yield 0.6;
+    yield this.learnt.heng ? 0.38 : 0.6;
     this.still();
   }
 
@@ -170,7 +172,7 @@ export class Ge extends Mid {
       this.going = t < 0.26;
       if (t < 0.26 && !done && this.strike([this.x + f * 130, this.y + 100, 140, 34], N.ci.d, true)) done = 1;
     };
-    yield 0.9;
+    yield this.learnt.ci ? 0.53 : 0.9;
     this.still();
   }
 
@@ -199,7 +201,7 @@ export class Ge extends Mid {
     g.fx.dust(x, this.y, 20, 0);
     this.strike([x, this.y + 40, N.dun.r - 20, 60], N.dun.d, true);
     for (const s of [1, -1]) g.wave(x + s * 60, this.y, s, N.dun.wave, 0.5);
-    yield 0.95;
+    yield 0.54;
   }
 
   // ---- his two plates

@@ -119,6 +119,11 @@ test('伶人：精准格开两次白袖，他就没了遮挡', () => {
 test('纸鸢：断了线就掉下来，过一阵换一节再系上', () => {
   const b = face('kun'),
     on = b.knot.on;
+  assert.equal(b.knot.aim, false, '还没出剑羽就露出了结');
+  b.unstring();
+  assert.ok(!b.open, '还没放出的结不能被斩断');
+  for (let i = 0; i < 180 && !b.knot.aim; i++) g.update(1 / 60);
+  assert.ok(b.knot.aim && b.last === 'spit', '剑羽带出线结');
   b.unstring();
   assert.ok(b.open);
   go(1);

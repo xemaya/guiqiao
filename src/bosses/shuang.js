@@ -2,7 +2,7 @@
 // One rope round both their waists. What it asks: do not stare at one of them. Get them into one line, one road through both (K along the rope), and sheathe: they run into each other, and stand there.
 // Counter white or pass through red to pull their last knot tight, then cross them again.
 // Their lights never come closer together than SPACE; nobody ever has to turn the one and go through the other at the same moment.
-import { clamp, damp, E, lerp, PI, segBox, sign } from '../util.js';
+import { clamp, damp, E, lerp, PI, segBox, sign, pick } from '../util.js';
 import { Figure } from '../figure.js';
 import { M, STRIDE } from '../batch.js';
 import { bladeCut, bladeHit } from '../combat/blade.js';
@@ -36,9 +36,9 @@ const N = {
     open: 3,
     worth: 1.5,
   },
-  rest: [0.7, 0.55], // before half of it is gone, and after
-  off: 1.5, // so long a collision takes that was not the last
-  slack: 2.4, // and so long after it the rope hangs loose
+  rest: [0.38, 0.29], // before half of it is gone, and after
+  off: 0.68, // so long a collision takes that was not the last
+  slack: 2.16, // and so long after it the rope hangs loose
   rope: 520,
   dian: { wind: 0.55, d: 12, reach: 210, v: 1500 },
   fan: { wind: [0.6, 0.5], d: 11 },
@@ -127,29 +127,49 @@ export class Shuang extends Mid {
       B = this.big;
     this.to_('walk');
     B.to_('walk');
-    // the fast one runs to where he likes to stand: twice out of three times beside his brother, else on her other side
+    // Let the light sword go first. Its brother keeps the far end of the cord
+    // until they have traded places. A renewed cord always leaves a way through both.
     const s = sign(B.x - p.x),
-      beside = this.n % 3 !== 2 && !this.apart_;
+      beside = this.n % 3 === 1 && !this.apart_,
+      split = this.n === 0 || this.apart_;
     this.apart_ = 0;
     this.tick = (dt) => {
       const [a, b] = this.stage,
         d = Math.abs(B.x - p.x);
-      B.vx = damp(B.vx, d > 300 ? -s * 170 : d < 200 ? s * 120 : 0, 5, dt);
+      const hold = split ? 450 : 240;
+      B.vx = damp(B.vx, d > hold + 65 ? -s * 300 : d < hold - 45 ? s * 290 : 0, 7, dt);
       B.f = sign(p.x - B.x || 1);
       const to = clamp(beside ? B.x - s * 120 : p.x - s * 250, a + 70, b - 70),
         dx = to - this.x;
-      this.vx = damp(this.vx, clamp(dx * 5, -620, 620), 9, dt);
+      this.vx = damp(this.vx, clamp(dx * 7, -880, 880), 11, dt);
       this.f = Math.abs(this.vx) > 200 ? sign(this.vx) : sign(p.x - this.x || 1);
     };
     yield w;
-    const L = this.late ? ['jiao', 'fan', 'pi', 'jiao', 'dian', 'zhen'] : ['dian', 'pi', 'jiao', 'fan', 'zhen'],
-      m = this.force || L[this.n % L.length];
+    // Coming out of a collision they separate, then cover one another.
+    // The lift of the heavy sword and the turn of the light one never share a flash.
+    const rally = this.loose > 0 && !beside;
+    const m = this.force || this.answerTo(p, rally);
     this.force = null;
     this.n++;
     this.move = this.last = m;
     yield* this[m]();
     this.move = null;
     this.next(p.dead ? 1 : N.rest[this.late]);
+  }
+
+  answerTo(p, rally) {
+    if (!this.n) return 'fan';
+    // If she chased through the loose rope, strike from either end.
+    // On a cornered target lift the heavy sword instead of retreating.
+    const flanked = (this.x - p.x) * (this.big.x - p.x) < 0,
+      [l, r] = this.stage,
+      near = Math.abs(this.big.x - p.x) < 340;
+    if (rally && !this.knotted) return flanked ? 'zhen' : 'fan';
+    if (this.knotted && this.last !== 'jiao') return 'jiao';
+    if (flanked && this.last !== 'fan') return 'fan';
+    if (near && Math.min(p.x - l, r - p.x) < 160 && this.last !== 'pi') return 'pi';
+    const set = this.late ? ['fan', 'jiao', 'pi', 'jiao', 'zhen'] : ['dian', 'pi', 'jiao', 'fan', 'zhen'];
+    return pick(set.filter((m) => m !== this.last && (m !== 'pi' || near)));
   }
 
   wait_() {
@@ -172,15 +192,21 @@ export class Shuang extends Mid {
       this.vx = damp(this.vx, clamp((p.x + s * 200 - this.x) * 6, -900, 900), 12, dt);
       this.big.idle(dt);
     };
-    yield* this.white(T);
+    this.warnWhite();
+    yield T - 0.34;
+    const f = this.f;
+    const to = clamp(p.x + f * (past || -96), this.stage[0] + 70, this.stage[1] - 70);
+    this.tick = null;
+    this.wait_();
+    this.flashTip(false);
+    yield 0.34;
     g.sfx('swing', 1);
     g.sfx('dash', 1);
     this.rig.play('h', [
       [0.1, 'dash', { sx: 1.3, sy: 0.86 }, { sx: 1.1 }],
       [0.4, 'cut', { x: 12 }, {}],
     ]);
-    const f = (this.f = sign(p.x - this.x || 1)),
-      to = clamp(p.x + f * (past || -96), this.stage[0] + 70, this.stage[1] - 70);
+
     this.arc(10, 96, 60, N.dian.reach, { a0: 0.5, a1: -0.4, sq: 0.4, life: 0.18, c: GOLD });
     let t = 0,
       met = 0;
@@ -198,7 +224,7 @@ export class Shuang extends Mid {
 
   *dian() {
     yield* this.stab(N.dian.wind, N.dian.d);
-    yield 0.4;
+    yield 0.27;
   }
 
   *fan() {
@@ -206,7 +232,7 @@ export class Shuang extends Mid {
     yield* this.stab(a, N.fan.d, 210);
     this.f = sign(this.g.player.x - this.x || 1);
     yield* this.stab(b, N.fan.d);
-    yield 0.4;
+    yield 0.27;
   }
 
   // ---- the slow one. The other stands by him meanwhile
@@ -230,7 +256,7 @@ export class Shuang extends Mid {
     // he does not lift it for somebody he cannot reach
     for (let t = 0; t < 1.4 && Math.abs(p.x - B.x) > 300; t += 0.03) {
       B.look();
-      B.vx = B.f * 330;
+      B.vx = B.f * 475;
       yield 0.03;
     }
     yield* this.beside();
@@ -265,7 +291,7 @@ export class Shuang extends Mid {
       if (t < 0.13 && !met && B.strike([B.x + B.f * 150, B.y + 90, 170, 96], N.pi.d, true)) met = 1;
       this.vx = damp(this.vx, 0, 8, dt);
     };
-    yield 0.75;
+    yield 0.4;
   }
 
   // the ground says where, a second before
@@ -329,6 +355,9 @@ export class Shuang extends Mid {
       B.vx = damp(B.vx, clamp((p.x + s * 235 - B.x) * 5, -520, 520), 10, dt);
     };
     yield t1 - 0.34;
+    this.tick = null;
+    this.wait_();
+    B.look();
     B.flashTip(true);
     this.taut = 1;
     yield 0.34;
@@ -346,7 +375,7 @@ export class Shuang extends Mid {
       B.vx = damp(B.vx, 0, 10, dt);
       if (t < 0.13 && !met && B.strike([B.x + B.f * 150, B.y + 96, 190, 60], d1, true)) met = 1;
     };
-    yield 0.85;
+    yield 0.51;
   }
 
   // ---- what is done to them
@@ -376,6 +405,7 @@ export class Shuang extends Mid {
   onParry(p, fine) {
     const fresh = fine || p.fine || this.g.tries >= 2;
     super.onParry(p, fine);
+    if (this.off && fine && !this.knotted) this.stunT = Math.min(this.stunT, 0.58);
     if (fresh) this.drawTight();
   }
 

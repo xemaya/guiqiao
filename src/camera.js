@@ -53,6 +53,23 @@ export class Camera {
       ty = CAM_Y + (1 / z - 1) * 170;
       if (V.t <= 0 || p.dead) this.view = null;
     }
+    if (bf && !bf.over && !V && !this.look && !g.talk.on && g.mode === 'play') {
+      // Both ends of the drum beat matter. Frame the short stage rather
+      // than whipping the camera across the player during a crossing.
+      if (bf.k === 'lei' && bf.st !== 'intro') {
+        const span = (bf.stage[1] - bf.stage[0]) / 2 + 105;
+        z = Math.min(0.9, g.r.halfW / span);
+        tx = bf.mid;
+        ty += 54;
+      }
+      // Follow the crouch early, keeping the hanging body and the entire
+      // landing shadow visible together, including a second leap.
+      if (bf.roll) {
+        z = Math.min(z, g.r.halfH / 528);
+        ty = Math.max(ty, 329);
+        tx = lerp(p.x, bf.roll.x, 0.45);
+      }
+    }
     // The judge and his six paper doubles form one comparison. Keep the
     // whole row and both ends of the walkable stage in view, including
     // while the judge speaks. Release the framing once the masks are gone.

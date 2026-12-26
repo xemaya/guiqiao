@@ -21,10 +21,10 @@ const N = {
   hp: 3900,
   need: 1e9,
   turn: [0.5],
-  guard: { school: '湿泥', answer: '引鱼入泥', bank: 0.13, opening: 0.09, n: 3, through: 0.34, open: 5, worth: 1.3 },
+  guard: { school: '湿泥', answer: '引鱼入泥', bank: 0.13, opening: 0.09, n: 3, through: 0.34, open: 3.4, worth: 1.3 },
   slit: 150, // home through the line on his belly. Once each time he lies there
-  sunk: 3, // so long he is stuck, or chokes; every third time as long as guard.open says
-  rest: [0.95, 0.8],
+  sunk: 2.12, // so long he is stuck, or chokes; every third time as long as guard.open says
+  rest: [0.46, 0.35],
   vein: { x: [-420, 0, 420], half: 150, wet: 7, back: 7 },
   li: { wind: 0.95, d: 18, v: 1350 },
   yue: { wind: 1.1, d: 17, r: 165, wave: 9 },
@@ -291,13 +291,23 @@ export class Fu extends Keeper {
       this.jaw = Math.sin(this.t * 4) > 0.5 ? 1 : 0;
     };
     g.sfx('splash');
-    while (t < w + 0.35) yield 0.03;
+    while (t < w + 0.18) yield 0.03;
     yield* this.do_(this.force || this.choose());
   }
 
   choose() {
+    // The leading fin lashes the bank once. There is still time for a
+    // fresh patch of mud to catch the plough immediately afterwards.
+    if (!this.last) return 'wei';
     // mud lies there: he does not know it
-    if (this.veins.wet && this.last !== 'li') return 'li';
+    if (this.veins.wet && this.last !== 'li') {
+      const px = this.g.player.x,
+        d = Math.abs(this.veins.nearest(px).x - px);
+      // The plough is baited by waiting beyond the muddy patch.
+      // If she kept running, leap at her once before the next pass.
+      if (d > 465 && this.last !== 'yue') return 'yue';
+      return 'li';
+    }
     const L = ['li', 'zhu', 'yue', 'wei'];
     let m = L[this.n++ % 4];
     if (m === this.last) m = L[this.n++ % 4];
@@ -308,7 +318,8 @@ export class Fu extends Keeper {
   *li() {
     const g = this.g,
       p = g.player,
-      v = this.veins.nearest(p.x),
+      wet = this.veins.nearest(p.x),
+      v = wet && Math.abs(wet.x - p.x) < 500 ? wet : null,
       [a, b] = this.lock;
     let f = v && Math.abs(p.x - v.x) > 30 ? sign(p.x - v.x) : p.x > this.mid ? 1 : -1;
     let x = clamp((v ? v.x : p.x) - f * 430, a + 60, b - 60);
@@ -453,7 +464,7 @@ export class Fu extends Keeper {
       this.ang = wrap(this.ang + clamp(wrap((f > 0 ? 0.12 : PI - 0.12) - this.ang), -6 * dt, 6 * dt));
       this.px += f * 120 * dt;
     };
-    yield 0.85;
+    yield 0.34;
     yield* this.dive(this.px, this.ang);
   }
 
@@ -496,9 +507,9 @@ export class Fu extends Keeper {
       this.swing = Math.min(1, t * 9);
       if (t < 0.14 && !done && this.strike([this.tx + this.f * 140, 90, 160, 76], N.wei.d, false)) done = 1;
     };
-    yield 0.7;
+    yield 0.36;
     this.tick = (dt) => (this.tail = damp(this.tail, 0, 8, dt));
-    yield 0.35;
+    yield 0.22;
     this.tail = 0;
     this.swing = 0;
   }
@@ -526,7 +537,7 @@ export class Fu extends Keeper {
     this.jaw = 1;
     yield* this.lead(N.zhu.wind, false);
     this.spit();
-    yield 0.75;
+    yield 0.42;
     this.jaw = 0;
     yield* this.dive(this.px, this.ang);
   }
@@ -586,7 +597,7 @@ export class Fu extends Keeper {
     g.sfx('roar');
     yield 0.8;
     this.jaw = 0;
-    this.next(0.8);
+    this.next(0.32);
   }
 
   *swim(w) {
@@ -604,12 +615,12 @@ export class Fu extends Keeper {
         dt,
       );
     };
-    while (t < w + 0.45) yield 0.03;
-    yield* this.do_(this.force || ['pao', 'tun', 'lang', 'pao', 'tun', 'bai'][this.swum++ % 6]);
+    while (t < w + 0.15) yield 0.03;
+    yield* this.do_(this.force || ['lang', 'pao', 'tun', 'bai', 'pao', 'tun'][this.swum++ % 6]);
   }
 
   // he goes and stands d away from her, at this height, looking at her
-  *stand(d, y, T = 1.2) {
+  *stand(d, y, T = 1.03) {
     const p = this.g.player,
       [a, b] = this.lock,
       f = p.x - a > b - p.x ? 1 : -1;
@@ -618,7 +629,7 @@ export class Fu extends Keeper {
       const x = clamp(p.x - f * d, a + 90, b - 90),
         far = hyp(x - this.px, y - this.py);
       this.tick = (dt) => {
-        if (far > 130) this.fly(x, y, 860, 7, dt);
+        if (far > 130) this.fly(x, y, 1060, 8, dt);
         else this.hover(x, y, f, dt);
       };
       if (far < 70 && Math.abs(wrap(this.ang - (f > 0 ? 0 : PI))) < 0.4) break;
@@ -724,9 +735,9 @@ export class Fu extends Keeper {
       this.px = clamp(this.px + f * v * dt, a + 60, b - 60);
       if (t < 0.22 && !done) done = this.strike([this.mouth[0] - f * 20, 100, 104, 100], B.d, false);
     };
-    yield 0.6;
+    yield 0.36;
     this.biting = false;
-    yield 0.35;
+    yield 0.24;
   }
 
   choke() {
@@ -775,9 +786,9 @@ export class Fu extends Keeper {
       this.py = damp(this.py, 120, 5, dt);
       this.spd = 0;
     };
-    yield 1.1;
+    yield 0.62;
     this.jaw = 0;
-    this.next(0.3);
+    this.next(0.26);
   }
 
   // 掀浪: one wave, higher than she can jump
@@ -802,7 +813,7 @@ export class Fu extends Keeper {
       }),
     );
     g.sfx('wind');
-    yield 1.1;
+    yield 0.66;
     this.jaw = 0;
   }
 

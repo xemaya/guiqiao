@@ -845,9 +845,10 @@ export class Player {
       n = 'a' + this.combo;
     }
     this.buf.atk = 0;
-    const a = HIT[n];
+    const a = HIT[n],
+      linked = !this.g.lesson && !(this.g.bossFoe && this.g.tries >= EASE.steady) && (!fresh || !!this.atk?.hits);
     this.to('atk');
-    this.atk = { ...a, n, hits: new Set() };
+    this.atk = { ...a, n, linked, hits: new Set() };
     this.comboT = a.end + 0.34;
     this.fine = fresh && this.lastCut > T.fine;
     this.lastCut = 0;
@@ -956,7 +957,10 @@ export class Player {
       }) === false
     )
       return;
-    g.stop(a.stop * (e.boss ? 0.8 : 1));
+    // A light cut glancing off a guard shouldn't repeatedly freeze the
+    // wind-up. Keep full weight on finishers and real openings.
+    const glanced = e.G?.school && e.st === 'fight' && !a.heavy && !a.committed;
+    g.stop(a.stop * (glanced ? 0.34 : e.boss ? 0.8 : 1));
     g.shake(a.heavy ? 8 : 3, dir * 5);
     g.combat.landed(a);
     for (const s of this.seams) s.t = Math.min(s.t, 1.2);
@@ -1017,6 +1021,9 @@ export class Player {
       this.atk.hits &&
       !this.atk.committed &&
       this.t < T.parry &&
+      // A deliberate new cut can meet a flash right from the wind-up.
+      // During a buffered/held chain only the moving blade guards.
+      (!this.atk.linked || (this.t >= this.atk.t0 && this.t < this.atk.t1)) &&
       !this.safe &&
       (Math.sign(-dir) === this.f || this.atk.both || !this.ground)
     ) {

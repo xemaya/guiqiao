@@ -221,7 +221,15 @@ export class Sent {
     return this.y;
   }
 
-  onParry() {
+  onParry(p, fine) {
+    // A continuous flurry can brush aside a sealed edict. Sending
+    // one back takes a fresh stroke, like meeting the drummer's ring.
+    if (this.single && p && !fine && !p.fine) {
+      this.spent = true;
+      this.life = 0;
+      this.from.g.fx.ink(this.x, this.y, 4, 90);
+      return;
+    }
     this.back = true;
     this.t = 0;
   }

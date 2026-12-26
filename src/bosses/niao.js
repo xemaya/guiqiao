@@ -8,6 +8,7 @@ import { M } from '../batch.js';
 import { gapOf, joint } from '../gap.js';
 import { Sent } from '../hazards.js';
 import { Rule } from '../rules/rule.js';
+import { roomFor, glide } from './footwork.js';
 import { Mid } from './mid.js';
 
 const N = {
@@ -43,12 +44,12 @@ const N = {
     open: 3.48,
     worth: 1.7,
   },
-  rest: 0.6,
+  rest: 0.36,
   seat: 78, // how high they carry him
   yan: { wind: 0.7, d: 11, v: 640, up: 330, g: 900 },
   zuo: { wind: 1.0, d: 16, v: 980, w: 52, h: 128 },
   fu: { wind: 0.65, d: 13, reach: 250 },
-  long: { wind: 1.5, d: 15, every: 8, soon: 2.6 }, // every: from one cage to the next; soon: when the last one has been cut
+  long: { wind: 1.5, d: 15, every: 6.7, soon: 2.32 }, // every: from one cage to the next; soon: when the last one has been cut
   wide: [660, 430, 262], // half as wide as the three of them are: the last leaves 520
 };
 const TELL = { k: [['K'], '顺着栏杆上的金缝', ['L'], '归鞘'], big: '笼子在收' },
@@ -99,8 +100,13 @@ export class Niao extends Mid {
   *think(w) {
     const g = this.g,
       p = g.player;
-    this.pace(250, 380, 190);
-    for (let t = 0; t < w; t += 0.03) yield 0.03;
+    const room = this.cage.room();
+    // Bearers carry him away from a rush or forward behind a flying seat.
+    // The gap belongs to the cage and stays where the player first saw it.
+    const far = this.last === 'fu' || this.last === 'yan',
+      goal = roomFor(this, far ? 470 : 285, 190, 140, room);
+    this.to_('stand');
+    yield* glide(this, this.x + clamp(goal - this.x, -335, 335), w);
     const m = this.force || this.choose();
     this.force = null;
     this.still();
@@ -139,7 +145,7 @@ export class Niao extends Mid {
       g.haz.push(new Sent(this, x, y, (p.x + p.vx * 0.2 - x) / T, vy, B.d, { life: 2.6, r: 50, g: B.g, paint: dish }));
       yield 0.26;
     }
-    yield 0.4;
+    yield 0.28;
   }
 
   gotBack() {
@@ -174,7 +180,7 @@ export class Niao extends Mid {
     this.chair = null;
     g.sfx('wood');
     g.sfx('dash', 1);
-    yield 0.7;
+    yield 0.38;
   }
 
   // 拂尘
@@ -200,7 +206,7 @@ export class Niao extends Mid {
       t += dt;
       if (t < 0.13 && !done && this.strike([this.x + f * 130, this.y + 92, 146, 74], B.d, false)) done = 1;
     };
-    yield 0.5;
+    yield 0.34;
     this.still();
   }
 
@@ -217,7 +223,12 @@ export class Niao extends Mid {
       w,
       B.wind,
     );
-    yield Math.max(0.02, B.wind - 0.34);
+    // Walk into the marked cage before it comes down. Clamping only
+    // on impact used to pop the whole litter across the floor in one frame.
+    const center = this.cage.next.x;
+    const inside = [center - w, center + w];
+    const to = roomFor(this, 430, 215, 165, inside);
+    yield* glide(this, to, B.wind - 0.34);
     g.sfx('glint');
     for (const s of [-1, 1]) g.fx.glint(this.cage.next.x + s * w, this.y + 60, RED, 1.5);
     yield 0.34;
@@ -228,7 +239,7 @@ export class Niao extends Mid {
       this.G.answer = '斜上穿笼';
       if (!g.hintNow || g.hintNow === TELL) g.hintNow = FLIGHT;
     } else if (!this.taught && (!g.hintNow || g.hintNow === TELL)) g.hintNow = FIRST;
-    yield 0.5;
+    yield this.taught ? 0.26 : 0.44;
   }
 
   // one of them has been cut through

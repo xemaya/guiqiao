@@ -7,11 +7,12 @@ import { M } from '../batch.js';
 import { cutout } from '../drawings/cutout.js';
 import { Ring } from '../hazards.js';
 import { WATER } from '../level.js';
+import { roomFor } from './footwork.js';
 import { Mid } from './mid.js';
 import { blot } from './blot.js';
 import { floorMark } from './ge.js';
 
-const BEAT = 0.6,
+const BEAT = 0.54,
   ROUND = 8; // beats from one great stroke to the next
 const N = {
   name: '雷公',
@@ -27,7 +28,7 @@ const N = {
   ring: { wind: 2, v: 620, d: 13, many: [3, 4] },
   half: 0.5, // below this one ring more
   lun: { wind: 0.7, d: 15, near: 300 },
-  zhen: { wind: 0.9, up: 0.3, d: 18, r: 150, high: 190 },
+  zhen: { wind: 0.9, up: 0.3, d: 18, r: 185, high: 190 },
   guard: {
     school: '鼓皮',
     answer: '弹回音环',
@@ -112,7 +113,7 @@ export class Lei extends Mid {
       g.hintNow = N.guard.tell;
       g.after(9, () => g.hintNow === N.guard.tell && (g.hintNow = null));
     }
-    this.pace(430, 620, 210);
+    this.pace(350, 520, 385);
     yield w;
     let m = null;
     while (this.beat < lift || (this.force && this[this.force])) {
@@ -125,7 +126,7 @@ export class Lei extends Mid {
         this.move = this.last = m;
         yield* this[m]();
         this.move = null;
-        this.pace(430, 620, 210);
+        this.pace(350, 520, 385);
         if (this.force) {
           // in the sandbox (tools/try) he is told to do nothing else: a breath in between, and the count does not run on
           this.beat = 1;
@@ -149,8 +150,10 @@ export class Lei extends Mid {
   blow(left) {
     const p = this.g.player,
       d = Math.abs(p.x - this.x);
-    if (left > 1.25 && d < N.lun.near && p.y < 160) return 'lun';
-    if (left > 1.8 && (this.last !== 'zhen' || d > 560)) return 'zhen';
+    // A second side swing into a point-blank guard is too easy to parry by accident.
+    if (left >= 1.34 && this.last === 'lun' && d < N.lun.near) return 'zhen';
+    if (left >= 1.07 && d < N.lun.near && p.y < 160) return 'lun';
+    if (left >= 1.34 && (this.last !== 'zhen' || d > 440)) return 'zhen';
     return null;
   }
 
@@ -163,14 +166,49 @@ export class Lei extends Mid {
     yield* this.drum(N.ring.many[this.fast ? 1 : 0]);
   }
 
+  // Plant before striking. The eye of the ring is still safe for a player
+  // who follows him there. No tracking or damage during the retreat.
+  *bound() {
+    const g = this.g,
+      y0 = this.y;
+    this.rig.play('l', [[0.33, 'crush', {}, { sy: 0.8, sx: 1.1 }]]);
+    yield 0.33;
+    const x0 = this.x,
+      x = roomFor(this, 740, 610),
+      across = (x - g.player.x) * this.f > 0;
+    const T = 0.55,
+      high = across ? 255 : 86;
+    this.fly = 1;
+    g.fx.dust(x0, y0, 12, 0);
+    g.sfx('jump');
+    this.rig.play('l', [[T, 'over', { r: -0.12, sy: 1.07 }, { r: 0.1 }]]);
+    let t = 0;
+    this.tick = (dt) => {
+      const u = clamp((t += dt) / T);
+      this.x = lerp(x0, x, E.io(u));
+      this.y = y0 + 4 * high * u * (1 - u);
+      if (u >= 0.48) this.f = sign(g.player.x - x || this.f);
+    };
+    yield T;
+    this.still();
+    this.fly = 0;
+    this.x = x;
+    this.y = y0;
+    this.f = sign(g.player.x - x || this.f);
+    g.fx.dust(x, y0, 12, 0);
+    this.rig.play('w', [[0.32, 'over', { sy: 0.88 }, { x: -18, r: 0.12 }]]);
+  }
+
   // he lifts it for two beats and strikes on the eighth; the others follow one beat apart
   *drum(n) {
     const g = this.g;
     this.f = sign(g.player.x - this.x || 1);
-    this.rig.play('w', [
-      [0.6, 'over', { y: 0 }, { x: -8, r: 0.05 }],
-      [0.6, 'over', { x: -8, r: 0.05 }, { x: -18, r: 0.12, sy: 1.05 }],
-    ]);
+    if (Math.abs(g.player.x - this.x) < 420) yield* this.bound();
+    else
+      this.rig.play('w', [
+        [BEAT, 'over', { y: 0 }, { x: -8, r: 0.05 }],
+        [BEAT, 'over', { x: -8, r: 0.05 }, { x: -18, r: 0.12, sy: 1.05 }],
+      ]);
     for (let i = 0; i < n; i++) {
       if (i)
         this.rig.play('w', [
@@ -223,7 +261,7 @@ export class Lei extends Mid {
       this.vx = damp(this.vx, 0, 8, dt);
       if (t < 0.13 && !done && this.strike([this.x + f * 140, this.y + 100, 180, 50], N.lun.d, false)) done = 1;
     };
-    yield 0.45;
+    yield 0.36;
     this.still();
   }
 
@@ -274,7 +312,7 @@ export class Lei extends Mid {
     g.fx.ring(x, y0 + 8, 320, [1, 0.55, 0.3, 1], 2, 0.45, 0.25);
     g.fx.dust(x, y0, 20, 0);
     this.strike([x, y0 + 50, Z.r - 20, 80], Z.d, true);
-    yield 0.75;
+    yield 0.43;
   }
 
   // one of his own rings, come home

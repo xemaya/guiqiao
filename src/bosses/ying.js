@@ -10,6 +10,7 @@ import { floorMark } from './ge.js';
 import { blot } from './blot.js';
 import { Pillar } from './pillar.js';
 import { cutout } from '../drawings/cutout.js';
+import { roomFor, glide } from './footwork.js';
 import { Self } from './self.js';
 import { drawSleeve, sleeves } from './sleeve.js';
 
@@ -18,7 +19,7 @@ const N = {
   need: 24,
   turn: [0.5],
   slow: [1, 1],
-  rest: [0.7, 0.6],
+  rest: [0.38, 0.33],
   each: 2, // blows in one shape before it takes the next
   shown: 2, // so many times a shape may go by unbroken before the game says how
   // ---- in the shape of 伶人
@@ -33,7 +34,7 @@ const N = {
   wei: { wind: 0.75, d: 13 },
   hold: 3,
   broke: 130, // what it takes out of it to lose a shape
-  off: 1.1, // so long it needs to pull itself together after a shape has been broken
+  off: 0.54, // so long it needs to pull itself together after a shape has been broken
   // ---- and her
   half: 0.55, // how often it walks her roads
   xun: { wind: 1.0, go: 0.14 },
@@ -42,8 +43,8 @@ const N = {
   pass: { n: [[3], [3]], wind: { first: 1, then: 0.38 }, d: 11, home: [0.95, 0.95], click: 21 },
   drop: { wind: 0.34, d: 15, wave: 10 },
   behind: { gone: 0.62, wind: { first: 0.5, then: 0.34 } },
-  guard: { school: '借相', answer: '识破旧招', bank: 0.14, opening: 0.13, n: 3, through: 0.32, open: 4, worth: 1.5 },
-  guard2: { school: '红路', answer: '斜穿红路', bank: 0.1, opening: 0.075, n: 1, through: 0.3, open: 4.6, worth: 1.5 },
+  guard: { school: '借相', answer: '识破旧招', bank: 0.14, opening: 0.13, n: 3, through: 0.32, open: 2.95, worth: 1.5 },
+  guard2: { school: '红路', answer: '斜穿红路', bank: 0.1, opening: 0.075, n: 1, through: 0.3, open: 2.9, worth: 1.5 },
   slant: 0.3,
   reach: 44,
   stall: 0.3,
@@ -160,10 +161,17 @@ export class Ying extends Self {
     g.fx.ink(this.x, this.y + 70, 10, 260);
     this.vx = 0;
     this.squat = 1;
+    // The next stolen form steps out of the ink at its own reach.
+    const step = k === 'ling' || k === 'pao';
+    const to =
+      step && Math.abs(g.player.x - this.x) < 220
+        ? roomFor(this, k === 'ling' ? 395 : 270, 215, 110, this.lock)
+        : this.x;
     yield 0.16;
     this.be(k);
     g.fx.ink(this.x, this.y + 60, 8, 220);
-    yield 0.26;
+    if (this.x !== to) yield* glide(this, to, 0.29);
+    else yield 0.22;
   }
 
   *enter() {
@@ -206,7 +214,7 @@ export class Ying extends Self {
         d = Math.abs(dx);
       this.f = sign(dx || 1);
       const v = d > want + 40 ? this.f : d < want - 60 ? -this.f * 0.6 : 0;
-      this.vx = damp(this.vx, v * (this.phase > 1 ? 460 : 340), 7, dt);
+      this.vx = damp(this.vx, v * (this.phase > 1 ? 650 : 505), 10, dt);
     };
     yield w;
     this.tick = null;
@@ -398,7 +406,7 @@ export class Ying extends Self {
     this.strike([this.x, 40, B.r, 50], B.d, true);
     g.wave(this.x + 60, 0, 1, B.wave);
     g.wave(this.x - 60, 0, -1, B.wave);
-    yield 0.8;
+    yield 0.4;
   }
 
   // ---- 庖丁
@@ -421,7 +429,7 @@ export class Ying extends Self {
     yield* this.bite(0.16, 9, () => [this.x + this.f * 100, this.y + 100, 118, 52], B.d, false);
     this.vx = 0;
     this.bare();
-    yield 0.95;
+    yield 0.77;
   }
 
   *zhi() {
@@ -445,7 +453,7 @@ export class Ying extends Self {
     yield* this.bite(0.14, 7, () => [this.x + this.f * 128, this.y + 110, 128, 110], B.d, true);
     this.vx = 0;
     this.bare();
-    yield 1.1;
+    yield 0.8;
   }
 
   *bite(T, k, box, d, red) {
@@ -508,7 +516,7 @@ export class Ying extends Self {
     this.tick = (dt) => (this.vx = damp(this.vx, 0, 7, dt));
     yield 0.12;
     this.charge = 0;
-    yield 0.7;
+    yield 0.38;
   }
 
   *wei() {
@@ -575,7 +583,16 @@ export class Ying extends Self {
       [0.14, 'wind', { sy: 0.96 }, { sy: 0.88, sx: 1.05, x: -8 }],
       [2, 'wind', { sy: 0.88, sx: 1.05, x: -8 }, { sy: 0.84, sx: 1.07, x: -18 }],
     ]);
-    this.tick = (dt) => (this.trace.t += dt);
+    // Draw up to the start of the stolen path as it appears, rather
+    // than snapping to a remote point at the instant the dash begins.
+    const x0 = this.x,
+      y0 = this.y;
+    this.tick = (dt) => {
+      const u = clamp((this.trace.t += dt) / (N.xun.wind - 0.34));
+      const t = u * u * (3 - 2 * u);
+      this.x = lerp(x0, L[0].a[0], t);
+      this.y = lerp(y0, Math.max(0, L[0].a[1] - this.h / 2), t);
+    };
     yield* this.lead(N.xun.wind, true);
     this.trace = null;
     for (let i = 0; i < L.length; i++) {

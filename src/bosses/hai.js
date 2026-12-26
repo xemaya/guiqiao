@@ -28,7 +28,7 @@ const N = {
   guard: { n: 3, through: 0, open: 2.5, worth: 1 },
   each: 2, // so many times cut along its line, and that piece falls
   open: 2.5, // how long a line shows
-  rest: 0.55,
+  rest: 0.31,
   haste: [1, 0.94, 0.88], // the fewer pieces, the shorter its signs
   chong: { wind: 1.0, d: 18, v: 1500, time: 0.62, slip: 0.14, near: 620 },
   shuai: { wind: 0.75, d: 13, near: 430 },
@@ -39,6 +39,12 @@ const N = {
 const TURN = 0.4, // so long before it runs its direction is settled
   // where the lines lie, in its own measure (it looks to the right): x, y, angle, length
   LINE = { leg: [128, 78, 0, 150], neck: [160, 168, 1.96, 130], spine: [-20, 246, 0, 230] },
+  CUT = {
+    leg: { big: '前腿', k: [['A/D', 'K'], '横穿金缝，再按', ['L']] },
+    neck: { big: '颈下', k: ['站在金缝下，按', ['W', 'K'], '向上穿，再按', ['L']] },
+    spine: { big: '脊背', k: ['跳到金缝旁，按', ['A/D', 'K'], '横穿，再按', ['L']] },
+  },
+  CLOSE = { k: [['L'], '归鞘断骨'] },
   TELL = { k: [['K'], '顺着金缝穿过去', ['L'], '归鞘'], big: '砍石头没有用' };
 
 export class Hai extends Mid {
@@ -121,7 +127,7 @@ export class Hai extends Mid {
   *think(w) {
     const g = this.g,
       p = g.player;
-    this.pace(this.has.leg ? 280 : 240, 400, this.has.leg ? 210 : 170);
+    this.pace(this.has.leg ? 280 : 240, 400, this.has.leg ? 425 : 315);
     const m = this.force || this.choose();
     this.force = null;
     yield w;
@@ -193,7 +199,7 @@ export class Hai extends Mid {
     if (this.foiled) yield* this.show('leg');
     else {
       this.to_('stand', { head: -0.2 }, 6);
-      yield 0.5;
+      yield 0.27;
     }
   }
 
@@ -215,7 +221,7 @@ export class Hai extends Mid {
       this.vx = damp(this.vx, 0, 8, dt);
       if (t < 0.13 && !done && this.strike([this.x + f * 250, this.y + 104, 150, 90], N.shuai.d, false)) done = 1;
     };
-    yield 0.75;
+    yield 0.44;
     this.still();
   }
 
@@ -262,7 +268,7 @@ export class Hai extends Mid {
       g.fx.dust(this.x + f * 120, this.y, 1, -f);
       if (t < 0.2 && !done && this.strike([this.x + f * 230, this.y + 84, 170, 70], N.tuo.d, false)) done = 1;
     };
-    yield 0.85;
+    yield 0.46;
     this.still();
   }
 
@@ -408,14 +414,14 @@ export class Hai extends Mid {
       g.shake(7);
       this.off = true; // a moment only
       this.halt();
-      this.stunT = 0.7;
+      this.stunT = 0.42;
       this.st = 'stun';
       return;
     }
     g.popAt(q.x, q.y + 90, WORD[k], { size: 8, color: '#ffe3ae', glow: '0 0 18px #a02020', life: 800 });
     this.rig.drop(g, k, this.f);
     if (this.lost === PARTS.length) return void this.finish();
-    this.stagger(1.5);
+    this.stagger(0.88);
   }
 
   // nothing else touches it
@@ -438,6 +444,13 @@ export class Hai extends Mid {
   update(dt) {
     super.update(dt);
     if (this.lines) this.lay();
+    // A horizontal K cannot enter a raised spine or the slant in the neck.
+    // Once the line is threaded only L matters, even if the joint closes.
+    const g = this.g;
+    if (g.hintNow && g.hintNow !== this.prompt && g.hintNow !== TELL) return;
+    const mine = g.player.seams.some((s) => s.gap?.src === this);
+    const h = !this.over && !g.seq && g.player.ctl ? (mine ? CLOSE : this.lit_ && CUT[this.lit_.k]) : null;
+    if (h || g.hintNow === this.prompt) g.hintNow = this.prompt = h;
   }
 
   // the red about its head goes with the head

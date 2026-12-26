@@ -1123,6 +1123,11 @@ export class Dun extends Keeper {
     this.pain = damp(this.pain, 0.5 * clamp(this.sore / this.bears), 1.6, dt);
     if ((this.soreT -= dt) < 0 && !this.gush) this.sore = Math.max(0, this.sore - N.sore.cool * dt);
     this.drive(dt);
+    // Keep the actual contact box with the airborne belly. A ground
+    // swing below it must not cause hit stop, sparks or free qi.
+    this.y = this.lift;
+    this.h = N.h * (1 - this.press * 0.17);
+    this.w = N.w * (1 + this.press * 0.1);
     this.place();
     for (const q of this.nails) {
       if (q.lit > 0 && !g.seq && !(p.path && p.path.q === q.gap)) q.lit = Math.max(0, q.lit - dt);
@@ -1135,8 +1140,8 @@ export class Dun extends Keeper {
       }
       if (q.ooze > 0.5 && chance(dt * 2.4) && this.st !== 'intro')
         g.fx.add({
-          x: q.gap.x + rnd(-14, 14),
-          y: q.gap.y - 22,
+          x: this.x + (q.gap.x - this.x) * (this.w / N.w) + rnd(-14, 14),
+          y: q.gap.y * (this.h / N.h) + this.y - 22,
           vx: 0,
           vy: -20,
           g: 520,

@@ -34,7 +34,7 @@ export class Harp extends Rule {
         x: lerp(a + EDGE, b - EDGE, i / (MANY - 1)),
         y: 148 + hash(i * 5.7) * 28,
         k: 0,
-        wait: 0.1 + i * 0.12,
+        wait: 0.08 + i * 0.075,
         lit: 0,
         hum: 0,
         down: 0,

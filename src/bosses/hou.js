@@ -7,6 +7,7 @@ import { M } from '../batch.js';
 import { isChargedStrike } from '../combat/tuning.js';
 import { Sent } from '../hazards.js';
 import { floorMark } from './ge.js';
+import { roomFor, glide } from './footwork.js';
 import { Mid } from './mid.js';
 
 const N = {
@@ -24,17 +25,17 @@ const N = {
     names: { sleep: 'stand', side: 'wind', walk0: 'stand', walk1: 'stand', kneel: 'hurt', crush: 'dance' },
   },
   guard: { school: '诏书', answer: '弹回飞诏', bank: 0.19, opening: 0.17, n: 3, through: 0.4, open: 3, worth: 1.7 },
-  rest: 0.62,
+  rest: 0.35,
   near: 235, // closer than this, and he is off to the other end
-  slide: 1350,
+  slide: 1570,
   held: 3, // a sleeve that has been turned: so long he stays where he is
   half: 0.5, // from here on it rains edicts twice
   fei: { wind: 0.65, d: 11, v: 700, fan: 0.17 },
   yu: { wind: 0.8, d: 14, step: 116, again: 0.6 },
-  yin: { wind: 1.0, d: 17, r: 95, stays: 4, top: 128 },
+  yin: { wind: 1.0, d: 17, r: 136, stays: 4, top: 128 },
   fu: { wind: 0.6, d: 12 },
 };
-const TELL = { k: [['J'], '打回去，贴满三张'], big: '把诏书还给他' },
+const TELL = { k: ['飞诏到身前，单按', ['J'], '打回去'], big: '还他三张诏书' },
   GILT = hex(0xe8b84c),
   PAPER = hex(0xf0cf78),
   SEAL = hex(0xc22a1c),
@@ -77,13 +78,15 @@ export class Hou extends Mid {
     const g = this.g,
       p = g.player;
     this.to_('stand', { r: 0 }, 9);
-    this.tick = (dt) => {
-      this.f = sign(p.x - this.x || 1);
-      this.vx = damp(this.vx, 0, 6, dt);
-    };
-    for (let t = 0; t < w; t += 0.03) {
-      if (this.shy) yield* this.slide();
-      yield 0.03;
+    if (this.shy) yield* this.slide();
+    else {
+      const side = sign(p.x - this.x || 1);
+      const v = this.stuck > 0 ? 0 : side * (Math.abs(p.x - this.x) > 530 ? 405 : -330);
+      this.tick = (dt) => {
+        this.f = sign(p.x - this.x || 1);
+        this.vx = damp(this.vx, v, 10, dt);
+      };
+      yield w;
     }
     const m = this.force || this.choose();
     this.force = null;
@@ -96,11 +99,17 @@ export class Hou extends Mid {
   }
 
   get shy() {
-    return !this.force && this.stuck <= 0 && this.last === 'fu' && Math.abs(this.g.player.x - this.x) < N.near;
+    return (
+      this.stuck <= 0 && (this.last === 'fu' || this.last === 'yin') && Math.abs(this.g.player.x - this.x) < N.near
+    );
   }
 
   choose() {
-    if (Math.abs(this.g.player.x - this.x) < N.near && this.last !== 'fu') return 'fu';
+    if (Math.abs(this.g.player.x - this.x) < N.near) {
+      // The blocked chair cannot roll, but he can stamp the boards.
+      if (this.last === 'fu') return 'yin';
+      if (this.last !== 'yin') return 'fu';
+    }
     return ['fei', 'yu', 'fei', 'yin'][this.n++ % 4];
   }
 
@@ -128,7 +137,7 @@ export class Hou extends Mid {
     this.last = '';
     this.f = sign(p.x - this.x || 1);
     this.to_('stand', null, 8);
-    yield 0.15;
+    yield 0.08;
   }
 
   // 飞诏: five of them in a fan
@@ -140,8 +149,11 @@ export class Hou extends Mid {
       [0.4, 'wind', { x: -10, r: 0.06 }, { x: -18, r: 0.1 }],
     ]);
     this.tick = () => (this.f = sign(p.x - this.x || 1));
-    yield* this.lead(N.fei.wind, false);
+    yield N.fei.wind - 0.34;
     this.tick = null;
+    const target = [p.x, p.cy];
+    this.glintJaw(false);
+    yield 0.34;
     this.rig.play('h', [
       [0.12, 'cut', { sx: 1.12, x: 18 }, { x: 8 }],
       [0.6, 'cut', { x: 8 }, {}],
@@ -150,7 +162,7 @@ export class Hou extends Mid {
     g.sfx('swing', 2);
     const x = this.x + this.f * 74,
       y = this.y + 128,
-      a = Math.atan2(p.cy - y, p.x - x),
+      a = Math.atan2(target[1] - y, target[0] - x),
       volley = {};
     for (let i = 0; i < 5; i++) {
       const u = a + (i - 2) * N.fei.fan;
@@ -159,11 +171,22 @@ export class Hou extends Mid {
           life: 2.2,
           r: 44,
           volley,
+          single: g.tries < 2,
           paint: (o, q) => edict(o, q.x, q.y, Math.sin(q.t * 9 + i) * 0.5 + (q.vx < 0 ? 0.2 : -0.2), 1, q.back),
         }),
       );
     }
-    yield 0.55;
+    if (!this.taught && !g.hintNow) {
+      this.taught = true;
+      g.hintNow = TELL;
+      g.after(5, () => {
+        if (g.hintNow === TELL) g.hintNow = null;
+      });
+    }
+    // Recoil with the volley. Reflected edicts follow the chair, so
+    // giving it room does not spoil a successful return.
+    if (this.stuck > 0) yield 0.34;
+    else yield* glide(this, roomFor(this, 625, 0, 130), 0.46);
   }
 
   // sent home: it sticks to one of the empty places. The others of the same volley only slap him
@@ -209,7 +232,8 @@ export class Hou extends Mid {
     g.sfx('silk');
     this.rig.play('h', [[0.9, 'dance', { y: 6 }, {}]]);
     if (two) yield* this.lead(B.again, true);
-    yield 0.6;
+    if (this.stuck > 0) yield 0.35;
+    else yield* glide(this, roomFor(this, 405, 260, 130), 0.48);
   }
 
   // 盖印: the seal comes down where she stands, and stays there for a while. It is a good place to stand on, and hollow
@@ -240,7 +264,7 @@ export class Hou extends Mid {
     const q = new Seal(this, x, this.y, B);
     this.seals.push(q);
     g.haz.push(q);
-    yield 0.7;
+    yield 0.43;
   }
 
   // 拂袖
@@ -265,7 +289,7 @@ export class Hou extends Mid {
       t += dt;
       if (t < 0.13 && !done && this.strike([this.x + f * 130, this.y + 100, 150, 62], N.fu.d, false)) done = 1;
     };
-    yield 0.5;
+    yield 0.32;
     this.still();
   }
 

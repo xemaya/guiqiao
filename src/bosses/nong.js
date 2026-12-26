@@ -35,12 +35,12 @@ const N = {
     open: 3,
     worth: 1.25,
   },
-  rest: 0.65,
+  rest: 0.31,
   look: 0.5, // so long they all stand still before the first of them comes: time to look down
   lun: { wind: 0.7, then: 0.55, d: 11, reach: 220, n: [3, 4, 5] }, // n: how many come, in the morning and in the evening
   half: [0.5, 0.25],
   bi: { wind: 0.9, d: 15, tall: 34 },
-  huan: 1.2,
+  huan: 0.86,
   hits: 4, // blows on the man himself before they all change places
 };
 const TELL = { k: [['J'], '格开他'], big: '水里只有一个是人' },
@@ -115,11 +115,18 @@ export class Nong extends Mid {
     this.rest_();
     yield w;
     const m = this.force || this.choose();
+    const counter = m === 'huan' && this.hits >= N.hits;
     this.force = null;
     this.move = this.last = m;
     yield* this[m]();
+    if (counter && !p.dead) {
+      // Chase the real body too greedily and the puppets finish the swap
+      // with one red brushstroke. Its full draw is still visible.
+      this.move = this.last = 'bi';
+      yield* this.bi();
+    }
     this.move = null;
-    this.next(p.dead ? 1 : N.rest);
+    this.next(p.dead ? 1 : m === 'huan' ? 0.12 : N.rest);
   }
 
   // they stand in their places, on the water, and look at her
@@ -153,13 +160,14 @@ export class Nong extends Mid {
     const g = this.g,
       p = g.player,
       B = N.lun;
+    const look = this.told ? 0.29 : N.look;
     if (!this.told) {
       this.told = 1;
       const h = (g.hintNow = TELL);
       g.after(5, () => g.hintNow === h && (g.hintNow = null));
     }
     this.all('veil', { x: -4 }, 14);
-    yield N.look;
+    yield look;
     const L = this.standing.sort(() => rnd() - 0.5).slice(0, this.many - 1);
     L.splice(Math.floor(rnd(L.length + 0.999)), 0, this);
     for (let i = 0; i < L.length; i++) {
@@ -168,7 +176,7 @@ export class Nong extends Mid {
       yield* this.stab(q, i ? B.then : B.wind);
       if (p.dead) break;
     }
-    yield 0.35;
+    yield 0.26;
   }
 
   // q comes on, and strikes; the next one is already on his way
@@ -190,6 +198,10 @@ export class Nong extends Mid {
     this.warnWhite(0.34, undefined, q);
     yield Math.max(0.02, T - 0.34);
     if (q.gone) return;
+    // No change of side after the real flash. A K through the
+    // attacking puppet steps behind it even if its owner is elsewhere.
+    if (q === this) this.tick = null;
+    else q.at = () => {};
     q.flashTip(false);
     yield 0.34;
     if (q.gone) return;
@@ -244,7 +256,7 @@ export class Nong extends Mid {
       if (Q.k < 0.14 && !done && this.strike([(a + b) / 2, Q.y, (b - a) / 2, B.tall - 56 + 20], B.d, true)) done = 1;
       if (Q.k > 0.4) this.line = null;
     };
-    yield 0.6;
+    yield 0.36;
     this.line = null;
     this.still();
   }
@@ -255,6 +267,9 @@ export class Nong extends Mid {
     this.hits = 0;
     const all = [this, ...this.standing],
       L = [0, 1, 2, 3, 4, 5, 6].sort(() => rnd() - 0.5);
+    // A shuffle cannot leave the man in the spot she just hit.
+    const away = L.findIndex((i) => Math.abs(this.spot(i) - this.x) > 315);
+    if (away > 0) [L[0], L[away]] = [L[away], L[0]];
     all.forEach((q, i) => {
       q.from = q.x;
       q.home = this.spot(L[i]);
