@@ -109,8 +109,6 @@ export class Butterfly {
     this.t = this.cuts = 0;
     this.hit = false;
     this.previous = { x: g.cam.x, y: g.cam.y, zoom: g.cam.zoom, roll: g.cam.roll };
-    this.priorDuck = !!g.snd.ducked;
-    g.snd.duck(true);
     this.view = new ButterflyInk(this);
     // Finish short pose crossfades before the world freezes. Otherwise the
     // previous painting stays superimposed for the entire performance.
@@ -143,9 +141,6 @@ export class Butterfly {
       70 + 760 * (1 - Math.exp(-5.2 * age)),
       smooth(0.005, 0.047, age) * (1 - smooth(0.149, span, age)),
     ];
-  }
-  get hush() {
-    return 0.095 * (1 - smooth(STRIKE, ARRIVAL, this.t)) + 0.25 * smooth(CLICK + 0.02, END, this.t);
   }
 
   // Holds and turns are planted; the centre of the blade only moves on a cut.
@@ -275,7 +270,7 @@ export class Butterfly {
     let t = Math.min(END, old + dt);
     for (const beat of beats) if (Math.abs(t - beat) < 1e-9) t = beat;
     this.t = t;
-    // Five silent frames on paper. HP and all three cuts wait for the click.
+    // Five still frames on paper. HP and all three cuts wait for the click.
     const v = (this.displayTime = t >= PAPER && t < CLICK ? PAPER : t);
     const release = v - CLICK;
     if (old < CHARGE && t >= CHARGE) this.combat.audio.play('wing');
@@ -283,6 +278,7 @@ export class Butterfly {
       if (old < line.cue && t >= line.cue) this.combat.audio.play(line.sound, line.index);
       if (old + 1e-9 < line.at && t + 1e-9 >= line.at) this.cuts++;
     }
+    // Only the attack samples fall quiet before the latch. The score keeps playing.
     if (old < ARRIVAL + 0.092 && t >= ARRIVAL + 0.092) this.combat.audio.seat();
     if (old < ARRIVAL && t >= ARRIVAL) p.rig.play('huadie-sheath', MOVES.sheath);
     if (t < ARRIVAL) {
@@ -314,7 +310,6 @@ export class Butterfly {
     const g = this.g,
       p = g.player;
     this.combat.ultimate = null;
-    g.snd.duck(this.priorDuck);
     Object.assign(g.v, { sat: 1, dark: 0, ink: 0, paper: 0, ab: 0, flash: 0 });
     Object.assign(g.cam, { bx: g.cam.x, by: g.cam.y, vx: 0, sh: 0, sx: 0, sy: 0, tz: 1 });
     if (this.crossed) p.x = this.exit[0];

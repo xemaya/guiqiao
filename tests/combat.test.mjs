@@ -759,7 +759,7 @@ test('化蝶先定五帧白线，第六帧才归鞘、裁裂和扣血，回彩�
     if (i === 0) fixed = view;
     assert.deepEqual(view, fixed);
     assert.equal(u.wake, null);
-    assert.equal(u.hush, 0);
+    assert.equal(g.snd.ducked, false);
   }
   g.update(1 / 60);
   g.render(1 / 60);

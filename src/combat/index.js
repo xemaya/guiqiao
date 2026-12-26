@@ -19,7 +19,6 @@ export class Combat {
   }
 
   load(dream) {
-    if (this.ultimate) this.g.snd.duck(this.ultimate.priorDuck);
     this.audio.stop();
     this.dream = dream;
     this.ultimate = null;

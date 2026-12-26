@@ -20,6 +20,7 @@ const BED = 0.2; // as loud as it was when it still went through the compressor
 export class Sound {
   constructor() {
     this.muted = false;
+    this.ducked = false;
     this.ctx = null;
     this.buf = {};
     this.cue = null;
@@ -856,11 +857,10 @@ export class Sound {
       own = calm ? 1 : lerp(0.8, 1.05, this.heat),
       far = clamp((g.slow - 0.16) / 0.3), // while the world crawls it sounds from far away; the short crawl after a sheath does not count
       open = (calm ? 15000 : lerp(2600, 16000, this.heat ** 1.3)) * lerp(1, 0.15, far);
-    const hush = g.combat?.ultimate?.hush;
     this.mus.gain.setTargetAtTime(
-      (q ? q.v : 0) * own * (hush ?? (this.ducked ? 0.25 : lerp(1, 0.5, held))),
+      (q ? q.v : 0) * own * (this.ducked ? 0.25 : lerp(1, 0.5, held)),
       c.currentTime,
-      hush !== undefined ? 0.025 : held ? 0.05 : 0.14,
+      held ? 0.05 : 0.14,
     );
     this.lp.frequency.setTargetAtTime(
       this.ducked ? 420 : open * (Math.min(900, open) / open) ** held,
