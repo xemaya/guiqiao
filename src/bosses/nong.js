@@ -1,6 +1,7 @@
 // 水月判官 · 弄影: he used to play shadow puppets, "two gentlemen quarrelling", so well that he went on changing faces and has lost his own.
 // What he asks: do not take the nearest. Seven of him stand on the water, and in the water six are painted hide on bamboo sticks and one is a man.
-// Turn the man's blade (J) and two of the six tear; turn a puppet's and only it does. None left, and he has nobody to hide among.
+// Turn the man's blade (J) and two of the six tear; turn a puppet's and only it does.
+// At least one deliberate reply to his real reflection is needed before the last can go.
 import { clamp, damp, lerp, PI, rnd, sign } from '../util.js';
 import { puppet } from '../drawings/puppet.js';
 import { cutout } from '../drawings/cutout.js';
@@ -43,6 +44,7 @@ const N = {
   hits: 4, // blows on the man himself before they all change places
 };
 const TELL = { k: [['J'], '格开他'], big: '水里只有一个是人' },
+  LAST = { k: ['停手，等真身的', ['白光', ''], '再按', ['J']], big: '看水里的人影' },
   HIDE = [0.92, 0.5, 0.22, 0.82],
   HIDE2 = [0.5, 0.26, 0.66, 0.82],
   FACE = [0.96, 0.92, 0.84, 1];
@@ -82,6 +84,7 @@ export class Nong extends Mid {
     const g = this.g,
       L = [0, 1, 2, 3, 4, 5, 6].sort(() => rnd() - 0.5);
     this.clear();
+    this.recognised = false;
     this.home = this.spot(L[0]);
     this.men = L.slice(1).map((i) => new Paper(g, { x: this.x, y: this.y, of: this, home: this.spot(i), sway: i }));
     g.foes.push(...this.men);
@@ -130,6 +133,7 @@ export class Nong extends Mid {
   }
 
   choose() {
+    if (this.left === 1 && !this.recognised) return 'lun';
     if (this.hits >= N.hits && this.last !== 'huan') return 'huan';
     const m = ['lun', 'huan', 'lun', 'bi'][this.n++ % 4];
     return m === this.last ? 'lun' : m;
@@ -278,13 +282,26 @@ export class Nong extends Mid {
   // k of the six are torn; from: the one it was done to
   shred(k, from) {
     const L = this.standing.sort((a, b) => (a === from ? -1 : b === from ? 1 : rnd() - 0.5));
-    for (const q of L.slice(0, k)) q.tear();
-    this.wear(Math.min(k, L.length));
+    const take = Math.min(k, Math.max(0, L.length - (this.recognised ? 0 : 1)));
+    for (const q of L.slice(0, take)) q.tear();
+    if (take) this.wear(take);
+    if (this.left === 1 && !this.recognised && !this.over) {
+      const g = this.g;
+      if (!g.hintNow || g.hintNow === TELL) g.hintNow = LAST;
+      if (!take && from) {
+        from.wob = 1;
+        from.refuse('纸', this.h + 40, 1.5);
+      }
+    }
   }
 
   onParry(p, fine) {
+    if (this.over || this.open) return;
+    // A fresh J in the normal window counts. It needn't be frame-perfect.
+    if (fine || p.fine || this.g.tries >= 3) this.recognised = true;
     super.onParry(p, fine);
     if (!this.over && !this.open) this.shred(2);
+    if (this.recognised && this.g.hintNow === LAST) this.g.hintNow = null;
   }
 
   onHit(a) {
@@ -316,6 +333,7 @@ export class Nong extends Mid {
   finish() {
     if (this.over) return;
     super.finish();
+    if (this.g.hintNow === LAST) this.g.hintNow = null;
     this.clear();
   }
 
@@ -402,6 +420,10 @@ export class Nong extends Mid {
   back(o) {
     this.dressed = true;
   }
+
+  // A marker over only one of seven bodies would reveal the answer.
+  // The shared boss HUD and the remaining reflections count the masks.
+  pips() {}
 
   overlay(b) {
     if (this.gone_) facing(b, ...this.rig.j.head, this.gone_ + 1, 0.71, 0);

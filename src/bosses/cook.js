@@ -179,13 +179,30 @@ export class Cook extends Keeper {
     this.next(this.by(N.rest));
   }
 
+  // Once one joint is undone the next line always slants. Repeating
+  // a horizontal dash can teach the first seam, but can't solve both.
+  slant(a) {
+    if (this.left === this.G.n || Math.abs(a) >= SLOPE) return a;
+    return SLOPE * (Math.sign(a) || sign(this.x - this.g.player.x || 1));
+  }
+
   // the blow is over and his joints come to rest: there is the line
   settle() {
     this.vis = N.show;
     this.sets = (this.sets || 0) + 1;
     const L = this.by(N.slant);
-    this.gapA = L[this.sets % L.length] * SLOPE * sign(this.x - this.g.player.x || 1);
+    this.gapA = this.slant(L[this.sets % L.length] * SLOPE * sign(this.x - this.g.player.x || 1));
     this.g.sfx('qing', 3);
+    if (this.left === 1 && !this.toldSlant) {
+      const g = this.g;
+      if (!g.hintNow || g.hintNow === this.G.tell) {
+        this.toldSlant = true;
+        const h = (g.hintNow = { k: [['W', 'A/D', 'K'], '斜穿，再按', ['L']], big: '顺着斜缝走' });
+        g.after(4, () => {
+          if (g.hintNow === h) g.hintNow = null;
+        });
+      }
+    }
   }
 
   face() {
@@ -481,7 +498,7 @@ export class Cook extends Keeper {
   // he stands still, and the line through him shows
   bare(t = 2) {
     this.vis = t;
-    this.gapA = pick([0.5, -0.5, 0]);
+    this.gapA = this.slant(pick([0.5, -0.5, 0]));
   }
 
   get gap() {
@@ -510,6 +527,7 @@ export class Cook extends Keeper {
     this.poise += N.crushed.poise;
     this.vis = Math.max(this.vis, 1.6);
     if (this.wear(1)) return;
+    this.gapA = this.slant(this.gapA);
     this.halt();
     this.onBreak();
     this.stunT = 1.2;

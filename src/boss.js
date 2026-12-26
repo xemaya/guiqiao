@@ -116,7 +116,7 @@ export class Boss extends Foe {
 
   onPass(p, a) {
     super.onPass(p, a);
-    this.bladeDamage(4);
+    this.bladeDamage(4, false);
   }
 
   // Physical contact with a weapon is separate from a puzzle or scripted

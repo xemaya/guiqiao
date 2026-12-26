@@ -187,7 +187,7 @@ export class Butterfly {
     for (const [e, k] of touched) {
       if (e.gone || e.over || e.hidden || e.parting) continue;
       if (e.boss) {
-        if (!e.onButterfly?.(k)) continue;
+        if (!e.onButterfly?.(k, this.trails)) continue;
       } else if (
         e.onHit({
           move: 'butterfly',

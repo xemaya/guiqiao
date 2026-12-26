@@ -71,7 +71,7 @@ const TELL = { k: [['K'], '顺着红绳穿', ['L'], '归鞘'], big: '一刀两�
   PALE = [1, 0.93, 0.78, 1],
   CORD = [0.86, 0.09, 0.05, 1],
   GOLD = [1, 0.8, 0.4, 1];
-const through = (s, e) => s.hits.has(e) || segBox(s.a[0], s.a[1], s.b[0], s.b[1], e.x - e.w, e.y, e.x + e.w, e.y + e.h);
+const touchedByWing = (s, e) => segBox(s.a[0], s.a[1], s.b[0], s.b[1], e.x - e.w, e.y, e.x + e.w, e.y + e.h);
 
 export class Shuang extends Mid {
   static is = {
@@ -345,7 +345,9 @@ export class Shuang extends Mid {
   // ---- what is done to them
   // one road through both of them, and the blade home
   both(L = []) {
-    return L.some((s) => (!s.free || s.gap) && through(s, this) && through(s, this.big));
+    // Crossing is recorded while K is travelling. One of them stepping
+    // onto yesterday's trail while L is playing cannot retroactively count.
+    return L.some((s) => (!s.free || s.gap) && s.hits.has(this) && s.hits.has(this.big));
   }
 
   clash() {
@@ -421,10 +423,11 @@ export class Shuang extends Mid {
     return this.over;
   }
 
-  // three times through is through both of them, too
-  onButterfly(power) {
+  // The world is held during the three passes. They must share a line too.
+  onButterfly(power, trails = []) {
+    const both = trails.some((s) => touchedByWing(s, this) && touchedByWing(s, this.big));
     const r = super.onButterfly(power);
-    if (r && !this.over && !this.open) this.clash();
+    if (r && both && !this.over && !this.open) this.clash();
     return r;
   }
 
@@ -589,7 +592,7 @@ class Big extends Foe {
 
   onPass(p, a) {
     super.onPass(p, a);
-    this.of.bladeDamage(4);
+    this.of.bladeDamage(4, false);
     return true;
   }
 

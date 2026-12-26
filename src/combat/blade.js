@@ -54,7 +54,7 @@ export function bladeCut(b, n, inside, gold, cracks, seams) {
   const standing = !isBroken(b) && !skilled && !b.G; // his own guard has taken its share already
   // Straight-line spam is weak against guard. Banking cracks is still worthwhile.
   const scale = standing ? T.guardedCut : 1;
-  b.bladeDamage(Math.round((base * scale + reward) * g.combat.cutScale));
+  b.bladeDamage(Math.round((base * scale + reward) * g.combat.cutScale), skilled);
   pressure(b, skilled ? T.blade.placed : T.blade.light);
   if (skilled && !g.seq?.focusPaid) {
     if (g.seq) g.seq.focusPaid = true;

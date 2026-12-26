@@ -200,7 +200,15 @@ test('弄影：格开他本人碎两个皮影，格开皮影碎一个；碎光�
   assert.equal(b.left, 4);
   paper()[0].onParry(p, false);
   assert.equal(b.left, 3);
-  while (b.left > 0) b.onParry(p, false);
+  p.fine = false;
+  b.onParry(p, false);
+  assert.equal(b.left, 1);
+  paper()[0].onParry(p, false);
+  b.onParry(p, false);
+  assert.equal(b.left, 1, '一直按住 J 或只打纸人不能拆掉最后一层');
+  assert.equal(paper().length, 1);
+  p.fine = true;
+  b.onParry(p, false); // a deliberate normal guard also counts
   assert.ok(b.open);
   assert.equal(paper().length, 0);
   assert.ok(go(12, null, () => !b.open));

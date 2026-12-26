@@ -101,7 +101,7 @@ class Seg extends Foe {
 
   onPass(p, a) {
     super.onPass(p, a);
-    this.d.bladeDamage(1.5);
+    this.d.bladeDamage(1.5, false);
   }
 
   onHit(a) {

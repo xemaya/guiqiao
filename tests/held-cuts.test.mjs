@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { boot, RING } from '../tools/headless.mjs';
 import { whiteBeat } from '../src/combat/signals.js';
-import { pressure } from '../src/combat/blade.js';
+import { bladeCut, pressure } from '../src/combat/blade.js';
 const { g } = await boot({ also: RING });
 const start = (k) => globalThis.ring.enter(g, { who: [[k, 1]], dist: 310 }).boss;
 
@@ -40,6 +40,8 @@ test('同一记归鞘不能既触发第三撞又用另一个身体把全部伤�
   const line = { a: [b.x - 200, 75], b: [b.big.x + 100, 75], hits: new Set([b, b.big]) };
   assert.equal(b.both([{ ...line, free: 1 }]), false);
   assert.equal(b.both([line]), true);
+  const sweep = { a: [Math.min(b.x, b.big.x) - 100, 75], b: [Math.max(b.x, b.big.x) + 100, 75] };
+  assert.equal(b.both([{ ...sweep, hits: new Set([b]) }]), false, '后走进旧刀痕的沉岳没有被 K 穿过');
   b.left = 1;
   b.bladeDamage(200);
   const before = b.hp;
@@ -52,6 +54,11 @@ test('同一记归鞘不能既触发第三撞又用另一个身体把全部伤�
   } finally {
     g.seq = null;
   }
+  const stored = b.banked;
+  b.bladeDamage(4, false);
+  bladeCut(b, 1, false, false, 0, [line]);
+  assert.equal(b.banked, stored);
+  assert.ok(b.firstOpeningHit, '擦过一次，紧接的一击还该算数');
   b.bladeDamage(10);
   assert.equal(b.banked, 0);
   const hp = b.hp;
@@ -81,4 +88,28 @@ test('斜穿绷直的水袖会留下刀痕，收袖后依然能归鞘，不借�
   b.lash = [];
   b.onCut(1, [], false, 0, [trace]);
   assert.equal(b.left, 1);
+});
+
+test('双剑 · 化蝶至少一段真穿两人，才会把连索撞松', () => {
+  const b = start('shuang');
+  const left = b.left;
+  b.x = 560;
+  b.big.x = 880;
+  b.onButterfly(1, [{ a: [390, 75], b: [712, 75] }]);
+  assert.equal(b.left, left);
+  b.onButterfly(1, [{ a: [420, 75], b: [1000, 75] }]);
+  assert.equal(b.left, left - 1);
+});
+
+test('庖丁 · 同一轮第二道缝不会再给平穿，石头砸出的空隙也能看清方向', () => {
+  const b = start('ding');
+  b.settle();
+  assert.equal(b.gapA, 0);
+  b.wear();
+  for (let i = 0; i < 14; i++) {
+    b.settle();
+    assert(Math.cos(b.gapA) < 0.86);
+    b.bare();
+    assert(Math.cos(b.gapA) < 0.86);
+  }
 });
