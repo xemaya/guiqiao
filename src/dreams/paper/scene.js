@@ -4,6 +4,7 @@ import ART from '../../art.json' with { type: 'json' };
 import { HaoliangScenery, tint as COLOURS } from '../haoliang/scene.js';
 import { sizes } from '../haoliang/layout.js';
 import look from './look.js';
+import { overTheLake } from './flight.js';
 
 const INK = [0.5, 0.5, 0.52, 1],
   SHEET = [1024, 420];
@@ -84,6 +85,20 @@ export class PaperScenery extends HaoliangScenery {
     });
     gl.enable(gl.BLEND);
     env.sunX = cam.x + 400;
+    if (this.flight?.on && !this.flight.returning) {
+      const u = this.flight.progress;
+      const lake = smooth(0.13, 0.35, u) * (1 - smooth(0.68, 0.92, u));
+      if (lake > 0.001) {
+        // Only a wash on the page. This branch never reaches morning.
+        const a = Math.max(r.halfW, r.halfH * 2.60);
+        r.sprite('haoliang/dawn', -a, 116 - a / 2.60, a * 2, a * 2 / 2.60, 0, { alpha: 0.56 * lake });
+        const tint = [0.55, 0.57, 0.62, 1];
+        r.sprite('marsh_barge', 2360 * 0.44 - 460, 4, 920, 325, 0.44, { tint, alpha: 0.28 * lake });
+        r.sprite('marsh_barge', 2360 * 0.44 - 460, -214, 920, 218, 0.44,
+          { uv: [0, 1, 1, 0], tint, alpha: 0.15 * lake, sway: 0.78, blur: 1.2 });
+        r.mist(-2800, -80, 7500, 200, 0.3, [0.59, 0.7, 0.72, lake * 0.35], 0.002);
+      }
+    }
     for (const o of this.lv.props) this.memory(r, o);
     if (t > 0.05) r.mist(cam.x * 0.28 - 2300, -66, 4600, 295, 0.28, [...env.mist.slice(0, 3), env.mist[3] * t], 0.002);
     if (!r.tex['haoliang/stele']) return;
@@ -123,6 +138,8 @@ export class PaperScenery extends HaoliangScenery {
   edge() {}
 
   fore(r, env) {
+    overTheLake(r, this.flight);
+    this.flock?.fore(r);
     if (this.noFore || env.mix < 0.02 || !r.tex['haoliang/plumes']) return;
     for (const o of this.foreground) this.piece(r, env, o, env.mix, false);
   }

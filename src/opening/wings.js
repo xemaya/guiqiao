@@ -29,10 +29,20 @@ void main(){
 }`;
 const wingFS = `
 in vec2 vUV;in float vLight;out vec4 o;
-uniform sampler2D uWing;uniform vec2 uAmount;
+uniform sampler2D uWing;uniform vec3 uAmount;
 void main(){
  vec4 s=texture(uWing,vUV);
  if(s.a<.02)discard;
+ if(uAmount.z>.5){
+  // The last page is drawn into the HDR scene, before display gamma.
+  // Keep its cool ink and the thin ochre veins against the white sky.
+  float a=uAmount.x*s.a;
+  vec3 c=clamp(s.rgb*pow(max(s.a,.025),-2.15),0.,1.);
+  float ochre=smoothstep(.02,.24,c.r-c.b);
+  c*=mix(vec3(.13,.32,.44),vec3(.68,.4,.14),ochre);
+  o=vec4(c*vLight*a,a);
+  return;
+ }
  vec3 c=pow(max(s.rgb,vec3(0.)),vec3(1./2.2));
  float a=uAmount.x*s.a;
  c=c/max(.025,s.a);
@@ -40,7 +50,7 @@ void main(){
  o=vec4(c*a,a);
 }`;
 
-export function wing(r, x, y, size, phase, angle, bank = 0, amount = 1, gleam = 0, land = false) {
+export function wing(r, x, y, size, phase, angle, bank = 0, amount = 1, gleam = 0, land = false, linear = false) {
   const tex = r.tex['opening/wing'];
   if (!tex || amount < 0.01 || size < 2) return;
   const gl = r.gl;
@@ -53,7 +63,7 @@ export function wing(r, x, y, size, phase, angle, bank = 0, amount = 1, gleam = 
     uPlane: [x, y, size / r.W, size / r.H],
     uFlight: [a, bank, angle, Math.cos(phase)],
     uWing: tex.tex,
-    uAmount: [amount, gleam],
+    uAmount: [amount, gleam, linear ? 1 : 0],
   });
   gl.drawArrays(gl.TRIANGLES, 0, 2 * cells * cells * 6);
 }

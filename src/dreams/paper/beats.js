@@ -1,5 +1,5 @@
 // 齐物纸: nothing happens on the way. Then he kneels, they say what is left to say, and she chooses (half.js); what comes of it is in ends.js.
-import { closeUp } from '../../drawings/insert.js';
+import { paperDetail } from './detail.js';
 import { Zhu } from '../../people/zhu.js';
 import { damp, sign } from '../../util.js';
 import { Ends } from './ends.js';
@@ -79,6 +79,7 @@ export default (S) => {
         g.shake(5);
         yield 0.34;
         // she takes the weight of it, for the first time herself
+        const palm = paperDetail(g, 'insert_palm', 2.04);
         for (let t = 0; t < 0.24; t += 0.008) {
           p.x += (BESIDE - p.x) * 0.12;
           yield 0.008;
@@ -87,13 +88,14 @@ export default (S) => {
           [0.12, 'guard', { x: 6 }, {}],
           [600, 'sh1', {}, {}],
         ]);
+        palm.touch();
         g.sfx('clang');
         yield 0.4;
         page.mouth.out = 17;
         page.shake = 0.5;
         page.hush = 0.85;
-        closeUp(g, 'insert_palm', 1.38);
         yield 1.4;
+        palm.end();
         yield* ends.tell(words.heavy, him);
         yield 0.7;
         wick.to = 1.5;

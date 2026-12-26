@@ -23,7 +23,7 @@ export default function title(g, how) {
     page.torn = 0.4;
     page.mark = page.seam();
     page.show('tai', true);
-    page.hold(SEAT - 40, 46);
+    page.bear();
     S.put(new Far(g, SEAT + 760));
     return;
   }

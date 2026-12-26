@@ -65,6 +65,15 @@ export class Kept {
     if (!q) return;
     const br = 1 + Math.sin(this.t * 1.8) * 0.008,
       k = s * q.s;
+    if (this.reflection) {
+      // She looks down at her reflection instead of turning her whole
+      // silhouette inside out. The wave reaches the reflected hair last.
+      stamp(b, cast, n, (u, v) => {
+        const depth = (q.o[1] - v) * k;
+        return [this.x + f * (u - q.o[0]) * k + Math.sin(depth * 0.24 - this.t * 4.6) * depth * 0.03,
+          this.y - 2 - depth * 0.62];
+      }, { tint: [0.16, 0.25, 0.33, 1], alpha: this.a * 0.3 * this.reflection });
+    }
     stamp(
       b,
       cast,
@@ -87,11 +96,12 @@ export const fish = (b, q) =>
     ...wash(q),
     angle: 0.18 + 0.035 * Math.sin(q.t * 1.35),
   });
-export const bowl = (b, q) =>
-  cutout(b, 'last', 'end.bowl', q.x + q.f * (q.turned ? 77 : 58), q.turned ? 10 : 43, 34 * q.f, 21, {
-    ...wash(q),
-    angle: q.turned ? Math.PI : 0,
-  });
+export const bowl = (b, q) => {
+  const u = q.turned || 0;
+  const x = q.x + q.f * lerp(58, 77, u);
+  const y = lerp(43, 10, u) + 12 * Math.sin(Math.PI * u);
+  cutout(b, 'last', 'end.bowl', x, y, 34 * q.f, 21, { ...wash(q), angle: u * Math.PI });
+};
 export const seat = (b, q) => {
   cutout(b, 'last', 'end.seat', q.x, q.y + 16, 72, 34, wash(q));
   if (q.fly) q.g.fx.butterfly(b, q.x, q.y + 50, 12 * q.a, q.t * 2, 0.2, [0.75, 0.2, 0.16, 1], 0.1);
@@ -216,7 +226,7 @@ export class Lone {
   draw() {}
 
   front(b) {
-    if (!this.on) return;
+    if (!this.on || this.g.r.tex['opening/wing']) return;
     this.g.fx.butterfly(
       b,
       this.x,

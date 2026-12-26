@@ -1,12 +1,13 @@
 // 薪尽火传 and 物化归鞘: what comes of it, whichever she chose. Both are played by the people themselves, on the same page.
 import { E, lerp, rnd, sign, smooth } from '../../util.js';
-import { Batch } from '../../batch.js';
 import { Figure } from '../../figure.js';
 import { CYAN } from '../../player.js';
-import { shatter, centre } from '../../slice.js';
+import { Depart } from './flight.js';
 import { lapel } from '../../people/wick.js';
 import { HERE } from './half.js';
 import { Stride } from './stride.js';
+import { paperDetail } from './detail.js';
+import { knocks } from '../../drawings/knocks.js';
 import { Again, bowl, fish, Gourd, Kept, ling, Lone, Rain, seat } from './things.js';
 import { BANK, BREAK, FAR, SEAT, WATER } from './place.js';
 
@@ -14,40 +15,9 @@ const TICK = 0.008;
 
 // a figure falls to pieces of ink, and is gone. draw(batch): how it is drawn
 export function falls(g, draw, x, y, blue = 0) {
-  const o = new Batch(9000);
-  draw(o);
-  const L = [
-    [x, y + 40, 0.4],
-    [x, y, -0.6],
-    [x, y + 14, 1.3],
-    [x, y + 60, -0.2],
-  ];
-  for (const q of shatter(o.copy(0, o.n), L, 8)) {
-    const [ox, oy] = centre(q.v);
-    g.fx.shed(q.v, {
-      ox,
-      oy,
-      half: 8,
-      wait: 0,
-      hold: 0.5,
-      slide: [q.sx * 18, q.sy * 14],
-      vx: q.sx * 50 + rnd(-20, 20),
-      vy: q.sy * 40 + rnd(40, 130),
-      vr: rnd(-0.7, 0.7),
-      g: 380,
-      life: rnd(1.8, 2.6),
-      fc: [0.05, 0.05, 0.07, 1],
-    });
-  }
-  g.fx.ink(x, y, 20, 240);
-  for (let i = 0; i < blue; i++)
-    g.fx.fly(x + rnd(-30, 30), y + rnd(-60, 60), {
-      c: CYAN,
-      vx: rnd(60, 360),
-      vy: rnd(80, 380),
-      life: rnd(3, 5.4),
-      size: rnd(11, 19),
-    });
+  const departure = g.beats.put(new Depart(g, draw, x, y, blue));
+  if (blue) g.scn.flock = departure;
+  else g.fx.ink(x, y, 12, 185);
 }
 
 export class Ends {
@@ -178,8 +148,11 @@ export class Ends {
     him.fr = 'release';
     yield 0.29;
     him.fr = 'last';
-    yield 1.08;
+    const release = paperDetail(g, 'release', 1.08);
+    yield 0.47;
     him.f = 1;
+    yield 0.61;
+    release.end();
     yield 0.5;
     yield* this.tell(this.words.said.alone, him);
     yield 0.5;
@@ -241,7 +214,7 @@ export class Ends {
     // what is left of the lamp goes a long way
     // The right edge is clamped by the camera at FAR + 60. She and the
     // flame must still be in the picture when the light becomes a person.
-    const from = lapel(p),
+    const from = page.lapel || lapel(p),
       to = FAR - 230;
     yield* this.pan(SEAT - 1200, SEAT + 60, 1.7, 0);
     for (const q of [...L, fu, rain, this.again]) q.to = 0;
@@ -278,8 +251,12 @@ export class Ends {
     zhu.come(beside, 0);
     yield 0.7;
     g.talk.hush();
+    g.cam.tz = 1.56;
+    g.cam.look = [SEAT + 74, 1, -22];
     yield 1.5; // she sees the seam, and the hand
     yield* this.tell(this.words.said.sees, zhu);
+    g.cam.tz = 1;
+    g.cam.look = [SEAT + 60, 1, 0];
     yield 0.9;
     yield* this.writes('k', SEAT + 110);
     zhu.sits = true;
@@ -287,41 +264,45 @@ export class Ends {
     yield 2.2;
     // out of her sleeve
     const b = this.lone,
-      SIT = [BANK - 12, 128];
+      // The top of 濠 is 106 units above the paper, not the top of its
+      // transparent source rectangle.
+      SIT = [BANK, 108];
     b.on = 1;
+    page.scene.flight = b;
     g.sfx('wing', 1);
     page.scene.shore = 1;
     page.show('tai');
-    const A = [p.x - 40, 74];
+    const A = [page.crack.x + 15, page.crack.y + 4];
     let lx = A[0];
     for (let t = 0; t < 9; t += TICK) {
       const u = t / 9,
         v = u * u * (3 - 2 * u);
+      b.progress = u;
       b.x = lerp(A[0], SIT[0], v);
       b.y = lerp(A[1], SIT[1], v) + Math.sin(u * Math.PI) * 170 + Math.sin(t * 2.3) * 22 * (1 - u);
       lx = b.x;
       g.cam.look = [lx, 1, 20];
+      g.cam.tz = 1 + 0.53 * smooth(0.72, 0.98, u);
       yield TICK;
     }
     b.still = 1;
+    b.progress = 1;
     yield 1.5;
     // a woman with a mask the colour of the moon, who remembers nothing
-    const her = S.put(new Other(g, BANK + 74));
+    const her = S.put(new Other(g, BANK + 104));
     g.sfx('wing', 3);
     for (let i = 0; i < 12; i++) g.fx.fly(her.x + rnd(-30, 30), rnd(30, 150), { c: CYAN, life: rnd(0.6, 1.4) });
     b.on = 0;
     her.on = 1;
+    g.cam.tz = 1.86;
+    g.cam.look = [BANK + 47, 1, -18];
     yield 3.4;
   }
 
   // she sits, and does not let go
   sits() {
-    this.pose([
-      [0.3, 'land', { sy: 0.94 }, {}],
-      [600, 'down', {}, {}],
-    ]);
-    const { page } = this;
-    page.hold(this.p.x - 60, 46);
+    this.pose([[600, 'sh1', {}, {}]]);
+    this.page.bear();
   }
 
   // ---- L. The blade goes home, by her hand and his leave
@@ -340,7 +321,7 @@ export class Ends {
     yield 0.9;
     g.sfx('sheathSoft');
     for (let t = 0; t < 3.4; t += TICK) {
-      page.mouth.out = lerp(17, 4, t / 3.4);
+      page.mouth.out = lerp(17, 4, smooth(0, 3.4, t));
       page.shake = 0.8 * (1 - t / 3.4);
       if (t > 1.4 && !him.looks) {
         him.looks = 1;
@@ -356,6 +337,7 @@ export class Ends {
     him.fr = 'open';
     yield 0.23;
     him.fr = 'release';
+    const last = paperDetail(g, 'home', 1.2);
     yield 0.27;
     this.pose([[600, 'sh2', { sy: 0.97 }, {}]]);
     page.mouth.out = 0;
@@ -363,11 +345,13 @@ export class Ends {
     page.pull = 0;
     page.shake = 0;
     page.crack.cut = 1;
+    last.touch();
     g.sfx('click', 3);
     g.v.flash = 0.5;
     g.cam.tz = 1;
     page.show(null);
     yield 1.5;
+    last.end();
     // one after the other, and nobody cries out
     const at = (i) => SEAT - 620 - i * 330,
       K = (i, o) => S.put(new Kept(g, at(i), o)),
@@ -375,11 +359,11 @@ export class Ends {
       place = K(0.32, { sketch: seat }),
       L = [
         K(0, { cast: 'boss', n: 'actor.kneel', s: 0.9, f: -1, tint: [0.72, 0.6, 0.62, 1] }),
-        K(1, { cast: 'valley', n: 'jian.stand', s: 0.86, tint: grey }),
+        K(1, { cast: 'carve', n: 'jade.itch0', s: 0.86, tint: grey }),
         K(2, { cast: 'carve', n: 'cook.wipe', s: 0.86, tint: grey }),
         K(3.3, { sketch: fish }),
-        K(4.4, { cast: 'sky', n: 'kite.sleep', s: 0.91, tint: grey }),
-        K(5.3, { cast: 'people', n: 'qin.play', s: 1, f: -1, tint: grey }),
+        K(4.4, { cast: 'sky', n: 'kite.land', s: 0.91, tint: grey }),
+        K(5.3, { cast: 'people', n: 'qin.sit', s: 1, f: -1, tint: grey }),
         K(6.4, { cast: 'last', n: 'end.line', s: 1, tint: grey }),
         K(7.3, { sketch: ling, y: 20 }),
         K(8.1, { cast: 'carve', n: 'li.sit', s: 1, tint: grey, after: bowl }),
@@ -397,21 +381,36 @@ export class Ends {
     for (const [i, q] of L.entries()) {
       if (!i) continue;
       const to = q.x;
-      yield* this.pan(x, to, i > 5 ? 0.75 : 0.95, 10);
+      yield* this.pan(x, to, i > 5 ? 0.75 : 0.95, 10, (u) => {
+        if (i === 8) q.turned = smooth(0.47, 1, u);
+        if (i === 9) q.reflection = smooth(0.1, 0.98, u);
+      });
       x = to;
+      if (i === 1) q.n = 'jade.itch1';
       if (i === 2) q.n = 'cook.home';
-      if (i === 5) g.sfx('qin', { k: 3, v: 1 });
+      if (i === 5) {
+        g.sfx('qin', { k: 3, v: 1 });
+        q.n = 'qin.play';
+      }
       if (i === 7) for (let t = 0; t < 0.6; t += TICK) (q.spin = t * 10.5), yield TICK;
       if (i === 8) {
         q.turned = 1;
         g.sfx('wood');
       }
-      if (i === 9) q.f = -q.f;
       yield i > 5 ? 0.35 : 0.55;
       q.go(i === 6 ? 5 : 8);
     }
     yield 0.8;
-    yield* this.pan(x, SEAT - 40, 2.6, 0);
+    // Follow the last departing butterfly back to him across the empty page.
+    const guide = this.lone;
+    page.scene.flight = guide;
+    guide.on = guide.returning = 1;
+    yield* this.pan(x, SEAT - 40, 2.6, 0, (u, eased) => {
+      guide.progress = u;
+      guide.x = lerp(x, SEAT - 40, eased);
+      guide.y = 96 + Math.sin(Math.PI * u) * 125 + Math.sin(u * 13) * 14;
+    });
+    guide.on = 0;
     him.fr = 'rest';
     him.mod = null;
     yield 0.9;
@@ -429,6 +428,7 @@ export class Ends {
     yield 1.2;
     this.free();
     page.mouth.to = 0;
+    page.closed = true;
     yield* this.writes('l', SEAT + 190);
     yield* this.morning(p);
   }
@@ -452,12 +452,9 @@ export class Ends {
     g.cam.look = [SEAT - 60, 1, 0];
     yield 3.4;
     // where she used to feel for it there is only a little warm wind
-    this.pose([
-      [0.25, 'sip0', {}, {}],
-      [1.5, 'sip0', {}, {}],
-    ]);
+    const collar = paperDetail(g, 'empty-lapel', 1.5);
     yield 1.5;
-    this.free();
+    collar.end();
     yield* this.goes(SEAT + 60, 130);
     p.f = 1;
     g.cam.look = [SEAT + 200, 1, 10];
@@ -465,25 +462,11 @@ export class Ends {
     yield 3;
     yield* this.tell(this.words.said.dawn, { x: p.x + 300, w: 30 });
     yield 0.7;
-    this.pose([[600, 'sh2', {}, {}]]);
-    yield 0.5;
-    for (const [w, v] of [
-      [0, 0],
-      [0.34, 0],
-      [0.62, 1],
-    ]) {
-      yield w;
-      g.sfx('wood');
-      if (v) g.sfx('pot');
-      p.rig.squash(v ? 1.6 : 0.8);
-    }
-    yield 1.4;
-    const o = new Batch(9000);
-    p.rig.draw(o);
+    yield* knocks(g, null, true);
+    falls(g, (b) => page.take(b), p.x, p.y + 80, 26);
     p.hide = true;
     g.sfx('flap');
     g.sfx('wing', 3);
-    falls(g, (b) => b.put(o.copy(0, o.n), 0, 0, 0, 0, 0, null), p.x, p.y + 80, 26);
     yield 3.6;
   }
 }

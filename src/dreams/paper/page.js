@@ -3,12 +3,13 @@
 import { clamp, damp, hash, lerp, PI, rnd, smooth, TAU } from '../../util.js';
 import { frameOf, stamp } from '../../figure.js';
 import { cutout } from '../../drawings/cutout.js';
-import { M } from '../../batch.js';
+import { M, STRIDE } from '../../batch.js';
 import { gapOf } from '../../gap.js';
 import { Rule } from '../../rules/rule.js';
 import { loadHaoliang } from '../haoliang/scene.js';
 import { BREAK, MOUTH as MOUTH_, SEAT } from './place.js';
 import { PaperScenery } from './scene.js';
+import { Stride } from './stride.js';
 
 const STRIDE_ = 74, // from one step to the next
   INK = [0.1, 0.1, 0.13],
@@ -84,8 +85,8 @@ export class Page extends Rule {
     // Only during the scripted handover. Walking up to the seam and deciding
     // whether to cross or close it always use her normal controllable poses.
     const holding = !p.ctl && this.mouth.a > 0.08 && (p.rig.fr === 'sh1' || p.rig.fr === 'sh2');
-    S.grip = holding ? this : null;
-    if (holding) this.lapel = [MOUTH_ - this.mouth.out - 83, 75];
+    S.grip = holding || this.bearing || this.closed ? this : null;
+    if (holding && !this.bearing) this.lapel = [MOUTH_ - this.mouth.out - 83, 75];
     for (const q of this.rings) q.t += dt;
     this.rings = this.rings.filter((q) => q.t < q.life);
     if (S.dawn > 0.3 || p.hide) return;
@@ -106,6 +107,16 @@ export class Page extends Rule {
   hold(x, y) {
     this.crack.x = x;
     this.crack.y = y;
+  }
+
+  // Her fist replaces his. Use the unarmed, kneeling reach on both the
+  // last page and its returning title. The down pose drops the blade.
+  bear() {
+    const p = this.g.player, q = frameOf('last', 'end.take');
+    this.bearing = true;
+    this.scene.grip = this;
+    this.hold(p.x - (q.t[0] - q.o[0]) * q.s, (q.o[1] - q.t[1]) * q.s);
+    this.lapel = [p.x - 35, 78];
   }
 
   // the height of the line at x
@@ -159,7 +170,7 @@ export class Page extends Rule {
   line(b, x, hw, paper) {
     const C = this.crack,
       a = C.a * paper;
-    if (a < 0.02) return;
+    if (a < 0.02 || this.closed) return;
     const x0 = Math.max(x - hw - 40, SEAT - 1500),
       x1 = Math.min(x + hw + 40, SEAT + 1500);
     if (x1 <= x0) return;
@@ -200,16 +211,51 @@ export class Page extends Rule {
   // The ordinary sheath pose includes a second blade. Here her glove meets
   // the moving hilt. Keep the knee planted while her arm reaches forward.
   take(b) {
+    if (this.closed) {
+      const p = this.g.player;
+      (this.scene.stride || (this.still ??= new Stride(p, p.x))).draw(b, true);
+      return;
+    }
+    if (this.bearing) {
+      const q = frameOf('last', 'end.take');
+      const { x } = this.crack, y = this.at(x);
+      const t = this.t, first = b.n;
+      stamp(b, 'last', 'end.take', (u, v, w) => {
+        const sleeve = 1 - smooth(0.31, 0.76, u / q.r[2]);
+        const gust = Math.sin(t * 2.25 + v * 0.019) * sleeve * w;
+        const wrist = smooth(0.53, 0.87, u / q.r[2]);
+        return [
+          x - (u - q.t[0]) * q.s + 6 * gust,
+          (q.o[1] - v) * q.s + 3.5 * gust + (y - this.crack.y) * wrist,
+        ];
+      });
+      // The returning light falls on the folds nearest the lamp. It is
+      // the same moving lamp that just flew out of her lapel.
+      const light = this.g.beats.who.zhu;
+      if (light?.alpha > 0.02 && Math.abs(light.x - x) < 430) {
+        const [lx, ly] = light.lamp();
+        for (let k = first * STRIDE; k < b.n * STRIDE; k += STRIDE) {
+          const dx = b.d[k] - lx, dy = b.d[k + 1] - ly;
+          const warm = light.alpha * light.lit * Math.exp(-(dx * dx + dy * dy) / 15800);
+          b.d[k + 6] *= 1 + warm * 1.1;
+          b.d[k + 7] *= 1 + warm * 0.43;
+          b.d[k + 8] *= 1 - warm * 0.14;
+        }
+      }
+      b.glow(x, y, 20, [0.58, 0.82, 1, 1], 0.15 + 0.06 * Math.sin(t * 3));
+      return;
+    }
     const { out } = this.mouth;
     const n = out > 9 ? 'end.take' : 'end.push',
       q = frameOf('last', n);
     const tx = MOUTH_ - out - 26,
       ty = this.at(MOUTH_);
-    stamp(b, 'last', n, (u, v) => {
+    stamp(b, 'last', n, (u, v, w) => {
       const shoulder = 1 - smooth(0.13, 0.42, (q.t[0] - u) / q.r[2]);
+      const tail = w * (1 - shoulder) * Math.sin(2.8 * this.t - v * 0.019);
       return [
-        tx + (u - q.t[0]) * q.s + (out - (n === 'end.take' ? 15 : 3)) * (1 - shoulder),
-        (q.o[1] - v) * q.s + (ty - (q.o[1] - q.t[1]) * q.s) * shoulder,
+        tx + (u - q.t[0]) * q.s + (out - (n === 'end.take' ? 15 : 3)) * (1 - shoulder) + 5 * tail,
+        (q.o[1] - v) * q.s + (ty - (q.o[1] - q.t[1]) * q.s) * shoulder + 2.8 * tail,
       ];
     });
   }
@@ -217,7 +263,7 @@ export class Page extends Rule {
   // where he holds it: the hilt, half an inch of cold light, and the sheath that is the line
   blade(b) {
     const { a, out } = this.mouth;
-    if (a < 0.02) return;
+    if (a < 0.02 || this.closed) return;
     const x = MOUTH_,
       y = this.at(x),
       P = (u) => [x + u, y],
@@ -238,7 +284,7 @@ export class Page extends Rule {
     const t = this.t;
     // The slim neck is held by his fingers. From the far edge of that
     // grip the scabbard lies on top of the sleeve and robe.
-    if (this.mouth.a > 0.02)
+    if (!this.closed && this.mouth.a > 0.02)
       cutout(b, 'last', 'end.sheath', MOUTH_ + 104, this.at(MOUTH_), 198, 14, { alpha: this.mouth.a });
     if (this.pull < 0.05 || this.scene.dawn > 0.5 || this.crack.cut) return;
     this.break_.y = this.at(BREAK);
