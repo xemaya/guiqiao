@@ -137,7 +137,7 @@ test('没破名之前，怎么打都过不了第一相；最后他自己来架�
   assert.equal(p.hp, hp, '架剑不该掉血');
 });
 
-test('三幕各破一次才换相；试过几回破不了，他也演不下去', () => {
+test('三幕各破一次才换相；头一回遇上，试到第八回他才自己演不下去', () => {
   const b = face(['named', 'first', 'tai', 'deng', 'yun']);
   g.god = true;
   quiet(b);
@@ -155,7 +155,7 @@ test('三幕各破一次才换相；试过几回破不了，他也演不下去',
   assert.equal(b.left, 2, '同一幕破了两回');
   b.lost('tai');
   let n = 0;
-  while (b.left && n++ < 6) {
+  while (b.left && n++ < 12) {
     only(b, 'yun');
     go(
       9,
@@ -164,10 +164,54 @@ test('三幕各破一次才换相；试过几回破不了，他也演不下去',
     );
   }
   assert.equal(b.left, 0, '站着看也该有个头');
+  assert.equal(b.fails.yun, 8);
   assert.ok(
     go(20, press, () => b.phase === 3),
     '没有进第三相',
   );
+});
+
+test('二相绕不过去：连砍留的痕截不断红路和银丝；架势磨满了也不算破；没破成的那一幕再亮起来，才说怎么破', () => {
+  const b = face(['named', 'first', 'tai', 'deng', 'yun']);
+  g.god = true;
+  quiet(b);
+  b.hurtBy(1e6);
+  assert.ok(go(8, press, () => b.phase === 2 && b.left === 3));
+  p.hurt = () => null;
+  only(b, 'deng');
+  assert.ok(go(8, null, () => b.home && b.roads.length === 3));
+  const up = (o) => {
+    const x = b.roads.reduce((q, r) => q + (r.a[0] + r.b[0]) / 2, 0) / b.roads.length;
+    b.crossed({ a: [x + 6, 10], b: [x + 6, 420], hits: new Set(), ...o });
+  };
+  up({ free: 1 });
+  assert.equal(b.roads.length, 3, '连砍的最后一下把红路截断了');
+  b.stagger();
+  assert.equal(b.st, 'fight');
+  assert.equal(b.fails.deng, 0);
+  up({});
+  assert.ok(go(2, null, () => b.broken.has('deng')));
+  // 迎面直冲不算斜穿
+  b.quiet = false;
+  b.fails.deng = 0;
+  b.broken.delete('deng');
+  b.left = 3;
+  b.toSay = null;
+  for (let i = 0; i < 2; i++) {
+    only(b, 'deng');
+    assert.ok(go(12, null, () => b.home && b.roads.length === 3));
+    assert.equal(g.hintNow, null);
+    const x = (b.roads[0].a[0] + b.roads[0].b[0]) / 2;
+    b.crossed({ a: [x - 260, 180], b: [x + 260, 186], hits: new Set() });
+    assert.equal(b.roads.length, 3);
+    assert.ok(go(5, null, () => b.fails.deng === i + 1));
+  }
+  only(b, 'deng');
+  assert.ok(go(3, null, () => b.scene === 'deng'));
+  assert.equal(g.hintNow.big, '你见过这一幕');
+  assert.ok(go(12, null, () => b.scene !== 'deng'));
+  assert.equal(g.hintNow, null);
+  delete p.hurt;
 });
 
 test('第三相：没有红光，打不死人；挡他三五回，他自己就累了', () => {

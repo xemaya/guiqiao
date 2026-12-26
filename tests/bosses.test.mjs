@@ -24,17 +24,23 @@ const run = promisify(execFile),
 const [plain, tired] = await Promise.all([play('two,chopL,read'), play('chop', ['--tries', '3'])]);
 await rm(dir, { recursive: true });
 
+// 这两个头一回遇上，死循环过不去：七窍魔的钉要答对了才亮、亮了要穿过去；惠施的三幕要一幕一幕照旧法破。细处在 capital、paper 两份测试里
+const MIND = ['qiao', 'paper'];
 for (const { id } of ORDER.filter((d) => d.boss)) {
   const of = (who) => plain.filter((r) => r.id === id && r.who === who),
     time = (L) => mid(L.map((r) => r.t));
-  test(`${id} 的首领：谁都赢得了，读懂了的打得更快，也破得开他`, () => {
-    for (const r of plain.filter((q) => q.id === id)) assert.ok(r.over && !r.dead && !r.nan, JSON.stringify(r));
+  test(`${id} 的首领：${MIND.includes(id) ? '读懂了才赢得了' : '谁都赢得了，读懂了的打得更快'}，也破得开他`, () => {
+    for (const r of plain.filter((q) => q.id === id))
+      assert.ok(!r.nan && (r.who === 'read' || !MIND.includes(id) ? r.over && !r.dead : true), JSON.stringify(r));
     const t = time(of('read'));
     // 伶人现在演四相，一相一换，文档里给他 40–70 秒
     // 惠施三相，每破一幕台上换一回，要说几句
     assert.ok(t < (id === 'paper' ? 85 : ['four', 'ze', 'jing'].includes(id) ? 62 : 50), `读懂了还要 ${t} 秒`);
     assert.ok(mid(of('read').map((r) => r.opens)) >= 1, '一次也没破开过他');
-    for (const who of ['two', 'chopL']) assert.ok(t < time(of(who)) * 0.9, `${who} ${time(of(who))} 秒，读懂 ${t} 秒`);
+    for (const who of ['two', 'chopL']) {
+      if (MIND.includes(id)) assert.ok(of(who).filter((r) => r.over && r.t < t * 2).length === 0, `${who} 混过去了`);
+      else assert.ok(t < time(of(who)) * 0.9, `${who} ${time(of(who))} 秒，读懂 ${t} 秒`);
+    }
   });
   test(`${id} 的首领：输过三次，只会砍也赢得了`, () => {
     for (const r of tired.filter((q) => q.id === id)) assert.ok(r.over && !r.dead, JSON.stringify(r));
