@@ -69,7 +69,7 @@ const SEEN = { k: [], big: '你见过他们' },
     },
     pao: {
       cast: [
-        'ding',
+        'carve',
         'cook',
         { scale: 0.92, hip: 100, first: 'stand', names: { run: 'stand', hover: 'rise', down: 'kneel' } },
       ],

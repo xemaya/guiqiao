@@ -26,15 +26,19 @@ export default (S) => {
   const sun = S.put(new Sun(g, lv));
   // whom she passes, and what they say to themselves
   for (const [i, x] of [540, 618, 694].entries())
-    S.cast(['wait', 'ahead', 'first'][i], new Passer(g, x, { like: ['bow', 'spear', 'fan'][i], side: i ? 1 : -1 }));
+    S.cast(
+      ['wait', 'ahead', 'first'][i],
+      new Passer(g, x, { sheet: 'carve', like: 'queue', names: { sleep: String(i) }, side: i ? 1 : -1 }),
+    );
   S.murmur(queue, { near: 520 });
   S.cast('mason', new Sleeper(g, 14690));
   S.murmur(mason);
   S.cast('half', new Jade(g, END - 830, { rough: 1, f: 1, scale: 1.02, deep: 0.1 }));
   S.murmur(half, { near: 260 });
   // on both sides of the furnace. One of them will feel something
-  for (const [i, x] of [400, 490, 670].entries()) S.put(new Jade(g, END + x, { f: i & 1 ? 1 : -1, deep: 0.5 }));
-  const jade = S.cast('jade', new Jade(g, END + 580, { deep: 0.3, scale: 0.96 })),
+  for (const [i, x] of [400, 490, 670].entries())
+    S.put(new Jade(g, END + x, { form: [0, 2, 3][i], f: i & 1 ? 1 : -1, deep: 0.5 }));
+  const jade = S.cast('jade', new Jade(g, END + 580, { itch: true, deep: 0.3, scale: 0.96 })),
     li = S.cast('li', new Li(g, { x: LI, y: 2 })),
     zhu = S.cast('zhu', new Zhu(g, { pale: PALE[0] }));
   let over = false; // she and her lamp are up at the dial
@@ -113,7 +117,7 @@ export default (S) => {
       *run() {
         if (S.mute) return;
         p.ctl = false;
-        g.cam.look = [(A + B) / 2 - 130, 0.4];
+        g.cam.look = [(A + B) / 2 - 110, 0.7, 133];
         for (let t = 0; !sun.lamp && t < 6; t += 0.03) yield 0.03;
         g.sfx('lamp');
         yield 0.5;

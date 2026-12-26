@@ -6,56 +6,47 @@ export default function level() {
   const END = 19100,
     RIVER = [7760, 8720], // the gold that runs from the furnace. There is a dial over it, and no bridge (sun.js)
     RIBS = 12680,
-    B = (x0, x1, y = 0, o = {}) => ({ x0, x1, y, t: 'bone', h: 104, ...o }),
+    B = (x0, x1, y = 0, o = {}) => ({ x0, x1, y, t: 'bone', bare: x0 >= 3000, h: 104, ...o }),
     props = [],
     things = [],
     W = (x, gap, o = {}) =>
       things.push({ k: 'wall', n: 'slab', x, y: -30, w: 196, h: 1010, gap: [gap[0], gap[1] + 30, gap[2]], ...o });
-  for (let i = -2; i < 6; i++)
-    props.push({
-      n: 'tree_sang',
-      x: -480 + i * 640 + hash(i + 3) * 220,
-      p: 0.62,
-      w: 560 + hash(i + 8) * 160,
-      y: -92,
-      flip: i & 1,
-      fog: 0.34,
-      base: 0.35,
-    });
-  for (let i = -1; i < 4; i++)
-    props.push({
-      n: 'tree_sang',
-      x: -260 + i * 980 + hash(i + 40) * 260,
-      p: 0.9,
-      w: 900 + hash(i + 60) * 240,
-      y: -66,
-      flip: hash(i + 31) > 0.5,
-      fog: 0.05,
-      base: 0.16,
-      tint: [0.86, 0.88, 0.86, 1],
-    });
-  for (let i = 0; i < 19; i++) {
-    const x = 3900 + i * 820;
-    props.push({ n: 'arch', x, p: 0.7, w: 640, y: -90, fog: 0.42, base: 0.3 });
-  }
-  for (let i = 0; i < 16; i++) {
-    const x = 3700 + i * 1010;
-    if ((x > RIBS - 480 && x < RIBS + 1920) || (x > RIVER[0] - 100 && x < RIVER[1] + 100)) continue;
-    props.push({
-      n: 'arch',
-      x,
-      p: 0.92,
-      w: 900,
-      y: -76,
-      flip: i % 3 === 1,
-      fog: 0.08,
-      base: 0.2,
-      tint: [0.78, 0.82, 0.82, 1],
-    });
-  }
+  // Occlusion is sparse along the dial, the seven ridges and the keeper's line.
+  for (const [n, x, p, w, y, flip = 0] of [
+    ['tree_sang', -780, 0.83, 740, -61],
+    ['tree_sang', 865, 0.69, 682, -46, 1],
+    ['tree_sang', 2980, 0.78, 640, -50, 1],
+    ['jade_arch', 3060, 0.54, 468, -32],
+    ['jade_cluster', 4020, 0.6, 314, -66],
+    ['jade_arch', 5160, 0.72, 637, -62],
+    ['jade_arch', 6420, 0.66, 565, -58, 1],
+    ['jade_cluster', 7050, 0.47, 266, -51],
+    ['jade_cluster', 7510, 0.93, 362, -37],
+    ['jade_cluster', 8950, 0.93, 426, -62, 1],
+    ['jade_arch', 9530, 0.65, 611, -28],
+    ['jade_cluster', 11130, 0.85, 311, -46],
+    ['jade_arch', 12000, 0.8, 814, -73],
+    ['jade_cluster', 14320, 0.76, 506, -41],
+    ['jade_arch', 15240, 0.65, 698, -44],
+    ['jade_arch', 16900, 0.65, 759, -71, 1],
+    ['jade_cluster', 17550, 0.77, 373, -54],
+    ['jade_kiln', 19060, 0.66, 379, 229],
+    ['jade_arch', 20200, 0.74, 648, -84, 1],
+  ])
+    props.push({ n, x, p, w, y, flip, base: 0.22, fog: 0.68 - p * 0.59, sway: n === 'tree_sang' ? 0.27 : 0 });
   // the hollow tree: 支离疏 sits at the mouth of it (beats.js)
   props.push({ n: 'tree_hollow', x: 10503, p: 1, w: 854, y: -41, sway: 0.05 });
-  props.push({ n: 'knives', x: END - 450, p: 1, w: 640, y: -4, fog: 0, sway: 0, tint: [0.9, 0.9, 0.9, 1] });
+  props.push({
+    n: 'knives',
+    x: END - 784,
+    p: 0.91,
+    w: 465,
+    y: -12,
+    fog: 0.36,
+    base: 0.35,
+    sway: 0,
+    tint: [0.84, 0.89, 0.92, 1],
+  });
   props.sort((a, b) => a.p - b.p);
   W(860, [0, 86, 0]);
   W(1960, [0, 146, 24], { w: 176, flip: 1 });
@@ -74,7 +65,10 @@ export default function level() {
   ].forEach(([y, a], i) =>
     things.push({
       k: 'wall',
-      n: 'pier',
+      n: 'dial.rib',
+      cast: 'carve',
+      pad: 1.24,
+      flip: i > 3,
       x: RIBS + i * 250,
       y: i > 5 ? -20 : -200,
       w: 88,

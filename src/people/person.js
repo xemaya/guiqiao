@@ -10,6 +10,7 @@ export class Person {
   constructor(g, name, o = {}) {
     this.g = g;
     this.name = name;
+    this.sheet = 'people';
     this.x = 0;
     this.y = 0;
     this.f = -1;
@@ -26,7 +27,7 @@ export class Person {
   }
 
   get painted() {
-    return !!frameOf('people', `${this.name}.${this.pose}`);
+    return !!frameOf(this.sheet, `${this.name}.${this.pose}`);
   }
 
   update(dt) {
@@ -34,7 +35,7 @@ export class Person {
     this.alpha = damp(this.alpha, this.here, 3, dt);
     this.act(dt);
     if (!this.painted) return;
-    if (!this.rig) this.rig = new Figure('people', this.name, { first: this.pose, scale: this.scale });
+    if (!this.rig) this.rig = new Figure(this.sheet, this.name, { first: this.pose, scale: this.scale });
     this.rig.update(dt, this.x, this.y + this.lift, this.f, this.pose, null, 10);
   }
 

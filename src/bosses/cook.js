@@ -1,4 +1,4 @@
-// 庖丁. He is blindfolded and he listens. The first third is a man with a cleaver; then he takes the colour out of the world and only the joints are left.
+// 庖丁. The jade rule rests plain in his hand. Its loose silk follows the tip only during a stroke.
 import { clamp, lerp, damp, hyp, PI, E, rnd, sign, chance, pick } from '../util.js';
 import { Figure, stamp, frameOf } from '../figure.js';
 import { Batch, M } from '../batch.js';
@@ -84,7 +84,9 @@ export class Cook extends Keeper {
   constructor(g, o) {
     super(g, { name: '庖丁', hp: N.hp, w: 42, h: 246, need: N.need, ...o }, N.guard);
     this.turns = N.turn;
-    this.rig = new Figure('ding', 'cook', { scale: 1.14, hip: 108, first: 'stand', lamp: 0.001 });
+    this.rig = new Figure('carve', 'cook', { scale: 1.14, hip: 108, first: 'stand', lamp: 0.001 });
+    this.rig.clean = true;
+    this.silk = [];
     this.f = -1;
     this.stage = [o.lock[0], o.lock[1]];
     this.mid = (o.lock[0] + o.lock[1]) / 2;
@@ -738,7 +740,7 @@ export class Cook extends Keeper {
     if (this.oxA < 0.02 || this.broke) return;
     if (!this.oxC) this.oxC = this.oxV();
     const a = this.oxA;
-    for (let n = this.over ? 2 : 1; n--;)
+    for (let n = this.over ? 2 : 1; n--; )
       k.put(this.oxC, 0, 0, 0, 0, 0, (d, i) => {
         d[i + 9] *= a;
       });
@@ -777,6 +779,7 @@ export class Cook extends Keeper {
     if (this.fr === 'stand') m = { r: -0.05 * v, k: 0.04 * v, y: Math.abs(Math.sin(this.t * 4.4)) * 6 * Math.abs(v) };
     if (this.fr === 'wipe') m = { r: Math.sin(this.t * 2) * 0.008 };
     r.update(dt, this.x, this.y, this.f, this.fr, m, this.pk);
+    this.traceSilk(dt);
     const q = this.parting ? null : this.gap; // asked for here, so that it is there to be seen before she tries it
     if (q) {
       const [x, y, l] = chord(this.x, this.y + 128, this.gapA || 0, this.x - 62, this.y + 4, this.x + 62, this.y + 250);
@@ -784,7 +787,64 @@ export class Cook extends Keeper {
     }
   }
 
+  traceSilk(dt) {
+    const L = this.silk,
+      r = this.rig;
+    for (const p of L) p.age += dt;
+    while (L.length && L[0].age > 0.23) L.shift();
+    if (this.over || this.st === 'stun') {
+      L.length = 0;
+      return;
+    }
+    const [x, y] = r.j.tip,
+      prev = this.lastTip;
+    this.lastTip = { x, y, f: this.f };
+    if (!prev || !r.move || r.mt > 0.28 || !['cut', 'rise', 'thrust', 'crush', 'dance'].includes(r.fr)) return;
+    if (prev.f !== this.f || Math.abs(x - prev.x) > 420) {
+      L.length = 0;
+      return;
+    }
+    if (!L.length) L.push({ ...prev, age: dt });
+    if (hyp(x - L.at(-1).x, y - L.at(-1).y) > 1) L.push({ x, y, age: 0 });
+  }
+
+  // A rolled edge of silk has its own weight, quite separate from the
+  // horizontal gold joint the player can cut.
+  drawSilk(b) {
+    const L = this.silk;
+    if (L.length < 2) return;
+    const a = clamp(1 - L.at(-1).age / 0.23);
+    const points = [],
+      radii = [];
+    for (let i = 1; i < L.length; i++) {
+      const q = L[i - 1],
+        r = L[i],
+        d = hyp(q.x - r.x, q.y - r.y);
+      for (let j = 0; j < 4; j++) {
+        const t = j / 4,
+          age = lerp(q.age, r.age, t);
+        points.push([
+          lerp(q.x, r.x, t),
+          lerp(q.y, r.y, t) - age * age * 195 - Math.min(23, d * 0.16) * Math.sin(t * PI),
+        ]);
+        radii.push(0.18 + 1.05 * clamp(1 - age / 0.24));
+      }
+    }
+    const last = L.at(-1);
+    points.push([last.x, last.y]);
+    radii.push(0.9);
+    b.tube(
+      points,
+      radii.map((v) => v * 3.1),
+      [0.22, 0.65, 0.62, 0.28 * a],
+      M.SILK,
+      0.12,
+    );
+    b.tube(points, radii, [0.86, 1, 0.94, 0.88 * a], M.GLOW, 0.55, 0);
+  }
+
   draw(b) {
+    this.drawSilk(b);
     const o = this.own;
     o.reset();
     this.rig.tint = this.g.env && this.g.env.ink > 0.5 ? [0.96, 0.97, 1, 1] : [0.94, 0.95, 0.96, 1];

@@ -10,7 +10,15 @@ const root = fileURLToPath(new URL('../../', import.meta.url)),
 const resources = {};
 const include = async (name, path, type = 'image/webp') =>
   (resources[name] = 'data:' + type + ';base64,' + (await readFile(path, 'base64')));
-for (const name of new Set([...artKeys, ...courtTextures, 'cast_hero', 'far_ribs', 'mid_ribs', 'ground_bone'])) {
+for (const name of new Set([
+  ...artKeys,
+  ...courtTextures,
+  'cast_hero',
+  'far_jade',
+  'jade_arch',
+  'jade_cluster',
+  'ground_bone',
+])) {
   const key = 'art/' + name + '.webp';
   await include(key, resolve(root, 'assets', key));
 }

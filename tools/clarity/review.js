@@ -263,7 +263,16 @@ async function boot() {
   r = new Renderer(gpu);
   if (!r.gl) throw new Error('请在支持 WebGL 2 的浏览器中打开。');
   const keys = [
-    ...new Set([...courtTextures, 'cast_hero', 'sample1', 'sample2', 'far_ribs', 'mid_ribs', 'ground_bone']),
+    ...new Set([
+      ...courtTextures,
+      'cast_hero',
+      'sample1',
+      'sample2',
+      'far_jade',
+      'jade_arch',
+      'jade_cluster',
+      'ground_bone',
+    ]),
   ];
   await loadHaoliang(r, (k) => resources[k]);
   await r.load(keys, (k) => resources[k] || resources['art/' + k + '.webp']);

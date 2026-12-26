@@ -356,14 +356,14 @@ export class Ends {
       L = [
         K(0, { cast: 'boss', n: 'actor.kneel', s: 0.9, f: -1, tint: [0.72, 0.6, 0.62, 1] }),
         K(1, { cast: 'valley', n: 'jian.stand', s: 0.86, tint: grey }),
-        K(2, { cast: 'ding', n: 'cook.wipe', s: 0.86, tint: grey }),
+        K(2, { cast: 'carve', n: 'cook.wipe', s: 0.86, tint: grey }),
         K(3.3, { sketch: fish }),
         K(4.4, { sketch: kite }),
         K(5.3, { cast: 'people', n: 'qin.play', s: 1, f: -1, tint: grey }),
         K(6.4, { sketch: left }),
         K(7.3, { sketch: ling, y: 20 }),
         K(8.1, { sketch: bowl }),
-        K(9, { cast: 'boss', n: 'self.stand', s: 0.94, tint: [0.24, 0.24, 0.3, 1] }),
+        K(9, { cast: 'mirror', n: 'ying.down', s: 0.94, tint: [0.64, 0.65, 0.73, 1] }),
       ];
     for (const q of [place, ...L]) q.to = 1;
     yield* this.pan(SEAT - 60, at(0), 2.2, 10);
@@ -381,7 +381,7 @@ export class Ends {
       x = to;
       if (i === 2) q.n = 'cook.home';
       if (i === 5) g.sfx('qin', { k: 3, v: 1 });
-      if (i === 7) for (let t = 0; t < 0.6; t += TICK) ((q.spin = t * 10.5), yield TICK);
+      if (i === 7) for (let t = 0; t < 0.6; t += TICK) (q.spin = t * 10.5), yield TICK;
       if (i === 8) {
         q.turned = 1;
         g.sfx('wood');
