@@ -78,7 +78,7 @@ uniform float uFlipY,uT;${VIEW}out vec2 vN,vU,vW;out vec4 vC;flat out int vM;out
 void main(){vec2 w=aP.xy;vN=aP.zw;vW=w;if(uFlipY>-9000.){w.y=2.*uFlipY-w.y;float d=uFlipY-w.y;w.x+=sin(w.y*.11+uT*2.6)*(1.2+max(d,0.)*.018)+sin(w.y*.047-uT*1.7)*(max(d,0.)*.022);vN.y=-vN.y;}
  vU=aU;vC=aC;vM=int(aM.x+.5);vE=aM.y;vW=w;gl_Position=vec4(project(w),0,1);}`,
   `in vec2 vN,vU,vW;in vec4 vC;flat in int vM;in float vE;out vec4 o;
-uniform vec3 uSun,uKeyC,uSkyC,uGndC,uRimC;uniform float uT,uFlipY,uInk;uniform vec2 uLose;uniform sampler2D ${SHEETS.map((_, i) => 'uA' + i)};${NOISE}
+uniform vec3 uSun,uKeyC,uSkyC,uGndC,uRimC;uniform float uT,uFlipY,uInk;uniform vec2 uLose,uPaint;uniform sampler2D ${SHEETS.map((_, i) => 'uA' + i)};${NOISE}
 vec4 art(int k,vec2 u,vec2 x,vec2 y){return ${SHEETS.map((_, i) => `${i < SHEETS.length - 1 ? `k==${i}?` : ''}textureGrad(uA${i},u,x,y)`).join(':')};}
 vec3 pal(float t){return .5+.5*cos(6.2831*(t+vec3(.0,.18,.42)));}
 vec3 lit(vec3 base,float rimk){float r2=min(dot(vN,vN),1.);vec3 N=vec3(vN,sqrt(1.-r2));float d=max(dot(N,uSun),0.);vec3 amb=mix(uGndC,uSkyC,N.y*.5+.5);
@@ -89,12 +89,12 @@ void main(){
  if(uFlipY>-9000.&&vW.y>uFlipY)discard;
  vec4 c=vC;vec3 col=c.rgb;float a=c.a,add=0.;float red=smoothstep(.45,.75,c.r-max(c.g,c.b))*step(.6,c.r); // red = a warning; it must never burn out to white, nor vanish on paper
  if(vM>15){ // a painted figure. vN.x = how much of the lamp (or of the wing's own light) sits here, vN.y = how red the lamp burns, e = struck
-  int k=((vM-16)>>3)*4+(vM&3);vec4 s=art(k,vU,ux*.75,uy*.75);if(s.a<.004)discard;vec3 p=s.rgb/s.a;a=s.a*c.a;
+  int k=((vM-16)>>3)*4+(vM&3);vec4 s=art(k,vU,ux*uPaint.y,uy*uPaint.y);if(s.a<.004)discard;vec3 p=s.rgb/s.a;a=s.a*c.a;
   if(k==0&&uLose.x+uLose.y>.001){float l=dot(p,vec3(.3,.59,.11)),rd=smoothstep(1.7,2.6,p.r/max(max(p.g,p.b),.004))*uLose.x,bl=smoothstep(1.0,1.35,p.b/max(p.r,.004))*uLose.y;p=mix(p,vec3(pow(l*2.6,.8))*vec3(.62,.6,.57),rd);p=mix(p,vec3(l*1.25)*vec3(1.,.985,.96),bl);} // what the doors took: first the red, then the blue
   if((vM&4)!=0){col=c.rgb*(1.+vE);add=clamp(vE*.3,0.,.8);}
   else{vec3 L=uSkyC*.9+uKeyC*.7+uGndC*.25;L/=max(dot(L,vec3(.3,.59,.11)),.05);float lum=dot(p,vec3(.3,.59,.11));
    vec2 t=(ux*uSun.x+uy*uSun.y)/px;float r1=s.a-art(k,vU+t*2.2,ux,uy).a,r2=s.a-art(k,vU+t*5.,ux,uy).a;float rim=clamp(r1*.6+r2*.6,0.,1.);
-   if(k==${SHEETS.indexOf('people')}){rim*=.10;p*=.89;} // cream robes and paper lamps retain their painted detail
+   if(k==${SHEETS.indexOf('people')}){rim*=.10;p*=.89;}else rim*=uPaint.x; // cream robes and paper lamps retain their painted detail
    col=p*c.rgb*mix(vec3(1.),min(L,vec3(2.2)),.38)*1.12+(uKeyC*.75+uRimC*.35)*rim*(.3+p*1.2);
    if(k==1||k==4||k==${SHEETS.indexOf('valley')}){float m=vN.x*smoothstep(.12,.55,lum);col=mix(col,p*mix(vec3(1.5,1.05,.6),vec3(2.4,.24,.12),vN.y)*(1.+.08*sin(uT*13.)),m);}
    if(k==2){float g=smoothstep(.04,.3,min(p.b,p.g*1.3)-p.r*.72)*vN.x;col+=p*g*1.3;}
@@ -173,12 +173,14 @@ void main(){vec2 p=vQ*uRect.zw*.022+uSeed;if(uMist.a>.001){vec2 e=(vQ-.5)*2.;e*=
 ];
 SH.post = [
   FULL,
-  `in vec2 vUv;out vec4 o;uniform sampler2D uTex,uBloom;uniform float uT,uInk,uFlash,uAb,uAsp,uSat,uExp,uVig,uHurt,uFade,uDark;uniform vec3 uFlashC,uLift,uGain;uniform vec2 uFocus;uniform vec3 uHull[10];uniform int uHullN;uniform float uHullA,uPaper;${VIEW}${NOISE}
+  `in vec2 vUv;out vec4 o;uniform sampler2D uTex,uBloom;uniform vec2 uFinish;uniform float uT,uInk,uFlash,uAb,uAsp,uSat,uExp,uVig,uHurt,uFade,uDark;uniform vec3 uFlashC,uLift,uGain;uniform vec2 uFocus;uniform vec3 uHull[10];uniform int uHullN;uniform float uHullA,uPaper;${VIEW}${NOISE}
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
 void main(){vec2 uv=vUv;vec2 d=uv-uFocus;vec4 s;
  if(uAb>.001){vec2 k=d*uAb;s=texture(uTex,uv);vec3 m=vec3(0.);float w=0.;for(int i=0;i<7;i++){float t=float(i)/6.;vec3 c=texture(uTex,uv-k*t*.09).rgb;vec3 f=vec3(smoothstep(.9,.0,t),1.-abs(t-.5)*1.4,smoothstep(.1,1.,t))+.12;m+=c*f;}s.rgb=mix(s.rgb,m/vec3(4.0,4.1,4.0),.85);}
  else s=texture(uTex,uv);
- vec3 c=s.rgb+texture(uBloom,uv).rgb*.55;
+ // Narrow the veil on painted surfaces. Keep bright effects and water luminous.
+ float pigment=clamp(s.a,0.,1.)*(1.-smoothstep(1.,1.9,max(max(s.r,s.g),s.b)));
+ vec3 c=s.rgb+texture(uBloom,uv).rgb*mix(.55,uFinish.x,pigment);
  // the hull: the piece of the world three seams have cut out
  float inside=0.,hd=1e5;vec2 wp=unproject(uv*2.-1.);if(uHullN>2){for(int i=0;i<uHullN;i++)hd=min(hd,dot(wp,uHull[i].xy)-uHull[i].z);hd+=(fbm(wp*.03+uT)-.5)*22.;inside=smoothstep(-1.5,1.5,hd);}
  float g=dot(c,vec3(.3,.59,.11));c=mix(vec3(g),c,uSat);
@@ -195,7 +197,7 @@ void main(){vec2 uv=vUv;vec2 d=uv-uFocus;vec4 s;
   ink=mix(ink,paper,(1.-m)*smoothstep(.55,1.,uPaper)*.8);c=mix(c,ink,max(wipe*step(.001,uInk),white));}
  c=mix(c,uFlashC,uFlash);
  vec2 q=(uv-.5)*vec2(1.,.9);float vg=smoothstep(.35,.85,length(q));c*=1.-vg*uVig*(1.-max(uInk,uPaper)*.75);c=mix(c,vec3(.55,.02,.03),vg*uHurt);
- c*=1.-uDark;c+=(h21(uv*vec2(1920.,1080.)+fract(uT)*61.)-.5)*.022;c=mix(c,vec3(0.),uFade);o=vec4(c,1.);}`,
+ c*=1.-uDark;c+=(h21(uv*vec2(1920.,1080.)+fract(uT)*61.)-.5)*uFinish.y;c=mix(c,vec3(0.),uFade);o=vec4(c,1.);}`,
 ];
 SH.over = [
   `layout(location=0)in vec4 aP;layout(location=1)in vec2 aU;layout(location=2)in vec4 aC;layout(location=3)in vec2 aM;${VIEW}out vec2 vN,vU;out vec4 vC;out float vE;

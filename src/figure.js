@@ -153,7 +153,9 @@ export class Figure {
     let x = (px - q.o[0]) * s,
       y = (q.o[1] - py) * s;
     if (w > 0.02) {
-      const a = this.t * 3.4 - px * 0.021 + py * 0.013;
+      // Cloth motion is authored in the original painting's pixel space.
+      const density = q.density || 1;
+      const a = this.t * 3.4 - (px / density) * 0.021 + (py / density) * 0.013;
       x -= this.lx * w - Math.sin(a) * 3.4 * w;
       y -= this.ly * w - Math.sin(a + 1.1) * 5.4 * w;
     }

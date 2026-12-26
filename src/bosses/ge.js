@@ -6,6 +6,7 @@ import { M } from '../batch.js';
 import { WARN } from '../boss.js';
 import { gapOf, joint } from '../gap.js';
 import { Mid } from './mid.js';
+import { drawPlate, loosePlate } from '../drawings/ford.js';
 
 const N = {
   name: '断戈卫',
@@ -14,10 +15,9 @@ const N = {
   need: 1e9, // only his two plates bring him to his knees
   w: 44,
   h: 236,
-  cast: 'ding',
-  as: 'ward',
-  fig: { scale: 1.16 },
-  tint: [1.12, 0.98, 0.72, 1],
+  cast: 'ford',
+  as: 'ge',
+  fig: { scale: 1.16, lamp: 0 },
   rest: 0.75,
   heng: { wind: 0.8, d: 14, v: 520 },
   ci: { wind: 0.95, d: 18, v: 1650 },
@@ -41,11 +41,26 @@ export class Ge extends Mid {
 
   constructor(g, o) {
     super(g, o, N);
+    this.rig.clean = true; // a single pole and a single set of plates, including at pose changes
     this.plates = { white: 1, red: 1 };
     this.chips = 0;
     this.round = 0; // how often the line in his chest has been cut
     this.learnt = {}; // which of his two blades she has answered once
     this.own_ = gapOf(this, 0, 0, 0, 150);
+  }
+
+  // His helmet is empty. The attack glint on the weapon remains independent.
+  glow() {}
+
+  front(b) {
+    if (this.plates.white) drawPlate(b, this.rig, 'white');
+    if (this.plates.red) drawPlate(b, this.rig, 'red');
+  }
+
+  to_(pose, mod, speed) {
+    // Leave him kneeling after the last seam. The introductory full-armor
+    // pose would otherwise put the detached plates back during his dialogue.
+    super.to_(this.over && pose === 'sleep' ? 'hurt' : pose, mod, speed);
   }
 
   get gap() {
@@ -100,14 +115,14 @@ export class Ge extends Mid {
   *heng() {
     const g = this.g;
     this.rig.play('w', [
-      [0.4, 'side', { x: 0 }, { x: -16, r: 0.05 }],
-      [0.6, 'side', { x: -16, r: 0.05 }, { x: -28, r: 0.08 }],
+      [0.4, 'side', { x: 0 }, { x: -9, k: -0.04 }],
+      [0.6, 'side', { x: -9, k: -0.04 }, { x: -15, k: -0.08 }],
     ]);
     yield* this.lead(N.heng.wind, false);
     const f = this.f;
     this.rig.play('h', [
-      [0.1, 'sweep', { sx: 1.18, x: 26 }, { x: 10 }],
-      [0.7, 'sweep', { x: 10 }, { x: 4 }],
+      [0.1, 'sweep', { sx: 1.13, x: 30 }, { sx: 1.14, x: 26 }],
+      [0.7, 'sweep', { sx: 1.14, x: 26 }, { x: 4 }],
     ]);
     this.vx = f * N.heng.v;
     g.sfx('swing', 4);
@@ -129,8 +144,8 @@ export class Ge extends Mid {
     const g = this.g,
       p = g.player;
     this.rig.play('w', [
-      [0.35, 'walk1', { x: 0 }, { x: -30, k: -0.12, sy: 0.96 }],
-      [0.7, 'walk1', { x: -30, k: -0.12, sy: 0.96 }, { x: -52, k: -0.2, sy: 0.9 }],
+      [0.35, 'coil', { x: 0, sy: 1.12 }, { x: -12, k: -0.04, sy: 1.07 }],
+      [0.7, 'coil', { x: -12, k: -0.04, sy: 1.07 }, { x: -25, k: -0.08 }],
     ]);
     const A = (this.aim = { t: 0, T: N.ci.wind });
     this.tick = (dt) => {
@@ -141,8 +156,8 @@ export class Ge extends Mid {
     this.aim = null;
     const f = this.f;
     this.rig.play('h', [
-      [0.12, 'sweep', { sx: 1.34, sy: 0.86, x: 60, k: 0.1 }, { sx: 1.12, x: 30 }],
-      [0.7, 'sweep', { sx: 1.12, x: 30 }, { x: 8 }],
+      [0.12, 'thrust', { sx: 1.04, x: 24 }, { sx: 1.07, x: 18 }],
+      [0.7, 'thrust', { sx: 1.07, x: 18 }, { x: 8 }],
     ]);
     this.vx = f * N.ci.v;
     g.sfx('swing', 3);
@@ -167,15 +182,16 @@ export class Ge extends Mid {
     this.mark = { x, r: N.dun.r, t: 0, T: N.dun.wind };
     this.tick = (dt) => (this.mark.t += dt);
     this.rig.play('w', [
-      [0.45, 'over', { y: 0 }, { x: -8, r: 0.05 }],
-      [0.7, 'over', { x: -8, r: 0.05 }, { x: -16, r: 0.1, sy: 1.04 }],
+      [0.45, 'over', { sy: 0.93 }, { k: -0.02 }],
+      [0.7, 'over', { k: -0.02 }, { k: -0.06, sy: 1.04 }],
     ]);
     yield* this.lead(N.dun.wind, true);
     this.mark = null;
     this.tick = null;
+    const impact = (x - this.x) * f - N.dun.at;
     this.rig.play('h', [
-      [0.1, 'crush', { sy: 0.78, sx: 1.16, x: 20 }, { x: 10 }],
-      [0.9, 'crush', { x: 10 }, { x: 6 }],
+      [0.1, 'crush', { sy: 0.94, x: impact }, { x: impact }],
+      [0.9, 'crush', { x: impact }, { x: 0 }],
     ]);
     g.shake(18, 0, -14);
     g.sfx('slam');
@@ -190,6 +206,7 @@ export class Ge extends Mid {
   drop(which) {
     const g = this.g;
     if (this.over || this.open || !this.plates[which]) return;
+    loosePlate(g, this.rig, which);
     this.plates[which] = 0;
     this.chips = 0;
     this.learnt[which === 'white' ? 'heng' : 'ci'] = 1;
@@ -314,17 +331,23 @@ export class Ge extends Mid {
     }
   }
 
-  // one plate answers to the white light, the other to the red: they hang over him in those colours
+  // Two small plate silhouettes, kept clear of the haft and the strike flash.
   pips(b) {
     if (this.st === 'intro' || this.open) return;
-    const y = this.y + this.h + 62;
+    const y = this.y + this.h + 78;
     for (const [i, k, c] of [
       [-1, 'white', [1, 0.93, 0.78, 1]],
-      [1, 'red', [1, 0.16, 0.07, 1]],
+      [1, 'red', [0.7, 0.043, 0.014, 1]],
     ]) {
-      const x = this.x + i * 30;
-      b.quad(x, y, 38, 38, PI / 4, [0.04, 0.03, 0.03, 0.8], M.GLOW, 0);
-      if (this.plates[k]) b.quad(x, y, 24, 24, PI / 4, c, M.GLOW, 1.3);
+      const side = this.f * i;
+      const at = (u, v) => [this.x + side * u, y + v];
+      const plate = [at(3, 9), at(18, 12), at(24, -10), at(4, -6)];
+      b.shape(plate, [0.024, 0.016, 0.014, 0.93], M.PAPER, 0, 1);
+      if (this.plates[k]) {
+        b.shape([at(5, 7), at(16, 9), at(21, -7), at(6, -4)], c, M.PAPER, 0, 1);
+      } else {
+        b.tube([at(6, 7), at(16, 8), at(20, -6)], [0.7, 0.9, 0.6], [0.55, 0.38, 0.17, 0.85], M.PAPER, 0);
+      }
     }
   }
 

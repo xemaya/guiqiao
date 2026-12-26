@@ -1,7 +1,9 @@
 // node tools/build.mjs            -> dist/ (minified, ready to open through any static server)
 // node tools/build.mjs --serve [port]  -> rebuilds on request, serves the project, saves POST /__shot?name=x into .shots/
 //                                          /try is 试招场 (tools/try), /at?four@15700 the game from that place on (tools/at.js): the same page with another script. Neither is ever built into dist/
+// Ship with the clear profile. --classic keeps the smaller original sheets and render budget.
 import * as esbuild from 'esbuild';
+import { detailOptions, detailedSheet } from './detail-art.mjs';
 import { createServer } from 'node:http';
 import { readFile, writeFile, mkdir, cp, rm } from 'node:fs/promises';
 import path from 'node:path';
@@ -9,7 +11,10 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
   at = process.argv.indexOf('--serve');
+const hd = !process.argv.includes('--classic');
+const replacement = (f) => hd && detailedSheet(path.basename(f, '.webp')) && f.endsWith('.webp');
 const opt = {
+  ...detailOptions(hd),
   entryPoints: [path.join(root, 'src/main.js')],
   bundle: true,
   format: 'esm',
@@ -26,9 +31,14 @@ if (at < 0) {
   for (const d of ['art', 'font', 'music', 'film', 'live', 'sfx'])
     await cp(path.join(root, 'assets', d), path.join(root, 'dist/assets', d), {
       recursive: true,
-      filter: (f) => !f.endsWith('.ttf') && path.basename(f) !== 'before',
+      filter: (f) => !f.endsWith('.ttf') && path.basename(f) !== 'before' && !replacement(f),
     });
-  console.log('built dist/');
+  if (hd)
+    await cp(path.join(root, 'assets/detail'), path.join(root, 'dist/assets/art'), {
+      recursive: true,
+      filter: (f) => f.endsWith('detail') || replacement(f),
+    });
+  console.log(hd ? 'built dist/ (HD)' : 'built dist/');
 } else {
   const port = Number(process.argv[at + 1]) || 5240,
     types = {
@@ -77,7 +87,10 @@ if (at < 0) {
         return;
       }
       if (['/game.js', '/try.js', '/at.js'].includes(u.pathname)) {
-        const entryPoints = { '/try.js': [path.join(root, 'tools/try/page.js')], '/at.js': [path.join(root, 'tools/at.js')] }[u.pathname] || opt.entryPoints;
+        const entryPoints =
+          { '/try.js': [path.join(root, 'tools/try/page.js')], '/at.js': [path.join(root, 'tools/at.js')] }[
+            u.pathname
+          ] || opt.entryPoints;
         const r = await esbuild
           .build({ ...opt, entryPoints, write: false, sourcemap: 'inline', logLevel: 'silent' })
           .catch((e) => ({ err: e }));
@@ -90,7 +103,11 @@ if (at < 0) {
         if (r.err) console.log(r.err.message);
         return;
       }
-      const f = path.join(root, path.normalize(u.pathname === '/' ? '/index.html' : decodeURIComponent(u.pathname)));
+      const local = path.normalize(u.pathname === '/' ? '/index.html' : decodeURIComponent(u.pathname));
+      const f = path.join(
+        root,
+        replacement(local) && local.startsWith('/assets/art/') ? 'assets/detail/' + path.basename(local) : local,
+      );
       if (!f.startsWith(root)) throw 0;
       const d = await readFile(f);
       const h = {

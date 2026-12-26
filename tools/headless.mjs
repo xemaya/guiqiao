@@ -1,6 +1,7 @@
 // Runs the whole game in node: no window, no sound, no graphics card. Everything the game would have sent to them is hashed instead,
 // so two builds can be compared number by number. Used by tools/compare.mjs and tests/play.test.mjs.
 import * as esbuild from 'esbuild';
+import { detailOptions } from './detail-art.mjs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -84,7 +85,7 @@ function fakeGL(marks) {
         : true,
     getActiveUniform: (p, i) => ({ name: p.list[i].name, size: p.list[i].size, type: num(TYPES[p.list[i].type]) }),
     getUniformLocation: (p, name) => ({ label: name }),
-    getParameter: () => 4,
+    getParameter: (p) => (p === num('MAX_TEXTURE_SIZE') || p === num('MAX_RENDERBUFFER_SIZE') ? 8192 : 4),
     createTexture: () => thing('texture'),
     createFramebuffer: () => thing('framebuffer'),
     createRenderbuffer: () => thing('renderbuffer'),
@@ -284,7 +285,7 @@ function fakePage(marks, gl) {
 // boot({ also: RING }): globalThis.ring puts her in front of anybody (try/ring.js), globalThis.__seed begins the dice anew
 export const RING =
   "import * as ring from '../tools/try/ring.js'; import { seed } from './util.js'; globalThis.ring = ring; globalThis.__seed = seed;";
-export async function boot({ seed = 20261224, store = {}, also = '' } = {}) {
+export async function boot({ seed = 20261224, store = {}, also = '', hd = process.env.GUIQIAO_CLASSIC !== '1' } = {}) {
   const marks = { 动作: new Hash(), 画面: new Hash(), 界面: new Hash(), 声音: new Hash(), 开机: new Hash() },
     gl = fakeGL(marks);
   let s = seed;
@@ -320,6 +321,7 @@ export async function boot({ seed = 20261224, store = {}, also = '' } = {}) {
   }));
   set('createImageBitmap', async (b) => ({ width: 2048, height: 1024, name: b.name, close() {} }));
   const built = await esbuild.build({
+    ...detailOptions(hd),
     stdin: {
       resolveDir: path.join(ROOT, 'src'),
       loader: 'js',

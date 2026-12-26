@@ -1,11 +1,15 @@
 // node tools/drawing-room/build.mjs [output.html] — a self-contained, offline viewer.
 import { build } from 'esbuild';
+import { detailOptions, detailedSheet } from '../detail-art.mjs';
 import { fileURLToPath } from 'node:url';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { courtTextures, hollowTextures } from '../../src/drawings/grove.js';
 const dir = fileURLToPath(new URL('.', import.meta.url));
-const file = resolve(process.argv[2] || '.shots/drawing-room.html');
+const hd = process.argv.includes('--hd');
+const file = resolve(
+  process.argv.slice(2).find((x) => x !== '--hd') || (hd ? '.shots/drawing-room-hd.html' : '.shots/drawing-room.html'),
+);
 const assets = {};
 for (const key of [
   ...courtTextures,
@@ -18,10 +22,12 @@ for (const key of [
   'far_winter',
   'far_grove',
 ]) {
-  const bytes = await readFile(resolve(dir, '../../assets/art/' + key + '.webp'));
+  const folder = hd && detailedSheet(key) ? 'detail' : 'art';
+  const bytes = await readFile(resolve(dir, '../../assets', folder, key + '.webp'));
   assets[key] = 'data:image/webp;base64,' + bytes.toString('base64');
 }
 const app = await build({
+  ...detailOptions(hd),
   entryPoints: [resolve(dir, 'view.js')],
   bundle: true,
   target: 'es2022',

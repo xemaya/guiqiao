@@ -1,4 +1,5 @@
 import { Renderer } from '../../src/render.js';
+import { CLEAR } from '../../src/detail.js';
 import { Figure, frameOf } from '../../src/figure.js';
 import { M } from '../../src/batch.js';
 import { paintPart, paintPool, propPoint } from '../../src/drawings/parts.js';
@@ -420,6 +421,10 @@ function tick(now) {
 }
 async function start() {
   if (!r.gl) throw Error('请用支持 WebGL 2 的浏览器打开。');
+  if (DETAIL_BUILD) {
+    r.setDetail(CLEAR);
+    el('h1 small').textContent = '藏画册 · 清晰';
+  }
   await r.load(Object.keys(assets), (key) => assets[key]);
   for (const key of Object.keys(assets)) if (!r.tex[key]) throw Error('缺少图层 ' + key);
   ready = true;
