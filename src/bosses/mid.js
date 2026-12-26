@@ -163,6 +163,7 @@ export class Mid extends Guarded {
     this.back(o);
     this.glow(o);
     this.rig.draw(o);
+    this.front?.(o);
     b.d.set(o.d.subarray(0, o.n * STRIDE), b.n * STRIDE);
     b.n += o.n;
   }

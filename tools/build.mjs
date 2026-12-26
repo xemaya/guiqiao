@@ -87,7 +87,10 @@ if (at < 0) {
         return;
       }
       if (['/game.js', '/try.js', '/at.js'].includes(u.pathname)) {
-        const entryPoints = { '/try.js': [path.join(root, 'tools/try/page.js')], '/at.js': [path.join(root, 'tools/at.js')] }[u.pathname] || opt.entryPoints;
+        const entryPoints =
+          { '/try.js': [path.join(root, 'tools/try/page.js')], '/at.js': [path.join(root, 'tools/at.js')] }[
+            u.pathname
+          ] || opt.entryPoints;
         const r = await esbuild
           .build({ ...opt, entryPoints, write: false, sourcemap: 'inline', logLevel: 'silent' })
           .catch((e) => ({ err: e }));

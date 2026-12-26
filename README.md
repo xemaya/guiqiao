@@ -14,7 +14,7 @@ npm run serve      # http://localhost:5240
 node tools/combat/build.mjs --butterfly  # 离线试打 .shots/butterfly.html，打开后按 U
 ```
 
-`npm run build` 生成 `dist/`，任何静态服务器都能放。
+默认启用清晰档，`npm run build` 生成 `dist/`，任何静态服务器都能放。按 **Q** 可在当前场景切换渲染效果，战斗、进度和已加载图集保持不变。需要减小纹理和渲染开销时用 `npm run serve:classic` 或 `npm run build:classic`。详见[高清画面接入](docs/高清画面接入.md)。
 
 | 键 | 动作 | |
 |---|---|---|
@@ -29,6 +29,7 @@ node tools/combat/build.mjs --butterfly  # 离线试打 .shots/butterfly.html，
 | U | 满槽后按一次化蝶，直穿、原路折返、展翼重穿，自动归鞘 | 不用额外按键，不扣穿行的气 |
 | H（E、I 也行） | 喝药，半秒回 45 点血，走着、跳着都能喝 | 用掉一瓶 |
 | Esc / M | 停 / 静音 | |
+| Q | 清晰画面与原版画面切换 | 使用当前构建的图集 |
 
 手柄用左摇杆或十字键走，A 跳，X 斩，下 + X 蓄力，B 或 RT 穿，Y 或 RB 归鞘，LB 或 LT 喝药，按下右摇杆化蝶，Start 暂停。
 
@@ -108,6 +109,7 @@ node tools/combat/build.mjs --butterfly  # 离线试打 .shots/butterfly.html，
 
 选好的都写在网址里，发一个网址就是「打这个」：
 
+- `/try?who=ge&god=1` 断戈卫。白光横戈向后拉，红光直刺先伏低，掉甲后露出胸口金缝
 - `/try?who=chan:2,wu&show=1` 两个青衣蝉侍带一个铜面武生
 - `/try?who=four&phase=4&move=four.rain&god=1&speed=0.5` 伶人丑相，只出落雪，她不死，半速
 - `/try?who=lei&calm=1&keep=1` 雷公当木桩，打不倒

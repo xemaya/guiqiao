@@ -124,7 +124,7 @@ class Practice extends Game {
     // without running story events or waiting for the heavy-blow lesson.
     this.combat.restore({ vitality: this.boost ? 2 : 0, breath: this.boost ? 3 : 0, heavy: true, butterfly: trial });
     this.load('ding', { x: live ? dingLevel().boss.at + 30 : 10350, y: 0 });
-    this.rules = this.rules.filter(rule => rule !== this.beats);
+    this.rules = this.rules.filter((rule) => rule !== this.beats);
     this.beats = null;
     this.level.mids = [];
     this.groups = [];
