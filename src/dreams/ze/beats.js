@@ -2,6 +2,7 @@
 import { chance, rnd } from '../../util.js';
 import { Zhu } from '../../people/zhu.js';
 import { Ling } from '../../people/fish.js';
+import { closeUp } from '../../drawings/insert.js';
 import { Passer, Shower } from '../../people/passer.js';
 import { Sleeper } from '../../murmur.js';
 import { Bed } from './bed.js';
@@ -23,11 +24,20 @@ export default (S) => {
     bed = g.rule(Bed),
     { count, rail, drunk } = g.dream.words.aside;
   // whom she passes
-  S.cast('count', new Passer(g, 3420, { like: 'spear', side: -1, hue: 0 }));
-  S.cast('tally', new Passer(g, 3510, { like: 'fan', f: -1, side: 1, hue: 1 }));
+  S.cast('count', new Passer(g, 3420, { sheet: 'barge', like: 'folk', names: { sleep: 'fisher' }, side: -1, y: 3 }));
+  S.cast(
+    'tally',
+    new Passer(g, 3510, { sheet: 'barge', like: 'folk', names: { sleep: 'reader' }, f: -1, side: 1, y: 3 }),
+  );
   S.murmur(count, { near: 420 });
-  S.cast('lord', new Passer(g, 9660, { y: 315, like: 'bow', f: -1, side: -1 }));
-  S.cast('lady', new Passer(g, 9760, { y: 315, like: 'fan', f: -1, side: 1, hue: 1 }));
+  S.cast(
+    'lord',
+    new Passer(g, 9660, { y: 300, sheet: 'barge', like: 'folk', names: { sleep: 'lord' }, f: -1, side: -1 }),
+  );
+  S.cast(
+    'lady',
+    new Passer(g, 9760, { y: 300, sheet: 'barge', like: 'folk', names: { sleep: 'lady' }, f: -1, side: 1 }),
+  );
   S.murmur(rail, { near: 420 });
   S.cast('drunk', new Sleeper(g, 10040 + 96 * 4));
   S.murmur(drunk);
@@ -167,6 +177,7 @@ export default (S) => {
           [1.1, 'guard', { x: 5 }, { x: 4 }],
         ]);
         g.sfx('silk');
+        closeUp(g, 'insert_tassel', 2.7);
         yield 0.7;
         zhu.want = 1.15;
         g.sfx('lamp');

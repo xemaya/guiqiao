@@ -1,7 +1,8 @@
 // 水闸. The chain that carries the gate has parted between two rings. She goes through the break, and her seam holds the two ends together: as long as it hangs
 // there the gate stays up a hand's breadth, water comes in under it, and timber floats up in the slots and wedges it. Then, and not before, she may sheathe.
 // Too early: the seam goes, the gate comes down, and winds itself up again. Nobody is hurt, and it can be tried for ever.
-import { chance, clamp, damp, hex, PI, smooth } from '../../util.js';
+import { chance, clamp, damp, PI, smooth } from '../../util.js';
+import { cutout } from '../../drawings/cutout.js';
 import { M } from '../../batch.js';
 import { gapOf, joint, strained } from '../../gap.js';
 import { Rule } from '../../rules/rule.js';
@@ -11,11 +12,7 @@ const LOW = 46, // so far it is up while nothing holds it but its own winch: a f
   FILL = 3.1, // seconds until the timber is home
   HALF = 38, // half as thick as the gate is
   TALL = 560;
-const STONE = hex(0x9a8464),
-  SHADE = hex(0x5c4a36),
-  IRON = [0.17, 0.15, 0.14, 1],
-  WOOD = hex(0x8a5a34),
-  GRAIN = hex(0xc4915a),
+const IRON = [0.17, 0.15, 0.14, 1],
   WATER = [0.3, 0.74, 0.9, 1];
 
 export class Sluice extends Rule {
@@ -161,121 +158,18 @@ export class Sluice extends Rule {
     const { x: X, t, flow } = this;
     if (Math.abs(X - x) > hw + 1500) return;
     this.water(b, flow, t);
-    // the two posts and the beam: a step behind the road
-    for (const s of [-1, 1]) {
-      b.shape(
-        [
-          [X + s * 96 - 26, -60],
-          [X + s * 96 + 26, -60],
-          [X + s * 96 + 20, 700],
-          [X + s * 96 - 20, 700],
-        ],
-        SHADE,
-        M.BODY,
-        0.02,
-        5,
-      );
-      b.shape(
-        [
-          [X + s * 96 - 20, -60],
-          [X + s * 96 + 8, -60],
-          [X + s * 96 + 6, 696],
-          [X + s * 96 - 16, 696],
-        ],
-        STONE,
-        M.BODY,
-        0.05,
-        5,
-      );
-    }
-    b.shape(
-      [
-        [X - 150, 690],
-        [X + 150, 690],
-        [X + 166, 742],
-        [X - 166, 742],
-      ],
-      STONE,
-      M.BODY,
-      0.05,
-      6,
-    );
-    // timber in the slots
-    const h = this.wood;
-    if (h > 4)
-      for (const s of [-1, 1]) {
-        const c = X + s * 58;
-        b.tube(
-          [
-            [c, -40],
-            [c, h * 0.5],
-            [c, h],
-          ],
-          [15, 16, 14],
-          WOOD,
-          M.BODY,
-          0.05,
-        );
-        b.tube(
-          [
-            [c - 5, -30],
-            [c - 4, h - 10],
-          ],
-          [2.4, 2],
-          GRAIN,
-          M.BODY,
-          0.1,
-        );
-      }
-    // the gate, with shoulders that rest on it
     const y = this.y + this.shook * Math.sin(t * 60) * 3,
       top = y + TALL;
-    b.shape(
-      [
-        [X - HALF, y],
-        [X + HALF, y],
-        [X + HALF, y + 14],
-        [X + 82, y + 22],
-        [X + 82, y + 76],
-        [X + HALF, y + 92],
-        [X + HALF, top],
-        [X - HALF, top],
-        [X - HALF, y + 92],
-        [X - 82, y + 76],
-        [X - 82, y + 22],
-        [X - HALF, y + 14],
-      ],
-      SHADE,
-      M.BODY,
-      0.02,
-      4,
-      X,
-      y + TALL / 2,
-    );
-    b.shape(
-      [
-        [X - HALF + 7, y + 8],
-        [X + HALF - 12, y + 8],
-        [X + HALF - 12, top - 8],
-        [X - HALF + 7, top - 8],
-      ],
-      STONE,
-      M.BODY,
-      0.05,
-      5,
-    );
-    for (let i = 0; i < 5; i++)
-      b.tube(
-        [
-          [X - 26, y + 130 + i * 86],
-          [X + 22, y + 130 + i * 86],
-        ],
-        [3, 3],
-        SHADE,
-        M.BODY,
-        0,
-        0,
-      );
+    for (const s of [-1, 1]) {
+      cutout(b, 'delta', 'lock.post', X + 96 * s, 317, 66 * s, 774);
+      if (this.wood > 4) cutout(b, 'delta', 'lock.timber', X + s * 58, (this.wood - 36) / 2, 32, this.wood + 36);
+    }
+    cutout(b, 'delta', 'lock.post', X, 714, 54, 339, { angle: PI / 2 });
+    cutout(b, 'delta', 'lock.door', X, y + TALL / 2, 2 * HALF + 2, TALL);
+    for (const s of [-1, 1]) {
+      cutout(b, 'delta', 'lock.timber', X + s * 53, y + 39, 21 * s, 65, { angle: PI / 2 });
+      cutout(b, 'delta', 'lock.ring', X + s * 57, y + 36, 26 * s, 24);
+    }
     this.chains(b, top);
   }
 
@@ -283,40 +177,15 @@ export class Sluice extends Rule {
     const { gap: q, x: X, t } = this,
       l = q.x - q.len / 2 - 6,
       r = q.x + q.len / 2 + 6,
-      pull = this.st === 'hang' ? 1 : 0.2,
       sag = this.st === 'drop' ? 30 : 0;
-    // the post the near ring is on, and the arm the far one hangs from
-    b.shape(
-      [
-        [l - 74, -40],
-        [l - 34, -40],
-        [l - 38, 190],
-        [l - 68, 190],
-      ],
-      SHADE,
-      M.BODY,
-      0.02,
-      4,
-    );
-    b.shape(
-      [
-        [l - 70, -40],
-        [l - 44, -40],
-        [l - 46, 186],
-        [l - 64, 186],
-      ],
-      STONE,
-      M.BODY,
-      0.05,
-      4,
-    );
+    cutout(b, 'delta', 'lock.post', l - 56, 76, 56, 231);
     link(b, [l - 40, q.y], [l - 12, q.y]);
     ring(b, l, q.y, 17);
     if (this.chain || !this.wedged) {
       link(b, [r + 12, q.y - sag], [X - 104, q.y + 6]);
       link(b, [X - 112, q.y + 6], [X - 112, 716]);
       link(b, [X - 112, 716], [X, 716]);
-      ring(b, r, q.y - sag, 17);
+      ring(b, r, q.y - sag, 17, -1);
     }
     link(b, [X, 716], [X, top]);
     ring(b, X - 112, 716, 13);
@@ -356,12 +225,8 @@ export class Sluice extends Rule {
   }
 }
 
-function ring(b, x, y, r) {
-  const P = Array.from({ length: 17 }, (_, i) => [
-    x + Math.cos((i / 16) * PI * 2) * r,
-    y + Math.sin((i / 16) * PI * 2) * r,
-  ]);
-  b.tube(P, Array(17).fill(5), IRON, M.BODY, 0.03, 0);
+function ring(b, x, y, r, f = 1) {
+  cutout(b, 'delta', 'lock.ring', x + 2 * f, y, (2 * r + 8) * f, 2 * r + 4);
 }
 function link(b, p, q) {
   const d = Math.hypot(q[0] - p[0], q[1] - p[1]),

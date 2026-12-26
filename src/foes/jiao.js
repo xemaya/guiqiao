@@ -1,7 +1,7 @@
 // 星沫鲛人: a dancer of the painted boat. From the waist down she has dried up long ago; what she blows is the last water she has.
 // What she asks: wait. Her bubbles come slowly and do not give up; whoever dashes through them has them at her back. Let one come close and cut it (J): it bursts on her
 // and she stands open. Two in a row, and that was that.
-import { clamp, damp, hash, hex, PI, rnd, sign, chance } from '../util.js';
+import { clamp, damp, hash, PI, rnd, sign, chance } from '../util.js';
 import { M } from '../batch.js';
 import { Bubble, froth } from '../bubble.js';
 import { Soldier } from './soldier.js';
@@ -16,9 +16,10 @@ const N = {
   far: 720,
   heavy: true,
   sure: 1,
-  as: 'fan',
+  cast: 'barge',
+  as: 'jiao',
+  poses: { sleep: 'dance', glide: 'dance', walk0: 'dance', walk1: 'dance', whirl: 'throw', hurt: 'wind' },
   notice: 'dance',
-  tint: [0.84, 0.98, 1.16, 1],
   flee: 215, // nearer than this, and she slides away
   opens: 2, // so long a bubble of her own leaves her open
   pair: 3, // a second one within this time is the end of her guard
@@ -28,9 +29,7 @@ const BLOW = {
   chou: { wind: 0.65, time: 0.4, rest: 0.75, push: 260 },
   juan: { wind: 0.85, time: 0.55, rest: 0.85, red: 1, push: 720, add: 2 },
 };
-const SCALE = hex(0xb9d2d4),
-  DEEP = hex(0x4f7480),
-  SILK = [0.86, 0.96, 1, 0.8];
+const SILK = [0.86, 0.96, 1, 0.8];
 
 export class Jiao extends Soldier {
   static is = {
@@ -206,48 +205,6 @@ export class Jiao extends Soldier {
         if (this.t < 0.32) this.hitbox(40, 34, 186, 26, this.dmg + B.add);
       },
     });
-  }
-
-  // what trails behind the hem: a tail, pale and cracked, that no longer carries her
-  tail(b) {
-    const { f, t } = this,
-      s = Math.sin(t * 1.9) * 9,
-      go = clamp(this.vx / 300, -1.2, 1.2) * 30,
-      at = (u, v) => [this.x - f * u - go * (1 - v / 90), this.y + v],
-      P = [at(-6, 74), at(4, 44), at(24, 20), at(56, 11), at(92 + s, 15 + Math.abs(s) * 0.5)];
-    b.tube(P, [24, 22, 17, 10, 4], DEEP, M.BODY, 0.02);
-    b.tube(P, [20, 18, 13, 7, 2.4], SCALE, M.BODY, 0.08);
-    const [x, y] = P[4];
-    for (const [u, v] of [
-      [40, 34],
-      [48, 4],
-      [36, -12],
-    ])
-      b.shape(
-        [
-          [x, y + 3],
-          [x - f * u * 0.6, y + v * 0.8 + 7],
-          [x - f * u, y + v],
-          [x - f * u * 0.55, y + v * 0.4 - 5],
-        ],
-        SCALE,
-        M.PAPER,
-        0.12,
-        2,
-      );
-    for (let i = 0; i < 8; i++) {
-      const k = i / 8,
-        j = Math.min(3, Math.floor(k * 4)),
-        u = k * 4 - j,
-        X = P[j][0] + (P[j + 1][0] - P[j][0]) * u,
-        Y = P[j][1] + (P[j + 1][1] - P[j][1]) * u;
-      b.quad(X, Y + 3, 13 - i, 10 - i * 0.8, i, [0.95, 1, 1, 0.55], M.RING, 0.2, 0.5);
-    }
-  }
-
-  draw(b) {
-    this.tail(b);
-    super.draw(b);
   }
 
   overlay(b) {

@@ -2,6 +2,7 @@
 // What he asks: do not run after him, his chair is faster. Three empty places hang in front of him. Send his flying edicts back (J): one of a volley sticks to one place.
 // Three of them, and the whole wall of paper behind his chair comes down on his own head.
 import { chance, clamp, damp, E, hash, hex, lerp, PI, rnd, sign } from '../util.js';
+import { cutout } from '../drawings/cutout.js';
 import { M } from '../batch.js';
 import { isChargedStrike } from '../combat/tuning.js';
 import { Sent } from '../hazards.js';
@@ -15,10 +16,13 @@ const N = {
   need: 1e9,
   w: 44,
   h: 210,
-  cast: 'ding',
-  as: 'cook',
-  fig: { scale: 0.94 },
-  tint: [1.2, 0.96, 0.52, 1],
+  cast: 'barge',
+  as: 'hou',
+  fig: {
+    scale: 0.98,
+    lamp: 0,
+    names: { sleep: 'stand', side: 'wind', walk0: 'stand', walk1: 'stand', kneel: 'hurt', crush: 'dance' },
+  },
   guard: { n: 3, through: 0.4, open: 3, worth: 1.7 },
   rest: 0.62,
   near: 235, // closer than this, and he is off to the other end
@@ -32,9 +36,7 @@ const N = {
 };
 const TELL = { k: [['J'], '打回去，贴满三张'], big: '把诏书还给他' },
   GILT = hex(0xe8b84c),
-  DEEP = hex(0x8f5f1c),
   PAPER = hex(0xf0cf78),
-  INK = [0.2, 0.1, 0.05, 1],
   SEAL = hex(0xc22a1c),
   WOOD = hex(0x7c2c20),
   POLE = hex(0x4a2018),
@@ -57,6 +59,10 @@ export class Hou extends Mid {
     this.broke = 0; // his chair
     this.pop = [0, 0, 0]; // the moment an edict sticks
     this.seals = [];
+    // One transform raises both the robe and its attack socket while the chair is intact.
+    const rig = this.rig,
+      update = rig.update;
+    rig.update = (dt, x, y, ...rest) => update.call(rig, dt, x, y + this.seat, ...rest);
   }
 
   *wakes() {
@@ -414,94 +420,26 @@ export class Hou extends Mid {
         if (k < 0.1) continue;
         edict(o, cx, cy, a - PI / 2 + Math.sin(t * 2 + i) * 0.02, 1.05, false, j);
       }
-    // the back of the chair
-    o.shape(
-      [
-        [x - f * 58, y + 30],
-        [x + f * 26, y + 30],
-        [x + f * 14, y + 176],
-        [x - f * 20, y + 200],
-        [x - f * 54, y + 176],
-      ],
-      POLE,
-      M.BODY,
-      0.02,
-      6,
-    );
-    o.shape(
-      [
-        [x - f * 50, y + 38],
-        [x + f * 18, y + 38],
-        [x + f * 7, y + 168],
-        [x - f * 20, y + 188],
-        [x - f * 46, y + 168],
-      ],
-      WOOD,
-      M.BODY,
-      0.05,
-      6,
-    );
+    cutout(o, 'barge', 'seal.chair', x - f * 11, y + 107, 176 * f, 216);
   }
-
-  draw(b) {
-    this.rig.HIP = 100;
-    const { x, y, f, t } = this;
-    // he is painted standing: raised by the seat, his feet behind the front of the chair
-    const y0 = this.rig.y;
-    this.rig.y = y0 + this.seat - 12 * clamp(this.seat / 46);
-    super.draw(b);
-    this.rig.y = y0;
-    if (!this.broke) {
-      const s = this.stuck > 0 ? Math.sin(t * 34) * 2 : 0;
-      b.shape(
-        [
-          [x - 74, y + 12],
-          [x + 74, y + 12],
-          [x + 66, y + 74 + s],
-          [x - 66, y + 74 - s],
-        ],
-        POLE,
-        M.BODY,
-        0.02,
-        6,
-      );
-      b.shape(
-        [
-          [x - 66, y + 18],
-          [x + 66, y + 18],
-          [x + 59, y + 68 + s],
-          [x - 59, y + 68 - s],
-        ],
-        WOOD,
-        M.BODY,
-        0.06,
-        6,
-      );
-      for (let i = 0; i < 5; i++) b.quad(x - 44 + i * 22, y + 43, 13, 13, PI / 4, GILT, M.BODY, 0.24);
-      for (const e of [-1, 1])
-        b.tube(
-          [
-            [x + e * 60, y + 14],
-            [x + e * 66, y + 1],
-          ],
-          [6, 5],
-          POLE,
-          M.BODY,
-          0.02,
-        );
-      b.tube(
-        [
-          [x - 150, y + 30],
-          [x + 150, y + 30],
-        ],
-        [5, 5],
-        GILT,
-        M.BODY,
-        0.1,
-      );
-      // the seal at his belt, as big as a stool
-      sealBox(b, x + f * 34, y + 70, 40, 0);
+  front(o) {
+    if (this.broke) return;
+    const { x, y, f, t } = this,
+      s = this.stuck > 0 ? Math.sin(t * 34) * 2 : 0;
+    const bar = [
+      [x - 131, y + 37 + s],
+      [x + 131, y + 37 - s],
+    ];
+    o.tube(bar, [5, 5], POLE, M.BODY, 0.08);
+    o.tube(bar, [1.6, 1.6], GILT, M.BODY, 0.14);
+    for (const e of [-1, 1]) {
+      o.quad(x + e * 124, y + 37 - e * s, 10, 15, 0, GILT, M.BODY, 0.12);
+      o.quad(x + e * 113, y + 37 - e * s, 6, 13, 0, WOOD, M.BODY, 0.08);
     }
+    sealBox(o, x + f * 34, y + 70, 37, 0);
+  }
+  draw(b) {
+    super.draw(b);
     if (this.lost) {
       const { x: X, y: Y, k } = this.lost;
       if (!k) sealBox(b, X, Y, 74, 0);
@@ -540,53 +478,38 @@ export class Hou extends Mid {
       const k = clamp(this.mark.t / this.mark.T),
         u = E.in(clamp((k - 0.62) / 0.38));
       floorMark(b, this.mark, this.y);
-      sealBox(b, this.mark.x, this.y + lerp(520, 0, u), 128 * clamp(k * 3), Math.sin(this.t * 3) * 0.03 * (1 - u));
+      sealBox(
+        b,
+        this.mark.x,
+        this.y + lerp(520, 0, u),
+        N.yin.top * 1.12 * clamp(k * 3),
+        Math.sin(this.t * 3) * 0.03 * (1 - u),
+      );
     }
   }
 }
 
 // a sheet of it: gilded, two lines of writing, and a red seal
 function edict(b, x, y, r, s = 1, back = false, dim = 0) {
-  const c = Math.cos(r) * s,
-    n = Math.sin(r) * s,
-    at = (u, v) => [x + u * c - v * n, y + u * n + v * c],
-    P = back ? [0.5, 0.95, 1, 1] : PAPER,
-    d = 1 - dim * 0.3;
-  b.shape([at(-19, -26), at(19, -26), at(19, 26), at(-19, 26)], DEEP, M.PAPER, 0.05, 2);
-  b.shape([at(-16, -23), at(16, -23), at(16, 23), at(-16, 23)], [P[0] * d, P[1] * d, P[2] * d, 1], M.PAPER, 0.24, 2);
-  for (const u of [9, 2]) b.tube([at(u, 18), at(u, -10)], [1.8 * s, 1.2 * s], INK, M.BODY, 0, 0);
-  b.shape([at(-12, -18), at(-2, -18), at(-2, -8), at(-12, -8)], SEAL, M.BODY, 0.2, 1);
+  const d = 1 - dim * 0.43;
+  cutout(b, 'barge', 'seal.edict', x, y, 43 * s, 55 * s, {
+    angle: r,
+    tint: back ? [0.4, 1.24, 2.08, 1] : [d, d, d, 1],
+    e: back ? 0.32 : 0.05,
+  });
   if (back) b.glow(x, y, 60, [0.4, 0.95, 1, 1], 0.8);
 }
 
-// the seal: gold leaf on top of something else. w: how wide
+// The upper face of the seal is the temporary landing surface, 150 by 110.
 function sealBox(b, x, y, w, r) {
-  const h = w * 0.86,
-    c = Math.cos(r),
-    n = Math.sin(r),
-    at = (u, v) => [x + u * c - v * n, y + u * n + v * c];
   if (w < 4) return;
-  b.shape([at(-w / 2, 0), at(w / 2, 0), at(w / 2, h * 0.76), at(-w / 2, h * 0.76)], DEEP, M.BODY, 0.05, 6);
-  b.shape(
-    [at(-w * 0.45, h * 0.05), at(w * 0.45, h * 0.05), at(w * 0.45, h * 0.71), at(-w * 0.45, h * 0.71)],
-    GILT,
-    M.BODY,
-    0.2,
-    6,
-  );
-  b.shape([at(-w / 2, 0), at(w / 2, 0), at(w / 2, h * 0.12), at(-w / 2, h * 0.12)], SEAL, M.BODY, 0.12, 3);
-  b.shape([at(-w * 0.2, h * 0.76), at(w * 0.2, h * 0.76), at(w * 0.14, h), at(-w * 0.14, h)], GILT, M.BODY, 0.2, 4);
+  const h = (w * 110) / (N.yin.top * 1.12);
+  cutout(b, 'barge', 'seal.gold', x, y + h * 0.5, (w * 150) / (N.yin.top * 1.12), h, { angle: r, e: 0.12 });
 }
-// one half of it: a radish
 function half(b, x, y, w, e, k) {
-  const h = w * 0.7,
-    r = e * -0.5 * k,
-    c = Math.cos(r),
-    n = Math.sin(r),
-    at = (u, v) => [x + e * u * c - v * n, y + e * u * n + v * c];
-  b.shape([at(0, 0), at(w / 2, 0), at(w / 2, h), at(0, h)], GILT, M.BODY, 0.16, 5);
-  b.shape([at(-6, 2), at(8, 2), at(11, h - 3), at(-4, h - 3)], WHITE, M.BODY, 0.4, 3);
-  b.shape([at(-6, 2), at(-1, 2), at(0, h - 3), at(-4, h - 3)], PEEL, M.BODY, 0.2, 2);
+  const h = w * 0.76,
+    r = -e * 0.5 * k;
+  cutout(b, 'barge', 'seal.half', x, y + h * 0.5, -e * w * 0.54, h, { angle: r });
 }
 
 // it stands about for a while, with a flat top

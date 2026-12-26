@@ -239,8 +239,11 @@ export class Scenery {
         x1 = Math.min(g.x1, cam.x + hw);
       if (x1 <= x0 || g.hide || g.skin) continue;
       const H = g.h || 62;
-      if (g.float || g.x0 > cam.x - hw) this.end(b, g.x0, g.y, H, -1, env, g.t === 'wood');
-      if (g.float || g.x1 < cam.x + hw) this.end(b, g.x1, g.y, H, 1, env, g.t === 'wood');
+      // Flush sections (e.g. dry riverbed meeting the deck) have no projecting stone end.
+      if (!g.flush) {
+        if (g.float || g.x0 > cam.x - hw) this.end(b, g.x0, g.y, H, -1, env, g.t === 'wood' || g.t === 'dock');
+        if (g.float || g.x1 < cam.x + hw) this.end(b, g.x1, g.y, H, 1, env, g.t === 'wood' || g.t === 'dock');
+      }
       if (g.root) {
         // the root of an island: hanging rock and vines
         const W = g.x1 - g.x0,

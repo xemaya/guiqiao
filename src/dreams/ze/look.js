@@ -6,9 +6,9 @@ import { look, AIR, AUTUMN, SUMMER, WINTER } from '../../look.js';
 const DRY = {
   ...AUTUMN,
   name: '涸',
-  far: 'far_dawn',
+  far: 'far_drought',
   mid: null,
-  sunU: [0.505, 0.66],
+  sunU: [0.676, 0.82],
   key: hex(0xffe2ac),
   kk: 1.5,
   sky: hex(0xd8b888),
@@ -21,16 +21,16 @@ const DRY = {
   grass: [hex(0x9a7f48), hex(0xd0b474)],
   bloom: hex(0xe8d8ac),
   ray: hex(0xffe6b0),
-  rk: 0.3,
+  rk: 0.1,
   mist: [...hex(0xf2dcb4), 0.42],
-  exp: 0.92,
+  exp: 0.79,
   gain: [1.06, 1.01, 0.9],
 };
 // 1 on the boat: it is always evening there
 const FEAST = {
   ...WINTER,
   name: '舫',
-  far: 'far_cloudsea',
+  far: 'far_feast',
   mid: null,
   sunU: [0.675, 0.66],
   key: hex(0xffc880),
@@ -46,13 +46,13 @@ const FEAST = {
   mist: [...hex(0x9ab4e4), 0.3],
   exp: 0.96,
   gain: [1.02, 1, 1],
-  star: 0.7,
+  star: 0,
 };
 // 2 the middle of the marsh: sand, and nothing else
 const SAND = {
   ...DRY,
   name: '泽',
-  far: 'far_paper',
+  far: 'far_salt',
   sunU: [0.635, 0.52],
   key: hex(0xfff0cc),
   sky: hex(0xc8bca0),
@@ -66,7 +66,7 @@ const SAND = {
 const SEA = {
   ...SUMMER,
   name: '海',
-  far: 'far_cloudsea',
+  far: 'far_undertow',
   mid: null,
   sunU: [0.675, 0.66],
   key: hex(0xc4f0ff),
@@ -80,12 +80,14 @@ const SEA = {
   ray: hex(0xb8ecff),
   mist: [...hex(0x6cc0d8), 0.34],
   exp: 0.96,
-  gain: [0.62, 1.04, 1.02],
+  gain: [0.66, 0.9, 0.94],
 };
 // 4 rain
 const RAIN = {
   ...SUMMER,
   name: '雨',
+  far: 'far_salt',
+  mid: null,
   sunU: [0.622, 0.73],
   key: hex(0xd8e8e4),
   kk: 0.95,
@@ -105,7 +107,8 @@ const DRIFT = [AIR.dust, AIR.fireflies, AIR.dust, AIR.fireflies, AIR.leaves];
 
 export default look({
   lights: [DRY, FEAST, SAND, SEA, RAIN],
-  air: { count: 70, kind: (s) => DRIFT[Math.round(clamp(s, 0, 4))] },
-  groundTint: [1.5, 0.9, 0.62, 1], // it was all green once
+  fixedSky: true,
+  air: { count: 21, kind: (s) => DRIFT[Math.round(clamp(s, 0, 4))] },
+  groundTint: [0.96, 0.92, 0.87, 1],
   groundInk: [0.13, 0.13, 0.135, 1],
 });

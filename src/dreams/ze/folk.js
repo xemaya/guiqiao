@@ -2,22 +2,17 @@
 import { clamp, damp, E, hash, hex, lerp, PI, rnd, smooth } from '../../util.js';
 import { M } from '../../batch.js';
 import { Figure } from '../../figure.js';
-import { fishHead } from '../../foes/han.js';
 import { bubble } from './bed.js';
 
-const MUD = hex(0x4a3524),
-  SKIN = [0.92, 0.8, 0.6, 1];
+const MUD = hex(0x4a3524);
 
 // One blows a mouthful of foam to the other, and gets one back. At some time one of them bites
 export class Old {
   constructor(g, x) {
     Object.assign(this, { g, x, y: 0, w: 120, t: 0, bit: 0, top: '20vh' });
-    this.rigs = [-1, 1].map((s) => {
-      const r = new Figure('foes', s < 0 ? 'spear' : 'fan', { hip: 78, first: 'sleep', scale: 0.86 });
-      r.tint = [0.74, 0.62, 0.46, 1];
-      r.lampOff = true;
-      return r;
-    });
+    this.rigs = ['man', 'woman'].map(
+      (pose) => new Figure('barge', 'old', { hip: 64, first: 'sleep', scale: 0.94, names: { sleep: pose } }),
+    );
   }
 
   // they do not know that anybody is looking
@@ -35,11 +30,11 @@ export class Old {
         turn = Math.sin(this.t * 1.1 + (i ? PI : 0));
       r.update(
         dt,
-        this.x + s * lerp(52, 40, this.bit),
-        -34,
+        this.x + s * lerp(74, 56, this.bit),
+        -4,
         -s,
         'sleep',
-        { r: -0.12 - Math.max(0, turn) * 0.1 - (i ? 0 : this.bit * 0.24), y: 0 },
+        { r: -Math.max(0, turn) * 0.05 - (i ? 0 : this.bit * 0.08), y: 0 },
         6,
       );
     });
@@ -47,25 +42,24 @@ export class Old {
 
   draw(b, x, hw) {
     if (Math.abs(this.x - x) > hw + 300) return;
-    b.quad(this.x, 0, 430, 40, 0, [...MUD.slice(0, 3), 0.95], M.DISC, 0.02);
+    b.quad(this.x, 0, 367, 23, 0, [...MUD.slice(0, 3), 0.54], M.DISC, 0.02);
     this.rigs.forEach((r) => r.draw(b));
-    this.rigs.forEach((r, i) => fishHead(b, r.j.head[0], r.j.head[1] + 4, 22, 0.1 * (i ? 1 : -1), i ? -1 : 1));
     // what goes to and fro between them
     if (this.bit < 0.5) {
       const u = (this.t * 0.35) % 2,
         k = u < 1 ? E.io(u) : 1 - E.io(u - 1),
-        [p, q] = this.rigs.map((r) => r.j.head);
+        [p, q] = this.rigs.map((r) => r.j.tip);
       for (let i = 0; i < 4; i++)
         bubble(
           b,
-          lerp(p[0] + 20, q[0] - 20, clamp(k + (i - 1.5) * 0.06)),
+          lerp(p[0], q[0], clamp(k + (i - 1.5) * 0.06)),
           lerp(p[1], q[1], k) + Math.sin(this.t * 4 + i) * 4,
           9 - i * 1.4,
           1,
         );
     }
-    b.quad(this.x, 6, 400, 26, 0, [...MUD.slice(0, 3), 1], M.DISC, 0.03);
-    b.quad(this.x - 40, 12, 150, 7, 0, [0.72, 0.6, 0.44, 0.5], M.DISC, 0.1);
+    b.quad(this.x, 1, 290, 11, 0, [...MUD.slice(0, 3), 0.65], M.DISC, 0.03);
+    b.quad(this.x - 24, 4, 103, 3, 0, [0.72, 0.6, 0.44, 0.5], M.DISC, 0.1);
   }
 }
 

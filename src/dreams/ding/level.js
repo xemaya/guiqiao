@@ -6,7 +6,16 @@ export default function level() {
   const END = 19100,
     RIVER = [7760, 8720], // the gold that runs from the furnace. There is a dial over it, and no bridge (sun.js)
     RIBS = 12680,
-    B = (x0, x1, y = 0, o = {}) => ({ x0, x1, y, t: 'bone', bare: x0 >= 3000, h: 104, ...o }),
+    B = (x0, x1, y = 0, o = {}) => ({
+      x0,
+      x1,
+      y,
+      t: x0 >= 3000 ? 'jade' : 'bone',
+      bare: x0 >= 3000,
+      flush: x0 >= 3000,
+      h: 104,
+      ...o,
+    }),
     props = [],
     things = [],
     W = (x, gap, o = {}) =>

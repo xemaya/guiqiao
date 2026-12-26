@@ -6,8 +6,8 @@ export default function level() {
   const END = 16300,
     BOAT = [9480, 12620], // the painted boat: from its gangway to its stern
     GATE = 6240, // the sluice
-    B = (x0, x1, y = 0, o = {}) => ({ x0, x1, y, t: 'stone', h: 250, ...o }),
-    W = (x0, x1, y = 0, o = {}) => ({ x0, x1, y, t: 'wood', h: 210, tint: [1, 0.92, 0.8, 1], ...o }),
+    B = (x0, x1, y = 0, o = {}) => ({ x0, x1, y, t: 'silt', bare: true, flush: true, h: 318, ...o }),
+    W = (x0, x1, y = 0, o = {}) => ({ x0, x1, y, t: 'dock', bare: true, h: 210, tint: [1, 0.92, 0.8, 1], ...o }),
     // small boats that foam holds up. They sink a little and come back (bed.js)
     F = (x, y, w = 260) => PL(x - w / 2, x + w / 2, y, { boat: true, move: true, h: 26 }),
     props = [];
@@ -17,13 +17,13 @@ export default function level() {
       x = -1300 + i * 1180 + hash(i + 12) * 300;
     if ([60, 7300, 9400, END - 880].some((w) => Math.abs(x - w) < 620)) continue; // the edicts hang there
     props.push({
-      n: ['pavilion', 'stage', 'hall'][i % 3],
+      n: i % 3 === 1 ? 'marsh_barge' : 'marsh_yacht',
       x,
       p,
-      w: (i % 3 === 0 ? 230 : 330) * (0.7 + p * 0.7),
-      y: 330 + hash(i + 22) * 220,
+      w: (i % 3 === 1 ? 504 : 299) * (0.72 + p * 0.55),
+      y: 271 + hash(i + 22) * 98,
       flip: i & 1,
-      fog: 0.42 - p * 0.3,
+      fog: 0.53 - p * 0.35,
       base: 0.2,
       sway: 0.05,
       boat: 1,
@@ -31,11 +31,25 @@ export default function level() {
   }
   // the houses on the deck
   for (const [n, x, w, y] of [
-    ['hall', 10280, 1180, -20],
-    ['stage', 11120, 520, -14],
-    ['hall', 12700, 760, -20],
+    ['marsh_wreck', 8080, 705, -11],
+    ['marsh_wreck', 8910, 740, -20],
+    ['marsh_deck', 10042, 1160, -22],
+    ['marsh_hall', 11010, 780, -14],
+    ['marsh_deck', 12190, 966, -17],
+    ['marsh_wreck', 12820, 555, -84],
   ])
-    props.push({ n, x, p: 0.97, w, y, fog: 0.04, base: 0.1, sway: 0, tint: [0.74, 0.72, 0.76, 1] });
+    props.push({
+      n,
+      x,
+      p: n === 'marsh_wreck' ? 0.79 : 0.97,
+      w,
+      y,
+      flip: x === 8080,
+      fog: n === 'marsh_wreck' ? 0.33 : x > 11500 ? 0.34 : 0.18,
+      base: 0.2,
+      sway: 0,
+      tint: [0.8, 0.78, 0.77, 1],
+    });
   props.sort((a, b) => a.p - b.p);
   return new Level({
     mid: END / 2,
@@ -52,7 +66,7 @@ export default function level() {
     plats: [
       B(-1900, 2620),
       B(2980, BOAT[0] + 20),
-      W(...BOAT, 0, { bare: true }),
+      W(...BOAT, 0, { t: 'barge', flush: true, h: 283 }),
       B(BOAT[1] - 20, END + 2900),
       F(1560, 170),
       F(1900, 330, 300),

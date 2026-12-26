@@ -272,6 +272,7 @@ async function boot() {
       'jade_arch',
       'jade_cluster',
       'ground_bone',
+      'ground_jade',
     ]),
   ];
   await loadHaoliang(r, (k) => resources[k]);

@@ -5,7 +5,8 @@
 //   幻海  a sea that is not there comes up, and he swims. He is thirsty: while he draws breath send his own bubbles into his mouth (J), or turn his bite cleanly.
 import { chance, clamp, damp, E, hash, hex, hyp, lerp, PI, rnd, sign } from '../util.js';
 import { Batch, M, STRIDE } from '../batch.js';
-import { stamp, ribbon, frameOf } from '../figure.js';
+import { paintCarp, tailAboveSand } from '../drawings/carp.js';
+import { cutout } from '../drawings/cutout.js';
 import { gapOf, joint } from '../gap.js';
 import { Rule } from '../rules/rule.js';
 import { Sent } from '../hazards.js';
@@ -36,15 +37,10 @@ const SEG = 118, // from one of his joints to the next
   JOINTS = 5,
   HK = 0.29,
   UNDER = -190; // deep enough for nothing of him to be seen
-const MUD = [1.02, 0.86, 0.58, 1],
-  GOLD = [1, 0.76, 0.34, 1],
-  FIN = [0.62, 0.24, 0.1, 0.9],
-  WET = hex(0x4c3a2a),
+const GOLD = [1, 0.76, 0.34, 1],
   WATER = [0.5, 0.86, 1, 1],
   VER = [1, 0.12, 0.05, 1],
-  PALE = [1, 0.93, 0.78, 1],
-  BONE = hex(0xe6dcc4),
-  SHADE = hex(0x8a7a60);
+  PALE = [1, 0.93, 0.78, 1];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const TELL = [
   { k: [['K'], '穿过干水脉', ['L'], '归鞘，再站到湿泥后头'], big: '引他过来' },
@@ -100,7 +96,12 @@ export class Fu extends Keeper {
   }
 
   get mouth() {
-    return this.hd(870, 330);
+    // Keep the trained collision point even when the jaw changes painting.
+    const c = Math.cos(this.ang),
+      s = Math.sin(this.ang),
+      u = 830 * HK,
+      v = 110 * HK * 1.12 * (c >= 0 ? 1 : -1);
+    return [this.px + c * u - s * v, this.py + s * u + c * v];
   }
 
   // on his belly there is a line as well, once he lies there
@@ -1005,23 +1006,6 @@ export class Fu extends Keeper {
   }
 
   // ---- how he looks
-  hd(x, y, w = 0) {
-    const q = frameOf('kite', 'head'),
-      c = Math.cos(this.ang),
-      s = Math.sin(this.ang),
-      k = Math.cos(this.ang) >= 0 ? 1 : -1,
-      t = this.t * 3 - x * 0.012;
-    const u = (x - q.o[0]) * HK,
-      v = (q.o[1] - y) * HK * 1.12 * k;
-    let X = this.px + u * c - v * s,
-      Y = this.py + u * s + v * c;
-    if (w > 0.02) {
-      X += Math.sin(t) * 4 * w;
-      Y += Math.sin(t + 1.3) * 6 * w;
-    }
-    return [X, Y];
-  }
-
   draw(b) {
     this.veins.under_(b);
     this.mast.draw(b);
@@ -1029,167 +1013,17 @@ export class Fu extends Keeper {
     if (this.st === 'intro' && this.py < UNDER) return;
     const o = this.own;
     o.reset();
-    this.body(o);
-    // nothing of him shows through the sand
+    paintCarp(o, this);
     sift(o);
     this.paint(b);
-    if (this.fin > 0.02) this.ridgeOf(b);
-    const e = this.hd(735, this.jaw ? 200 : 240);
-    if (e[1] > 4) {
-      b.glow(e[0], e[1], 46, GOLD, 0.5);
-      b.disc(e[0], e[1], 7, [0.06, 0.05, 0.05, 1], M.BODY, 0, 14);
-      b.disc(e[0] + 2, e[1] + 2, 2.4, [1, 0.95, 0.8, 1], M.GLOW, 1.2, 8);
-    }
+    const fin = this.fin * (1 - clamp((this.py + 100) / 85));
+    if (fin > 0.02) cutout(b, 'delta', 'carp.fin', this.px - 48 * this.f, 52 * fin, -196 * this.f, 116 * fin);
   }
 
-  // a fish, not a dragon: thick behind the head, thin at the tail, and every crack in it mended with gold
-  body(o) {
-    const J = this.J,
-      k = Math.cos(this.ang) >= 0 ? 1 : -1,
-      e = this.fl > 0 ? 0.8 : 0,
-      P = [],
-      fat = [0.98, 1.5, 1.62, 1.4, 1.02, 0.66, 0.4];
-    for (let i = 0; i < J.length - 1; i++)
-      for (let s = 0; s < 4; s++) {
-        const u = s / 4,
-          a = J[Math.max(0, i - 1)],
-          q = J[i],
-          c = J[i + 1],
-          z = J[Math.min(J.length - 1, i + 2)],
-          sp = (d) =>
-            0.5 *
-            (2 * q[d] +
-              (c[d] - a[d]) * u +
-              (2 * a[d] - 5 * q[d] + 4 * c[d] - z[d]) * u * u +
-              (3 * q[d] - a[d] - 3 * c[d] + z[d]) * u * u * u);
-        P.push([sp(0), sp(1), lerp(fat[i], fat[Math.min(6, i + 1)], u)]);
-      }
-    const n = P.length,
-      nrm = (i) => {
-        const m = P[Math.max(0, i - 1)],
-          z = P[Math.min(n - 1, i + 1)],
-          l = hyp(z[0] - m[0], z[1] - m[1]) || 1;
-        return [(z[1] - m[1]) / l, -(z[0] - m[0]) / l].map((v) => v * k); // towards his back
-      };
-    // his tail first, then a torn fin along the back
-    const T = frameOf('kite', 'tail'),
-      Z = P[n - 1],
-      Y = P[n - 3],
-      a = Math.atan2(Z[1] - Y[1], Z[0] - Y[0]);
-    stamp(
-      o,
-      'kite',
-      'tail',
-      (x, y) => {
-        const X = (T.o[0] - x) * 0.13,
-          r = X / 160,
-          V = (T.o[1] - y) * 0.42 * k + Math.sin(this.t * 4 - X * 0.03) * 10 * r * r;
-        return [Z[0] + Math.cos(a) * X - Math.sin(a) * V, Z[1] + Math.sin(a) * X + Math.cos(a) * V];
-      },
-      { tint: MUD, e },
-    );
-    const top = (i, u) => {
-      const [nx, ny] = nrm(i),
-        w = P[i][2] * 62,
-        h = 46 * Math.sin(((i - 2) / (n - 6)) * PI) * (i & 1 ? 1 : 0.68) + 6;
-      return [P[i][0] + nx * (w * 0.72 + h * u), P[i][1] + ny * (w * 0.72 + h * u)];
-    };
-    for (let i = 3; i < n - 5; i++) {
-      o.shape([top(i, 0), top(i + 1, 0), top(i + 1, 1), top(i, 1)], FIN, M.PAPER, 0.08, 0);
-      o.tube([top(i, 0), top(i, 1.1)], [2, 0.8], GOLD, M.BODY, 0.2, 0);
-    }
-    ribbon(o, 'kite', 'body', P, { k: 0.31, kx: 0.31, u0: 40, up: k, tint: MUD, e });
-    // the mended cracks
-    for (let i = 3; i < n - 4; i += 3) {
-      const [nx, ny] = nrm(i),
-        w = P[i][2] * 50,
-        z = hash(i + 4) * 26 - 13;
-      const L = [0.9, 0.4, 0, -0.4, -0.85].map((v, j) => [
-        P[i][0] + nx * w * v + (j & 1 ? z : -z),
-        P[i][1] + ny * w * v,
-      ]);
-      for (let j = 0; j < 4; j++) o.seam(...L[j], ...L[j + 1], 3.4, [1, 0.72, 0.28, 0.9], M.SEAM, 0.45, 1, i + j);
-    }
-    stamp(o, 'kite', this.jaw > 0.5 ? 'roar' : 'head', (x, y, w) => this.hd(x, y, w), { tint: MUD, e });
-  }
-
-  // 犁沙: what one sees of him
-  ridgeOf(b) {
-    const f = Math.cos(this.ang) >= 0 ? 1 : -1,
-      k = this.fin,
-      x = this.px;
-    b.shape(
-      [
-        [x - f * 330, -4],
-        [x - f * 150, 24 * k],
-        [x - f * 20, 46 * k],
-        [x + f * 60, 30 * k],
-        [x + f * 120, -4],
-      ],
-      hex(0xc8a878),
-      M.BODY,
-      0.05,
-      8,
-    );
-    for (let i = 0; i < 5; i++) {
-      const u = x - f * (10 + i * 34),
-        h = (118 - i * 15) * k;
-      b.shape(
-        [
-          [u + f * 22, 20],
-          [u - f * 20, 18],
-          [u - f * (30 + i * 3), h],
-          [u - f * 4, h * 0.8],
-        ],
-        hex(0x8a5c34),
-        M.PAPER,
-        0.06,
-        3,
-      );
-      b.tube(
-        [
-          [u + f * 12, 22],
-          [u - f * (26 + i * 3), h],
-        ],
-        [2.4, 1],
-        GOLD,
-        M.BODY,
-        0.3,
-        0,
-      );
-    }
-  }
-
-  // 甩尾: it stands out of the sand as high as a man
   standing(b) {
-    const T = frameOf('kite', 'tail'),
-      o = this.own,
-      k = this.tail,
-      f = this.f,
-      lean = lerp(-0.55, 1.5, E.out(this.swing || 0)) * f,
-      P = Array.from({ length: 10 }, (_, i) => {
-        const u = i / 9;
-        return [
-          this.tx + Math.sin(lean * u) * 150 * u,
-          -60 + Math.cos(lean * u * 0.8) * 200 * u * k,
-          lerp(0.86, 0.36, u),
-        ];
-      }),
-      [X, Y] = P[9],
-      a = Math.atan2(Y - P[7][1], X - P[7][0]);
+    const o = this.own;
     o.reset();
-    stamp(
-      o,
-      'kite',
-      'tail',
-      (x, y) => {
-        const u = (T.o[0] - x) * 0.13 * k,
-          v = (T.o[1] - y) * 0.42 * k;
-        return [X + Math.cos(a) * u - Math.sin(a) * v, Y + Math.sin(a) * u + Math.cos(a) * v];
-      },
-      { tint: MUD, e: this.fl > 0 ? 0.8 : 0 },
-    );
-    ribbon(o, 'kite', 'body', P, { k: 0.31, kx: 0.31, u0: 900, up: -f, tint: MUD, e: this.fl > 0 ? 0.8 : 0 });
+    tailAboveSand(o, this);
     sift(o);
     this.paint(b);
   }
@@ -1383,7 +1217,7 @@ class Vein {
       h = N.vein.half;
     if (st === 'wet') {
       const k = clamp(t * 3) * clamp((N.vein.wet - t) * 1.5);
-      b.quad(x, 1, h * 2.3 * (0.6 + 0.4 * k), 34, 0, [...WET.slice(0, 3), 0.95 * k], M.DISC, 0.02);
+      cutout(b, 'delta', 'carp.pool', x, 0, h * 2.32, 48, { alpha: k });
       b.quad(x, 3, h * 1.7, 15, 0, [0.4, 0.66, 0.74, 0.7 * k], M.DISC, 0.3);
       for (let i = 0; i < 6; i++) {
         const u = (t * 0.8 + hash(i)) % 1;
@@ -1412,6 +1246,7 @@ class Vein {
       0,
       0,
     );
+    cutout(b, 'delta', 'carp.vein', x, -3, h * 2.1, 32, { alpha: a });
     if (st === 'dry' && on)
       for (let i = 0; i < 8; i++) b.seam(...P[i], ...P[i + 1], 6, [1, 0.74, 0.3, 0.85 * a], M.SEAM, 0.7, 1, i);
   }
@@ -1424,48 +1259,6 @@ class Mast extends Pillar {
   }
 
   put(b, alpha) {
-    const { x, y } = this,
-      at = (u, s = 0) => [x - 26 + u * 190 + s, y - 60 + u * 800],
-      c = (k) => [k[0], k[1], k[2], alpha],
-      P = [0, 0.2, 0.45, 0.7, 1].map((u) => at(u));
-    b.tube(P, [50, 42, 34, 26, 15], c(SHADE), M.BODY, 0.02);
-    b.tube(
-      P.map(([X, Y]) => [X - 7, Y + 2]),
-      [38, 32, 25, 18, 9],
-      c(BONE),
-      M.BODY,
-      0.08,
-    );
-    for (const [u, w] of [
-      [0.62, 190],
-      [0.86, 130],
-    ]) {
-      const [X, Y] = at(u);
-      b.tube(
-        [
-          [X - w, Y - 26],
-          [X, Y + 8],
-          [X + w * 0.8, Y - 12],
-        ],
-        [5, 12, 5],
-        c(BONE),
-        M.BODY,
-        0.06,
-      );
-      for (let i = 0; i < 5; i++) {
-        const s = -w * 0.84 + i * w * 0.34;
-        b.tube(
-          [
-            [X + s, Y - 16],
-            [X + s + 8, Y - 70 - hash(i + u * 9) * 90],
-          ],
-          [2, 0.8],
-          c(SHADE),
-          M.BODY,
-          0.02,
-          0,
-        );
-      }
-    }
+    cutout(b, 'delta', 'lock.mast', this.x + 68, this.y + 340, 338, 821, { angle: -0.234, alpha });
   }
 }

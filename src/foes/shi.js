@@ -1,8 +1,9 @@
 // 巡河金使: he has been carrying edicts up and down this river for a hundred years, and by now believes that the water will come any day.
 // What he asks: go through, and then go back through. His waves come from both sides by turns; every one she meets leaves a gold seam. Two of them, and home (L):
 // the waves fall together and he falls off his edict.
-import { clamp, damp, hash, hex, lerp, PI, sign } from '../util.js';
+import { clamp, damp, hex, lerp, PI, sign } from '../util.js';
 import { M } from '../batch.js';
+import { cutout } from '../drawings/cutout.js';
 import { Sent } from '../hazards.js';
 import { Surge } from '../surge.js';
 import { Soldier } from './soldier.js';
@@ -16,9 +17,10 @@ const N = {
   want: 300,
   far: 760,
   heavy: true,
-  as: 'fan',
+  cast: 'barge',
+  as: 'shi',
+  poses: { sleep: 'guard', dance: 'throw', walk0: 'guard', walk1: 'guard', hurt: 'guard', glide: 'guard' },
   notice: 'guard',
-  tint: [1.24, 0.98, 0.5, 1],
   up: 110, // so high he floats
   opens: 2.5,
 };
@@ -30,8 +32,7 @@ const BLOW = {
 const GILT = hex(0xe8b84c),
   DEEP = hex(0x9a6a20),
   INK = [0.16, 0.08, 0.05, 1],
-  SEAL = hex(0xc22a1c),
-  BLACK = [0.09, 0.07, 0.08, 1];
+  SEAL = hex(0xc22a1c);
 
 export class Shi extends Soldier {
   static is = {
@@ -279,86 +280,13 @@ export class Shi extends Soldier {
     }
     super.draw(b);
   }
-
-  // his gauze cap, and the edicts under his arm
-  overlay(b) {
-    const [hx, hy] = this.rig.j.head,
-      { f } = this,
-      r = this.rig.m.r * f;
-    b.shape(
-      [
-        [hx - 17, hy + 12],
-        [hx + 17, hy + 12],
-        [hx + 14, hy + 34],
-        [hx - f * 4, hy + 42],
-        [hx - 15, hy + 32],
-      ],
-      BLACK,
-      M.BODY,
-      0.04,
-      3,
-    );
-    for (const s of [-1, 1])
-      b.tube(
-        [
-          [hx + s * 14, hy + 20],
-          [hx + s * 40, hy + 24 + r * 20 + Math.sin(this.t * 5) * 2],
-        ],
-        [2.4, 4],
-        BLACK,
-        M.BODY,
-        0.04,
-      );
-    if (!this.low)
-      for (let i = 0; i < 3; i++)
-        scroll(b, this.x - f * (16 + (i & 1) * 11), this.y + 88 + i * 13, 0.3 + hash(i) * 0.3, 0.62);
-    super.overlay(b);
-  }
 }
 
 // an edict, rolled up
 export function scroll(b, x, y, r, s = 1, back = false) {
-  const c = Math.cos(r) * 27 * s,
-    n = Math.sin(r) * 27 * s;
-  b.tube(
-    [
-      [x - c * 1.25, y - n * 1.25],
-      [x + c * 1.25, y + n * 1.25],
-    ],
-    [4 * s, 4 * s],
-    SEAL,
-    M.BODY,
-    0.1,
-  );
-  b.tube(
-    [
-      [x - c, y - n],
-      [x + c, y + n],
-    ],
-    [11 * s, 11 * s],
-    DEEP,
-    M.BODY,
-    0.05,
-  );
-  b.tube(
-    [
-      [x - c * 0.94, y - n * 0.94],
-      [x + c * 0.94, y + n * 0.94],
-    ],
-    [8.6 * s, 8.6 * s],
-    back ? [0.5, 0.95, 1, 1] : GILT,
-    M.BODY,
-    0.3,
-  );
-  b.tube(
-    [
-      [x - n * 0.34, y + c * 0.34],
-      [x + n * 0.34, y - c * 0.34],
-    ],
-    [2.6 * s, 2.6 * s],
-    SEAL,
-    M.BODY,
-    0.2,
-  );
+  cutout(b, 'barge', 'seal.roll', x, y, 25 * s, 62 * s, {
+    angle: r - PI / 2,
+    tint: back ? [0.45, 1.22, 2.24, 1] : undefined,
+  });
   b.glow(x, y, 46 * s, back ? [0.4, 0.95, 1, 1] : [1, 0.8, 0.4, 1], back ? 0.9 : 0.35);
 }

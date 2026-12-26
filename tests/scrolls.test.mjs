@@ -62,5 +62,5 @@ test('远景、独立陈设、悬岛和落脚材质均可加载', () => {
       assert.ok(ART[n] && PAINTINGS.includes(n), id + '/' + n);
     }
   }
-  for (const key of ['silt', 'snow', 'reef', 'mirror']) assert.ok(ART['ground_' + key]);
+  for (const key of ['silt', 'snow', 'reef', 'mirror', 'barge', 'dock', 'jade']) assert.ok(ART['ground_' + key]);
 });

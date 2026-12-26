@@ -22,6 +22,7 @@ const resources = [
   'arch',
   'knives',
   'ground_bone',
+  'ground_jade',
   'far_grove',
   'mid_grove',
   'tree_sang',

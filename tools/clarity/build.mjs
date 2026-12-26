@@ -18,6 +18,7 @@ for (const name of new Set([
   'jade_arch',
   'jade_cluster',
   'ground_bone',
+  'ground_jade',
 ])) {
   const key = 'art/' + name + '.webp';
   await include(key, resolve(root, 'assets', key));

@@ -248,7 +248,7 @@ export class Skull extends Soldier {
 
   overlay(b) {
     super.overlay(b);
-    if (this.gone || this.down === 1) return;
+    if (this.gone || this.down === 1 || this.paintedHead) return;
     const h = this.rig.j.head;
     this.skull(b, h[0], h[1] + 4, 1.1, 0, false, this.f);
   }
