@@ -150,11 +150,15 @@ export class Zhu extends Person {
     const from = b.n,
       k = this.pale * 0.6 + (1 - this.near) * 0.9;
     if (this.near < 0.03) return;
-    if (this.g.scn?.seated)
-      cutout(b, 'sky', 'rest.lamp', this.x, this.y + 48, 120, 111 + Math.sin(this.t * 1.7), {
+    // On the cliff the seated painting already fades as a whole. Applying
+    // the standing hem mask here would erase her body and the lamp beside her.
+    if (this.g.scn?.seated) {
+      cutout(b, 'sky', 'rest.lamp', this.x, this.y + 48, 120, undefined, {
         alpha: this.alpha * 0.65,
       });
-    else this.rig.draw(b, this.alpha * smooth(0, 0.7, this.near));
+      return;
+    }
+    this.rig.draw(b, this.alpha * smooth(0, 0.7, this.near));
     if (k > 0.01) fadeHem(b, from, this.rig.y, 152 * this.scale, k);
   }
 
