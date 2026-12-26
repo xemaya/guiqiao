@@ -1,8 +1,10 @@
 // The white page itself: her steps leave rings of thin ink on it, the old roads come up in it and go out again, and one line runs across all of it that nobody sees the end of.
 // Whoever sits at the bridge has a hand on that line; it goes where his hand goes.
-import { clamp, damp, hash, lerp, PI, rnd, TAU } from '../../util.js';
+import { clamp, damp, hash, lerp, PI, rnd, smooth, TAU } from '../../util.js';
+import { frameOf, stamp } from '../../figure.js';
+import { cutout } from '../../drawings/cutout.js';
 import { M } from '../../batch.js';
-import { gapOf, strained } from '../../gap.js';
+import { gapOf } from '../../gap.js';
 import { Rule } from '../../rules/rule.js';
 import { loadHaoliang } from '../haoliang/scene.js';
 import { BREAK, MOUTH as MOUTH_, SEAT } from './place.js';
@@ -79,6 +81,11 @@ export class Page extends Rule {
     C.a = damp(C.a, C.on, 1.6, dt);
     if (C.cut) C.cut += dt * 1500;
     this.mouth.a = damp(this.mouth.a, this.mouth.to, 2.6, dt);
+    // Only during the scripted handover. Walking up to the seam and deciding
+    // whether to cross or close it always use her normal controllable poses.
+    const holding = !p.ctl && this.mouth.a > 0.08 && (p.rig.fr === 'sh1' || p.rig.fr === 'sh2');
+    S.grip = holding ? this : null;
+    if (holding) this.lapel = [MOUTH_ - this.mouth.out - 83, 75];
     for (const q of this.rings) q.t += dt;
     this.rings = this.rings.filter((q) => q.t < q.life);
     if (S.dawn > 0.3 || p.hide) return;
@@ -104,13 +111,21 @@ export class Page extends Rule {
   // the height of the line at x
   at(x) {
     const C = this.crack,
-      y0 = (u) => LOW + (u - SEAT) * 0.03 + (hash(Math.round(u / 46) * 1.7) - 0.5) * 17,
+      y0 = (u) => {
+        const a = Math.floor(u / 68),
+          f = u / 68 - a;
+        const wash = lerp(hash(a * 1.7), hash((a + 1) * 1.7), f * f * (3 - 2 * f));
+        return LOW + (u - SEAT) * 0.03 + (wash - 0.5) * 14 + 1.3 * Math.sin(u * 0.085);
+      },
       k = Math.exp(-(((x - C.x) / 210) ** 2));
-    return (
+    const paper =
       lerp(y0(x), C.y, k) +
       Math.sin(this.t * 47 + x * 0.05) * 2.6 * this.shake +
-      Math.sin(this.t * 31 + x) * this.pull * 1.4 * Math.exp(-(((x - BREAK) / 200) ** 2))
-    );
+      Math.sin(this.t * 31 + x) * this.pull * 1.4 * Math.exp(-(((x - BREAK) / 200) ** 2));
+    // While the blade is visible the crack meets the rigid parts at both ends.
+    const d = x - MOUTH_,
+      lock = this.mouth.a * smooth(-168, -84, d) * (1 - smooth(224, 328, d));
+    return lerp(paper, C.y + Math.sin(this.t * 43) * 1.4 * this.shake, lock);
   }
 
   draw(b, x, hw) {
@@ -138,14 +153,14 @@ export class Page extends Rule {
         );
     }
     this.line(b, x, hw, paper);
+    this.blade(b);
   }
 
   line(b, x, hw, paper) {
     const C = this.crack,
       a = C.a * paper;
     if (a < 0.02) return;
-    const n = 64,
-      x0 = Math.max(x - hw - 40, SEAT - 1500),
+    const x0 = Math.max(x - hw - 40, SEAT - 1500),
       x1 = Math.min(x + hw + 40, SEAT + 1500);
     if (x1 <= x0) return;
     for (const s of [0, 1]) {
@@ -153,20 +168,50 @@ export class Page extends Rule {
       const u0 = s ? Math.max(x0, C.cut ? SEAT + C.cut : x0) : x0,
         u1 = s ? x1 : Math.min(x1, C.cut ? SEAT - C.cut : x1);
       if ((!C.cut && s) || u1 - u0 < 20) continue;
-      const P = [],
+      const n = Math.ceil((u1 - u0) / 8),
+        P = [],
         W = [],
-        R = [];
+        R = [],
+        wisps = [];
       for (let i = 0; i <= n; i++) {
         const u = lerp(u0, u1, i / n),
           far = clamp(1.25 - Math.abs(u - SEAT) / 1250),
           open = this.pull * (this.mark ? 0.25 : 1) * Math.exp(-(((u - BREAK) / 120) ** 2));
         P.push([u, this.at(u)]);
-        W.push((1.1 + 1.6 * hash(i * 3.3) + open * 13) * far);
-        R.push((0.3 + open * 8.5) * far);
+        const dry = hash(Math.floor(u / 8) * 3.3),
+          width = (1.1 + dry * 0.94 + open * (5.4 + dry * 3.6)) * far;
+        W.push([width * (1 + 0.13 * dry), width * (0.78 + 0.24 * hash(Math.floor(u / 12) * 1.83))]);
+        R.push((0.42 + open * (2.6 + dry * 2.7)) * far);
+        wisps.push([u, P[i][1] + width * (1.65 + dry * 0.35)]);
       }
-      b.tube(P, W, [0.05, 0.045, 0.06, 0.92 * a], M.GLOW, 0, 0);
+      b.tube(P, W, [0.06, 0.045, 0.075, 0.83 * a], M.PAPER, 0, 0);
+      b.tube(
+        wisps,
+        R.map((r, i) => r * 0.26 * (0.5 + 0.5 * Math.sin(P[i][0] * 0.062))),
+        [0.25, 0.09, 0.06, 0.34 * a],
+        M.PAPER,
+        0,
+        0,
+      );
       if (this.pull > 0.02) b.tube(P, R, [...RED, a * this.pull], M.GLOW, 0.12, 0);
     }
+  }
+
+  // The ordinary sheath pose includes a second blade. Here her glove meets
+  // the moving hilt. Keep the knee planted while her arm reaches forward.
+  take(b) {
+    const { out } = this.mouth;
+    const n = out > 9 ? 'end.take' : 'end.push',
+      q = frameOf('last', n);
+    const tx = MOUTH_ - out - 26,
+      ty = this.at(MOUTH_);
+    stamp(b, 'last', n, (u, v) => {
+      const shoulder = 1 - smooth(0.13, 0.42, (q.t[0] - u) / q.r[2]);
+      return [
+        tx + (u - q.t[0]) * q.s + (out - (n === 'end.take' ? 15 : 3)) * (1 - shoulder),
+        (q.o[1] - v) * q.s + (ty - (q.o[1] - q.t[1]) * q.s) * shoulder,
+      ];
+    });
   }
 
   // where he holds it: the hilt, half an inch of cold light, and the sheath that is the line
@@ -174,24 +219,27 @@ export class Page extends Rule {
     const { a, out } = this.mouth;
     if (a < 0.02) return;
     const x = MOUTH_,
-      P = (u) => [x + u, this.at(x + u)],
-      dark = [0.07, 0.06, 0.08, a];
-    b.tube([P(0), P(60), P(130), P(210)], [8, 7, 5, 1.6], dark, M.BODY, 0.03);
-    b.tube([P(2), P(9)], [9.5, 9.5], [0.42, 0.34, 0.18, a], M.BODY, 0.06, 0);
+      y = this.at(x),
+      P = (u) => [x + u, y],
+      opt = { alpha: a };
+    // The fingers close over the hilt and the narrow brass neck.
+    b.tube([P(-2), P(24)], [4.5, 5], [0.32, 0.22, 0.115, a], M.BODY, 0.05, 0);
+    cutout(b, 'last', 'end.hilt', x - out - 32, y, 66, 24, opt);
     if (out > 0.4) {
       const m = P(-out / 2);
-      b.tube([P(-out), P(1)], [5.4, 5.4], [0.86, 0.94, 1, a], M.GLOW, 0.7, 0);
+      b.tube([P(-out), P(1)], [3.5, 3.5], [0.86, 0.94, 1, a], M.GLOW, 0.7, 0);
       b.glow(m[0], m[1], 34, [0.4, 0.75, 1, 1], 0.5 * a);
       const k = (this.t * 0.35) % 1;
       if (k < 0.24) b.quad(m[0], m[1], 120 * Math.sin((k / 0.24) * PI), 2, 0, [0.35, 0.62, 0.8, a], M.GLOW, 1);
     }
-    b.tube([P(-out - 5), P(-out)], [13, 13], [0.3, 0.25, 0.16, a], M.BODY, 0.05, 0);
-    b.tube([P(-out - 76), P(-out - 5)], [6.4, 6.8], [0.16, 0.13, 0.17, a], M.BODY, 0.04);
   }
 
   overlay(b) {
     const t = this.t;
-    this.blade(b);
+    // The slim neck is held by his fingers. From the far edge of that
+    // grip the scabbard lies on top of the sleeve and robe.
+    if (this.mouth.a > 0.02)
+      cutout(b, 'last', 'end.sheath', MOUTH_ + 104, this.at(MOUTH_), 198, 14, { alpha: this.mouth.a });
     if (this.pull < 0.05 || this.scene.dawn > 0.5 || this.crack.cut) return;
     this.break_.y = this.at(BREAK);
     if (this.mark) {
@@ -224,6 +272,8 @@ export class Page extends Rule {
           0,
         );
       }
-    strained(b, q, t, this.pull, false);
+    // A curved tear needs the travelling flecks above. The rigid, straight
+    // links used by the sluice would float above this line.
+    b.glow(q.x, q.y, 64, [1, 0.18, 0.07, 1], (0.36 + 0.12 * Math.sin(t * 6)) * this.pull);
   }
 }

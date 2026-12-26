@@ -50,7 +50,6 @@ const TELL = { k: [['J'], '先答它这一招，再', ['K'], '顺着钉上的金
   PALE = [1, 0.93, 0.78, 1],
   GOLD = [1, 0.76, 0.34, 1],
   INK = [0.035, 0.035, 0.05, 1],
-  WASH = [0.2, 0.215, 0.29, 1],
   JADE = [0.7, 0.96, 0.86, 1];
 
 export class Dun extends Keeper {
@@ -880,64 +879,45 @@ export class Dun extends Keeper {
       { tint: [0.84, 1, 1.08, 1], e: this.pain * 0.03 },
     );
     b.glow(x - 64, 254 + up, 354, [0.3, 0.66, 0.85, 1], 0.055 + 0.035 * Math.sin(t));
-    // the lines in him go slower as he grows quieter
-    for (let i = 0; i < 7; i++) {
-      const P = [],
-        q = i / 7;
-      for (let j = 0; j <= 10; j++) {
-        const u = j / 10 - 0.5;
-        P.push([
-          x + u * 600 * (0.95 - Math.abs(q - 0.45) * 0.9),
-          100 +
-            q * 250 +
-            Math.sin(u * 7 + t * (1.6 - calm) + i) * (12 - calm * 8) -
-            (this.lean * u * 620 * 62) / 300 +
-            up,
-        ]);
-      }
-      b.tube(
-        P,
-        P.map((_, j) => 2.4 * Math.sin((j / 10) * PI) + 0.4),
-        [0.32, 0.49, 0.54, 0.16],
-        M.GLOW,
-        0.02,
-        0,
-      );
-    }
+    // Subsurface washes drift in opposite directions. Breathing slows as
+    // the holes close and a pale curl settles over the old face.
+    const flow = Math.sin(t * 0.67) * (1 - calm * 0.9),
+      y = up * 1.3 - calm * 24;
+    cutout(b, 'bronze', 'dun.wash', x + 82 - flow * 37, 265 + y, 388, 125, {
+      angle: 0.12 - this.lean * 0.1,
+      alpha: 0.43,
+    });
+    cutout(b, 'bronze', 'dun.current', x - 64 + flow * 47, 243 + y, -444, 121 + flow * 11, {
+      angle: -0.08 - this.lean * 0.14,
+      alpha: 0.31,
+    });
+    cutout(b, 'bronze', 'dun.current', x + flow * 23, 129 + y, 431, 94, {
+      angle: 0.055 - this.lean * 0.13,
+      alpha: 0.16 + 0.16 * calm,
+    });
   }
 
   // one hole, and the nail in it
   hole(b, q) {
     const [x, y] = this.spot(q),
       k = 1 - q.heal,
-      r = q.m === 'xiao' ? [46, 27] : q.i > 3 ? [34, 24] : [28, 28],
-      oval = (s, X = x, Y = y) =>
-        Array.from({ length: 16 }, (_, i) => [
-          X + Math.cos((i / 16) * TAU) * r[0] * s,
-          Y + Math.sin((i / 16) * TAU) * r[1] * s,
-        ]);
+      r = q.m === 'xiao' ? [49, 34] : q.i > 3 ? [41, 34] : [35, 35];
     if (k > 0.03) {
-      b.shape(oval(1.24 * k), [0.3, 0.31, 0.38, 1], M.BODY, 0.03, 5);
-      b.shape(oval(k), [0.005, 0.005, 0.01, 1], M.BODY, 0, 5);
-      if (q.ooze > 0.05)
-        b.tube(
-          [
-            [x - 6, y - r[1] * 0.6],
-            [x - 8, y - r[1] - 26 * q.ooze],
-            [x - 5, y - r[1] - 62 * q.ooze - Math.sin(this.t + q.i) * 6],
-          ],
-          [9, 6, 1.5],
-          [0.01, 0.01, 0.015, q.ooze],
-          M.BODY,
-          0,
-        );
+      cutout(b, 'bronze', 'dun.hole', x, y, r[0] * 2 * k, r[1] * 2 * k, {
+        angle: (q.i - 3) * 0.13,
+        alpha: Math.min(1, 1.6 * k),
+      });
+      if (q.ooze > 0.05) {
+        const h = (Math.min(92, y - 4) + 6 * Math.sin(this.breath + q.i)) * q.ooze;
+        cutout(b, 'bronze', 'dun.drip', x - 4, y - h * 0.5 - 4, (q.i & 1 ? 1 : -1) * 42, h, {
+          alpha: q.ooze,
+          tint: [0.33, 0.43, 0.64, 1],
+        });
+      }
     }
     if (q.i === this.swell) b.glow(x, y, 90, q.i > 1 ? RED : PALE, 0.35 + 0.2 * Math.sin(this.t * 14));
-    if (q.i === 4 && !q.done && !this.loose) {
-      // of this one there is only the hole to be seen, up here
-      b.shape(oval(0.5), [0.2, 0.22, 0.28, 1], M.BODY, 0.02, 4);
-      return;
-    }
+    // The fifth nail itself is visible only in the reflected pass.
+    if (q.i === 4 && !q.done && !this.loose) return;
     this.nail(b, q, x, y + (q.fall || 0));
   }
 
@@ -946,7 +926,11 @@ export class Dun extends Keeper {
     const s = q.m === 'xiao' ? 1.15 : 1,
       a = (q.out || 0) * 3 * (q.i & 1 ? 1 : -1),
       hot = this.loose ? 0 : q.glow;
-    cutout(b, 'bronze', 'dun.nail', x, y, 53 * s, 53 * s, { angle: a, e: 0.02 + hot * 0.25 });
+    if (q.out) {
+      cutout(b, 'bronze', 'dun.out', x, y, 92 * s, 47 * s, { angle: a });
+      return;
+    }
+    cutout(b, 'bronze', q.done ? 'dun.cut' : 'dun.nail', x, y, 53 * s, 53 * s, { e: 0.06 + hot * 0.29 });
     if (q.i === 1 && this.shell > 0 && !q.done) this.jade(b, x, y);
     if (q.done && !this.loose) {
       // her mark stays in it
@@ -1001,20 +985,23 @@ export class Dun extends Keeper {
       y0 = 236,
       kx = lerp(x0, A.x, 0.5) + A.s * 60,
       ky = Math.max(y0, A.y) + 90,
-      P = Array.from({ length: 10 }, (_, i) => {
-        const u = i / 9,
-          v = 1 - u;
-        return [v * v * x0 + 2 * u * v * kx + u * u * (A.x - A.s * 10), v * v * y0 + 2 * u * v * ky + u * u * A.y];
-      });
-    b.tube(
-      P,
-      P.map((_, i) => 34 + Math.abs(i - 4.5) * 2.4),
-      [0.46, 0.48, 0.56, 1],
-      M.PAPER,
-      0.03,
-    );
-    for (let i = 0; i < 4; i++)
-      b.quad(A.x + A.s * (16 + (i & 1) * 12), A.y - 27 + i * 18, 44, 19, A.s * 0.1, [0.3, 0.33, 0.4, 1], M.BODY, 0.05);
+      wx = A.x - A.s * 50,
+      [, , width, height] = frameOf('bronze', 'dun.arm').r;
+    // Carry the segments on the normal to the sweep. The palm remains
+    // centred on the original contact position, including when parried.
+    stamp(b, 'bronze', 'dun.arm', (u, v) => {
+      const t = u / width,
+        a = 1 - t,
+        dx = a * (kx - x0) + t * (wx - kx),
+        dy = a * (ky - y0) + t * (A.y - ky),
+        d = Math.hypot(dx, dy) || 1,
+        h = (0.5 - v / height) * (91 - t * 21) * A.s;
+      return [
+        a * a * x0 + 2 * a * t * kx + t * t * wx - (h * dy) / d,
+        a * a * y0 + 2 * a * t * ky + t * t * A.y + (h * dx) / d,
+      ];
+    });
+    cutout(b, 'bronze', 'dun.fist', A.x, A.y, 139 * A.s, 103, { angle: A.stuck ? 0 : -A.s * 0.12 });
   }
 
   claws(b) {
@@ -1024,19 +1011,10 @@ export class Dun extends Keeper {
     for (let i = 0; i < 4; i++) {
       const u = (i - 1.5) * 52,
         h = (180 - Math.abs(u) * 0.5) * k;
-      b.tube(
-        [
-          [C.x + u * 1.2, 0],
-          [C.x + u * 1.42, h * 0.3],
-          [C.x + u * 1.46, h * 0.58],
-          [C.x + u * 1.24, h * 0.82],
-          [C.x + u * 0.7, h],
-        ],
-        [18, 16, 13, 8, 1],
-        WASH,
-        M.BODY,
-        0.02,
-      );
+      if (k > 0.01)
+        cutout(b, 'bronze', 'dun.claw', C.x + u * 1.09, h * 0.5, (u < 0 ? 1 : -1) * (64 + 24 * k), h + 6, {
+          alpha: clamp(k * 4),
+        });
     }
   }
 

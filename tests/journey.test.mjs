@@ -59,7 +59,21 @@ function courtyard(g, bot, from) {
 }
 
 test('单档贯通：序幕、庭院、七章实战、断柱成长及结局存档', async () => {
-  const { g, bot, auto, store } = await boot();
+  // Check real pose lookups, including transitions and projectiles, without
+  // inserting extra renders (these would consume the world's seeded randoms).
+  const miss = new Set();
+  const { g, bot, auto, store } = await boot({
+    also: `
+    import {Figure} from './figure.js';
+    const resolvePose=Figure.prototype.frame;
+    Figure.prototype.frame=function(n=this.fr) {
+      const frame=resolvePose.call(this,n);
+      if(!frame)globalThis.__g?.missingPose?.(this.cast+'/'+this.who+(this.names[n]||n));
+      return frame;
+    };
+  `,
+  });
+  g.missingPose = (n) => miss.add(g.level.id + ' ' + n);
   prologue(g, bot);
   let previous = BEFORE.id,
     pillars = 0;
@@ -86,4 +100,5 @@ test('单档贯通：序幕、庭院、七章实战、断柱成长及结局存�
   assert.equal(game.combat.butterfly, true);
   assert.equal(book.runs, 1);
   assert.equal(book.end, 'l');
+  assert.deepEqual([...miss], [], '转身、蓄势或倒地时有姿势未接图');
 });

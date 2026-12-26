@@ -6,7 +6,7 @@ import { CYAN } from '../../player.js';
 import { shatter, centre } from '../../slice.js';
 import { lapel } from '../../people/wick.js';
 import { HERE } from './half.js';
-import { Again, bowl, fish, Gourd, Kept, kite, left, ling, Lone, Rain, seat } from './things.js';
+import { Again, bowl, fish, Gourd, Kept, ling, Lone, Rain, seat } from './things.js';
 import { BANK, BREAK, FAR, SEAT, WATER } from './place.js';
 
 const TICK = 0.008;
@@ -169,9 +169,13 @@ export class Ends {
     // he lets go, and looks at his hands
     him.free = 1;
     page.mouth.to = 0;
-    him.fr = 'last';
+    him.fr = 'open';
     g.cam.look = [SEAT + 60, 0.9];
-    yield 1.6;
+    yield 0.23;
+    him.fr = 'release';
+    yield 0.29;
+    him.fr = 'last';
+    yield 1.08;
     him.f = 1;
     yield 0.5;
     yield* this.tell(this.words.said.alone, him);
@@ -329,14 +333,18 @@ export class Ends {
       if (t > 1.4 && !him.looks) {
         him.looks = 1;
         him.fr = 'bow'; // he looks up at her
-        him.mod = { r: 0.05 };
+        him.mod = null;
       }
       yield TICK;
     }
     yield 0.4;
     yield* this.tell(this.words.said.back, him);
     him.free = 1;
-    yield 0.5;
+    him.mod = null;
+    him.fr = 'open';
+    yield 0.23;
+    him.fr = 'release';
+    yield 0.27;
     this.pose([[600, 'sh2', { sy: 0.97 }, {}]]);
     page.mouth.out = 0;
     page.torn = 0;
@@ -358,11 +366,11 @@ export class Ends {
         K(1, { cast: 'valley', n: 'jian.stand', s: 0.86, tint: grey }),
         K(2, { cast: 'carve', n: 'cook.wipe', s: 0.86, tint: grey }),
         K(3.3, { sketch: fish }),
-        K(4.4, { sketch: kite }),
+        K(4.4, { cast: 'sky', n: 'kite.sleep', s: 0.91, tint: grey }),
         K(5.3, { cast: 'people', n: 'qin.play', s: 1, f: -1, tint: grey }),
-        K(6.4, { sketch: left }),
+        K(6.4, { cast: 'last', n: 'end.line', s: 1, tint: grey }),
         K(7.3, { sketch: ling, y: 20 }),
-        K(8.1, { sketch: bowl }),
+        K(8.1, { cast: 'carve', n: 'li.sit', s: 1, tint: grey, after: bowl }),
         K(9, { cast: 'mirror', n: 'ying.down', s: 0.94, tint: [0.64, 0.65, 0.73, 1] }),
       ];
     for (const q of [place, ...L]) q.to = 1;
@@ -392,7 +400,7 @@ export class Ends {
     }
     yield 0.8;
     yield* this.pan(x, SEAT - 40, 2.6, 0);
-    him.fr = 'kneel';
+    him.fr = 'rest';
     him.mod = null;
     yield 0.9;
     him.leaves();
@@ -472,7 +480,7 @@ export class Ends {
 export class Other {
   constructor(g, x) {
     Object.assign(this, { g, x, y: 0, t: 0, on: 0 });
-    this.rig = new Figure('hero');
+    this.rig = new Figure('last', 'other');
     this.rig.update(0.001, x, 0, -1, 'idle');
   }
 

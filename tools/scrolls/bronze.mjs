@@ -14,6 +14,27 @@ export const bronze = {
   ],
   actors: [
     [
+      'qiao-current',
+      [
+        [
+          ['dun.hole', 88],
+          ['dun.drip', 96],
+          ['dun.out', 60],
+        ],
+        [
+          ['dun.fist', 110],
+          ['dun.arm', 117],
+          ['dun.claw', 192],
+        ],
+        [
+          ['dun.current', 126],
+          ['dun.wash', 151],
+          ['dun.cut', 67],
+        ],
+      ],
+      { x: [0, 415, 839], y: [0, 419, 836] },
+    ],
+    [
       'qiao-duo',
       [
         [

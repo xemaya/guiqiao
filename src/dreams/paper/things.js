@@ -1,4 +1,5 @@
 // What stands about on the last page: the small fire she carries, whoever is still sitting in the seven dreams, and what comes down the brook in the morning.
+import { cutout } from '../../drawings/cutout.js';
 import { clamp, damp, hash, lerp, rnd, smooth } from '../../util.js';
 import { M } from '../../batch.js';
 import { frameOf, stamp } from '../../figure.js';
@@ -22,7 +23,7 @@ export class Wick {
   front(b) {
     const p = this.g.player;
     if (this.a < 0.02 || (!this.at && p.hide)) return;
-    const [x, y] = this.at || lapel(p);
+    const [x, y] = this.at || this.g.scn.grip?.lapel || lapel(p);
     // on white it needs something round it to be seen by
     b.glow(x, y, 60, [0.9, 0.42, 0.1, 1], 0.2 * this.a);
     wick(b, x, y, this.t, this.a);
@@ -74,237 +75,32 @@ export class Kept {
       ],
       { tint: this.tint || [0.62, 0.62, 0.66, 1], alpha: this.a * 0.86 },
     );
+    this.after?.(b, this);
   }
 }
 
-// ---- small things, a few strokes each. b, the thing itself
-const line = (b, q, L, w = 2.2, c = INK) =>
-  b.tube(
-    L.map(([u, v]) => [q.x + u * q.f, q.y + v]),
-    L.map((_, i) => w * (i && i < L.length - 1 ? 1 : 0.6)),
-    [...c, q.a],
-    M.GLOW,
-    0,
-    0,
-  );
-export const fish = (b, q) => {
-  // 鲋鱼: a long back out of the ground, its mouth open upwards
-  const w = Math.sin(q.t * 1.4) * 4;
-  line(
-    b,
-    q,
-    [
-      [-190, 6],
-      [-120, 74],
-      [-20, 104],
-      [70, 96],
-      [120, 118 + w],
-    ],
-    7,
-  );
-  line(
-    b,
-    q,
-    [
-      [70, 40],
-      [112, 66],
-      [150, 92 + w],
-    ],
-    5,
-  );
-  line(
-    b,
-    q,
-    [
-      [-190, 6],
-      [-250, 56],
-      [-232, 4],
-      [-262, -8],
-    ],
-    4,
-  );
-  line(
-    b,
-    q,
-    [
-      [-40, 102],
-      [-66, 144],
-      [-104, 92],
-    ],
-    3,
-  );
-  b.quad(q.x + q.f * 66, q.y + 78, 10, 10, 0, [...INK, q.a], M.DISC, 0.2);
-};
-export const kite = (b, q) => {
-  // 纸鸢: somebody made of paper with both feet on the ground
-  line(
-    b,
-    q,
-    [
-      [-12, 0],
-      [-8, 44],
-      [0, 62],
-    ],
-    3,
-  );
-  line(
-    b,
-    q,
-    [
-      [14, 0],
-      [10, 44],
-      [0, 62],
-    ],
-    3,
-  );
-  b.shape(
-    [
-      [q.x - 30, q.y + 66],
-      [q.x, q.y + 54],
-      [q.x + 30, q.y + 66],
-      [q.x + 4, q.y + 136],
-    ],
-    [0.75, 0.74, 0.76, q.a],
-    M.PAPER,
-    0,
-    3,
-  );
-  line(
-    b,
-    q,
-    [
-      [-52, 104],
-      [0, 108],
-      [52, 104 + Math.sin(q.t * 2) * 3],
-    ],
-    2.4,
-  );
-  b.disc(q.x, q.y + 150, 12, [0.7, 0.69, 0.7, q.a], M.PAPER, 0, 14);
-};
-export const left = (b, q) => {
-  // clothes on a line, a small knife, a basin with a shell in it
-  line(
-    b,
-    q,
-    [
-      [-120, 0],
-      [-120, 150],
-      [-20, 138],
-      [80, 150],
-      [80, 0],
-    ],
-    1.8,
-  );
-  for (const [u, h] of [
-    [-84, 62],
-    [-22, 74],
-    [34, 56],
-  ])
-    b.shape(
-      [
-        [q.x + u - 17, q.y + 140],
-        [q.x + u + 17, q.y + 140],
-        [q.x + u + 21 + Math.sin(q.t * 1.5 + u) * 4, q.y + 140 - h],
-        [q.x + u - 14 + Math.sin(q.t * 1.5 + u) * 4, q.y + 140 - h],
-      ],
-      [0.66, 0.66, 0.7, q.a],
-      M.PAPER,
-      0,
-      2,
-    );
-  line(
-    b,
-    q,
-    [
-      [112, 0],
-      [120, 30],
-    ],
-    2.6,
-  );
-  b.shape(
-    [
-      [q.x + 146, q.y + 20],
-      [q.x + 204, q.y + 20],
-      [q.x + 192, q.y],
-      [q.x + 158, q.y],
-    ],
-    [0.5, 0.5, 0.54, q.a],
-    M.PAPER,
-    0,
-    2,
-  );
-};
-export const bowl = (b, q) => {
-  // 支离疏: bent double over his porridge
-  line(
-    b,
-    q,
-    [
-      [-26, 0],
-      [-34, 40],
-      [-8, 78],
-      [26, 66],
-      [34, 44],
-    ],
-    11,
-    [0.42, 0.42, 0.46],
-  );
-  line(
-    b,
-    q,
-    [
-      [-26, 2],
-      [10, 26],
-      [30, 0],
-    ],
-    7,
-    [0.42, 0.42, 0.46],
-  );
-  b.disc(q.x + q.f * 40, q.y + 58, 15, [0.62, 0.62, 0.65, q.a], M.PAPER, 0, 16);
-  b.shape(
-    q.turned
-      ? [
-          [q.x + q.f * 62, q.y + 14],
-          [q.x + q.f * 90, q.y + 14],
-          [q.x + q.f * 98, q.y],
-          [q.x + q.f * 54, q.y],
-        ]
-      : [
-          [q.x + q.f * 50, q.y + 44],
-          [q.x + q.f * 84, q.y + 44],
-          [q.x + q.f * 76, q.y + 30],
-          [q.x + q.f * 58, q.y + 30],
-        ],
-    [0.32, 0.32, 0.36, q.a],
-    M.PAPER,
-    0,
-    2,
-  );
-};
+// Fragments of the road. The fish still breathes and the empty seat
+// still receives one butterfly while the ink around them drains away.
+const wash = (q) => ({ alpha: q.a * 0.88, tint: [0.68, 0.68, 0.7, 1] });
+export const fish = (b, q) =>
+  cutout(b, 'delta', 'carp.open', q.x - 12, q.y + 59, 323 * q.f, 110, {
+    ...wash(q),
+    angle: 0.18 + 0.035 * Math.sin(q.t * 1.35),
+  });
+export const bowl = (b, q) =>
+  cutout(b, 'last', 'end.bowl', q.x + q.f * (q.turned ? 77 : 58), q.turned ? 10 : 43, 34 * q.f, 21, {
+    ...wash(q),
+    angle: q.turned ? Math.PI : 0,
+  });
 export const seat = (b, q) => {
-  // the empty place beside him
-  line(
-    b,
-    q,
-    [
-      [-24, 0],
-      [-24, 34],
-      [24, 34],
-      [24, 0],
-    ],
-    3,
-  );
+  cutout(b, 'last', 'end.seat', q.x, q.y + 16, 72, 34, wash(q));
   if (q.fly) q.g.fx.butterfly(b, q.x, q.y + 50, 12 * q.a, q.t * 2, 0.2, [0.75, 0.2, 0.16, 1], 0.1);
 };
 export const ling = (b, q) => {
   // 小鱼灵 turns round once in the water
   const a = q.spin || Math.sin(q.t) * 0.3,
-    y = q.y + 66,
-    P = Array.from({ length: 7 }, (_, i) => {
-      const u = i / 6 - 0.5;
-      return [q.x + Math.cos(a + u * 0.7) * u * 74, y + Math.sin(a + u * 0.7) * u * 74];
-    });
-  b.tube(P, [0.8, 5, 9, 11, 10, 7, 2], [0.72, 0.36, 0.3, q.a], M.PAPER, 0.05, 0);
+    y = q.y + 66;
+  cutout(b, 'last', 'end.ling', q.x, y, -81, 29, { angle: a, alpha: q.a });
   for (const r of [46, 74]) b.quad(q.x, q.y + 30, r * 2, r * 0.5, 0, [...INK, 0.4 * q.a], M.RING, 0, 0.4);
 };
 
@@ -386,12 +182,8 @@ export class Gourd {
     if (!this.v || this.x < this.x1) return;
     const { x, t } = this,
       y = this.y + Math.sin(t * 1.6) * 3,
-      r = Math.sin(t * 1.1) * 0.16 + 0.2,
-      at = (u, v) => [x + u * Math.cos(r) - v * Math.sin(r), y + u * Math.sin(r) + v * Math.cos(r)],
-      c = [0.62, 0.42, 0.2, 1];
-    b.disc(...at(0, 6), 21, c, M.BODY, 0.06, 20);
-    b.disc(...at(24, 9), 13, [0.7, 0.5, 0.26, 1], M.BODY, 0.06, 16);
-    b.tube([at(34, 11), at(43, 14), at(47, 20)], [2.6, 2, 1], [0.3, 0.22, 0.1, 1], M.BODY, 0);
+      r = Math.sin(t * 1.1) * 0.16 + 0.2;
+    cutout(b, 'bronze', 'gate.gourd', x + 11, y + 9, 44, 69, { angle: r - Math.PI / 2 });
     b.quad(x, this.y - 7, 92, 10, 0, [0.9, 0.96, 1, 0.5], M.RING, 0.4, 0.3);
     for (let i = 0; i < 4; i++) {
       const X = x + 66 + i * 32,

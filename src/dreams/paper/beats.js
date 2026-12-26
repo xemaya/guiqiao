@@ -1,4 +1,5 @@
 // 齐物纸: nothing happens on the way. Then he kneels, they say what is left to say, and she chooses (half.js); what comes of it is in ends.js.
+import { closeUp } from '../../drawings/insert.js';
 import { Zhu } from '../../people/zhu.js';
 import { damp, sign } from '../../util.js';
 import { Ends } from './ends.js';
@@ -91,6 +92,7 @@ export default (S) => {
         page.mouth.out = 17;
         page.shake = 0.5;
         page.hush = 0.85;
+        closeUp(g, 'insert_palm', 1.38);
         yield 1.4;
         yield* ends.tell(words.heavy, him);
         yield 0.7;

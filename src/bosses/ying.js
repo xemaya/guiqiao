@@ -3,7 +3,7 @@
 // Then 墨蝶: it is her. Everything of 另一只 (self.js), only that his red roads are her own last three, walked once more. Across half of them before his blade is home (S or W and a side, K; L), and the scabbard is empty.
 // The water shows nothing where it stands: it is a shadow already.
 import { chance, clamp, damp, hash, lerp, PI, pick, rnd, sign, TAU } from '../util.js';
-import { Figure } from '../figure.js';
+import { Figure, frameOf, stamp } from '../figure.js';
 import { M, STRIDE } from '../batch.js';
 import { gapOf, joint } from '../gap.js';
 import { floorMark } from './ge.js';
@@ -804,44 +804,22 @@ export class Ying extends Self {
           lift = up * Math.max(0, u) * 0.36 + this.lashK * clamp((-u - 40) / 180) * 70;
         return [this.x + f * u, this.y + 74 + v + w + lift];
       },
-      top = [
-        [214, -6],
-        [178, 34],
-        [110, 58],
-        [30, 62],
-        [-60, 44],
-        [-140, 18],
-      ],
-      low = [
-        [-140, -10],
-        [-60, -34],
-        [30, -54],
-        [110, -50],
-        [178, -34],
-      ];
-    const tail = Math.sin(t * 5 + 2.4) * 16 - this.lashK * 70;
-    o.shape([at(-130, 0), at(-214, 66 + tail), at(-190, 10 + tail * 0.5), at(-226, -56 + tail)], INK, M.BODY, 0.05, 8);
-    o.shape([at(70, 50), at(10, 116 + 5 * Math.sin(t * 4)), at(-60, 88), at(-70, 38)], INK, M.BODY, 0.05, 6);
-    o.shape([at(90, -40), at(50, -86), at(10, -46)], INK, M.BODY, 0.05, 5);
-    o.shape(
-      [...top, ...low].map((q) => at(...q)),
-      INK,
-      M.BODY,
-      0.08,
-      12,
-      ...at(30, 0),
+      [, , w, h] = frameOf('delta', 'carp.closed').r;
+    // The same broken scales are visible through the ink. Keep the old
+    // sockets for the charge telegraph and the reflected tail-sweep.
+    stamp(
+      o,
+      'delta',
+      'carp.closed',
+      (px, py) => {
+        const u = (px / w - 0.5) * 448,
+          v = (0.53 - py / h) * 154;
+        const fan = clamp((-u - 112) / 85) * (Math.sin(t * 5 + 2.4) * 16 - this.lashK * 70);
+        return at(u, v + fan);
+      },
+      { tint: [0.065, 0.12, 0.28, 1] },
     );
-    for (let i = 0; i < 5; i++)
-      o.tube(
-        [at(96 - i * 42, 40 - i * 3), at(84 - i * 42, 4), at(96 - i * 42, -34 + i * 4)],
-        [1, 2.2, 1],
-        [0.24, 0.28, 0.42, 0.8],
-        M.BODY,
-        0.1,
-        0,
-      );
-    o.disc(...at(158, 12), 8, [0.7, 0.8, 1, 1], M.GLOW, 0.5, 14);
-    o.disc(...at(160, 12), 4, INK, M.BODY, 0, 10);
+    o.glow(...at(171, 7), 18, [0.57, 0.79, 1, 1], 0.75);
     // where its blows shine
     this.rig.j.tip = this.lash ? at(-190, 40) : at(214, 0);
     this.rig.j.head = at(150, 20);

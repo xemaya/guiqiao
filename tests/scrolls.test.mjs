@@ -64,3 +64,85 @@ test('远景、独立陈设、悬岛和落脚材质均可加载', () => {
   }
   for (const key of ['silt', 'snow', 'reef', 'mirror', 'barge', 'dock', 'jade']) assert.ok(ART['ground_' + key]);
 });
+
+test('半寸 · 握刃和抬头时指尖都在鞘口，断剑后的接触点仍是空手', () => {
+  const rig = new Figure('last', 'hui', { hip: 88, first: 'kneel' });
+  rig.still = true;
+  for (const f of [-1, 1]) {
+    for (const pose of ['kneel', 'bow']) {
+      rig.update(0, 4600, 0, f, pose);
+      const [x, y] = rig.j.tip;
+      assert.ok(Math.abs(x - (4600 + f * 88)) < 1.3, pose + ' grip ' + x);
+      assert.ok(Math.abs(y - 58) < 2.5, pose + ' height ' + y);
+    }
+  }
+  for (const n of [
+    'hui.block',
+    'hui.catch',
+    'hui.open',
+    'hui.release',
+    'hui.rest',
+    'end.hilt',
+    'end.sheath',
+    'end.take',
+    'end.push',
+    'other.idle',
+    'other.sip0',
+  ])
+    assert.ok(frameOf('last', n)?.t || frameOf('last', n)?.o, n);
+  const names = new Set(
+    dreamOf('paper')
+      .level()
+      .props.map((p) => p.n),
+  );
+  for (const name of ['stage', 'jade_kiln', 'marsh_barge', 'jing_gate', 'sky_rib', 'qiao_gate'])
+    assert.ok(names.has(name), name);
+});
+
+test('第三章 · 吸水与闭口用同一条脊柱，变向、摆尾后网格仍有限', async () => {
+  const { paintCarp, tailAboveSand } = await import('../src/drawings/carp.js');
+  const b = new Batch(10000);
+  for (const ang of [0, Math.PI, -1.48, 1.61])
+    for (const jaw of [0, 1]) {
+      const c = Math.cos(ang),
+        s = Math.sin(ang);
+      const owner = {
+        jaw,
+        ang,
+        mouth: [139 * c, 139 * s],
+        px: 0,
+        py: 0,
+        t: 1.77,
+        tail: 1,
+        tx: 16000,
+        f: c < 0 ? -1 : 1,
+        swing: 0.7,
+        J: Array.from({ length: 7 }, (_, i) => [-130 * i * c, -130 * i * s + Math.sin(i) * 7]),
+      };
+      b.reset();
+      paintCarp(b, owner);
+      tailAboveSand(b, owner);
+      assert.ok(b.n > 100 && b.n < b.max);
+      assert.ok(b.d.subarray(0, b.n * STRIDE).every(Number.isFinite));
+    }
+});
+
+test('单独备画的三场遭遇不占常驻纹理，图集元数据与实际文件对得上', () => {
+  const dir = new URL('../docs/后章美术/储备/', import.meta.url),
+    sheet = JSON.parse(readFileSync(new URL('reserve.json', dir), 'utf8'));
+  const tex = readFileSync(new URL('cast_reserve.webp', dir));
+  assert.deepEqual(sheet.size, [tex.readUIntLE(24, 3) + 1, tex.readUIntLE(27, 3) + 1]);
+  assert.ok(!SHEETS.includes('reserve') && !PAINTINGS.includes('cast_reserve'));
+  for (const [prefix, count] of [
+    ['xin', 9],
+    ['mo', 6],
+    ['hu', 6],
+  ])
+    assert.equal(Object.keys(sheet.frames).filter((n) => n.startsWith(prefix + '.')).length, count);
+  for (const {
+    r: [x, y, w, h],
+    c,
+  } of Object.values(sheet.frames)) {
+    assert.ok(c.includes('1') && x >= 0 && y >= 0 && x + w <= sheet.size[0] && y + h <= sheet.size[1]);
+  }
+});

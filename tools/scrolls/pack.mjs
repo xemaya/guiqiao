@@ -127,7 +127,7 @@ async function figures(file, rows, options) {
   }
   return list;
 }
-async function pack(name, items, width = 2048) {
+async function pack(name, items, width = 2048, standby = false) {
   const pad = 14,
     rows = [],
     layers = [],
@@ -148,11 +148,15 @@ async function pack(name, items, width = 2048) {
   }
   const height = Math.ceil(bottom / 4) * 4;
   assert(height <= 4096 && width <= 4096, name + ' too big ' + height);
+  const dir = resolve(root, 'docs/后章美术/储备');
+  if (standby) await mkdir(dir, { recursive: true });
   await sharp({ create: { width, height, channels: 4, background: '#00000000' } })
     .composite(layers)
     .webp(opts)
-    .toFile(output('cast_' + name));
-  cast[name] = { size: [width, height], frames };
+    .toFile(standby ? resolve(dir, 'cast_' + name + '.webp') : output('cast_' + name));
+  const sheet = { size: [width, height], frames };
+  if (standby) await writeFile(resolve(dir, name + '.json'), JSON.stringify(sheet));
+  else cast[name] = sheet;
   console.log(name, width, height, layers.length + ' frames');
 }
 
@@ -163,7 +167,7 @@ for (const name of keys.length ? keys : Object.keys(chapters)) {
   for (const sheet of def.props || []) await scenery(...sheet);
   const list = [];
   for (const sheet of def.actors || []) list.push(...(await figures(...sheet)));
-  if (list.length) await pack(name, list, def.width);
+  if (list.length) await pack(name, list, def.width, def.reserve);
 }
 assert(Object.keys(cast).length <= 16);
 await write('cast', JSON.stringify(cast));

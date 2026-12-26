@@ -49,6 +49,33 @@ const N = {
   stall: 0.3,
   red: 0,
 };
+// The steel is part of each armed pose. Empty hands are a separate set,
+// including for hit reactions and the papers copied from the earlier scenes.
+const ARMED = {
+  run: 'stand',
+  hover: 'wind',
+  down: 'hurt',
+  sh1: 'wind',
+  sh2: 'stand',
+  tidy: 'wind',
+  dash: 'strike',
+  spin: 'strike',
+  veil: 'wind',
+  cut: 'strike',
+};
+const BARE = {
+  stand: 'empty',
+  run: 'turn',
+  wind: 'turn',
+  draw: 'turn',
+  hover: 'turn',
+  down: 'hurt',
+  thrust: 'catch',
+  strike: 'block',
+  slam: 'block',
+  spin: 'turn',
+  veil: 'empty',
+};
 const SCENES = ['tai', 'deng', 'yun'],
   BY = { tai: ['yu', 'sha'], deng: ['sha', 'cheng'], yun: ['cheng', 'yu'] }, // what goes by before it
   TELL = {
@@ -57,8 +84,6 @@ const SCENES = ['tai', 'deng', 'yun'],
     yun: { k: [['K'], '斜着穿过去', ['L'], '归鞘'], big: '你见过这一幕' },
   },
   LAWS = '视听食息',
-  TINT = [0.42, 0.42, 0.62, 1], // a worn purple robe
-  COAT = [0.34, 0.31, 0.39, 0],
   RED = [1, 0.12, 0.05, 1],
   GOLD = [0.62, 0.4, 0.06],
   STEEL = [0.7, 0.74, 0.82, 1];
@@ -130,20 +155,13 @@ export class Hui extends Self {
     this.lines = g.dream.words.said || {};
     this.named = !!g.save.told('paper.named'); // once is enough: afterwards he goes by his own
     this.say = Hui.names[this.named ? 1 : 0];
-    this.rig = new Figure('boss', 'actor', {
-      scale: 0.88,
-      hip: 96,
-      first: 'kneel',
-      names: { run: 'stand', hover: 'leap', down: 'kneel', sh1: 'tidy', sh2: 'tidy', dash: 'strike' },
-    });
-    this.rig.tint = TINT;
+    this.rig = new Figure('last', 'hui', { hip: 88, first: 'kneel', names: ARMED });
     this.broken = new Set(); // the pictures that have run off the paper
     this.fails = { tai: 0, deng: 0, yun: 0 };
     this.scene = null;
     this.next_ = 0;
     this.strings = null;
     this.aims = null;
-    this.sw = { a: -0.9, to: -0.9, k: 0, len: 118 }; // his sword: how it lies, and how much of it there is
     this.hand = { x: o.x - 40, y: 88 };
     this.met_ = 0;
     this.metT = 0;
@@ -168,6 +186,7 @@ export class Hui extends Self {
     g.cam.look = [this.mid - 60, 0.7];
     this.fr = 'kneel';
     yield g.tries ? 0.3 : 1.2;
+    this.fr = 'hear';
     if (!g.tries) {
       const L = this.lines.meet || [];
       yield* this.talk(L.slice(0, 3));
@@ -185,11 +204,10 @@ export class Hui extends Self {
   }
 
   rise_() {
-    this.up_ = 1;
     this.fr = null;
     this.g.sfx('shing');
     this.rig.play('up', [
-      [0.35, 'bow', { sy: 0.9 }, {}],
+      [0.35, 'hear', { sy: 0.9 }, {}],
       [0.3, 'tidy', {}, {}],
     ]);
   }
@@ -271,7 +289,7 @@ export class Hui extends Self {
       [x, y] = this.rig.j.tip;
     g.haz = [];
     this.broke_ = 1;
-    this.sw.len = 26;
+    this.rig.names = BARE;
     g.sfx('shard');
     g.sfx('break');
     g.stop(0.12);
@@ -440,7 +458,6 @@ export class Hui extends Self {
     p.to('idle');
     p.rig.play('bind', [[60, 'guard', { x: 8 }, {}]]);
     this.rig.play('bind', [[60, 'strike', { x: -40 }, { x: -44 }]]);
-    this.sw.to = 0.5;
     g.sfx('clang');
     g.shake(6);
     const B = (this.bind = { t0: g.t, go: 0 });
@@ -653,7 +670,6 @@ export class Hui extends Self {
     put(x0);
     this.f = sign(p.x - this.x || 1);
     this.rig.play('w', [[2, 'draw', { x: 0 }, { x: -10 }]]);
-    this.sw.to = 1.9;
     this.tick = (dt) => {
       A.t += dt;
       if (A.t < B.wind - 0.4) put((A.x = damp(A.x, clamp(p.x, l + 380, r - 380), 8, dt)));
@@ -664,7 +680,6 @@ export class Hui extends Self {
     this.aims = null;
     this.torn = 0;
     this.rig.play('h', [[0.6, 'thrust', { sx: 1.1, x: 14 }, {}]]);
-    this.sw.to = 0;
     g.sfx('dash', 2);
     g.shake(6);
     if (L.some(([a, b]) => segDist(p.x, p.cy, a[0], a[1], b[0], b[1]) < 40))
@@ -695,13 +710,11 @@ export class Hui extends Self {
     };
     for (let i = 0; i < 2; i++) {
       this.rig.play('w', [[2, 'wind', { x: 0 }, { x: -12 }]]);
-      this.sw.to = 2.2;
       S.lit = 1;
       yield* this.lead(i ? B.again : B.wind, true);
       S.lit = 0;
       S.hum = 1;
       this.rig.play('h', [[0.5, 'spin', { sx: 1.1 }, {}]]);
-      this.sw.to = 0.2;
       g.sfx('qin', { k: 2 + i, v: 1 });
       g.sfx('snag');
       for (const q of S.L) {
@@ -725,13 +738,11 @@ export class Hui extends Self {
       [0.2, 'wind', { x: 0 }, { x: -14, r: 0.04 }],
       [2, 'wind', { x: -14, r: 0.04 }, { x: -24, r: 0.08 }],
     ]);
-    this.sw.to = o.up || 2.3;
     yield* this.lead(wind, false);
     this.rig.play('h', [
       [0.1, fr, { sx: 1.16, x: 24 }, { x: 10 }],
       [0.6, fr, { x: 10 }, {}],
     ]);
-    this.sw.to = o.end || 0;
     g.sfx('swing', o.heavy ? 3 : 1);
     this.vx = this.f * B.v;
     if (!o.bare)
@@ -758,13 +769,13 @@ export class Hui extends Self {
     yield* this.close(210);
     yield* this.blow(N.zheng.wind.first, 'thrust', N.zheng);
     yield 0.06;
-    yield* this.blow(N.zheng.wind.then, 'strike', N.zheng, { up: 1.8, end: -0.3 });
+    yield* this.blow(N.zheng.wind.then, 'strike', N.zheng);
     yield 0.3;
   }
 
   *tui() {
     yield* this.close(190);
-    yield* this.blow(N.tui.wind, 'slam', N.tui, { heavy: 1, up: 2.6, end: -0.5 });
+    yield* this.blow(N.tui.wind, 'slam', N.tui, { heavy: 1 });
     this.g.shake(9, this.f * 8, 0);
     this.g.fx.dust(this.x + this.f * 120, 0, 9, this.f);
     yield 0.45;
@@ -777,11 +788,9 @@ export class Hui extends Self {
     this.f = sign(p.x - this.x || 1);
     this.vx = 0;
     this.rig.play('w', [[3, 'veil', { sy: 0.97 }, {}]]);
-    this.sw.to = 1.57;
     g.sfx('brush', 4);
     [-1, 0, 1, 2].forEach((i, n) => g.haz.push(new Law(this, p.x + s * i * N.ming.gap, LAWS[n])));
     yield N.ming.wind + 0.45;
-    this.sw.to = -0.9;
     yield 0.3;
   }
 
@@ -791,7 +800,6 @@ export class Hui extends Self {
     this.f = sign(p.x - this.x || 1);
     this.vx = 0;
     this.rig.play('w', [[3, 'wind', { x: 0 }, { x: -20 }]]);
-    this.sw.to = 2.5;
     const near = Math.abs(p.x - this.x) < 60 + N.lang.v * 0.34; // too near for the wave to show its own light
     g.haz.push(
       new Surge(this, this.x + this.f * 60, 0, this.f, {
@@ -805,7 +813,6 @@ export class Hui extends Self {
     if (near) yield* this.lead(N.lang.wind, true);
     else yield N.lang.wind;
     this.rig.play('h', [[0.6, 'slam', { sx: 1.1, x: 14 }, {}]]);
-    this.sw.to = -0.4;
     g.sfx('whale');
     yield 0.8;
   }
@@ -813,13 +820,13 @@ export class Hui extends Self {
   // ---- with nothing in it
   *lan() {
     yield* this.close(110);
-    yield* this.blow(N.lan.wind, 'torn', { ...N.lan, v: 160 }, { bare: 1 });
+    yield* this.blow(N.lan.wind, 'block', { ...N.lan, v: 160 }, { bare: 1 });
     yield 0.4;
   }
 
   *zhua() {
     yield* this.close(130);
-    yield* this.blow(N.zhua.wind, 'last', { ...N.zhua, v: 260 }, { bare: 1 });
+    yield* this.blow(N.zhua.wind, 'catch', { ...N.zhua, v: 260 }, { bare: 1 });
     yield 0.4;
   }
 
@@ -841,7 +848,6 @@ export class Hui extends Self {
     if (this.strings) this.strings = null;
     this.aims = this.sleeve = null;
     this.bind = null;
-    this.sw.to = -0.9;
     for (const h of this.g.haz) if (h instanceof Law && h.w) h.w.out = 1;
     this.g.haz = this.g.haz.filter((h) => !(h instanceof Law));
   }
@@ -855,7 +861,7 @@ export class Hui extends Self {
     this.onBreak();
     this.phase = 3;
     this.broke_ = 1;
-    this.sw.len = 26;
+    this.rig.names = BARE;
     this.named = true;
     this.say = null;
     this.st = 'end';
@@ -878,28 +884,27 @@ export class Hui extends Self {
     this.over = true;
     this.phase = 3;
     this.broke_ = 1;
+    this.rig.names = BARE;
     this.named = true;
     this.say = null;
     this.st = 'end';
     this.fr = 'kneel';
     this.f = -1;
     this.kneels = 1;
-    this.sw.k = 0;
     this.rig.fresh = true;
     this.rig.update(0.001, this.x, this.y, -1, 'kneel');
   }
 
   update(dt) {
-    const s = this.sw;
-    s.a = damp(s.a, s.to, 16, dt);
-    s.k = damp(s.k, this.kneels || (this.st === 'intro' && !this.up_) ? 0 : 1, 6, dt);
+    this.rig.names = this.phase === 3 || this.broke_ || this.sleeve ? BARE : ARMED;
     super.update(dt);
     if (this.phase === 3 && !this.over && this.t - this.age3 > N.last) this.finish();
     // the hand that never lets go
     const h = this.hand,
       kneel = this.kneels || this.fr === 'kneel',
-      x = kneel ? this.x + this.f * 86 : this.x - this.f * 44,
-      y = kneel ? 58 : this.y + 92;
+      grip = this.rig.j.tip,
+      x = kneel ? grip[0] : this.x - this.f * 44,
+      y = kneel ? grip[1] : this.y + 92;
     if (this.free) return;
     h.x = damp(h.x, x, 14, dt);
     h.y = damp(h.y, Math.min(y, 210), 14, dt);
@@ -915,39 +920,11 @@ export class Hui extends Self {
     if (this.gone_) return;
     o.reset();
     this.rig.draw(o);
-    this.rig.sheet(o, this.rig.fr, this.rig.m, 0.46, COAT); // somebody else's coat over it all
-    if (this.sw.k > 0.05 && !this.sleeve) this.sword(o);
     drawSleeve(o, this, [0.62, 0.62, 0.68, 1]);
     const n = o.n * STRIDE;
     if (b.n + o.n > b.max) return;
     b.d.set(o.d.subarray(0, n), b.n * STRIDE);
     b.n += o.n;
-  }
-
-  // out of the painting's front hand
-  sword(o) {
-    const [x, y] = this.rig.j.tip,
-      f = this.f,
-      s = this.sw,
-      a = s.a,
-      hx = lerp(this.x, x, 0.82),
-      hy = lerp(this.y + 110, y, 0.82),
-      c = Math.cos(a) * f,
-      n = Math.sin(a),
-      L = s.len,
-      at = (u, v) => [hx + c * u - n * f * v, hy + n * u + c * f * v];
-    o.tube([at(-26, 0), at(2, 0)], [3.4, 3.6], [0.12, 0.09, 0.12, s.k], M.BODY, 0);
-    o.shape([at(0, -11), at(5, -12), at(5, 12), at(0, 11)], [0.5, 0.4, 0.2, s.k], M.BODY, 0.05, 2);
-    o.shape(
-      this.broke_
-        ? [at(5, -5), at(L - 9, -5), at(L, 1), at(L - 6, 5), at(5, 5)]
-        : [at(5, -5), at(L - 14, -4), at(L, 0), at(L - 14, 4), at(5, 5)],
-      [...STEEL.slice(0, 3), s.k],
-      M.BODY,
-      0.16,
-      2,
-    );
-    o.tube([at(8, 0), at(L - 12, 0)], [0.7, 0.4], [0.95, 0.97, 1, 0.8 * s.k], M.GLOW, 0.2, 0);
   }
 
   // nothing of him is left, not in the water either

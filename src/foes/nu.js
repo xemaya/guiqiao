@@ -9,7 +9,13 @@ export class Nu extends Bow {
   };
 
   constructor(g, o) {
-    super(g, { as: 'bow', tint: [1.2, 0.92, 0.52, 1], ...o });
+    super(g, {
+      cast: 'barge',
+      as: 'nu',
+      fig: { lamp: 0 },
+      poses: { sleep: 'wait', walk0: 'wait', walk1: 'wait', wind: 'draw' },
+      ...o,
+    });
   }
 
   // up there he does not hop: there is nowhere to

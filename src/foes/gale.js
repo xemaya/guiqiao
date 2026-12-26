@@ -21,8 +21,10 @@ const N = {
   pinned: 1.7,
   stuck: 20,
   notice: 'dance',
-  as: 'fan',
-  tint: [0.7, 0.92, 1, 1],
+  cast: 'sky',
+  as: 'gale',
+  fig: { lamp: 0 },
+  poses: { dance: 'guard', sleep: 'guard', glide: 'guard', walk0: 'guard', walk1: 'guard' },
 };
 const BLOW = {
   gust: { wind: 0.66, time: 0.4, rest: 0.8, d: 11, v: 760 }, // the blade of wind: what it costs her, how fast it comes

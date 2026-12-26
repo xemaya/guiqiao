@@ -2,7 +2,7 @@
 // What it asks: go up to it, or turn its stoop (J). Then it cannot get back into the air by itself, and one touch ends it.
 // A dash only makes it flit higher: whatever she draws below it cuts nothing.
 import { clamp, damp, rnd, sign } from '../util.js';
-import { frameOf, stamp } from '../figure.js';
+import { M } from '../batch.js';
 import { Soldier } from './soldier.js';
 import { PALE } from './foe.js';
 
@@ -16,9 +16,11 @@ const N = {
   up: 285,
   side: 210,
   down: 2.4,
-  as: 'bow',
-  fig: { lamp: 24, hip: 60, scale: 0.72 },
-  tint: [0.95, 0.78, 0.55, 1],
+  cast: 'sky',
+  as: 'dove',
+  fig: { lamp: 0, hip: 40 },
+  notice: 'up',
+  poses: { walk0: 'sleep', walk1: 'sleep', hurt: 'sleep', wind: 'up', hop: 'up' },
 };
 const BLOW = {
   // v: how fast it comes down. That takes a while, so the flash comes late: it has to be as far from the bite as everybody's
@@ -96,7 +98,10 @@ export class Dove extends Soldier {
         [0.3, 'up', {}, { y: 10, r: 0.1 }],
         [0.6, 'up', { y: 10, r: 0.1 }, { y: 18, r: 0.2, sy: 1.08 }],
       ],
-      hit: [[2, 'hop', { r: -0.7, sx: 1.12 }, { r: -0.8, sx: 1.12 }]],
+      hit: [
+        [0.27, 'dive', { r: -0.61, sx: 1.1, y: 6 }, { r: -0.81, sx: 1.16, y: 0 }],
+        [1.73, 'dive', { r: -0.81, sx: 1.16 }, { r: -0.7, sx: 1.07 }],
+      ],
       aim: () => {
         const p = g.player;
         this.f = sign(p.x - this.x || 1);
@@ -190,7 +195,7 @@ export class Dove extends Soldier {
       this.x,
       this.y,
       this.f,
-      'hop',
+      beat > -0.08 ? 'up' : 'beat',
       { y: beat * 7, sy: 1 + beat * 0.05, r: clamp(-this.vx * this.f * 0.0004, -0.3, 0.3) },
       22,
     );
@@ -199,26 +204,34 @@ export class Dove extends Soldier {
   overlay(b) {
     super.overlay(b);
     if (this.gone) return;
-    // wings, until it has a painting of its own: hers, in its colours
-    const open = this.felled ? 0.45 : this.aloft ? 1 : 0;
-    if (!open) return;
-    const q = frameOf('hero', 'wing0'),
-      k = Math.sin(this.t * (this.st === 'hit' ? 30 : 13) + this.ph) * 0.55 * open + 0.15,
-      c = Math.cos(k),
-      n = Math.sin(k),
-      z = q.s * 0.72 * open;
-    for (const s of [-1, 1])
-      stamp(
-        b,
-        'hero',
-        'wing0',
-        (px, py) => {
-          const u = (q.o[0] - px) * z,
-            v = (q.o[1] - py) * z;
-          return [this.x + s * (u * c - v * n), this.y + 66 + u * n + v * c];
-        },
-        { tint: s === this.f ? [0.62, 0.42, 0.26, 1] : [0.95, 0.7, 0.42, 1] },
-      );
+    // The bird's short silk ends with a twig. It never reaches the sky axle.
+    if (!this.aloft || this.felled) return;
+    const { x, y, f, t } = this;
+    const sway = Math.sin(t * 5.2 + this.ph) * 6,
+      X = x - f * (51 + sway),
+      Y = y + 94 + sway;
+    b.tube(
+      [
+        [x - f * 12, y + 55],
+        [x - 33 * f, y + 63],
+        [X, Y],
+      ],
+      [0.65, 0.65, 0.4],
+      [0.93, 0.83, 0.64, 0.8],
+      M.PAPER,
+      0.15,
+    );
+    b.tube(
+      [
+        [X - 8, Y - 4],
+        [X, Y],
+        [X + 9, Y + 7],
+      ],
+      [1.2, 1.3, 0.4],
+      [0.29, 0.15, 0.09, 0.9],
+      M.BODY,
+      0,
+    );
     if (this.st === 'wind') b.glow(this.x, this.cy, 60, PALE, 0.4 * clamp(this.t / this.act.wind));
   }
 }
