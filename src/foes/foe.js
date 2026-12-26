@@ -107,6 +107,7 @@ export class Foe {
   }
 
   to(st) {
+    if (this.st === 'wind' || this.st === 'hit') this.g.combat.cancelWhite(this);
     this.st = st;
     this.t = 0;
   }
@@ -217,8 +218,7 @@ export class Foe {
     r.clean = false;
     r.flash = f;
   }
-  glint(red) {
-    const remaining = this.act?.wind - this.t;
+  glint(red, remaining = this.act?.wind - this.t) {
     if (this.kind !== 'bow' && this.as !== 'bow') this.g.combat.signal(this, red, remaining > 0 ? remaining : 0.34);
     const t = this.rig.j.tip;
     this.g.sfx('glint');

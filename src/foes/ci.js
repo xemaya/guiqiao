@@ -197,7 +197,8 @@ export class Ci extends Soldier {
     const g = this.g,
       p = g.player,
       B = BLOW.po;
-    this.do(B, {
+    this.melee(B, {
+      point: () => [this.x + this.f * 60, this.y + 22],
       w: [
         [0.3, 'wind', { x: 0 }, { x: -10, r: 0.05 }],
         [0.5, 'wind', { x: -10, r: 0.05 }, { x: -22, r: 0.1 }],
@@ -268,9 +269,10 @@ export class Ci extends Soldier {
       B = BLOW.hua,
       [a, b] = g.bounds(),
       q = (this.spot = { x: clamp(p.x + p.vx * 0.16, a + 40, b - 40), y: this.y, n });
-    this.do(
+    this.melee(
       { wind: B.wind[n], time: B.time, rest: n < 2 ? 0.01 : B.rest },
       {
+        point: () => [q.x, this.y + 22],
         w: [[0.6, 'wind', { sy: 0.94 }, { sy: 0.86, x: -6 }]],
         hit: [[0.3, 'hover', { sy: 1.2, sx: 0.9 }, {}]],
         aim: () => {

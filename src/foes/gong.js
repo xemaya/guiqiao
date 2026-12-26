@@ -234,7 +234,7 @@ export class Gong extends Soldier {
 
   chi() {
     const g = this.g;
-    this.do(BLOW.chi, {
+    this.melee(BLOW.chi, {
       w: [
         [0.35, 'side', { x: 0 }, { x: -14, r: 0.04 }],
         [0.5, 'side', { x: -14, r: 0.04 }, { x: -24, r: 0.07 }],

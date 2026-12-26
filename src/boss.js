@@ -40,11 +40,18 @@ export class Boss extends Foe {
 
   // moves are written as generators: yield a number of seconds
   run(gen) {
+    if (this.co) this.cancelWind();
     this.co = gen;
     this.wait = 0;
   }
 
+  cancelWind() {
+    this.preFlash = null;
+    this.g.combat.cancelWhite(this);
+  }
+
   halt() {
+    this.cancelWind();
     this.co = null;
     this.tick = null;
   }
@@ -53,6 +60,7 @@ export class Boss extends Foe {
     this.wait -= dt;
     let n = 0;
     while (this.co && this.wait <= 0 && n++ < 8) {
+      this.preFlash = null;
       const c = this.co,
         r = c.next();
       if (r.done) {
@@ -63,6 +71,10 @@ export class Boss extends Foe {
         continue;
       }
       if (this.co === c) this.wait += r.value || 0;
+    }
+    if (this.preFlash) {
+      const { enemy, lead, point, phase } = this.preFlash;
+      if (phase !== this.phase || this.g.combat.prepare(enemy, this.wait + lead, lead, point)) this.preFlash = null;
     }
     if (this.tick) this.tick(dt);
   }
@@ -219,6 +231,17 @@ export class Boss extends Foe {
     return false;
   }
   crossed(seam) {} // she has left a seam in the air
+  // Watch the next existing yield. Splitting it would move a hit by a
+  // simulation step at some frame boundaries. The cue stays on its owner.
+  warnWhite(lead = LEAD, point, enemy = this) {
+    this.preFlash = { enemy, lead, point, phase: this.phase };
+  }
+
+  *white(T, L = LEAD, point) {
+    this.warnWhite(L, point);
+    yield* this.lead(T, false, L);
+  }
+
   // the rule of every flash: it comes LEAD before the blow, so the hand that answers the light is on time
   *lead(T, red, L = LEAD) {
     yield Math.max(0.02, T - L);

@@ -410,7 +410,7 @@ export class Ying extends Self {
     yield* this.close(300);
     this.f = sign(p.x - this.x || 1);
     this.rig.play('w', [[0.7, 'side', { x: 0 }, { x: -22, r: 0.08 }]]);
-    yield* this.lead(B.wind, false);
+    yield* this.white(B.wind);
     this.rig.play('h', [
       [0.12, 'thrust', { sx: 1.2, x: 26 }, { x: 10 }],
       [0.6, 'thrust', { x: 10 }, {}],
@@ -519,7 +519,7 @@ export class Ying extends Self {
     yield* this.close(250);
     this.f = sign(p.x - this.x || 1);
     this.lash = -1;
-    yield* this.lead(B.wind, false);
+    yield* this.white(B.wind);
     this.lash = 1;
     g.sfx('swing', 4);
     g.sfx('splash');

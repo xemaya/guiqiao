@@ -580,7 +580,7 @@ export class Dragon extends Keeper {
       this.ang = wrap(this.ang + clamp(wrap(L.a - this.ang), -9 * dt, 9 * dt));
       this.jaw = 1;
     };
-    yield* this.lead(L.T, false, 0.06);
+    yield* this.white(L.T, 0.06, () => this.mouth());
     this.line = null;
     g.sfx('dash', 1);
     g.sfx('roar');
@@ -651,7 +651,7 @@ export class Dragon extends Keeper {
         this.swing = clamp(W.t / W.T);
         this.spd = damp(this.spd, 0, 14, dt);
       };
-      yield* this.lead(W.T, false);
+      yield* this.white(W.T, 0.34, () => this.mouth());
       const f = sign(p.x - this.px || 1);
       this.swing = 1.6;
       g.sfx('swing', 4);

@@ -296,7 +296,7 @@ export class Jian extends Soldier {
 
   ci() {
     const g = this.g;
-    this.do(BLOW.ci, {
+    this.melee(BLOW.ci, {
       w: [
         [0.25, 'wind', { x: 0 }, { x: -12, r: 0.02 }],
         [0.5, 'wind', { x: -12, r: 0.02 }, { x: -24, r: 0.04, k: -0.04 }],
@@ -321,7 +321,7 @@ export class Jian extends Soldier {
   hui() {
     const g = this.g,
       B = BLOW.hui;
-    this.do(B, {
+    this.melee(B, {
       w: [
         [0.3, 'leap', { sy: 1, x: 0 }, { sy: 0.96, x: -8, r: 0.03 }],
         [0.5, 'leap', { sy: 0.96, x: -8, r: 0.03 }, { x: -18, r: 0.08 }],
@@ -349,9 +349,10 @@ export class Jian extends Soldier {
           g.sfx('swing', 2 + i);
           this.arc(10, 104, 100, 250, i ? { a0: -1.4, a1: 1.6, sq: 0.7 } : { a0: 2.6, a1: -0.8, sq: 0.4 });
         }
+        if (!i && !this.lit) g.combat.prepare(this, B.gap - u);
         if (!i && !this.lit && u > B.gap - 0.34) {
           this.lit = 1;
-          this.glint(false);
+          this.glint(false, B.gap - u);
         }
         this.vx = damp(this.vx, 0, 8, dt);
         if (u < 0.13) this.hitbox(104, 92, 126, 56, this.dmg + B.add[i]);

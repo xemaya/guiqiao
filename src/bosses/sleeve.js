@@ -13,7 +13,7 @@ export function* sleeves(e, B) {
       [0.26, 'wind', { x: 0 }, { x: -12, r: 0.05 }],
       [0.6, 'wind', { x: -12, r: 0.05 }, { x: -22, r: 0.1 }],
     ]);
-    yield* e.lead(i ? B.wind.then : B.wind.first, false);
+    yield* e.white(i ? B.wind.then : B.wind.first);
     e.rig.play('h', [
       [0.1, 'strike', { sx: 1.16, x: 26 }, { x: 10 }],
       [0.5, 'strike', { x: 10 }, {}],

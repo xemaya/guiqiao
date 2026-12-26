@@ -161,7 +161,7 @@ export class Jiao extends Soldier {
 
   chou() {
     const g = this.g;
-    this.do(BLOW.chou, {
+    this.melee(BLOW.chou, {
       w: [
         [0.3, 'wind', { x: 0 }, { x: -10, r: 0.05 }],
         [0.5, 'wind', { x: -10, r: 0.05 }, { x: -20, r: 0.1 }],

@@ -5,6 +5,10 @@ import { prepareWings } from './wing-ink.js';
 import { ButterflyAudio } from './sound.js';
 import { drawSignals } from './signals.js';
 
+// The quiet lift of a blade is visual only. The old glint is still the
+// audible cue and the clock used by the practice room and reaction bot.
+const LIFT = 0.14;
+
 export class Combat {
   constructor(g) {
     this.g = g;
@@ -111,13 +115,47 @@ export class Combat {
     if (this.counter && (this.counter.time -= dt) <= 0) this.counter = null;
     for (const [e, tell] of this.tells) {
       tell.left -= dt;
-      if (tell.left < 0 || e.gone || e.over || e.hidden || e.st === 'hurt' || e.st === 'stun') this.tells.delete(e);
+      // The submerged assassin's weapon breaks the surface at a visible
+      // point even while the body cannot be targeted.
+      const hidden = e.hidden && !(tell.melee && tell.point && e.below);
+      if (
+        tell.left < 0 ||
+        e.gone ||
+        e.over ||
+        hidden ||
+        e.st === 'hurt' ||
+        e.st === 'stun' ||
+        (tell.melee && tell.phase !== e.phase)
+      )
+        this.tells.delete(e);
     }
+  }
+
+  // Called from the actual windup, never a timer. Only the final fraction
+  // before the normal flash is visible. Short windups borrow no extra time.
+  prepare(enemy, left, lead = 0.34, point) {
+    const pre = left - lead;
+    if (!(lead > 0 && pre > 0 && pre <= LIFT + 1e-8) || enemy.gone || enemy.over) return false;
+    if (!point && !enemy.rig?.j?.tip) return false;
+    const current = this.tells.get(enemy);
+    if (current?.red) return false;
+    if (!current?.preparing)
+      this.tells.set(enemy, { red: false, melee: true, preparing: true, pre, total: lead, left, point, phase: enemy.phase });
+    return true;
+  }
+
+  cancelWhite(enemy) {
+    // A paper double can be wielding the judge's next blade.
+    for (const [e, tell] of this.tells)
+      if (tell.melee && (e === enemy || e.of === enemy)) this.tells.delete(e);
   }
 
   signal(enemy, red, lead = 0.34, point) {
     if (!Number.isFinite(lead) || lead <= 0 || (!point && !enemy.rig?.j?.tip)) return;
-    this.tells.set(enemy, { red: !!red, total: lead, left: lead, point });
+    // Pale projectile launches still have their original hand flash. Only
+    // a declared close-range strike gets the blade mark.
+    const melee = !red && (enemy.act?.melee === true || this.tells.get(enemy)?.preparing === true);
+    this.tells.set(enemy, { red: !!red, melee, preparing: false, total: lead, left: lead, point, phase: enemy.phase });
   }
 
   // A red attack can be crossed just before its hit box turns on. Dodging away,

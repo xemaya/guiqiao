@@ -219,7 +219,7 @@ export class Shi extends Soldier {
 
   pi() {
     const g = this.g;
-    this.do(BLOW.pi, {
+    this.melee(BLOW.pi, {
       w: [
         [0.4, 'wind', { y: 0 }, { y: 20, r: 0.1 }],
         [0.5, 'wind', { y: 20, r: 0.1 }, { y: 34, r: 0.18 }],

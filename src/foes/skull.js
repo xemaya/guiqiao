@@ -127,7 +127,7 @@ export class Skull extends Soldier {
 
   rake() {
     const g = this.g;
-    this.do(BLOW.rake, {
+    this.melee(BLOW.rake, {
       w: [[0.56, 'wind', { x: 0 }, { x: -22, k: -0.08 }]],
       hit: [
         [0.12, 'thrust', { sx: 1.24, x: 26 }, { x: 8 }],
@@ -146,9 +146,10 @@ export class Skull extends Soldier {
           this.vx = this.f * BLOW.rake.push[i];
           g.sfx('swing', 3);
         }
+        if (!i && !this.fired) g.combat.prepare(this, 0.34 - this.t, 0.32);
         if (!i && this.t > 0.02 && !this.fired) {
           this.fired = 1;
-          this.glint(false); // for the second one
+          this.glint(false, 0.34 - this.t); // for the second one
         }
         this.vx = damp(this.vx, 0, 9, dt);
         if (u < 0.13) this.hitbox(100, 88, 96, 44);

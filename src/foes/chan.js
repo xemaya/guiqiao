@@ -186,7 +186,7 @@ export class Chan extends Cicada {
         [0.12, 'throw', { x: 10 }, { x: 4 }],
         [B.gap - 0.22, 'dance', { x: 0, sx: i & 1 ? 1 : -1 }, { x: -12, r: 0.06, sx: i & 1 ? 1 : 1 }],
       ];
-    this.do(B, {
+    this.melee(B, {
       w: [
         [0.24, 'dance', { x: 0 }, { x: -10, r: 0.06 }],
         [0.5, 'dance', { x: -10, r: 0.06 }, { x: -20, r: 0.12 }],
@@ -209,9 +209,10 @@ export class Chan extends Cicada {
           g.sfx('silk');
         }
         // the light of the next one
+        if (i < 2 && this.lit === i) g.combat.prepare(this, B.gap - u);
         if (i < 2 && this.lit === i && u > B.gap - 0.34) {
           this.lit = i + 1;
-          this.glint(false);
+          this.glint(false, B.gap - u);
         }
         this.vx = damp(this.vx, 0, 9, dt);
         if (u < 0.13) this.hitbox(130, 96, 130, 40, this.dmg + B.add[i]);
@@ -248,7 +249,7 @@ export class Chan extends Cicada {
   back() {
     const g = this.g,
       B = BLOW.back;
-    this.do(B, {
+    this.melee(B, {
       w: [
         [0.2, 'dance', { sy: 1 }, { sy: 0.92, x: -6 }],
         [0.6, 'wind', { sy: 0.94 }, { x: -18, k: -0.06, r: 0.1 }],

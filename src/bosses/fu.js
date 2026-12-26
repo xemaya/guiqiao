@@ -476,7 +476,7 @@ export class Fu extends Keeper {
       if (t < 0.32) this.tx = clamp(p.x - f * 175, a + 40, b - 40);
       if (chance(dt * 30)) g.fx.dust(this.tx + rnd(-40, 40), 0, 1, 0);
     };
-    yield* this.lead(N.wei.wind, false);
+    yield* this.white(N.wei.wind, 0.34, () => this.glintPoint());
     g.sfx('swing', 4);
     this.f = sign(p.x - this.tx || f);
     g.fx.slash({
@@ -709,7 +709,7 @@ export class Fu extends Keeper {
     };
     yield B.wind;
     g.sfx('wind');
-    yield* this.lead(B.bite, false);
+    yield* this.white(B.bite, 0.34, () => this.glintPoint());
     this.inhale = 0;
     g.sfx('snip');
     g.sfx('slam');
@@ -820,7 +820,7 @@ export class Fu extends Keeper {
         this.wag && (this.wag.t += dt);
         this.hover(clamp(p.x - f * 250, this.lock[0] + 70, this.lock[1] - 70), y, f, dt);
       };
-      yield* this.lead(B.wind[i], false);
+      yield* this.white(B.wind[i], 0.34, () => this.glintPoint());
       g.sfx('swing', 4);
       this.wag = null;
       g.fx.slash({
@@ -848,8 +848,12 @@ export class Fu extends Keeper {
   }
 
   // ---- hurt
+  glintPoint() {
+    return this.tail > 0.3 ? [this.tx, 190] : this.fin > 0.3 ? [this.px, 90] : this.mouth;
+  }
+
   glintJaw(red, lead) {
-    const at = () => (this.tail > 0.3 ? [this.tx, 190] : this.fin > 0.3 ? [this.px, 90] : this.mouth);
+    const at = () => this.glintPoint();
     this.g.combat.signal(this, red, lead, at);
     const q = at();
     this.g.sfx('glint');

@@ -84,7 +84,7 @@ export class Shade extends Soldier {
 
   cut() {
     const g = this.g;
-    this.do(BLOW.cut, {
+    this.melee(BLOW.cut, {
       w: [
         [0.2, 'wind', {}, { x: -8, k: -0.05 }],
         [0.5, 'wind', { x: -8, k: -0.05 }, { x: -16, k: -0.08 }],

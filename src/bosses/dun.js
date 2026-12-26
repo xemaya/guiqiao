@@ -396,8 +396,10 @@ export class Dun extends Keeper {
       A.x = damp(A.x, p.x + s * 40, 7, dt);
       A.y = damp(A.y, 210, 6, dt);
     };
+    const point = () => [A.x, A.y];
+    this.warnWhite(0.34, point);
     yield Math.max(0.02, B.wind - 0.34);
-    g.combat.signal(this, false, 0.34, () => [A.x, A.y]);
+    g.combat.signal(this, false, 0.34, point);
     g.sfx('glint');
     g.fx.glint(A.x, A.y, PALE, 1.8);
     yield 0.34;
@@ -550,8 +552,10 @@ export class Dun extends Keeper {
       if (C.t < B.wind - 0.3) C.x = damp(C.x, p.x, 12, dt);
       C.k = damp(C.k, 0.45, 6, dt);
     };
+    const point = () => [C.x, 150];
+    this.warnWhite(0.34, point);
     yield Math.max(0.02, B.wind - 0.34);
-    g.combat.signal(this, false, 0.34, () => [C.x, 150]);
+    g.combat.signal(this, false, 0.34, point);
     g.sfx('glint');
     g.fx.glint(C.x, 150, PALE, 1.8);
     yield 0.34;

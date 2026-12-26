@@ -270,7 +270,7 @@ export class Xian extends Soldier {
       p = g.player,
       B = BLOW.fu;
     let a = 0;
-    this.do(B, {
+    this.melee(B, {
       w: [
         [0.4, 'wind', { r: 0 }, { r: 0.12 }],
         [0.5, 'wind', { r: 0.12 }, { r: 0.24, sy: 1.05 }],

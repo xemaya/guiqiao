@@ -149,7 +149,7 @@ export class Wu extends Soldier {
   // ---- what he does
   sweep() {
     const g = this.g;
-    this.do(BLOW.sweep, {
+    this.melee(BLOW.sweep, {
       sweep: 1,
       w: [
         [0.3, 'wind', { x: 0 }, { x: -16, r: 0.05 }],

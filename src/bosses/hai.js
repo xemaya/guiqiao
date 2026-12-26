@@ -201,7 +201,7 @@ export class Hai extends Mid {
   *shuai() {
     const g = this.g;
     this.to_('stand', { head: 0.42, body: 0.04, x: -20 }, 7);
-    yield* this.lead(N.shuai.wind * this.haste, false);
+    yield* this.white(N.shuai.wind * this.haste);
     const f = this.f;
     this.to_('stand', { head: -0.42, body: -0.04, x: 46 }, 34);
     this.vx = f * 420;
@@ -247,7 +247,7 @@ export class Hai extends Mid {
   *tuo() {
     const g = this.g;
     this.to_('stand', { head: 0.34, x: -34 }, 6);
-    yield* this.lead(N.tuo.wind * this.haste, false);
+    yield* this.white(N.tuo.wind * this.haste);
     const f = this.f;
     this.to_('stand', { head: -0.2, x: 40 }, 30);
     this.vx = f * N.tuo.v;

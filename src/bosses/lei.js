@@ -206,7 +206,7 @@ export class Lei extends Mid {
       [0.35, 'side', { x: 0 }, { x: -14, r: 0.04 }],
       [0.6, 'side', { x: -14, r: 0.04 }, { x: -26, r: 0.08 }],
     ]);
-    yield* this.lead(N.lun.wind, false);
+    yield* this.white(N.lun.wind);
     const f = this.f;
     this.rig.play('h', [
       [0.1, 'sweep', { sx: 1.2, x: 26 }, { x: 10 }],

@@ -118,7 +118,7 @@ export class Ge extends Mid {
       [0.4, 'side', { x: 0 }, { x: -9, k: -0.04 }],
       [0.6, 'side', { x: -9, k: -0.04 }, { x: -15, k: -0.08 }],
     ]);
-    yield* this.lead(N.heng.wind, false);
+    yield* this.white(N.heng.wind);
     const f = this.f;
     this.rig.play('h', [
       [0.1, 'sweep', { sx: 1.13, x: 30 }, { sx: 1.14, x: 26 }],

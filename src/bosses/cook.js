@@ -220,7 +220,7 @@ export class Cook extends Keeper {
       [0.3, 'wind', { x: 0 }, { x: -12, r: 0.03 }],
       [0.8, 'wind', { x: -12, r: 0.03 }, { x: -20, r: 0.06 }],
     ]);
-    yield* this.lead(N.zou.wind * sl, false);
+    yield* this.white(N.zou.wind * sl);
     this.down(N.zou.d);
     yield 0.42;
     this.tick = null;
@@ -271,13 +271,13 @@ export class Cook extends Keeper {
       [0.3, 'side', { x: 0 }, { x: -10, r: 0.03 }],
       [0.6, 'side', { x: -10, r: 0.03 }, { x: -18, r: 0.05 }],
     ]);
-    yield* this.lead(N.pi.wind.first * sl, false);
+    yield* this.white(N.pi.wind.first * sl);
     this.up(N.pi.d.first);
     yield 0.3;
     this.tick = null;
     this.face();
     this.rig.play('w', [[0.8, 'wind', { x: 0 }, { x: -22, r: 0.07 }]]);
-    yield* this.lead(N.pi.wind.then * sl, false);
+    yield* this.white(N.pi.wind.then * sl);
     this.down(N.pi.d.then, N.pi.v);
     yield 0.44;
     this.tick = null;
@@ -412,7 +412,7 @@ export class Cook extends Keeper {
     }
     this.face();
     this.rig.play('w', [[0.7, 'side', { x: 0 }, { x: -16, r: 0.05 }]]);
-    yield* this.lead(N.you.wind * sl, false);
+    yield* this.white(N.you.wind * sl);
     this.round(N.you.d, 700);
     yield 0.4;
     this.tick = null;
@@ -467,7 +467,7 @@ export class Cook extends Keeper {
       this.face();
       const w = { down: 'wind', up: 'side', round: 'dance' }[K[i]];
       this.rig.play('w', [[0.7, w, { x: 0 }, { x: -20, r: 0.06 }]]);
-      yield* this.lead(T[i] * lerp(1, sl, 0.5), false);
+      yield* this.white(T[i] * lerp(1, sl, 0.5));
       this[K[i]](i === 4 ? N.sang.d.last : N.sang.d.then, i === 4 ? 1300 : 620);
       yield i === 4 ? 0.3 : 0.12;
       this.tick = null;

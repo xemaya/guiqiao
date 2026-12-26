@@ -207,7 +207,8 @@ export class Deng extends Soldier {
 
   gan() {
     const g = this.g;
-    this.do(BLOW.gan, {
+    this.melee(BLOW.gan, {
+      point: () => this.lampAt(),
       w: [
         [0.3, 'draw', { x: 0 }, { x: -12, r: 0.08 }],
         [0.4, 'draw', { x: -12, r: 0.08 }, { x: -20, r: 0.12 }],

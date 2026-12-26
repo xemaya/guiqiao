@@ -79,7 +79,7 @@ export class Brute extends Soldier {
 
   sweep() {
     const g = this.g;
-    this.do(BLOW.sweep, {
+    this.melee(BLOW.sweep, {
       w: [
         [0.35, 'side', { x: 0 }, { x: -14, r: 0.04 }],
         [0.6, 'side', { x: -14, r: 0.04 }, { x: -24, r: 0.07 }],
@@ -100,6 +100,11 @@ export class Brute extends Soldier {
       },
       tick: (dt) => {
         this.vx = damp(this.vx, 0, 7, dt);
+        // The return has no separate sound. Show it after the first arc closes.
+        if (this.t >= 0.13 && !this.n && !this.fired) {
+          this.fired = 1;
+          g.combat.signal(this, false, 0.36 - this.t);
+        }
         if (this.t > 0.36 && !this.n) {
           this.n = 1;
           this.hits = 0;

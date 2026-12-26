@@ -257,6 +257,7 @@ export class Soldier extends Foe {
       const a = this.act;
       this.vx = damp(this.vx, 0, 12, dt);
       a.aim && a.aim(dt);
+      if (!this.glinted && a.melee) g.combat.prepare(this, a.wind - this.t, a.lead, a.point);
       if (!this.glinted && this.t > a.wind - (a.lead || 0.34)) {
         this.glinted = 1;
         this.glint(a.red);
@@ -318,6 +319,13 @@ export class Soldier extends Foe {
       c: this.act.red ? [1, 0.25, 0.1, 1] : [1, 0.82, 0.6, 1],
       life: o.life || 0.24,
     });
+  }
+
+  // Opt in at the actual close-range move. A pale light at the hand that
+  // launches a projectile must not become an early parry instruction.
+  melee(n, a) {
+    this.do(n, a);
+    this.act.melee = true;
   }
 
   // one blow. n: its numbers, from the table at the head of the file; a: what it looks like and what it does

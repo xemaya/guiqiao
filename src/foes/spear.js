@@ -35,7 +35,7 @@ export class Spear extends Soldier {
 
   thrust() {
     const g = this.g;
-    this.do(BLOW.thrust, {
+    this.melee(BLOW.thrust, {
       w: [
         [0.3, 'wind', { x: 0 }, { x: -22, k: -0.08 }],
         [0.6, 'wind', { x: -22, k: -0.08 }, { x: -30, k: -0.1 }],
@@ -62,7 +62,7 @@ export class Spear extends Soldier {
         [0.12, 'thrust', { sx: 1.3, sy: 0.9, x: 30, y: 6 * (i - 1) }, { x: 12 }],
         [0.12, 'wind', { x: 4 }, { x: -16 }],
       ];
-    this.do(BLOW.triple, {
+    this.melee(BLOW.triple, {
       w: [[0.6, 'wind', { x: 0 }, { x: -24, k: -0.1, r: 0.05 }]],
       hit: [
         ...one(0),
@@ -89,6 +89,12 @@ export class Spear extends Soldier {
           }
         }
         this.vx = damp(this.vx, 0, 10, dt);
+        // The little secondary glints occur on contact. Use only the gap
+        // after the last active box, without playing an extra sound.
+        if (i < 2 && u >= 0.12 && this.fired === i) {
+          this.fired++;
+          g.combat.signal(this, false, 0.24 - u);
+        }
         if (u < 0.12) this.hitbox(118, 92, 110, 24, this.dmg + BLOW.triple.add[i]);
       },
     });
@@ -96,7 +102,7 @@ export class Spear extends Soldier {
 
   charge() {
     const g = this.g;
-    this.do(BLOW.charge, {
+    this.melee(BLOW.charge, {
       w: [[0.8, 'wind', { x: 0 }, { x: -34, k: -0.12, sy: 0.95 }]],
       hit: [
         [0.08, 'thrust', { sx: 1.3, sy: 0.9 }, {}],

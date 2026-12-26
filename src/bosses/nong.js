@@ -183,6 +183,7 @@ export class Nong extends Mid {
     ]);
     if (q === this) this.tick = (dt) => come(dt, this);
     else q.at = come;
+    this.warnWhite(0.34, undefined, q);
     yield Math.max(0.02, T - 0.34);
     if (q.gone) return;
     q.flashTip(false);

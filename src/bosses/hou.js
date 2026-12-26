@@ -250,7 +250,7 @@ export class Hou extends Mid {
       [0.3, 'side', { x: 0 }, { x: -14, r: 0.06 }],
       [0.4, 'side', { x: -14, r: 0.06 }, { x: -22, r: 0.1 }],
     ]);
-    yield* this.lead(N.fu.wind, false);
+    yield* this.white(N.fu.wind);
     const f = this.f;
     this.rig.play('h', [
       [0.12, 'cut', { sx: 1.2, x: 24 }, { x: 10 }],

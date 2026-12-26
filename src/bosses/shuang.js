@@ -165,7 +165,7 @@ export class Shuang extends Mid {
       this.vx = damp(this.vx, clamp((p.x + s * 200 - this.x) * 6, -900, 900), 12, dt);
       this.big.idle(dt);
     };
-    yield* this.lead(T, false);
+    yield* this.white(T);
     g.sfx('swing', 1);
     g.sfx('dash', 1);
     this.rig.play('h', [

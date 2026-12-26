@@ -738,7 +738,7 @@ export class Hui extends Self {
       [0.2, 'wind', { x: 0 }, { x: -14, r: 0.04 }],
       [2, 'wind', { x: -14, r: 0.04 }, { x: -24, r: 0.08 }],
     ]);
-    yield* this.lead(wind, false);
+    yield* this.white(wind);
     this.rig.play('h', [
       [0.1, fr, { sx: 1.16, x: 24 }, { x: 10 }],
       [0.6, fr, { x: 10 }, {}],

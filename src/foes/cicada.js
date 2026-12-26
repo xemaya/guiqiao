@@ -126,7 +126,7 @@ export class Cicada extends Soldier {
 
   reap(n) {
     const g = this.g;
-    this.do(n, {
+    this.melee(n, {
       w: [
         [0.2, 'walk0', { sy: 1 }, { sy: 0.9, x: -6 }],
         [0.5, 'wind', { sy: 0.92 }, { x: -12, k: -0.06 }],

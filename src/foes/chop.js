@@ -58,7 +58,7 @@ export class Chop extends Soldier {
 
   chop(n, dx) {
     const g = this.g;
-    this.do(n, {
+    this.melee(n, {
       w: [
         [0.35, 'over', { y: 0 }, { x: -8, r: 0.05 }],
         [0.8, 'over', { x: -8, r: 0.05 }, { x: -16, r: 0.1, sy: 1.04 }],

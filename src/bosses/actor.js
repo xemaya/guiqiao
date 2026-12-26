@@ -314,7 +314,7 @@ export class Actor extends Keeper {
           A.o = [sx, sy];
         }
       };
-      yield* this.lead(A.T, false);
+      yield* this.white(A.T);
       this.aimAt = null;
       const f = this.f,
         a = f > 0 ? A.a : PI - A.a;
@@ -444,7 +444,10 @@ export class Actor extends Keeper {
         [0.14, 'draw', { x: 0 }, { x: -20, k: -0.04 }],
         [0.6, 'draw', { x: -20, k: -0.04 }, { x: -36, k: -0.08 }],
       ]);
+      const point = () => [this.rig.j.head[0] + f * 60, this.rig.j.head[1] - 70];
+      this.warnWhite(0.33, point);
       yield (i === 0 ? N.spear.hold.first : last ? N.spear.hold.last : N.spear.hold.then) * sl;
+      g.combat.signal(this, false, 0.33, point);
       {
         const t = this.rig.j.head;
         g.sfx('glint');
@@ -708,7 +711,8 @@ export class Actor extends Keeper {
   }
 
   // the red light among red curtains: an ink blot behind it, and where the blow starts from
-  glintJaw(red) {
+  glintJaw(red, lead) {
+    if (!red && this.aimAt) this.g.combat.signal(this, false, lead);
     const g = this.g,
       L = this.level_,
       [x, y] = L ? [this.x + this.f * 118, this.y + N.bind.y] : this.rig.j.tip;

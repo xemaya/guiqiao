@@ -93,7 +93,7 @@ export class Dove extends Soldier {
 
   stoop() {
     const g = this.g;
-    this.do(BLOW.stoop, {
+    this.melee(BLOW.stoop, {
       w: [
         [0.3, 'up', {}, { y: 10, r: 0.1 }],
         [0.6, 'up', { y: 10, r: 0.1 }, { y: 18, r: 0.2, sy: 1.08 }],
@@ -158,6 +158,7 @@ export class Dove extends Soldier {
       this.vx = damp(this.vx, 0, 9, dt);
       this.vy = damp(this.vy, 0, 9, dt);
       a.aim(dt);
+      if (!this.glinted) g.combat.prepare(this, a.wind - this.t, a.lead);
       if (!this.glinted && this.t > a.wind - a.lead) {
         this.glinted = 1;
         this.glint(false);

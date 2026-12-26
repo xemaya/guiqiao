@@ -176,10 +176,11 @@ export class Self extends Keeper {
         [first, 'wind', { x: -14 }, { x: -26, r: 0.05 }],
       ]);
       this.vx = 0;
+      this.warnWhite(0.3 + c.t0);
       yield Math.max(0.02, first - 0.3);
       g.sfx('glint');
       const t = this.rig.j.tip;
-      g.combat.signal(this, false, 0.3);
+      g.combat.signal(this, false, 0.3 + c.t0);
       g.fx.glint(t[0], t[1], PALE, 1.3);
       yield 0.3;
     }

@@ -183,7 +183,7 @@ export class Niao extends Mid {
       [0.3, 'side', { x: 0 }, { x: -10, r: 0.06 }],
       [0.4, 'side', { x: -10, r: 0.06 }, { x: -20, r: 0.1 }],
     ]);
-    yield* this.lead(B.wind, false);
+    yield* this.white(B.wind);
     const f = this.f;
     this.rig.play('h', [
       [0.12, 'cut', { sx: 1.16, x: 20 }, { x: 8 }],

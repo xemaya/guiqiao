@@ -76,7 +76,7 @@ export class Hook extends Soldier {
 
   rake() {
     const g = this.g;
-    this.do(BLOW.rake, {
+    this.melee(BLOW.rake, {
       w: [[0.4, 'walk0', { sy: 1 }, { sy: 0.88, x: -8 }]],
       hit: [
         [0.1, 'slash', { sx: 1.14, x: 18 }, { x: 6 }],

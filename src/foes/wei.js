@@ -218,7 +218,7 @@ export class Wei extends Soldier {
         [B.gap - 0.23, 'wind', { x: 0 }, { x: -16, r: 0.05 }],
       ];
     this.owed += 3;
-    this.do(B, {
+    this.melee(B, {
       w: [
         [0.3, 'wind', { x: 0 }, { x: -12, r: 0.03 }],
         [0.5, 'wind', { x: -12, r: 0.03 }, { x: -22, r: 0.06 }],
@@ -240,10 +240,11 @@ export class Wei extends Soldier {
           g.sfx('swing', 2 + i);
           this.arc(10, 104, 90, 250, i & 1 ? { a0: -1.2, a1: 1.5, sq: 0.6 } : { a0: 2.4, a1: -0.8, sq: 0.5 });
         }
+        if (this.lit <= i && i < 2) g.combat.prepare(this, B.gap - u);
         if (u > B.gap - 0.34 && this.lit <= i && i < 2) {
           this.lit = i + 1;
           this.look();
-          this.glint(false);
+          this.glint(false, B.gap - u);
         }
         this.vx = damp(this.vx, 0, 9, dt);
         if (u < 0.12) this.hitbox(108, 94, 128, 50, this.dmg + B.add[i]);
@@ -255,7 +256,7 @@ export class Wei extends Soldier {
     const g = this.g,
       B = BLOW.jin;
     this.owed++;
-    this.do(B, {
+    this.melee(B, {
       w: [
         [0.3, 'leap', { x: 0 }, { x: -10, r: 0.03 }],
         [0.5, 'leap', { x: -10, r: 0.03 }, { x: -24, r: 0.08 }],

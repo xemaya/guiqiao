@@ -101,7 +101,7 @@ export class Lu extends Soldier {
 
   gou() {
     const g = this.g;
-    this.do(BLOW.gou, {
+    this.melee(BLOW.gou, {
       w: [
         [0.3, 'over', { x: 0 }, { x: -12, r: 0.04 }],
         [0.5, 'over', { x: -12, r: 0.04 }, { x: -22, r: 0.1, sy: 1.04 }],
