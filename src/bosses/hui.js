@@ -34,7 +34,7 @@ const N = {
   pass: { home: [1.05, 1.05, 1.05], click: 19 },
   broke: 110, // what it takes out of him to lose a picture
   // A picture may go by for nothing so often. A list: the first time she stands before him, the second, and so on
-  tell: [2, 1, 1], // and the way it once was undone is said again, as soon as it comes up
+  tell: [2, 1, 1], // all three taken together: then each of them comes up with the way it once was undone. One that has gone by does so anyway
   ease: [3, 2, 1], // and he takes his time over it
   slower: 1.3,
   mercy: [8, 6, 4, 3], // and it runs off the paper by itself
@@ -642,7 +642,8 @@ export class Hui extends Self {
 
   *shows(k) {
     const page = this.page;
-    if (this.fails[k] >= this.given(N.tell) && !this.quiet) this.g.hintNow = TELL[k];
+    const { tai, deng, yun } = this.fails;
+    if ((this.fails[k] || tai + deng + yun >= this.given(N.tell)) && !this.quiet) this.g.hintNow = TELL[k];
     if (!page) return;
     this.rig.play('v', [
       [0.24, 'veil', { sy: 0.96 }, {}],
