@@ -8,6 +8,16 @@ const [ox, oy] = pose.o;
 const [left, top] = pose.r;
 const ink = [1, 1, 1, 1];
 
+// The two circles around the shoulder and the fist meet at the elbow.
+// Keep the joint on the same side of the arm throughout the reach.
+export function elbowAt([sx, sy], [tx, ty], upper, lower) {
+  const d = Math.max(1e-6, Math.hypot(tx - sx, ty - sy));
+  const along = (upper * upper - lower * lower + d * d) / (2 * d);
+  const side = Math.sqrt(Math.max(0, upper * upper - along * along));
+  const x = (tx - sx) / d, y = (ty - sy) / d;
+  return [sx + along * x + side * y, sy + along * y - side * x];
+}
+
 // Local coordinates are in world units about the origin of the standing pose.
 export function piece(b, p, rows, move) {
   const corner = (u, v) => {

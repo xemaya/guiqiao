@@ -3,11 +3,11 @@
 import { clamp, lerp, smooth, hash, PI } from '../../util.js';
 import { M } from '../../batch.js';
 import { wing } from '../../opening/wings.js';
-import { drawArrival } from '../../opening/arrival.js';
+import { drawArrival, GRAB, DISTANCE } from '../../opening/arrival.js';
+import { drawSteel } from '../../opening/draw.js';
 import { CONTACT, closeBlade } from '../../opening/half-inch.js';
 import { STELE, SWORD, WATER } from './place.js';
 const BORN = 1.97,
-  GRAB = 0.66,
   FIRST = 1.33,
   ASK = 0.42,
   AGAIN = 2.36,
@@ -38,7 +38,7 @@ export class Landing {
     this.scn.foreground = false;
     g.v.paper = 0;
     g.ui.el.classList.add('atBlade');
-    g.player.x = SWORD - 70;
+    g.player.x = SWORD - DISTANCE;
     this.view();
     const cam = g.cam;
     cam.bx = undefined;
@@ -57,7 +57,7 @@ export class Landing {
 
   get close() {
     if (!this.shaped) return 0;
-    if (this.st === 'last') return 1 - smooth(0.54, 0.78, this.t);
+    if (this.st === 'last') return 1 - smooth(0.29, 0.44, this.t);
     return smooth(0.945, 1.15, this.sinceBirth);
   }
 
@@ -69,8 +69,11 @@ export class Landing {
       leave = this.st === 'last' ? smooth(0.28, AFTER, this.t) : 0;
     const z = this.reduced ? 1.78 : 1.94 + 0.25 * climb + 0.5 * near;
     const ratio = clamp(g.r.halfH / 376, 1, 1.53);
-    cam.tz = lerp(z * ratio, 1.36, leave);
-    cam.look = [lerp(STELE + 44, SWORD - 15, near) + leave * 58, 1, lerp(lerp(-61, -27, climb), -12, leave)];
+    const grip = this.lifted && !this.n && !this.reduced;
+    cam.tz = lerp((grip ? 4.55 : z) * ratio, 1.36, leave);
+    cam.look = grip
+      ? [SWORD - 26, 1, -2]
+      : [lerp(STELE + 44, SWORD - 15, near) + leave * 58, 1, lerp(lerp(-61, -27, climb), -12, leave)];
   }
 
   step(dt) {
@@ -89,6 +92,16 @@ export class Landing {
       if (!this.lifted && this.sinceBirth >= GRAB) {
         this.lifted = true;
         g.sfx('silk');
+        if (!this.reduced) {
+          // Cut on the closing fingers. Keep the contact at the same height
+          // in the tighter shot while she straightens behind the blade.
+          this.view();
+          const camera = g.cam;
+          const ratio = camera.zoom / camera.tz;
+          camera.bx = SWORD + (camera.x - SWORD) * ratio;
+          camera.by = 130 + (camera.y - 130) * ratio;
+          camera.zoom = camera.tz;
+        }
       }
       if (!this.n && this.t >= FIRST) this.push();
       if (this.n) {
@@ -159,6 +172,8 @@ export class Landing {
     g.v.paper = 0;
     g.cam.look = null;
     g.cam.tz = 1;
+    // A skip on the grip cut must show the landing and the first step.
+    g.cam.zoom = Math.min(g.cam.zoom, 2.25);
     g.hintNow = null;
     g.ui.tell(null);
     g.ui.el.classList.remove('atBlade');
@@ -182,6 +197,7 @@ export class Landing {
   draw(b) {
     const t = this.age,
       p = this.g.player;
+    if (this.st === 'last' && this.close < 0.999) drawSteel(b, p, this.t);
     if (t < 2.53) {
       const a = smooth(0.35, 1.35, t) * (1 - smooth(1.53, 2.03, t));
       if (a > 0) b.glow(STELE, 89, 92, LIGHT, a * 0.35);
