@@ -38,6 +38,7 @@ export class Figure {
     this.S = o.scale || 1;
     this.HIP = o.hip || 76;
     this.lamp = o.lamp || 0;
+    this.sheets = o.sheets;
     this.names = o.names || {}; // on a borrowed sheet: what a pose is called there
     this.m = { ...ZERO };
     this.fr = this.old = o.first || 'idle';
@@ -141,8 +142,8 @@ export class Figure {
   }
 
   frame(n = this.fr) {
-    const F = CAST[this.cast].frames;
     n = this.names[n] || n;
+    const F = CAST[this.sheets?.[n] || this.cast].frames;
     return F[this.who + n] || F[n];
   }
 
@@ -188,11 +189,12 @@ export class Figure {
   sheet(b, n, m, alpha, solid) {
     const q = this.frame(n);
     if (!q) return;
-    const C = CAST[this.cast],
+    const cast = this.sheets?.[this.names[n] || n] || this.cast,
+      C = CAST[cast],
       [W, H] = C.size,
       [rx, ry, rw, rh] = q.r,
       [gx, gy] = q.g,
-      mat = PAINT[this.cast] + (solid ? SOLID : 0),
+      mat = PAINT[cast] + (solid ? SOLID : 0),
       tn = solid || this.tint,
       a = alpha,
       s = q.s * this.S;

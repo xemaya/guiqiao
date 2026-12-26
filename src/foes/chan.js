@@ -1,6 +1,7 @@
 // 青衣蝉侍: a maid in green whose dress is a cicada's shell. A sheath only ever cuts the dress: she is behind her by then.
 // What she asks: break the shell first, with the plain blade (J), by turning all three of her sleeves, or with her own petals sent back. Then go through, then home.
 import { clamp, damp, PI, E, rnd, sign } from '../util.js';
+import { cutout } from '../drawings/cutout.js';
 import { M } from '../batch.js';
 import { ribbon } from '../figure.js';
 import { Moth } from '../hazards.js';
@@ -15,11 +16,10 @@ const N = {
   sp: 300,
   want: 215,
   sure: 1,
-  cast: 'foes',
-  as: 'fan',
-  fig: { lamp: 30 },
-  tint: [0.5, 1.02, 0.86, 1],
-  poses: { walk0: 'dance', walk1: 'dance', guard: 'dance', glide: 'dance' },
+  cast: 'festival',
+  as: 'chan',
+  tint: null,
+  fig: { lamp: 30, names: { sleep: 'dance', walk0: 'dance', walk1: 'dance', guard: 'dance', glide: 'dance' } },
 };
 // holds: a cut takes one of it, a hard one two, a sleeve turned and a petal sent home three: all three sleeves are all of it; stun: how long she stands there without it; back: when it has grown again;
 // away: after so many cuts in a row she is off, at this speed
@@ -41,6 +41,7 @@ export class Chan extends Cicada {
 
   constructor(g, o) {
     super(g, { ...N, ...o });
+    this.rig.clean = true;
     this.holds = this.whole = SHELL.holds;
     this.bareT = 0;
     this.struck = 0;
@@ -271,56 +272,33 @@ export class Chan extends Cicada {
     });
   }
 
-  // the shell: two pairs of clear wings folded down her back like a roof. They crack as it wears
+  // Glazed wings hinge on the shoulder, even when she bends. Cracks
+  // keep the same skeleton as the wing and fall away when the silk sheds.
   overlay(b) {
     Soldier.prototype.overlay.call(this, b);
     if (this.gone || !this.shell) return;
     const f = -this.f,
       worn = 1 - this.whole / SHELL.holds,
-      [sx, sy] = [this.x + f * 8, this.y + 138 * this.rig.S],
-      hum = Math.sin(this.t * 24) * 0.03;
-    for (const [L, W, a, k] of [
-      [128, 25, 0.62, 0.42],
-      [150, 31, 0.36, 0.6],
+      [hx, hy] = this.rig.j.head,
+      sx = hx * 0.7 + this.x * 0.3 + f * 12,
+      sy = hy - 28,
+      hum = Math.sin(this.t * 22) * (0.022 + 0.03 * worn);
+    for (const [L, a, light] of [
+      [118, 0.69, 0.68],
+      [142, 0.365, 0.88],
     ]) {
-      const c = Math.cos(-PI / 2 + f * (a + hum)),
-        s = Math.sin(-PI / 2 + f * (a + hum)),
-        at = (u, v) => [sx + c * L * u - s * W * v * f, sy + s * L * u + c * W * v * f],
-        rim = (v) => Array.from({ length: 11 }, (_, i) => at(i / 10, v * Math.sin(PI * (i / 10) ** 0.72) ** 0.8)),
-        A = rim(1),
-        B = rim(-0.55),
-        lit = [0.62 + 0.3 * k, 0.98, 0.86, 1];
-      b.shape(
-        [...A, ...B.slice(1, -1).reverse()],
-        [0.5, 0.9, 0.78, 0.2 + 0.12 * k],
-        M.GLOW,
-        0.12,
-        2,
-        ...at(0.55, 0.15),
-      );
-      for (const P of [A, B])
+      const angle = -PI / 2 + f * (a + hum),
+        c = Math.cos(angle),
+        s = Math.sin(angle),
+        at = (x, y) => [sx + c * L * x - s * y * f, sy + s * L * x + c * y * f];
+      cutout(b, 'festival', 'shell.wing', ...at(0.48, 6), L, 45 * f, { angle, alpha: light - 0.18 * worn, e: 0.14 });
+      if (worn > 0.28)
         b.tube(
-          P,
-          P.map((_, i) => 1.9 - i * 0.12),
-          [...lit.slice(0, 3), 0.85],
+          [at(0.32, 18), at(0.46, 3), at(0.51, 8), at(0.64, -11)],
+          [1, 1.9, 1.5, 0.8],
+          [1, 1, 0.93, worn],
           M.GLOW,
-          0.35,
-        );
-      for (const v of [0.62, 0.2, -0.22])
-        b.tube(
-          [at(0.03, 0), at(0.4, v * 0.8), at(0.86, v * 0.55)],
-          [1.5, 1.1, 0.5],
-          [...lit.slice(0, 3), 0.6],
-          M.GLOW,
-          0.2,
-        );
-      if (worn > 0.3)
-        b.tube(
-          [at(0.3, 0.7), at(0.42, 0.1), at(0.5, 0.3), at(0.62, -0.4)],
-          [1, 2.2, 2, 0.8],
-          [1, 1, 0.94, worn],
-          M.GLOW,
-          0.9,
+          0.72,
         );
     }
   }

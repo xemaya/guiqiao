@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { Renderer } from '../src/render.js';
 import { Menu } from '../src/menu.js';
 import { ChapterArt, FIRST, LAST, PAINTINGS, paintingsFor } from '../src/paintings.js';
-import { BEFORE, REST, ORDER, dreamOf } from '../src/dreams/index.js';
+import { bankTextures, loadHaoliang } from '../src/dreams/haoliang/scene.js';
+import { ART, BEFORE, REST, ORDER, dreamOf } from '../src/dreams/index.js';
 
 test('按章取画 · 选章、庭院、借相与六章旧人有各自的图，通关标题可独立保留', async () => {
   const r = {
@@ -15,6 +16,9 @@ test('按章取画 · 选章、庭院、借相与六章旧人有各自的图，�
       delete this.tex[n];
     },
   };
+  // Full preview preloads the bank separately through Game.more().
+  assert.ok(ART.includes(loadHaoliang));
+  const preview = new Set([...PAINTINGS, ...bankTextures]);
   const art = new ChapterArt(r);
   await r.load(FIRST);
   assert(FIRST.length < 20);
@@ -23,7 +27,7 @@ test('按章取画 · 选章、庭院、借相与六章旧人有各自的图，�
   for (const d of [BEFORE, REST, ...ORDER]) {
     const names = paintingsFor(d);
     assert.equal(new Set(names).size, names.length);
-    for (const n of names) assert.ok(PAINTINGS.includes(n), d.id + ' ' + n);
+    for (const n of names) assert.ok(preview.has(n), d.id + ' ' + n);
     // Here the separate loads of the prologue layout and font are covered
     // by haoliang.test.mjs. Keep only the regular WebGL resources in this mock.
     const page = { id: d.id };
@@ -35,10 +39,10 @@ test('按章取画 · 选章、庭院、借相与六章旧人有各自的图，�
   for (const [id, expected] of Object.entries({
     yard: ['cast_carve', 'desk'],
     learn: ['cast_ford', 'ground_wood'],
-    four: ['cast_ding', 'cast_boss'],
+    four: ['cast_ding', 'cast_boss', 'cast_festival'],
     ding: ['cast_ding', 'cast_carve', 'cast_valley', 'ground_jade'],
-    ze: ['cast_barge', 'cast_delta', 'insert_tassel', 'ground_dock', 'ground_barge'],
-    jing: ['cast_mirror', 'cast_boss', 'cast_carve', 'cast_delta', 'insert_bond'],
+    ze: ['cast_barge', 'cast_delta', 'close/touch', 'insert_tassel', 'ground_dock', 'ground_barge'],
+    jing: ['cast_mirror', 'cast_boss', 'cast_carve', 'cast_delta', 'close/touch', 'insert_bond'],
     kun: ['cast_sky', 'cast_kite', 'sky_island', 'haoliang/sword', 'insert_tassel'],
     qiao: ['cast_bronze', 'ground_snow', 'close/farewell', 'haoliang/sword'],
     paper: [
@@ -51,6 +55,10 @@ test('按章取画 · 选章、庭院、借相与六章旧人有各自的图，�
       'cast_mirror',
       'cast_bronze',
       'insert_palm',
+      'close/farewell',
+      'opening/grip',
+      'insert_tassel',
+      'opening/wing',
     ],
   })) {
     for (const n of expected) assert.ok(paintingsFor(dreamOf(id)).includes(n), id + ' ' + n);

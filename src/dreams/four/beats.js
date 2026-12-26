@@ -98,11 +98,14 @@ export default (S) => {
   zhu.perch(...EAVE, true);
   // whom she passes, and what they say to themselves
   const { flower, rain, crew } = g.dream.words.aside;
-  S.cast('flower', new Passer(g, 2090, { hold: 'basket', f: -1 }));
+  S.cast('flower', new Passer(g, 2090, { sheet: 'festival', like: 'street', names: { sleep: 'flower' }, f: -1 }));
   S.murmur(flower);
   S.put(new Shower(6980, 8060));
-  S.cast('brolly', new Passer(g, 7395, { hold: 'brolly', side: -1 }));
-  S.cast('friend', new Passer(g, 7520, { hold: 'brolly', hue: 1, f: -1, side: 1 }));
+  S.cast('brolly', new Passer(g, 7395, { sheet: 'festival', like: 'street', names: { sleep: 'red' }, side: -1 }));
+  S.cast(
+    'friend',
+    new Passer(g, 7520, { sheet: 'festival', like: 'street', names: { sleep: 'green' }, f: -1, side: 1 }),
+  );
   S.murmur(rain);
   S.cast('crew', new Sleeper(g, 12330));
   S.murmur(crew);

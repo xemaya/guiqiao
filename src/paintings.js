@@ -1,5 +1,6 @@
 // Scenery comes from the level itself. Cross-chapter actors and one-off
 // illustrations are listed separately (the last two dreams recall earlier ones).
+import { OMENS } from './combat/omens.js';
 import { groundOf } from './scenery.js';
 import { bankTextures } from './dreams/haoliang/scene.js';
 import { courtTextures } from './drawings/grove.js';
@@ -10,7 +11,7 @@ import CAST from './cast.json' with { type: 'json' };
 export const paintingUrl = (n) => 'assets/art/' + n + '.webp';
 const ARRIVAL = ['opening/wing', 'opening/receive', 'opening/grip'];
 // 完整预览由 more() 统一加载濠梁素材。分章游玩只在需要取刀的房间单独取剑。
-const CONTACTS = ['close/farewell'];
+const CONTACTS = ['close/farewell', 'close/touch', OMENS];
 const PORTRAIT = 'opening/portrait';
 export const PAINTINGS = [
   PORTRAIT,
@@ -23,10 +24,10 @@ const CORE = ['cast_hero', 'cast_foes', 'cast_people'];
 const EXTRA = {
   learn: ['cast_ford', 'haoliang/sword', ...ARRIVAL],
   yard: ['cast_carve', 'desk'],
-  four: ['cast_boss', 'cast_ding'],
+  four: ['cast_boss', 'cast_ding', 'cast_festival'],
   ding: ['cast_ding', 'cast_valley', 'cast_carve'],
-  ze: ['cast_delta', 'cast_barge', 'insert_tassel', 'marsh_bank', 'marsh_shoal'],
-  jing: ['cast_mirror', 'cast_boss', 'cast_carve', 'cast_delta', 'insert_bond'],
+  ze: ['cast_delta', 'cast_barge', 'close/touch', 'insert_tassel', 'marsh_bank', 'marsh_shoal'],
+  jing: ['cast_mirror', 'cast_boss', 'cast_carve', 'cast_delta', 'close/touch', 'insert_bond'],
   kun: ['cast_sky', 'cast_kite', 'insert_tassel', 'haoliang/sword'],
   qiao: ['cast_bronze', 'close/farewell', 'haoliang/sword', 'opening/grip'],
   paper: [
@@ -39,6 +40,10 @@ const EXTRA = {
     'cast_sky',
     'cast_bronze',
     'insert_palm',
+    'close/farewell',
+    'opening/grip',
+    'insert_tassel',
+    'opening/wing',
     'haoliang/sword',
   ],
 };
@@ -63,7 +68,17 @@ function scenery(d) {
 const roads = new Map(
   [BEFORE, REST, ...ORDER].map((d) => [
     d.id,
-    [...new Set([...CORE, 'blade_ink', 'break_ink', ...scenery(d), ...(EXTRA[d.id] || []), ...(d.paintings || [])])],
+    [
+      ...new Set([
+        ...CORE,
+        'blade_ink',
+        'break_ink',
+        ...(d === REST ? [] : [OMENS]),
+        ...scenery(d),
+        ...(EXTRA[d.id] || []),
+        ...(d.paintings || []),
+      ]),
+    ],
   ]),
 );
 export const paintingsFor = (d) => roads.get(d.id) || PAINTINGS;

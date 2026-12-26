@@ -68,7 +68,6 @@ export class Keeper extends Guarded {
 }
 
 // The pillar itself, where one can be seen: it comes out of the painted wood behind it, whole, and breaks where she cut it.
-// There is no painting of it yet: a pier out of the stone hall stands in for it
 export class Pillar {
   // o: w, how wide, if it is not as wide as the painting would have it; tint
   constructor(x, y = 0, h = 800, o = {}) {

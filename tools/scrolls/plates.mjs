@@ -8,4 +8,5 @@ import { delta } from './delta.mjs';
 import { barge } from './barge.mjs';
 import { last } from './last.mjs';
 import { reserve } from './reserve.mjs';
-export const chapters = { mirror, sky, roads, bronze, carve, delta, barge, last, reserve };
+import { festival } from './festival.mjs';
+export const chapters = { mirror, sky, roads, bronze, carve, delta, barge, last, reserve, festival };

@@ -120,3 +120,14 @@ test('影主擂台只压暗莲灯和水中眩光，离场渐回原亮度', () =>
   for (const k of ['a', 'e']) assert.ok(0 < inner[k] && inner[k] < edge[k] && edge[k] < original[k]);
   assert.ok(inner.e / original.e < inner.a / original.a);
 });
+
+test('庭院有客人开口，章题让开且跳过首句后不会再盖回来', () => {
+  bot.play(null, 'yard');
+  g.ui.chapter('大椿庭院', '');
+  assert.ok(on(g.ui.card));
+  g.talk.start([['me', '水里照的不是我。']]);
+  assert.ok(!on(g.ui.card));
+  g.talk.press('ok');
+  assert.ok(!on(g.ui.card));
+  clearTimeout(g.ui.ct);
+});

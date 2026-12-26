@@ -1,13 +1,12 @@
 // A named guard (G.school) is broken by its owner's rule. Striking the
 // guard prepares part of the payoff without removing a layer. The lesson,
 // jade ribs, seven nails and final duel keep their dedicated rules.
-import { damp, clamp, PI } from '../util.js';
-import { M } from '../batch.js';
+import { damp, clamp } from '../util.js';
+import { omen } from '../combat/omens.js';
 import { Boss } from '../boss.js';
 import { EASE } from '../ease.js';
 
-const GOLD = [1, 0.76, 0.34, 1],
-  HAND = 0.62;
+const HAND = 0.62;
 
 export class Guarded extends Boss {
   constructor(g, o, G) {
@@ -48,13 +47,16 @@ export class Guarded extends Boss {
     return this.G.school ? this.maxHp * this.G.bank : 0;
   }
 
-  bladeDamage(d) {
+  bladeDamage(d, release = true) {
     if (!this.G.school || this.over) return super.bladeDamage(d);
     if (!this.open) {
       const k = this.g.tries || 0;
       this.banked = Math.min(this.bankLimit, this.banked + d * (0.76 + 0.07 * Math.min(k, 4)));
       return;
     }
+    // Passing through puts her in position. The blow after it, a counter or a
+    // placed sheath gets the stored damage. A grazing dash must not spend it.
+    if (!release) return this.hurtBy(d);
     const due = this.banked + (this.firstOpeningHit ? this.maxHp * this.G.opening : 0);
     this.banked = 0;
     this.firstOpeningHit = false;
@@ -172,16 +174,16 @@ export class Guarded extends Boss {
     this.kept = damp(this.kept, this.left, 7, dt);
   }
 
-  // how much of it is left, over his head: the same little squares the stone guard wears, large enough to be seen in the middle of a fight
+  // A bronze setting remains when the corresponding seal gives way.
   pips(b, x = this.x, y = this.y + this.h + 56, s = 1.9) {
     if (this.over || this.st === 'intro' || this.hidden || this.vanish) return;
+    const d = 14 * s,
+      a = clamp(this.shown * 1.8);
     for (let i = 0; i < this.G.n; i++) {
       const k = clamp(this.left - i),
-        X = x + (i - (this.G.n - 1) / 2) * 28 * s,
-        a = Math.min(1, this.shown * 2);
-      b.quad(X, y, 19 * s, 19 * s, PI / 4, [0.04, 0.03, 0.03, 0.8 * a], M.GLOW, 0);
-      if (k > 0.01)
-        b.quad(X, y, 12 * s, 12 * s, PI / 4, [GOLD[0], GOLD[1], GOLD[2], (k > 0.99 ? 1 : 0.5) * a], M.GLOW, 1.2);
+        X = x + (i - (this.G.n - 1) / 2) * 17 * s;
+      if (k < 1) omen(b, 'empty', X, y, d, d, a * 0.85);
+      if (k > 0.01) omen(b, 'full', X, y, d, d, a * k, 0.06);
     }
   }
 }

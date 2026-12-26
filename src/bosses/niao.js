@@ -610,18 +610,13 @@ class Seat {
 
 // a dish with a whole ox on it
 function dish(b, q) {
-  const a = Math.sin(q.t * 6) * 0.2,
-    c = Math.cos(a),
-    s = Math.sin(a),
-    at = (u, v) => [q.x + u * c - v * s, q.y + u * s + v * c],
-    G = q.back ? [0.5, 0.95, 1, 1] : GILT,
-    HIDE = hex(0x8a4a2a);
-  b.glow(q.x, q.y, 70, q.back ? [0.4, 0.95, 1, 1] : [1, 0.86, 0.5, 1], 0.5);
-  b.shape([at(-26, 8), at(22, 8), at(26, 20), at(18, 32), at(-20, 32), at(-28, 22)], HIDE, M.BODY, 0.06, 7);
-  b.shape([at(20, 18), at(38, 16), at(40, 26), at(24, 32)], HIDE, M.BODY, 0.06, 4);
-  b.tube([at(28, 32), at(34, 42), at(42, 40)], [2.4, 2, 0.8], [0.95, 0.9, 0.8, 1], M.BODY, 0.1);
-  b.shape([at(-46, 8), at(46, 8), at(30, -6), at(-30, -6)], G, M.BODY, 0.24, 5);
-  b.quad(q.x, q.y + 8, 96, 14, a, [1, 0.92, 0.66, 0.9], M.RING, 0.7, 0.3);
+  const angle = Math.sin(q.t * 6) * 0.16;
+  b.glow(q.x, q.y, 68, q.back ? [0.32, 0.94, 1, 1] : [1, 0.78, 0.34, 1], 0.44);
+  cutout(b, 'sky', 'dish.ox', q.x, q.y + 10, q.vx > 0 ? -94 : 94, 61, {
+    angle,
+    tint: q.back ? [0.6, 1.45, 1.68, 1] : [1, 1, 1, 1],
+    e: q.back ? 0.64 : 0.09,
+  });
 }
 
 function puppet(b, x, y, f, st, t, drum) {

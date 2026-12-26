@@ -1,3 +1,5 @@
+import { soundAndDish } from './festival.mjs';
+
 export const bronze = {
   width: 2560,
   props: [
@@ -163,5 +165,6 @@ export const bronze = {
       ],
       { x: [0, 768], y: [0, 389, 707] },
     ],
+    soundAndDish(),
   ],
 };

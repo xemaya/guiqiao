@@ -256,7 +256,7 @@
   margin-right: 0;
 }
 #ui:has(> .turn.on, > .bamboo.on) > :is(.hint, .lesson, .press),
-#ui:has(> .bars.on) > .card.encounter {
+#ui:has(> .bars.on) > .card {
   visibility: hidden;
 }
 #ui .hint .big {

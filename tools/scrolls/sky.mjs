@@ -1,3 +1,5 @@
+import { soundAndDish } from './festival.mjs';
+
 export const sky = {
   props: [
     ['kun-horizons', [['far_flight'], ['far_break']], { y: [3, 511, 1023], full: true }],
@@ -161,5 +163,6 @@ export const sky = {
       ],
       { x: [0, 474, 967], y: [0, 622] },
     ],
+    soundAndDish(true),
   ],
 };

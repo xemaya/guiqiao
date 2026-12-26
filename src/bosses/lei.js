@@ -4,6 +4,7 @@
 // It is his own and not the music's: the world slows down when she sheathes, and he slows down with it.
 import { clamp, damp, lerp, sign, PI, TAU, E } from '../util.js';
 import { M } from '../batch.js';
+import { cutout } from '../drawings/cutout.js';
 import { Ring } from '../hazards.js';
 import { WATER } from '../level.js';
 import { Mid } from './mid.js';
@@ -19,10 +20,9 @@ const N = {
   need: 24,
   w: 46,
   h: 238,
-  cast: 'foes',
-  as: 'brute',
-  fig: { scale: 1.12 },
-  tint: [0.72, 0.8, 1.12, 1],
+  cast: 'festival',
+  as: 'lei',
+  fig: { names: { sleep: 'crush', hurt: 'crush' } },
   // the stroke: two beats of lifting, then the ring; many: and a beat later another, and another
   ring: { wind: 2, v: 620, d: 13, many: [3, 4] },
   half: 0.5, // below this one ring more
@@ -42,9 +42,6 @@ const N = {
   },
 };
 
-const round = (x, y, r, n) =>
-  Array.from({ length: n }, (_, i) => [x + Math.cos((i / n) * TAU) * r, y + Math.sin((i / n) * TAU) * r]);
-
 export class Lei extends Mid {
   static is = {
     name: N.name,
@@ -55,6 +52,7 @@ export class Lei extends Mid {
 
   constructor(g, o) {
     super(g, o, N);
+    this.rig.clean = true;
     this.beat = 3; // beats since the last great stroke, with the part of the one that is running. The first round is a short one
     this.studs = 0;
     this.pulse = 0;
@@ -341,62 +339,31 @@ export class Lei extends Mid {
 
   // the drum on his back: two skins, and the studs that count
   back(o) {
-    const R = 96,
-      [hx, hy] = this.rig.j.head,
-      x = lerp(this.x, hx, 0.35) - this.f * 30,
-      y = lerp(this.y + 172, hy - 40, 0.35),
-      beat = this.pulse * 0.12,
-      disc = (r, c, e = 0) => o.shape(round(x, y, r, 34), c, M.GLOW, e, 3, x, y);
-    disc(R + 20, [0.06, 0.02, 0.02, 1]);
-    disc(R + 14, [0.3, 0.07, 0.045, 1]);
-    disc(R - 4, [0.05, 0.03, 0.025, 1]);
-    if (this.skin > 0.5) disc(R - 9, [0.42 + beat, 0.31 + beat, 0.2 + beat, 1]);
-    if (this.skin > 1.5) {
-      disc(R - 15, [0.6 + beat, 0.47 + beat, 0.31 + beat, 1]);
-      // three commas chasing one another, as on every thunder drum
-      for (let i = 0; i < 3; i++) {
-        const P = [];
-        for (let k = 0; k <= 8; k++) {
-          const a = (i / 3) * TAU + (k / 8) * 1.7 + 0.3,
-            r = lerp(R * 0.3, R * 0.62, k / 8);
-          P.push([x + Math.cos(a) * r, y + Math.sin(a) * r]);
-        }
-        o.tube(P, [15, 14, 12, 10, 8, 6, 4.5, 3, 1.5], [0.26, 0.05, 0.04, 1], M.GLOW, 0);
-      }
-    } else if (this.skin > 0.5)
-      // the outer one hangs in rags
-      for (let i = 0; i < 7; i++) {
-        const a = i * 0.9 + 0.4 + (i & 1) * 0.2,
-          c = Math.cos(a),
-          s = Math.sin(a);
-        o.tube(
-          [
-            [x + c * 8, y + s * 8],
-            [x + c * R * 0.45 - s * 9, y + s * R * 0.45 + c * 9],
-            [x + c * R * 0.84, y + s * R * 0.84],
-          ],
-          [1.5, 5, 9],
-          [0.05, 0.03, 0.025, 1],
-          M.GLOW,
-          0,
-        );
-      }
+    const [hx, hy] = this.rig.j.head,
+      x = lerp(this.x, hx, 0.22) - this.f * 81,
+      y = lerp(this.y + 177, hy - 35, 0.37),
+      beat = this.pulse,
+      size = 222 + beat * 6,
+      split = this.skin <= 1.5;
+    // A rim remains even when the second drumhead has been punched through.
+    if (this.skin > 0.5)
+      cutout(o, 'festival', split ? 'drum.split' : 'drum.skin', x, y, size * 0.83, size * 0.83, {
+        e: 0.09 * beat,
+        tint: [0.88, 0.76, 0.7, 1],
+      });
+    cutout(o, 'festival', 'drum.hoop', x, y, size, size);
     for (let i = 0; i < ROUND; i++) {
       const a = PI / 2 - ((i + 0.5) / ROUND) * TAU,
         on = i < this.studs,
-        X = x + Math.cos(a) * (R + 5),
-        Y = y + Math.sin(a) * (R + 5);
-      o.shape(round(X, Y, 11, 12), [0.05, 0.03, 0.02, 1], M.GLOW, 0, 2, X, Y);
-      o.shape(
-        round(X, Y, on ? 9 : 6, 12),
-        on ? [1, 0.8, 0.36, 1] : [0.2, 0.13, 0.07, 1],
-        M.GLOW,
-        on ? 1.4 : 0,
-        2,
-        X,
-        Y,
-      );
-      if (on && i === this.studs - 1) o.glow(X, Y, 34 + this.pulse * 26, [1, 0.72, 0.3, 1], 0.5 + this.pulse);
+        live = on && i === this.studs - 1,
+        X = x + Math.cos(a) * size * 0.442,
+        Y = y + Math.sin(a) * size * 0.442,
+        d = 19 + (live ? 4 * beat : 0);
+      cutout(o, 'festival', 'drum.stud', X, Y, d, d, {
+        tint: on ? [1.38, 1.13, 0.73, 1] : [0.5, 0.45, 0.49, 1],
+        e: on ? 0.75 : 0,
+      });
+      if (on) o.glow(X, Y, live ? 24 + beat * 24 : 18, [1, 0.75, 0.32, 1], live ? 0.7 + beat * 0.63 : 0.62);
     }
   }
 
@@ -408,21 +375,21 @@ export class Lei extends Mid {
     for (let i = 0; i < 6; i++) {
       const x = lerp(this.stage[0] + 60, this.stage[1] - 60, i / 5),
         y = 436 + (i & 1) * 30,
-        k = 0.3 + this.pulse * 0.7;
+        k = this.pulse,
+        a = 0.045 * Math.sin(this.g.t * 1.9 + i * 0.86);
       b.tube(
         [
-          [x, y + 16],
+          [x, y + 19],
           [x, y + 400],
         ],
-        [0.8, 0.8],
-        [0.04, 0.05, 0.06, 1],
+        [0.76, 0.76],
+        [0.16, 0.075, 0.045, 1],
         M.BODY,
         0,
         0,
       );
-      b.glow(x, y, 50 + this.pulse * 34, [1, 0.5, 0.16, 1], 0.45 * k);
-      b.shape(round(x, y, 14, 14), [0.9 * k, 0.34 * k, 0.12 * k, 1], M.GLOW, 0.9 * k, 3, x, y);
-      for (const s of [-1, 1]) b.quad(x, y + s * 14, 13, 4, 0, [0.09, 0.05, 0.03, 1], M.GLOW, 0);
+      cutout(b, 'festival', 'drum.lantern', x + 29 * a, y - 10, 44, 68, { angle: a, e: 0.08 + 0.22 * k });
+      b.glow(x, y, 52 + k * 23, [1, 0.46, 0.12, 1], 0.18 + 0.43 * k);
     }
   }
 }

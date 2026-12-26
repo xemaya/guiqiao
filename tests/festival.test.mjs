@@ -1,0 +1,107 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { boot, RING } from '../tools/headless.mjs';
+import { Batch, STRIDE } from '../src/batch.js';
+import { PAINT } from '../src/figure.js';
+import { drawSignals } from '../src/combat/signals.js';
+import { OMENS, paintOmens } from '../src/combat/omens.js';
+import { FIRST, paintingsFor } from '../src/paintings.js';
+
+const { g } = await boot({ also: RING });
+const b = new Batch(32000);
+test('银锋随兵器走，红招只有一对朱锋；水面和下一帧没有第二份提示', () => {
+  const tex = readFileSync(new URL('../assets/art/' + OMENS + '.webp', import.meta.url));
+  assert.equal(tex.toString('ascii', 12, 16), 'VP8X');
+  assert.ok(tex[20] & 16);
+  assert.equal(tex.readUIntLE(24, 3) + 1, 768);
+  assert.equal(tex.readUIntLE(27, 3) + 1, 512);
+  assert(!FIRST.includes(OMENS));
+  for (const id of ['learn', 'four', 'ding', 'ze', 'jing', 'kun', 'qiao', 'paper'])
+    assert(paintingsFor({ id }).includes(OMENS));
+  const p = { x: 0, cy: 82, ctl: true },
+    e = { f: -1, rig: { j: { tip: [160, 89] } } };
+  const m = { total: 0.34, left: 0.42, melee: true, preparing: true, pre: 0.14 };
+  const combat = { g: { player: p, shots: [], haz: [] }, tells: new Map([[e, m]]) };
+  b.reset();
+  drawSignals(combat, b);
+  assert.ok(b.n > 0);
+  assert.equal(b.omens.length, 0);
+  const frame = (t, red = false) => {
+    b.reset();
+    assert.equal(b.omens.length, 0);
+    Object.assign(m, { preparing: false, left: t, red });
+    drawSignals(combat, b);
+    const calls = [];
+    paintOmens(
+      { sprite: (name, x, y, w, h, z, o) => calls.push({ name, x: x + w / 2, y: y + h / 2, w, h, z, uv: o.uv }) },
+      b,
+    );
+    assert.equal(calls.length, 1);
+    const c = calls[0];
+    assert.equal(c.name, OMENS);
+    assert.equal(c.z, 1);
+    assert.deepEqual([c.x, c.y], e.rig.j.tip);
+    assert(c.uv.every((v) => v >= 0 && v <= 1));
+    return c;
+  };
+  const start = frame(0.34);
+  e.rig.j.tip = [189, 160];
+  const ready = frame(0.176),
+    edge = frame(0.003),
+    hot = frame(0.17, true);
+  assert(start.w > 170 && ready.w > start.w && edge.w > 200);
+  assert.notDeepEqual(hot.uv, start.uv);
+  b.reset();
+  p.ctl = false;
+  drawSignals(combat, b);
+  assert.equal(b.omens.length, 0);
+});
+
+test('专属动作每一拍都有身体，跨图集的缠袖、丑角和背鼓用自己的材质', () => {
+  assert(paintingsFor({ id: 'four' }).includes('cast_festival'));
+  assert(!paintingsFor({ id: 'ding' }).includes('cast_festival'));
+  for (const [who, move, dist, phase, expected] of [
+    ['wu', 'charge', 398, 1, ['slam', 'walk1']],
+    ['wu', 'hurl', 390, 1, ['leap', 'thrust']],
+    ['wu', 'sweep', 179, 1, ['wind', 'thrust']],
+    ['chan', 'sleeves', 205, 1, ['dance', 'throw']],
+    ['chan', 'petals', 426, 1, ['wind', 'throw']],
+    ['lei', 'dan', 480, 1, ['over', 'crush']],
+    ['lei', 'lun', 182, 1, ['side', 'sweep']],
+    ['four', 'bind', 380, 2, ['gather', 'cast']],
+    ['four', 'reel', 260, 4, ['wind', 'strike']],
+  ]) {
+    globalThis.__seed(53);
+    const a = globalThis.ring.enter(g, { who: [[who, 1]], move: { [who]: move }, phase, dist, god: true });
+    const e = a.boss || a.back[0].e;
+    if (a.boss) {
+      e.next(0.05);
+      e.since = 1e9;
+    }
+    g.god = true;
+    const seen = new Set();
+    for (let k = 0; k < 300; k++) {
+      g.update(1 / 60);
+      const r = e.rig,
+        pose = r.fr,
+        key = who + '.' + move + ' ' + pose + ' @' + k;
+      assert(r.frame(), key);
+      if (seen.has(pose) || !expected.includes(pose)) continue;
+      b.reset();
+      r.sheet(b, r.fr, r.m, 1);
+      assert(b.n > 0 && b.n < b.max, key);
+      assert.equal(b.d[10], PAINT.festival, key);
+      assert.ok(b.d.subarray(0, b.n * STRIDE).every(Number.isFinite), key);
+      assert(r.j.tip.every(Number.isFinite), key);
+      seen.add(pose);
+      b.reset();
+      e.draw(b);
+      e.overlay(b);
+      assert.ok(b.n > 0 && b.n < b.max, key);
+      if (e.own) assert.ok(e.own.n < e.own.max, key);
+      if (seen.size === expected.length) break;
+    }
+    assert.deepEqual([...seen].sort(), [...expected].sort(), who + '.' + move);
+  }
+});

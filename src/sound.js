@@ -620,6 +620,21 @@ export class Sound {
     this.n({ f: 700, f1: 300, sw: 0.9, a: 0.3, d: 0.9, v: 0.1, q: 0.7, at: 1.0, wet: 0.3 });
   }
 
+  // The lantern lights the first plank. Two short rustles spread out across the bridge.
+  _lotus() {
+    this.n({ f: 640, f1: 1780, sw: 0.32, a: 0.07, d: 0.36, v: 0.115, q: 1.1, wet: 0.34 });
+    this.n({ f: 2200, f1: 1250, sw: 0.37, a: 0.07, d: 0.53, v: 0.058, q: 0.74, at: 0.22, wet: 0.42 });
+    this.o({ f: 640, f1: 1090, sw: 0.083, a: 0.008, d: 0.12, v: 0.103, at: 0.045, wet: 0.54 });
+  }
+
+  // The weight of a city coming loose, then just a few flakes landing on cloth.
+  _snow() {
+    this.n({ f: 375, f1: 1280, sw: 0.7, a: 0.28, d: 1.24, v: 0.098, q: 0.58, wet: 0.47 });
+    this.n({ f: 3600, f1: 1900, sw: 0.62, a: 0.32, d: 0.95, v: 0.052, q: 0.77, wet: 0.3, at: 0.11 });
+    for (const at of [0.55, 0.78, 1.08])
+      this.n({ f: 4050, f1: 2430, sw: 0.047, a: 0.009, d: 0.07, v: 0.053, q: 1.6, at, wet: 0.14 });
+  }
+
   _drip() {
     this.o({ f: 900, f1: 1500, sw: 0.05, d: 0.09, v: 0.32, wet: 0.8 });
     this.o({ f: 1250, f1: 1900, sw: 0.04, d: 0.07, v: 0.16, wet: 0.8, at: 0.24 });

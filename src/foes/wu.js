@@ -1,7 +1,7 @@
 // 铜面武生: a stage general behind his flags. From the front they take the edge off everything.
 // What he asks: go through his charge (K), he cannot stop himself and shows his back; or hew the flags down (J, six times); turning his sweep loosens half of them.
 import { clamp, damp, PI, E, rnd, sign, chance } from '../util.js';
-import { M } from '../batch.js';
+import { cutout } from '../drawings/cutout.js';
 import { Sent } from '../hazards.js';
 import { Soldier } from './soldier.js';
 import { PALE } from './foe.js';
@@ -15,10 +15,9 @@ const N = {
   want: 235,
   heavy: true,
   sure: 1,
-  cast: 'foes',
-  as: 'spear',
-  fig: { lamp: 34, hip: 90, scale: 1.16 },
-  tint: [1.0, 0.86, 0.5, 1],
+  cast: 'festival',
+  as: 'wu',
+  fig: { lamp: 34, hip: 90, names: { sleep: 'walk0', hurt: 'walk1', guard: 'walk0', slam: 'walk1', leap: 'wind' } },
   step: 4.6,
   rack: 6, // cuts from the front until the flags are down
   through: 0.3, // what of a sheath gets past them
@@ -45,6 +44,7 @@ export class Wu extends Soldier {
 
   constructor(g, o) {
     super(g, { ...N, ...o });
+    this.rig.clean = true;
     this.rack = N.rack;
     this.shake = 0;
   }
@@ -254,51 +254,30 @@ export class Wu extends Soldier {
           this.shake * Math.sin(this.t * 50 + i) * 0.12,
         x = this.x - f * 14,
         y = this.y + 118;
-      pennant(b, x, y, a, 128, f, CLOTH[i], this.t + i);
+      // The pole is on the left edge of each painting. Anchor its foot to his back.
+      const angle = a - PI / 2,
+        turn = Math.sin(this.t * 4.8 + i) * 0.09,
+        width = -f * (83 + turn * 70),
+        h = 133,
+        dx = width * 0.432,
+        dy = h * 0.484;
+      cutout(
+        b,
+        'festival',
+        i % 2 ? 'flag.blue' : 'flag.red',
+        x + dx * Math.cos(angle) - dy * Math.sin(angle),
+        y + dx * Math.sin(angle) + dy * Math.cos(angle),
+        width,
+        h,
+        { angle },
+      );
     }
   }
 }
 
-// a pole and a three-cornered cloth. a: which way the pole points; f: the side the cloth does not hang to
-function pennant(b, x, y, a, L, f, c, t, e = 0.04) {
-  const X = x + Math.cos(a) * L,
-    Y = y + Math.sin(a) * L,
-    nx = -Math.sin(a) * f,
-    ny = Math.cos(a) * f,
-    w = Math.sin(t * 5) * 7;
-  b.tube(
-    [
-      [x, y],
-      [X, Y],
-    ],
-    [2.6, 1.6],
-    [0.16, 0.1, 0.06, 1],
-    M.BODY,
-    0,
-  );
-  b.shape(
-    [
-      [X, Y],
-      [X - Math.cos(a) * 66, Y - Math.sin(a) * 66],
-      [X - Math.cos(a) * 30 + nx * 74, Y - Math.sin(a) * 30 + ny * 74 + w],
-    ],
-    c,
-    M.BODY,
-    e,
-    7,
-  );
-}
-
-// one of them in the air: a white rim round it, it can be sent back
 function flag(b, q) {
-  const a = q.t * 15,
-    c = q.back ? [0.5, 1, 1, 1] : PALE;
-  b.glow(q.x, q.y, 74, c, 0.4);
-  for (const [k, col, e] of [
-    [1.22, c, 1.2],
-    [1, CLOTH[0], 0.06],
-  ]) {
-    const P = [0, 2.3, 4.0].map((d) => [q.x + Math.cos(a + d) * 40 * k, q.y + Math.sin(a + d) * 40 * k]);
-    b.shape(P, col, e > 1 ? M.GLOW : M.BODY, e, 4);
-  }
+  const angle = q.t * 12,
+    c = q.back ? [0.45, 0.98, 1, 1] : PALE;
+  b.glow(q.x, q.y, 66, c, 0.38);
+  cutout(b, 'festival', q.back ? 'flag.blue' : 'flag.red', q.x, q.y, 68, 84, { angle, e: 0.18 });
 }

@@ -52,6 +52,9 @@ export class Talk {
     this.i = -1;
     this.on = true;
     this.t = 0;
+    // A short courtyard arrival can hand off to a line before its title fades.
+    // Never let the old title return when that line is skipped.
+    this.g.ui.card.classList.remove('on');
     this.bars.classList.add('on');
     this.turn.innerHTML = TURN;
     this.turn.classList.add('on');

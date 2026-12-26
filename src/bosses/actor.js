@@ -112,6 +112,8 @@ const GIVES = ['stab', 'spear', 'bind', 'faces', 'reel'], // what she can take s
     4: ['冬', [0.85, 0.92, 1, 1], [0.6, 0.8, 1, 1]],
   };
 
+const WINTER = { stand: 'winter', wind: 'winter', strike: 'reach', kneel: 'winter' };
+const SUMMER = {};
 export class Actor extends Keeper {
   static is = {
     name: '伶人',
@@ -136,7 +138,12 @@ export class Actor extends Keeper {
     super(g, { name: '伶人', hp: N.hp, w: 40, h: 226, need: N.need, ...o }, N.guard);
     this.turns = N.turn;
     this.costume = 0;
-    this.rig = new Figure('boss', 'actor', { scale: 1.1, hip: 100, first: 'veil' });
+    this.rig = new Figure('boss', 'actor', {
+      scale: 1.1,
+      hip: 100,
+      first: 'veil',
+      sheets: { gather: 'festival', cast: 'festival', winter: 'festival', reach: 'festival' },
+    });
     this.lash = [];
     this.f = -1;
     this.stage = [o.lock[0], o.lock[1]];
@@ -728,8 +735,8 @@ export class Actor extends Keeper {
       B = N.bind;
     this.f = sign(p.x - this.x || 1);
     this.rig.play('w', [
-      [0.3, 'veil', { x: 0 }, { x: -14, r: 0.05 }],
-      [0.7, 'veil', { x: -14, r: 0.05 }, { x: -30, r: 0.1, sy: 0.96 }],
+      [0.3, 'gather', { x: 0 }, { x: -14, r: 0.05 }],
+      [0.7, 'gather', { x: -14, r: 0.05 }, { x: -25, r: 0.07, sy: 0.98 }],
     ]);
     const F = (this.level_ = { t: 0, T: B.wind * sl });
     this.tick = (dt) => {
@@ -740,8 +747,8 @@ export class Actor extends Keeper {
     this.level_ = null;
     const f = this.f;
     this.rig.play('s', [
-      [0.12, 'strike', { sx: 1.24, sy: 0.92, x: 36, r: -0.1 }, { x: 14, r: -0.06 }],
-      [3, 'strike', { x: 14, r: -0.06 }, { x: 10, r: -0.05 }],
+      [0.12, 'cast', { x: 22, r: -0.16 }, { x: 13, r: -0.19 }],
+      [3, 'cast', { x: 13, r: -0.19 }, { x: 7, r: -0.18 }],
     ]);
     g.sfx('silk');
     g.shake(6);
@@ -901,7 +908,11 @@ export class Actor extends Keeper {
     this.to_('kneel', null, 9);
     g.fx.petals(this.x, 150, 40, [BLUSH, [1, 0.97, 0.95, 1]], 420, 0.2);
     yield 1.3;
-    const C = (this.pillar = new Pillar(this.mid + COLUMN, 0));
+    const C = (this.pillar = new Pillar(this.mid + COLUMN, 0, 800, {
+      art: ['festival', 'stage.pillar'],
+      w: 128,
+      tint: [1, 0.92, 0.91, 1],
+    }));
     C.up = 1;
     g.cam.look = [C.x - 160, 0.75];
     g.sfx('wood');
@@ -982,6 +993,7 @@ export class Actor extends Keeper {
     }
     this.age = damp(this.age, this.phase === 4 || this.over ? 1 : 0, 0.8, dt);
     if (this.pillar) this.pillar.step(dt);
+    r.names = this.phase === 4 && !this.over ? WINTER : SUMMER;
     r.tint = [0.88 - this.age * 0.12, 0.86 - this.age * 0.02, 0.88 + this.age * 0.12, 1];
     this.x = clamp(this.x, this.stage[0] + 40, this.stage[1] - 40);
     if (this.float) this.x += this.vx * dt;

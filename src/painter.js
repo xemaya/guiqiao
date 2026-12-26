@@ -2,6 +2,7 @@
 import { clamp, lerp, damp, hash, inHull, PI } from './util.js';
 import { front } from './opening/front.js';
 import { cutout } from './drawings/cutout.js';
+import { paintOmens } from './combat/omens.js';
 import { drawCloseUp } from './drawings/insert.js';
 import { M, STRIDE } from './batch.js';
 import { CYAN, AU } from './player.js';
@@ -91,6 +92,7 @@ export class Painter {
       },
       fore: (q) => {
         g.scn.fore(q, env);
+        paintOmens(q,b);
         drawCloseUp(g, q);
       },
       fx: this.lens(real),

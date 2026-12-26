@@ -1,6 +1,8 @@
 // Dangers that live on their own once they have been let loose. Each has step(dt, g) -> false when it is over, and draw(b, g).
-import { clamp, lerp, hyp, PI, E, rnd, sign, mix } from './util.js';
+import { clamp, lerp, hyp, PI, E, rnd, sign } from './util.js';
 import { M } from './batch.js';
+import { omen } from './combat/omens.js';
+import { cutout } from './drawings/cutout.js';
 
 const RED = [1, 0.12, 0.05, 1],
   PALE = [1, 0.9, 0.7, 1];
@@ -126,7 +128,9 @@ export class Moth {
     return this.y;
   }
 
-  get reflectable() { return true; }
+  get reflectable() {
+    return true;
+  }
 
   onParry() {
     this.back = 1;
@@ -154,8 +158,8 @@ export class Moth {
     if (this.back) {
       if (this.from.over || this.from.hidden) return false;
       if (hyp(this.x - this.from.x, this.y - this.from.cy) < 70) {
-        if(this.petal && this.from.returnedPetal) this.from.returnedPetal(this);
-        else if(this.from.bladeDamage) this.from.bladeDamage(14);
+        if (this.petal && this.from.returnedPetal) this.from.returnedPetal(this);
+        else if (this.from.bladeDamage) this.from.bladeDamage(14);
         else this.from.hurtBy?.(14);
         this.from.rig && (this.from.rig.flash = 0.06);
         this.from.poise += 0.35;
@@ -164,7 +168,13 @@ export class Moth {
         return false;
       }
     } else {
-      if (p.atk && p.atk.hits && !p.atk.committed && p.t < p.atk.t1 + 0.05 && hyp(this.x - p.x - p.f * 44, this.y - p.cy) < 118) {
+      if (
+        p.atk &&
+        p.atk.hits &&
+        !p.atk.committed &&
+        p.t < p.atk.t1 + 0.05 &&
+        hyp(this.x - p.x - p.f * 44, this.y - p.cy) < 118
+      ) {
         this.back = 1;
         g.combat.reflect(this);
         this.t = Math.max(this.t, 0.2);
@@ -188,18 +198,14 @@ export class Moth {
   draw(b, g) {
     const s = clamp(this.t * 5) * 25,
       c = this.back ? [0.35, 0.9, 1, 1] : this.petal ? PALE : RED;
-    if (this.petal)
-      b.quad(
-        this.x,
-        this.y,
-        46,
-        30,
-        Math.atan2(this.vy, this.vx) + Math.sin(this.t * 16 + this.ph) * 0.5,
-        this.back ? c : [1, 0.62, 0.66, 1],
-        M.PETAL,
-        0.12,
-      );
-    else g.fx.butterfly(b, this.x, this.y, s, this.t * 19 + this.ph, clamp(this.vx * 0.0008, -0.6, 0.6), c, 1.5);
+    if (this.petal) {
+      const r = this.t * 5.5 + this.ph;
+      cutout(b, 'festival', 'flower.peach', this.x, this.y, 49, 34 + 9 * Math.sin(r * 2), {
+        angle: r,
+        tint: this.back ? [0.46, 1.46, 1.8, 1] : [1, 1, 1, 1],
+        e: this.back ? 0.42 : 0.065,
+      });
+    } else g.fx.butterfly(b, this.x, this.y, s, this.t * 19 + this.ph, clamp(this.vx * 0.0008, -0.6, 0.6), c, 1.5);
     if (this.t > (this.wait || 0))
       b.seam(this.x - this.vx * 0.09, this.y - this.vy * 0.09, this.x, this.y, 5, [c[0], c[1], c[2], 0.6], M.SEAM, 0.3);
   }
@@ -311,34 +317,27 @@ export class Ring {
     return this.x > a - 40 && this.x < b + 40;
   }
 
-  // a hollow crescent, bowed the way it goes
-  draw(b) {
-    const k = clamp(Math.abs(this.x - this.x0) / (this.v * this.lead)) * (this.spent ? 0.35 : 1),
+  // Keep the convex edge at the contact point. Its echo trails behind it.
+  draw(b, g) {
+    const room = (g || this.from.g).dream.id,
+      sheet = room === 'four' ? 'festival' : room === 'kun' ? 'sky' : 'bronze',
+      k = clamp(Math.abs(this.x - this.x0) / (this.v * this.lead)),
       f = this.back ? sign(this.from.x - this.x) : this.dir,
-      c = this.back ? [0.4, 0.95, 1, 1] : this.calm ? [0.7, 0.62, 0.55, 0.6] : [1, 0.96, 0.86, 1],
-      side = (deep) =>
-        Array.from({ length: 13 }, (_, i) => {
-          const a = lerp(-1.32, 1.32, i / 12);
-          return [
-            this.x + f * (Math.cos(a) - 1) * deep,
-            this.y + 6 + (this.h / 2) * (1 + Math.sin(a) / Math.sin(1.32)) * (0.4 + 0.6 * k),
-          ];
-        }),
-      out = side(46),
-      inn = side(100).map(([x, y]) => [x - f * 6, y]);
-    b.shape([...out, ...inn.slice().reverse()], mix(c, [0, 0, 0, 0], 0.8), M.GLOW, 0.1, 3);
-    for (const [P, w] of [
-      [out, 4.2],
-      [inn, 2.4],
-    ])
-      b.tube(
-        P,
-        P.map(() => w),
-        [c[0], c[1], c[2], c[3] * (0.35 + 0.65 * k)],
-        M.GLOW,
-        1.1 * k,
-        0,
-      );
-    b.glow(this.x, this.y + 14, 60, c, 0.5 * k);
+      alpha = this.calm ? 0.22 : this.spent ? 0.32 : 0.68 + 0.32 * k,
+      h = this.h * (0.5 + 0.5 * k),
+      y = this.y + 5 + h * 0.5,
+      tint = this.back ? [0.32, 1.24, 1.8, 1] : this.lit ? [0.94, 1.16, 1.61, 1] : [1, 0.93, 0.89, 1],
+      angle = (-f * PI) / 2;
+    cutout(b, sheet, 'bell.wave', this.x - f * 29, y, h, 65, { alpha, angle, tint, e: this.lit ? 0.42 : 0.14 });
+    if (this.calm || this.spent) return;
+    // This is a parry, unlike the circling halo of a projectile.
+    if (this.lit && !this.back) omen(b, 'pearl', this.x, y, 107, 49, 0.93, 0.21);
+    cutout(b, sheet, 'bell.wave', this.x - f * (42 + 6 * Math.sin(this.t * 13)), y, h * 0.96, 43, {
+      alpha: 0.4 * k,
+      angle,
+      tint,
+      e: 0.17,
+    });
+    b.glow(this.x, this.y + 9, 52, tint, 0.44 * k);
   }
 }

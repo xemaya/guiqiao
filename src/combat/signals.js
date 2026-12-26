@@ -1,4 +1,5 @@
 import { PI, clamp, hyp, smooth } from '../util.js';
+import { omen } from './omens.js';
 import { M } from '../batch.js';
 import { isBroken, TUNE } from './tuning.js';
 
@@ -109,24 +110,9 @@ function whiteSignal(b, x, y, m, near) {
     );
   }
   if (m.preparing) return;
-  // Long tapered points with concave roots form one glint, rather than two
-  // superimposed diamonds. Leave the border solid on snow and on pale paper.
-  const points = (l, h, t) => {
-    const ends = [
-      [l, 0],
-      [t * 2.9, t * 0.48],
-      [t, t],
-      [t * 0.43, t * 1.68],
-      [0, h],
-      [-t * 0.43, t * 1.68],
-      [-t, t],
-      [-t * 2.9, t * 0.48],
-    ];
-    return ends.concat(ends.map(([u, v]) => [-u, -v])).map(([u, v]) => [x + u, y + v + u * 0.048]);
-  };
-  const h = 34 + f.reach * 12;
-  b.shape(points(f.span + 5, h + 4, 13), ink, M.GLOW, 0, 0.9, x, y);
-  b.shape(points(f.span, h, 9), silver, M.GLOW, 0.27, 0.8, x, y);
+  // The blade's pearl stays broad while the paired crescents contract.
+  // The fiercest glint is reserved for a deliberate counter.
+  omen(b, 'pearl', x, y, 2.2 * f.span, 73 + 24 * f.reach + 10 * f.now, a * (0.8 + 0.2 * f.reach), 0.07 + 0.41 * f.now);
   b.glow(x, y, 34 + f.now * 10, PEARL, f.glow * 1.6 * a);
 }
 
@@ -141,9 +127,8 @@ export function drawSignals(combat, b) {
     const [x, y] = at,
       k = clamp(m.left / m.total);
     if (m.red) {
-      const spread = 8 + 14 * k;
       b.glow(x, y, 96, RED, 0.65);
-      for (const sign of [-1, 1]) stroke(b, x + sign * spread, y, 41 + 10 * k, 5.2, e.f * 0.99, RED);
+      omen(b, 'red', x, y, 109 + 23 * k, 87 + 16 * k, 1, 0.17, e.f < 0);
     } else {
       if (m.melee || m.preparing) whiteSignal(b, x, y, m, 1 - 0.26 * smooth(420, 745, Math.abs(x - p.x)));
       else {

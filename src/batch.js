@@ -26,12 +26,14 @@ export class Batch {
   constructor(max = 90000) {
     this.d = new Float32Array(max * STRIDE);
     this.max = max;
+    this.omens = [];
     this.n = 0;
     this.z = 1;
   }
 
   reset() {
     this.n = 0;
+    this.omens.length = 0;
   }
 
   v(x, y, nx, ny, u, v, c, m, e) {

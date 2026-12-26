@@ -260,7 +260,7 @@ export class UI {
       [
         { opacity: 0, transform: 'translate(-50%,-50%) scale(1.5)', filter: 'blur(6px)' },
         { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', filter: 'blur(0)', offset: 0.1 },
-        { opacity: 1, transform: 'translate(-50%,-50%) scale(1.03)', offset: 0.7 },
+        { opacity: 1, transform: 'translate(-50%,-50%) scale(1.03)', filter: 'blur(0)', offset: 0.7 },
         { opacity: 0, transform: 'translate(-50%,-50%) scale(1.08)', filter: 'blur(4px)' },
       ],
       { duration: L, easing: 'cubic-bezier(.2,.8,.2,1)' },
