@@ -1,6 +1,7 @@
 // 扶摇海: they can fly, and they are hanging; the vane she lights at the third try; a bridge one has to go on holding; the shadow of the fish; and at the edge 蝶 knocks on her scabbard, because she wants to.
 // At the end somebody says: look round at her.
 import { Zhu } from '../../people/zhu.js';
+import { knocks } from '../../drawings/knocks.js';
 import { Bridge } from './bridge.js';
 import { Winds } from './winds.js';
 import { Brink, Hung, Many, Shade } from './folk.js';
@@ -9,12 +10,7 @@ const PALE = [0.66, 0.84], // what four pillars have cost her, and what the fift
   WICK = [0.62, 0.4], // how high she still burns
   STROLL = 0.32,
   BONES = 3560,
-  SPINE = 16520,
-  KNOCKS = [
-    [0.36, 0],
-    [0.36, 0],
-    [1, 1],
-  ];
+  SPINE = 16520;
 
 export default (S) => {
   const { g, level: lv, words } = S,
@@ -226,12 +222,7 @@ export default (S) => {
         yield 1.7;
         g.cam.look = [p.x, 1, 30];
         g.cam.tz = 1.4;
-        yield 0.9;
-        for (const [w, v] of KNOCKS) {
-          g.sfx('click', v);
-          g.fx.ring(p.x - p.f * 24, p.y + 74, 14 + v * 14, [0.8, 0.95, 1, 1], 0.7, 0.25);
-          yield w;
-        }
+        yield* knocks(g);
         // something in her has come loose
         g.combat.unlock('butterfly');
         g.combat.focus = 100;

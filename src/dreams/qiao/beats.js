@@ -3,6 +3,7 @@
 import { playDetail } from '../../drawings/insert.js';
 import { Zhu } from '../../people/zhu.js';
 import { Yin } from '../../people/yin.js';
+import { knocks } from '../../drawings/knocks.js';
 import { FLAME, lapel } from '../../people/wick.js';
 import { rnd } from '../../util.js';
 import { Door } from './door.js';
@@ -207,6 +208,9 @@ export default (S) => {
       *run() {
         g.exit = null;
         g.hintNow = null;
+        // Retire the courtyard loop before she can hear him at the edge.
+        yin.loud = 0;
+        yin.k = 0;
         if (S.mute) return;
         for (let t = 0; p.x < EDGE - 300 && t < 240; t += 0.05) yield 0.05;
         p.stroll = STROLL;
@@ -216,15 +220,7 @@ export default (S) => {
         p.vx = 0;
         p.f = 1;
         g.cam.look = [EDGE - 120, 0.85, 20];
-        for (const [w, v] of [
-          [0.46, 0],
-          [0.46, 0],
-          [1.1, 1],
-        ]) {
-          g.sfx('click', v);
-          g.fx.ring(p.x - 24, p.y + 74, 14 + v * 14, [0.4, 0.5, 0.6, 1], 0.5, 0.25);
-          yield w;
-        }
+        yield* knocks(g, yin);
         p.ctl = true;
         yield* S.talk(words.cliff);
         p.ctl = false;
