@@ -1,6 +1,7 @@
 // 支离疏. His hands and the sword share the same painting. The only
 // moving light is on the flat of the blade he turns to inspect.
 import { damp } from '../util.js';
+import { emptyHanded } from '../drawings/standing.js';
 import { Person } from './person.js';
 
 export class Li extends Person {
@@ -9,6 +10,20 @@ export class Li extends Person {
     this.k = 0;
     this.nod = 0;
   }
+  get pose() {
+    return this._pose;
+  }
+  set pose(next) {
+    // Talk changes the pose after the people have taken their step. Commit
+    // both drawings together here, even when the player skips the last line.
+    this._pose = next;
+    const { scn, player } = this.g;
+    if (next === 'hold') {
+      this.f = player.x > this.x ? 1 : -1;
+      scn.grip = this;
+    } else if (scn?.grip === this) scn.grip = null;
+    this.rig?.update(0, this.x, this.y + this.lift, this.f, next);
+  }
   act(dt) {
     this.k = damp(this.k, this.pose === 'hold' ? 1 : 0, 6, dt);
     this.nod = damp(this.nod, 0, 3, dt);
@@ -16,6 +31,9 @@ export class Li extends Person {
   }
   laugh() {
     this.nod = 1;
+  }
+  take(b) {
+    emptyHanded(b, this.g.player, this.k);
   }
   paint(b) {
     this.rig.clean = true;
