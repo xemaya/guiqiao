@@ -68,10 +68,13 @@ export class Deng extends Soldier {
     return mates || Math.abs(this.g.player.x - this.x) > 330 ? ['huo'] : this.lastMove === 'huo' ? ['gan'] : ['huo'];
   }
 
+  ready(d) {
+    return (this.out <= 0 || d <= 300) && super.ready(d);
+  }
+
   begin(d) {
     if (this.out > 0 || !this.mates.length) this.want = this.out > 0 || this.lastMove === 'huo' ? 200 : 330;
     else this.want = N.want;
-    if (this.out > 0 && d > 300) return;
     super.begin(d);
   }
 
@@ -102,6 +105,7 @@ export class Deng extends Soldier {
     const g = this.g,
       [x, y] = this.lampAt();
     this.out = N.dark;
+    this.want = 200;
     g.sfx('break');
     g.sfx('lamp');
     g.shake(7);

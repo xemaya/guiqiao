@@ -87,6 +87,10 @@ export class Penumbra extends Soldier {
     return p.x + s * clamp(Math.max(200, ...L) + 170, 330, 560);
   }
 
+  ready(d) {
+    return this.alone && super.ready(d);
+  }
+
   begin() {
     if (this.alone) this.blot();
   }

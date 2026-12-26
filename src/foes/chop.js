@@ -28,9 +28,19 @@ export class Chop extends Soldier {
     super(g, { ...N, ...o });
   }
 
+  get seam() {
+    if (this.lastMove !== 'snip')
+      return hanging(this.g.player).find((q) => Math.abs((q.a[0] + q.b[0]) / 2 - this.x) < 420);
+  }
+
+  ready(d) {
+    // The axe is short. The long lunge is only for a hanging seam.
+    return super.ready(d) && (d < 238 || !!this.seam);
+  }
+
   begin(d) {
-    const s = hanging(this.g.player).find((q) => Math.abs((q.a[0] + q.b[0]) / 2 - this.x) < 420);
-    if (s && this.lastMove !== 'snip') {
+    const s = this.seam;
+    if (s) {
       this.lastMove = 'snip';
       this.snip(s);
       return;

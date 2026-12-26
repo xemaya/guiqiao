@@ -75,6 +75,7 @@ export class Shade extends Soldier {
     if (p.st === 'atk') this.last = p.atk;
     this.heard = p.dashN;
     if (this.st !== 'fight' || this.fixed > 0 || far || p.dead) return;
+    if (!(dash || cut) || !this.g.token(this)) return;
     if (dash) this.road();
     else if (cut) this.cut();
   }

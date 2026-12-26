@@ -19,6 +19,12 @@ export class Bow extends Soldier {
     super(g, { ...N, ...o });
   }
 
+  // At range even the quicker shot takes 0.85 s. Draw behind an ally's
+  // last stroke, but keep a point-blank hop on the normal beat.
+  drawAhead(d) {
+    return d >= 190 ? 0.38 : 0;
+  }
+
   get moves() {
     return ['volley', 'rain'];
   }
@@ -45,6 +51,7 @@ export class Bow extends Soldier {
         if (this.t < 0.78) this.aim = Math.atan2(p.cy - h, p.x - this.x);
       },
       go: () => {
+        if (!g.lesson && !this.inView()) return;
         const n = this.arrows;
         for (let i = 0; i < n; i++)
           g.shoot(
@@ -70,6 +77,7 @@ export class Bow extends Soldier {
       ],
       hit: [[0.6, 'up', { y: -6, sy: 0.95 }, {}]],
       go: () => {
+        if (!g.lesson && !this.inView()) return;
         g.sfx('bow');
         for (let i = 0; i < 6; i++)
           g.fx.add({
@@ -112,6 +120,7 @@ export class Bow extends Soldier {
       tick: () => {
         if (this.t > 0.42 && !this.fired) {
           this.fired = 1;
+          if (!g.lesson && !this.inView()) return;
           const p = g.player;
           g.shoot(
             this.x + this.f * 60,

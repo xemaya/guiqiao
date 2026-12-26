@@ -15,6 +15,7 @@ const N = {
   sp: 360,
   up: 285,
   side: 210,
+  far: 420,
   down: 2.4,
   cast: 'sky',
   as: 'dove',
@@ -87,6 +88,14 @@ export class Dove extends Soldier {
     this.g.sfx('flap');
   }
 
+  get hoverY() {
+    return this.g.player.safeY + N.up + (this.flit > 0 ? 130 : 0) + Math.sin(this.g.t * 1.9 + this.ph) * 22;
+  }
+
+  ready(d) {
+    return Math.abs(this.hoverY - this.y) < 70 && super.ready(d);
+  }
+
   begin() {
     this.stoop();
   }
@@ -149,7 +158,7 @@ export class Dove extends Soldier {
       const s = this.hang,
         mine = g.token(this),
         tx = p.x + s * (N.side + (this.slot || 0) * 90),
-        ty = p.safeY + N.up + (this.flit > 0 ? 130 : 0) + Math.sin(g.t * 1.9 + this.ph) * 22;
+        ty = this.hoverY;
       this.vx = damp(this.vx, clamp((tx - this.x) * 3, -this.sp, this.sp), 5, dt);
       this.vy = damp(this.vy, clamp((ty - this.y) * 4, -420, 560), 7, dt);
       if (this.cool <= 0 && mine && !p.dead && Math.abs(dx) < 420 && Math.abs(ty - this.y) < 70) this.begin();
@@ -183,7 +192,7 @@ export class Dove extends Soldier {
         this.vy = 620;
         this.vx = -this.f * 200;
         this.hang = -this.hang;
-        this.cool = rnd(0.6, 1.1);
+        this.cool = rnd(0.3, 0.5);
         this.to('fight');
       }
     }

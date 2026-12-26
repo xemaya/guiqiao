@@ -27,6 +27,8 @@ export class Spear extends Soldier {
   }
 
   may(d, up) {
+    // A second rank spearman can run through to the other side.
+    if (!this.g.lesson && this.slot > 0 && d > 260 && this.lastMove !== 'charge') return ['charge'];
     const L = super
       .may()
       .filter((m) => (m === 'charge' ? d > 260 : m === 'leap' ? d > 150 || up > 120 : up < 120 && d < 330));

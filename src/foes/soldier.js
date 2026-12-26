@@ -14,6 +14,9 @@ import { M, STRIDE } from '../batch.js';
 import { Foe, RED } from './foe.js';
 
 const COMMON = { cast: 'foes', notice: 'wind', step: 6.4, bob: 5 }; // the pose he is startled into, how fast he steps and how much he bobs
+const STEP = { distance: 360, time: 0.2 };
+const FOOT = new Set(['spear', 'ji', 'fan', 'bow', 'she', 'nu', 'hook', 'chop']);
+
 export class Soldier extends Foe {
   constructor(g, o) {
     super(g, { ...COMMON, ...o });
@@ -73,16 +76,49 @@ export class Soldier extends Foe {
     }
     if (!asleep) this.crack(a.heavy ? 2 : 1);
     if (!this.heavy) {
+      // Two quick ground cuts drive a foot soldier out of the third.
+      // A parry, a launch and a punish during recovery still buy a full combo.
+      const light =
+          !g.lesson &&
+          FOOT.has(this.kind) &&
+          this.ground &&
+          a.from === g.player &&
+          !a.heavy &&
+          !a.launch &&
+          (a.move === 'a1' || a.move === 'a2' || a.move === 'a3'),
+        slip = light && this.st === 'hurt' && this.pressed && this.t < 0.36;
+      this.pressed = light && this.st !== 'hurt' && this.st !== 'rest';
       this.f = -a.dir;
       this.stun = a.launch ? 0.75 : 0.42;
       this.to('hurt');
       this.vx = a.push;
+      if (slip) this.breakAway(a.dir);
       if (a.lift && (a.launch || !this.ground)) {
         this.vy = a.lift;
         this.ground = false;
       }
     } else if (this.st !== 'wind' && this.st !== 'hit' && this.st !== 'hurt') this.vx = a.push * 0.2;
     return true;
+  }
+
+  breakAway(dir) {
+    const g = this.g,
+      [lo, hi] = g.bounds(this);
+    // Up close slip past her, further out slide back. No invulnerability,
+    // and never step off a ledge just to escape a light string.
+    const first = Math.abs(this.x - g.player.x) < 120 ? -dir : dir;
+    for (const s of [first, -first]) {
+      const x = this.x + s * STEP.distance;
+      if (x < lo + 20 || x > hi - 20 || g.block(this.x, x, this.y, this.w) !== null) continue;
+      if (!g.level.plats.some(p => !p.off && p.y === this.y && p.x0 <= Math.min(this.x, x) && p.x1 >= Math.max(this.x, x)))
+        continue;
+      this.to('sidestep');
+      this.stun = STEP.time;
+      this.vx = s * STEP.distance / STEP.time;
+      this.cool = 0;
+      g.fx.dust(this.x, this.y, 5, -s);
+      return;
+    }
   }
 
   open(t) {
@@ -124,6 +160,7 @@ export class Soldier extends Foe {
       this.kill(lines, sign(this.x - g.player.x), 0.55, true);
       return true;
     }
+    this.pressed = false;
     this.stun = this.heavy ? (n > 1 ? 1.6 : 0.9) : 0.9;
     this.to('hurt');
     this.vx = 0;
@@ -182,6 +219,26 @@ export class Soldier extends Foe {
     this.vx *= 0.3;
   }
 
+  inView() {
+    const { r, cam } = this.g;
+    return Math.abs(this.x - cam.x) < r.halfW / cam.zoom - 36 && Math.abs(this.cy - cam.y) < r.halfH / cam.zoom - 12;
+  }
+
+  ready(d) {
+    const g = this.g,
+      p = g.player;
+    return (
+      this.cool <= 0 &&
+      !p.dead &&
+      p.ctl &&
+      !g.talk.on &&
+      !g.seq &&
+      this.inView() &&
+      d < (this.far || this.want + 260) &&
+      (this.far || Math.abs(p.y - this.y) < 240)
+    );
+  }
+
   update(dt) {
     this.base(dt);
     const g = this.g,
@@ -220,6 +277,14 @@ export class Soldier extends Foe {
         r.squash(5);
       }
       if (this.t > 0.45) this.to('fight');
+    } else if (this.st === 'sidestep') {
+      if (r.move) r.stop();
+      [q, m] = this.stroll(dt);
+      this.stun -= dt;
+      if (this.stun <= 0) {
+        this.vx = 0;
+        this.to('fight');
+      }
     } else if (this.st === 'hurt') {
       this.stun -= dt;
       if (this.ground) this.vx = damp(this.vx, 0, 9, dt);
@@ -232,16 +297,22 @@ export class Soldier extends Foe {
       k = 40;
       if (this.stun <= 0 && this.ground) {
         this.to('fight');
-        this.cool = Math.max(this.cool, 0.3);
+        this.cool = Math.max(this.cool, g.lesson ? 0.3 : 0.09);
+        this.pressed = false;
       }
     } else if (this.st === 'fight') {
       this.stun = 0;
       this.f = sign(dx || 1);
       const want = this.want,
         mine = g.token(this),
-        gap = mine && this.cool < 0.35 ? want : want + 120 + (this.slot || 0) * 80;
+        room = g.r.halfW / g.cam.zoom + this.f * (p.x - g.cam.x) - 100,
+        gap = g.lesson
+          ? mine && this.cool < 0.35
+            ? want
+            : want + 120 + (this.slot || 0) * 80
+          : Math.min(want + (mine ? 0 : this.slot * 86), Math.max(100, room));
       let v = 0;
-      if (d > gap + 24) v = this.f;
+      if (d > gap + 24) v = this.f * (!g.lesson && d > gap + 110 ? 1.55 : 1);
       else if (d < gap - 60 && !B) v = -this.f * 0.6;
       this.vx = damp(this.vx, v * this.sp, 7, dt);
       [q, m] = this.stroll(dt);
@@ -277,7 +348,9 @@ export class Soldier extends Foe {
       this.vx = damp(this.vx, 0, 9, dt);
       if (!r.move) [q, m] = this.stroll(dt);
       if (this.t >= this.act.rest) {
-        this.cool = rnd(0.45, 1.2);
+        // The authored recovery is the punish window. Do not add a second
+        // full recovery on top of it.
+        this.cool = g.lesson ? rnd(0.45, 1.2) : rnd(0.03, 0.15);
         this.to('fight');
       }
     }

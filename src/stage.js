@@ -3,6 +3,7 @@ import { clamp, damp, rnd } from './util.js';
 import { FOES } from './foes/index.js';
 import { MIDS } from './bosses/mids.js';
 import { Bottle } from './yao.js';
+import { Fall } from './hazards.js';
 import { EASE, bossLife, flasks } from './ease.js';
 
 const DRINK = { k: [['H'], '喝药'] };
@@ -48,9 +49,61 @@ export class Stage {
     return g.foes.filter((e) => !e.gone && !e.over && (e.lamp ? e.aim : !e.hidden) && Math.abs(e.x - g.player.x) < 900);
   }
 
-  // never more than two at her at once; the others keep their distance and wait
+  // Give the next attacker room to step up before the last one recovers.
+  // Only a fighter who can actually begin here gets a turn.
   token(e) {
     if (e.st === 'wind' || e.st === 'hit') return true;
+    const g = this.g;
+    if (g.lesson) return this.lessonTurn(e);
+    const px = g.player.x,
+      dx = e.x - px,
+      d = Math.abs(dx),
+      ahead = e.drawAhead?.(d) || 0;
+    let slot = 0,
+      busy = 0,
+      side = 0,
+      wait = false,
+      drawing = false;
+    for (const f of g.foes) {
+      if (f === e || !f.awake || f.gone || f.boss || f.lamp || !f.rig) continue;
+      const x = f.x - px;
+      if (x * dx > 0 && Math.abs(x) < d && Math.abs(e.y - f.y) < 135 && f.st !== 'rest') slot++;
+      if (f.st !== 'wind' && f.st !== 'hit') continue;
+      if (Math.abs(x) >= 1700) continue; // outside the simulation
+      busy++;
+      side = Math.sign(x);
+      // Keep the spear's landing, Wei's follow-up and Ci's short
+      // consecutive stabs together. Only a drawn bow can start early.
+      const a = f.act,
+        elapsed = f.st === 'wind' ? f.t - a.wind : f.t,
+        tail = a.melee && a.time > 0.55 ? 0.32 : 0.52,
+        turn = Math.max(0.02, a.time - tail);
+      if (f.then || a.time <= 0.2 || (a.land && !f.fired)) wait = true;
+      if (elapsed < turn) {
+        if ((a.melee || (a.red && a.push)) && elapsed + ahead >= turn) drawing = true;
+        else wait = true;
+      }
+    }
+    e.slot = Math.min(2, slot);
+    if (wait || busy >= 2 || !e.ready(d)) return false;
+    // Ink cords and arrows can land after their owners have recovered.
+    // Start the next wind-up just as the last arrow is about to land.
+    for (const h of g.haz)
+      if ((h.cord && !h.done && !h.gone) || (h instanceof Fall && h.wait - h.t > 0.27 + ahead)) return false;
+    if (drawing) return true;
+    // Alternate sides when possible. An archer who waited longer takes
+    // priority over a closer fighter who has just finished his turn.
+    const weight = (f, x) => Math.min(4, f.t) - Math.abs(x) / 710 + (x * side < 0 ? 0.6 : 0),
+      score = weight(e, dx);
+    for (const f of g.foes) {
+      if (f === e || f.st !== 'fight' || f.gone || f.boss || f.lamp || !f.awake || f.listen || !f.ready) continue;
+      const x = f.x - px;
+      if (weight(f, x) > score && f.ready(Math.abs(x))) return false;
+    }
+    return true;
+  }
+
+  lessonTurn(e) {
     const px = this.g.player.x,
       a = this.g.foes.filter((f) => !f.lamp && !f.gone && f.awake && f.rig && !f.boss),
       far = (f) => Math.abs(f.x - px) + f.cool * 60;
