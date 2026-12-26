@@ -1,6 +1,7 @@
 // 宵烛一挑灯芯，十万盏灯齐亮. Played live: every shot is a function of the time, nothing is stored between two frames.
 import { clamp, lerp, inv, smooth, hash } from '../../util.js';
 import { Figure, place, mix3 } from '../../live/stage.js';
+import { LEAP_LIGHT, SWOOP, leapDepth, diveAt, diveTransform, expression, wickAction, WICK, FIRE, PIN, SOCKET } from './lamp-motion.js';
 
 // figures that really move: a short take each, made from the one drawing of the figure
 const TAKES = ['dieWind', 'maskWind', 'zhuShout', 'zhuSwoop', 'zhuHover'];
@@ -23,13 +24,15 @@ class LampScene {
     this.st = st;
     const T = st.takes;
     this.die = (t, o) => T.dieWind.draw(t * 1.12, HER[0], HER[1], HER[2], { h: 1.9, foot: [0.44, 0.95], loop: true, round: 0.5, ...o });
-    // she in the dive: what is in front comes much nearer to us than her feet
+    // Pivot the lamp about the ring in her hand. The face never shares
+    // a depth gradient with the skirt.
     this.leap = new Figure(st, 'leap', {
       h: 2,
-      foot: [0.3, 0.42],
+      foot: LEAP_LIGHT,
       nx: 48,
       ny: 48,
-      deep: (u, v) => 0.62 - 1.75 * smooth(0.05, 0.95, u) + 0.12 * Math.cos((v - 0.4) * 5),
+      deep: leapDepth,
+      joints: [{ at: [0.126, 0.495], mid: LEAP_LIGHT, reach: [0.101, 0.192], soft: 0.32, turn: () => this.swing }],
       strands: [
         { path: [[0.35, 0.29], [0.47, 0.27], [0.6, 0.19], [0.72, 0.13]], wide: 0.075, amp: 0.045, speed: 7, len: 5, fan: 0.6 },
         { path: [[0.33, 0.28], [0.42, 0.24], [0.5, 0.13]], wide: 0.03, amp: 0.04, speed: 8, len: 6 },
@@ -220,10 +223,9 @@ class LampScene {
       gx = X(0.262),
       gy = Y(0.352),
       H = 1.06,
-      at = take.lamp[take.frame(s - 0.95)],
-      dx = (at[0] - 0.47) * H * 0.75,
-      dy = (0.94 - at[1]) * H,
-      L = grow > 0 ? [gx + dx * Math.cos(lean) - dy * Math.sin(lean), gy + dx * Math.sin(lean) + dy * Math.cos(lean), -4.9] : here;
+      // The final three source frames clip the lamp on the left edge.
+      picture = grow > 0 && take.position((s - 0.95) * 0.86, gx, gy, -4.9, { h: H, foot: [0.47, 0.94], roll: lean }),
+      L = picture ? picture.light : here;
     st.hang('eave', 0, -2.45, -5, 4.9, { tint: [0.34, 0.42, 0.66], lamp: [L[0], L[1], -4.75, 0.55 + 0.5 * grow], lampC: [2.1 * on * flick, 1.05 * on * flick, 0.36 * on * flick] });
     st.snow({ n: 1100, wind: [9, -2.6, 1], cold: 0.34, box: [26, 14, 20], size: 0.024, seed: 7 });
     // light runs in from all sides, then out through her
@@ -238,8 +240,8 @@ class LampScene {
       }
     st.flush();
     if (grow > 0)
-      take.draw(s - 0.95, gx, gy, -4.9, {
-        h: H, foot: [0.47, 0.94], roll: lean, near: 0.62, round: 0.9,
+      take.drawAt(picture, {
+        near: 0.62, round: 0.9,
         born: grow < 1 ? -0.1 + 1.75 * grow : null,
         tint: [0.2, 0.19, 0.27], lampC: [0.62 * flick, 0.4 * flick, 0.21 * flick], rim: [0.16, 0.26, 0.55], rimD: [1, 0.4],
       });
@@ -259,28 +261,25 @@ class LampScene {
   dive(t, p, s) {
     const st = this.st;
     st.wave = [0, 0, 0, -99];
-    const at = (u) => {
-      const k = clamp(u) ** 1.5;
-      return [lerp(2.0, 0.1, k) + 0.5 * Math.sin(k * 3.1), lerp(2.3, 0.06, Math.min(1, k * 1.04)) - 0.5 * Math.sin(k * 3.14), lerp(-7, -1.05, k)];
-    };
-    const g = at(p),
-      follow = smooth(0, 1, p);
-    st.begin({ x: lerp(0.5, 0, follow), y: lerp(0.9, 0.0, follow), z: 0.35, k: lerp(0.4, 0.47, p), roll: lerp(0.05, -0.05, p) }, t);
-    const m = place(g[0], g[1], g[2], { roll: lerp(0.42, -0.04, io(p)), yaw: lerp(0.06, -0.12, p), pitch: lerp(0.2, -0.1, p), s: 0.98 }),
-      L = this.leap.bend(t, 1.3).world(m, 0.13, 0.672),
+    const g = diveAt(p), follow = smooth(0, 1, p);
+    st.begin({ x: lerp(0.5, 0.39 + 0.05 * Math.sin(t * 0.6), follow), y: lerp(0.9, 0.82, follow),
+      z: lerp(0.35, 0.78, follow), yaw: 0.12 * follow, k: lerp(0.4, 0.42, follow), roll: lerp(0.05, -0.055, follow) }, t);
+    this.swing = -0.25 * (1 - smooth(0.06, 0.81, p)) + 0.062 * Math.sin(p * 2 * Math.PI);
+    const m = diveTransform(p),
+      L = this.leap.bend(t, 1.3).world(m, ...LEAP_LIGHT),
       lit = { lamp: [L[0], L[1], L[2], 2.6], lampC: [1.5, 0.75, 0.27] };
     st.hang('eave', 4.2, 1.2, -13.5, 7.5, { tint: [0.17, 0.22, 0.38], blur: 1.4, fade: 0.4, ...lit });
     st.hang('eave', -5.6, -3.4, -10.5, 6.4, { flip: 1, tint: [0.13, 0.17, 0.3], blur: 1.8, fade: 0.4, ...lit });
     st.snow({ n: 1300, wind: [-5, 3.4, 7], cold: 0.4, box: [20, 12, 16], size: 0.02, seed: 60, lamp: [...L, 0.3] });
     this.trail(s, (q) => {
       if (s - q < 0) return null;
-      const b = at((s - q) / (s / Math.max(p, 1e-3)));
+      const b = diveAt((s - q) / 1.1);
       return [b[0] + L[0] - g[0], b[1] + L[1] - g[1], b[2] + L[2] - g[2]];
     }, { n: 240, life: 0.9, spread: 0.4, size: 0.016 });
     this.leap.draw(m, {
       round: 0.9, lamp: [...L, 0.85], lampC: [0.72, 0.45, 0.24], tint: [0.25, 0.24, 0.33], rim: [0.2, 0.32, 0.66], rimD: [0.8, 0.6],
     });
-    this.halo(...L, 0.5 + 2.4 * smooth(0.9, 1, p), 0.4 + 0.25 * smooth(0.85, 1, p));
+    this.halo(...L, 0.5 + 1.2 * smooth(0.9, 1, p), 0.4 + 0.11 * smooth(0.85, 1, p));
     st.snow({ n: 700, wind: [-6, 4, 9], cold: 0.5, box: [7, 5, 4], size: 0.009, seed: 75, lamp: [...L, 0.16] });
     st.end({ exp: 1.12, vig: 0.6, lift: [0, 0.015, 0.05], flash: 0.95 * smooth(0.93, 1, p), flashC: [1, 0.95, 0.84] });
   }
@@ -295,11 +294,8 @@ class LampScene {
     st.begin({ x: 0.05 + 0.34 * fall + 0.05 * Math.sin(t * 0.6), y: 0.8 * fall + lerp(0.02, 0.06, p), z: lerp(0.78, 0.02, io(p)), yaw: lerp(0.12, -0.035, io(p)), k: 0.42, roll: lerp(-0.055, 0.014, io(p)) }, t);
     const take = st.takes.zhuSwoop,
       z = lerp(-2.05, -2.75, smooth(0, 0.8, p)),
-      H = 2.5,
-      foot = [0.45, 0.5],
-      n = take.frame(s * 1.04),
-      A = take.lamp[n],
-      L = [x + (A[0] - foot[0]) * H, y + (foot[1] - A[1]) * H, z],
+      picture = take.position(s * 1.04, x, y, z, { ...SWOOP, roll: -0.1 * fall + 0.02 * Math.sin(s * 1.3) }),
+      L = picture.light,
       lit = { lamp: [L[0], L[1], L[2] - 3, 3.4], lampC: [0.7, 0.35, 0.12] };
     st.hang('eave', 3.6, 0.1 + 0.9 * fall, -11, 7.5, { tint: [0.15, 0.19, 0.33], blur: 2.6, fade: 0.45, ...lit });
     st.hang('eave', -4.8, -3.6 + 1.6 * fall, -9, 5.8, { flip: 1, tint: [0.12, 0.15, 0.27], blur: 3, fade: 0.45, ...lit });
@@ -320,7 +316,7 @@ class LampScene {
       st.dot(x + 0.15 + ca * r, y + 0.2 + sa * r - 0.16 * q * q, z + 0.5 * (h(i * 9) - 0.45) * r, 0.006 + 0.011 * h(i * 8), [0.86, 0.84, 0.94], k * k * 0.55, 0.35, ca * w, sa * w, 0);
     }
     st.flush();
-    take.draw(s * 1.04, x, y, z, { h: H, foot, roll: -0.1 * fall + 0.02 * Math.sin(s * 1.3), near: 0.95, round: 0.85, tint: [0.27, 0.26, 0.35], lampC: [0.6, 0.38, 0.2], rim: [0.07, 0.13, 0.3], rimD: [1, 0.35] });
+    take.drawAt(picture, { near: 0.95, round: 0.85, tint: [0.27, 0.26, 0.35], lampC: [0.6, 0.38, 0.2], rim: [0.07, 0.13, 0.3], rimD: [1, 0.35] });
     this.halo(...L, 0.5, 0.42);
     this.trail(t, (q) => (s < q ? null : [L[0] + 0.55 * (Math.exp(-(s - q) * 1.5) - fall), L[1] + 0.92 * (Math.exp(-(s - q) * 1.5) - fall), z + 0.02]), { n: 130, life: 1.1, spread: 0.2, size: 0.0085, seed: 5 });
     st.snow({ n: 800, wind: [3.6, 0.8 + 3.4 * fall, 0.8], cold: 0.5, box: [7, 5, 3.4], size: 0.011, seed: 75, lamp: [...L, 0.16] });
@@ -328,38 +324,48 @@ class LampScene {
   }
 
   // ---- 4 the wick
-  wick(t, p, s, F) {
+  wick(t, p, s) {
     const st = this.st;
     st.wave = [0, 0, 0, -99];
-    const lift = smooth(1.2, 2.3, s),
-      burst = smooth(2.35, 3.1, s);
+    const motion = this.touch = wickAction(s);
+    const { lift, burst, heat, roll } = motion;
     st.begin({ x: lerp(-0.04, 0.03, io(p)), y: 0.03, z: lerp(-0.3, -0.62, io(p)), k: 0.42, roll: lerp(0.012, -0.01, p) }, t);
-    const fy = 0.012,
-      big = 0.4 + 0.5 * lift + 1.4 * burst,
+    const big = 0.32 + 0.58 * lift + 1.4 * burst,
       fl = 1 + 0.08 * Math.sin(t * 13) + 0.05 * Math.sin(t * 23.7);
-    const G = [0.1, fy + 0.03, -1.52];
-    this.halo(G[0], G[1], -1.75, 0.22 + 0.4 * lift + 2.4 * burst, 0.55);
-    const glow = 0.35 + 0.65 * lift + 2.2 * burst;
+    const glow = 0.32 + 0.68 * lift + 2.2 * burst + 0.14 * heat;
     this.lampFig ||= new Figure(st, 'lamp', {
       h: 1.36,
       foot: [0.503, 0.475],
-      nx: 30,
-      ny: 40,
+      nx: 72,
+      ny: 96,
+      joints: [{
+        at: SOCKET, mid: WICK, reach: [0.038, 0.066], soft: 0.55,
+        turn: () => this.touch.bend, move: () => [0, this.touch.height / 1.36],
+      }],
       strands: [{ path: [[0.5, 0.74], [0.54, 0.83], [0.66, 0.91], [0.85, 0.92]], wide: 0.07, amp: 0.03, speed: 2.2, len: 4, fan: 0.6 }],
     });
-    this.lampFig.bend(t, 1).draw(place(G[0], 0.012, -1.55), { tint: [0.35, 0.42, 0.6], lamp: [...G.slice(0, 2), -1.55, 0.34], lampC: [1.5 * glow, 0.85 * glow, 0.36 * glow], glow: 0.4 });
+    // A short swing about the suspension point. The brass stays rigid.
+    const suspension = 1.36 * 0.475;
+    const mount = place(0.1 + suspension * Math.sin(roll), 0.012 + suspension * (1 - Math.cos(roll)), -1.55, { roll });
+    this.lampFig.bend(t, 1 + 0.48 * lift);
+    const contact = this.lampFig.world(mount, ...WICK);
+    const G = this.lampFig.world(mount, ...FIRE);
+    this.halo(G[0], G[1], G[2], 0.19 + 0.42 * lift + 2.4 * burst, 0.55);
+    this.lampFig.draw(mount, { tint: [0.35, 0.42, 0.6], lamp: [...G, 0.34], lampC: [1.5 * glow, 0.85 * glow, 0.36 * glow], glow: 0.4 });
     // the flame itself
     for (let i = 0; i < 26; i++) {
       const q = i / 25,
         w = Math.sin(Math.PI * Math.min(1, q * 0.82 + 0.16)) * (1 - q * 0.55),
-        x = G[0] + Math.sin(t * 7 + q * 3) * 0.006 * q * big,
-        y = fy + q * 0.105 * big * fl;
+        x = G[0] + (Math.sin(t * 7 + q * 3) * 0.006 + 0.04 * motion.bend) * q * big,
+        y = G[1] + q * 0.105 * big * fl;
       st.dot(x, y, G[2], 0.021 * w * (0.6 + 0.5 * big), mix3([3.4, 2.3, 1.1], [2.6, 0.9, 0.18], q), 0.42);
     }
     st.flush();
-    const hx = lerp(-0.12, 0, smooth(0, 1.1, s)) - 0.14 * smooth(2.55, 3.4, s),
-      hy = lerp(-0.05, 0, smooth(0, 1.1, s)) + lift * 0.03 - 0.05 * smooth(2.55, 3.4, s);
-    this.handAt(hx, hy, glow, G);
+    this.handAt(contact, motion, glow, G);
+    if (heat > 0.01) {
+      st.dot(...contact, 0.007, [5, 3.7, 1.4], heat);
+      st.dot(...contact, 0.026, [1.6, 0.76, 0.22], heat * 0.53);
+    }
     for (let i = 0; i < 46; i++) {
       const b = 2.3 + h(i) * 0.7,
         q = s - b;
@@ -373,12 +379,17 @@ class LampScene {
     st.end({ exp: 1.1, vig: 0.65, flash: smooth(2.95, 3.28, s), flashC: [1, 0.965, 0.88] });
   }
 
-  handAt(x, y, glow, G) {
-    const H = 0.95,
-      w = (H * 2348) / 1915;
-    this.st.hang('hand', G[0] - 0.012 + x - (0.924 - 0.5) * w, 0.004 + y - (1 - 0.4) * H, -1.45, H, {
+  handAt([x, y, z], { dx, dy, wrist }, glow, G) {
+    // The rigid needle pivots about its measured tip. Only the cloth
+    // hanging from the wrist continues on after the lift.
+    this.handFig ||= new Figure(this.st, 'hand', {
+      foot: PIN, h: 1.04, nx: 32, ny: 24,
+      strands: [{ path: [[0.31, 0.45], [0.29, 0.7], [0.27, 1]], wide: 0.19, amp: 0.014, speed: 3.4, len: 3 }],
+    });
+    const m = place(x + dx, y + dy, z, { roll: wrist, yaw: 0.145, pitch: 0.018 });
+    this.handFig.bend(this.st.t).draw(m, {
       tint: [0.2, 0.24, 0.4],
-      lamp: [G[0], G[1], -1.45, 0.36],
+      lamp: [...G, 0.36],
       lampC: [0.85 * glow, 0.5 * glow, 0.25 * glow],
       rim: [0.3 * glow, 0.15 * glow, 0.05 * glow],
       rimD: [1, 0.1],
@@ -449,15 +460,15 @@ class LampScene {
       joints: [{ at: [0.47, 0.62], mid: [0.43, 0.3], reach: [0.3, 0.33], soft: 0.45, turn: () => this.tilt || 0 }],
     });
     this.tilt = lerp(-0.045, 0.05, smooth(1.7, 2.7, s)) + 0.008 * Math.sin(t * 1.7);
-    const lid = Math.max(...[0.75, 3.35].map((b) => clamp(1.25 - Math.abs(s - b) / 0.1))),
-      say = s > 2.15 && s < 3.95 ? clamp((s - 2.15) / 0.1) * clamp((3.95 - s) / 0.15) * clamp(0.55 + 0.75 * Math.sin(s * 15.5) * Math.sin(s * 6.1 + 1)) : 0;
+    const { lid, mouth } = expression(s);
     this.faceFig.bend(t, 1).draw(place(0, -0.15 + 0.008 * Math.sin(t * 1.4), -1.6), {
       alt: 'blink',
       lid,
-      eyes: [0.395, 0.57, 0.09, 0.062],
+      eyes: [0.353, 0.548, 0.035, 0.033],
+      eyeR: [0.436, 0.579, 0.043, 0.037],
       say: 'talk',
-      talk: say,
-      lips: [0.42, 0.445, 0.055, 0.045],
+      talk: mouth,
+      lips: [0.417, 0.436, 0.055, 0.057],
       tint: [0.76, 0.67, 0.64],
       lamp: [-0.9, -0.35, -1.5, 0.8],
       lampC: [0.42, 0.26, 0.12],

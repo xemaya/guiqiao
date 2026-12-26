@@ -45,11 +45,34 @@ void main(){vec2 n=vUv*2.-1.;vec3 d=uRot*vec3(n*uLens,-1.);float t=1e5;int k=3;
 // A painted picture on a grid that bends.
 const CARD = [
   `layout(location=0)in vec2 aP;layout(location=1)in vec2 aU;layout(location=2)in float aZ;uniform mat4 uVP,uM;out vec2 vU;out vec3 vW;void main(){vec4 w=uM*vec4(aP,aZ,1.);vW=w.xyz;vU=aU;gl_Position=uVP*w;}`,
-  `in vec2 vU;in vec3 vW;out vec4 o;uniform sampler2D uTex,uAlt,uSay;uniform vec4 uLips;uniform float uTalk;uniform vec3 uTint,uFogC,uRimC,uLampC;uniform vec4 uLamp,uEyes;uniform vec2 uRimD;uniform float uFog,uAlpha,uBias,uT,uLid,uGlow,uEat,uFade,uAltK,uRound;uniform vec4 uBorn;${NOISE}${WAVE}
+  `in vec2 vU;in vec3 vW;out vec4 o;uniform sampler2D uTex,uAlt,uSay;uniform vec4 uLips;uniform float uTalk;uniform vec3 uTint,uFogC,uRimC,uLampC;uniform vec4 uLamp,uEyes,uEyeR;uniform vec2 uRimD;uniform float uFog,uAlpha,uBias,uT,uLid,uGlow,uEat,uFade,uAltK,uRound;uniform vec4 uBorn;${NOISE}${WAVE}
+// Follow the arc of each lid independently. The travelling lash comes
+// from the closed drawing. The iris remains fixed behind it.
+vec4 blink(vec4 base,vec4 eye){
+ if(eye.z<=0.)return base;
+ vec2 q=(vU-eye.xy)/eye.zw;
+ q.y-=q.x*.31;
+ float m=1.-smoothstep(.76,1.02,length(q));
+ float open=1.-uLid;
+ float lower=-.36+.23*q.x*q.x;
+ float shift=open*.87*(1.-.46*q.x*q.x);
+ vec2 uv=vU-vec2(0.,shift*eye.w);
+ float cover=smoothstep(lower+shift-.17,lower+shift-.05,q.y);
+ float k=mix(cover,1.,smoothstep(.72,1.,uLid))*smoothstep(0.,.14,uLid);
+ return mix(base,texture(uAlt,uv,uBias),m*k);
+}
 void main(){vec4 c=texture(uTex,vU,uBias);
  if(uAltK>.001){vec4 b=texture(uAlt,vU,uBias);c=mix(c,b,uAltK);}
- if(uLid>.001){vec2 q=(vU-uEyes.xy)/uEyes.zw;float m=smoothstep(1.,.72,length(q));float y=1.-uLid*2.2;c=mix(c,texture(uAlt,vU,uBias),m*smoothstep(y-.25,y+.25,q.y-q.x*.62));}
- if(uTalk>.001){vec2 q=(vU-uLips.xy)/uLips.zw;c=mix(c,texture(uSay,vU,uBias),smoothstep(1.,.6,length(q))*uTalk);}
+ if(uLid>.001)c=blink(blink(c,uEyes),uEyeR);
+ if(uTalk>.001){
+  vec2 q=(vU-uLips.xy)/uLips.zw;
+  float mask=1.-smoothstep(.7,1.,length(q));
+  // Keep the upper lip in place and lift the lower lip as the jaw closes.
+  // Only one set of teeth should be visible between spoken syllables.
+  float jaw=1.-smoothstep(-.013,.011,vU.y-uLips.y-.21*(vU.x-uLips.x));
+  vec2 uv=vU-vec2(0.,.019*(1.-uTalk)*jaw*mask);
+  c=mix(c,texture(uSay,uv,uBias),mask*smoothstep(.02,.19,uTalk));
+ }
  if(c.a<.003)discard;vec3 em=vec3(0.);
  if(uBorn.w>0.){vec2 q=(vU-uBorn.xy)*vec2(uBorn.w,1.);float g=uBorn.z-length(q)-(fbm(vU*vec2(11.,14.)+vec2(0.,-uT*.5))-.5)*.34;if(g<0.)discard;em=vec3(5.,2.5,.8)*exp(-g*g*900.)+vec3(1.5,.62,.16)*exp(-g*14.);}
  vec3 p=c.rgb/c.a;float a=c.a,l=dot(p,vec3(.3,.59,.11));
@@ -233,10 +256,18 @@ export class Figure {
 
   // where a point of the picture (parts, y down) is now, in the figure's own units
   spot(u, v) {
-    const k = Math.round(clamp(u) * this.nx),
-      j = Math.round(clamp(v) * this.ny),
-      i = j * (this.nx + 1) + k;
-    return [this.pos[i * 2] + (u - k / this.nx) * this.w, this.pos[i * 2 + 1] - (v - j / this.ny) * this.h];
+    // Interpolate on the same triangle as the GPU, including at the edges.
+    const x = clamp(u) * this.nx, y = clamp(v) * this.ny;
+    const k = Math.min(Math.floor(x), this.nx - 1), j = Math.min(Math.floor(y), this.ny - 1);
+    const a = j * (this.nx + 1) + k, b = a + this.nx + 1;
+    const dx = x - k, dy = y - j, q = dx + dy - 1;
+    const sample = (n) => {
+      const at = (i) => this.pos[2 * i + n];
+      return q <= 0
+        ? at(a) * -q + at(a + 1) * dx + at(b) * dy
+        : at(b + 1) * q + at(a + 1) * (1 - dy) + at(b) * (1 - dx);
+    };
+    return [sample(0), sample(1)];
   }
 
   // the same point in the world, when the figure is put down with the matrix m
@@ -337,12 +368,12 @@ export class Take {
     return this;
   }
 
-  // draws the moment s with the point `foot` of the picture at x, y; returns where her lantern is
-  draw(s, x, y, z, { h = 1.7, foot = [0.5, 1], loop = false, roll = 0, near = 1, ...o } = {}) {
+  // A shot can light the scenery from the same point that will be drawn.
+  // A slow decoder may be showing the last frame instead of the requested one.
+  position(s, x, y, z, { h = 1.7, foot = [0.5, 1], loop = false, roll = 0, lampOffset = [0, 0] } = {}) {
     this.warm(s, loop);
     this.show();
-    const i = this.frame(s, loop),
-      st = this.st,
+    const i = this.at >= 0 ? this.at % this.n : this.frame(s, loop),
       w = (h * this.w) / this.h,
       m = place(x, y, z, { roll }),
       at = (u, v) => {
@@ -350,16 +381,26 @@ export class Take {
           b = (foot[1] - v) * h;
         return [m[0] * a + m[4] * b + x, m[1] * a + m[5] * b + y, z];
       };
-    const p = at(0.5, 1),
-      L = this.lamp ? at(...this.lamp[i]) : null;
-    if (L) o.lamp = [...L, near];
-    if (o.born !== undefined) o.born = o.born === null || !L ? undefined : [this.lamp[i][0], 1 - this.lamp[i][1], o.born, this.w / this.h];
+    const p = at(0.5, 1);
+    const lamp = this.lamp?.[i].map((v, j) => v + lampOffset[j]);
+    const light = lamp ? at(...lamp) : null;
     for (let q = 0; q < 3; q++) (m[q] *= w), (m[4 + q] *= h);
     m.set(p, 12);
+    return { m, lamp, light };
+  }
+
+  draw(s, x, y, z, o) {
+    return this.drawAt(this.position(s, x, y, z, o), o);
+  }
+
+  drawAt({ m, lamp, light }, { near = 1, ...o } = {}) {
+    const st = this.st;
+    if (light) o.lamp = [...light, near];
+    if (o.born !== undefined) o.born = o.born === null || !light ? undefined : [lamp[0], 1 - lamp[1], o.born, this.w / this.h];
     st.card(this.name, m, o);
     st.gl.bindVertexArray(st.sq);
     st.gl.drawArrays(st.gl.TRIANGLES, 0, 6);
-    return L;
+    return light;
   }
 
   // the number of the frame at second s; loops when asked to
@@ -626,6 +667,7 @@ export class Stage {
       uTalk: o.talk || 0,
       uLips: o.lips || [0, 0, 1, 1],
       uEyes: o.eyes || [0, 0, 1, 1],
+      uEyeR: o.eyeR || [0, 0, 0, 0],
       uVP: this.vp,
       uM: m,
       uTint: o.tint || [1, 1, 1],
