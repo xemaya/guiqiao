@@ -352,8 +352,9 @@ export class Dun extends Keeper {
     this.swell = -1;
     this.answered = false;
     this.k = q.miss >= this.given(N.ease) ? N.slower : 1;
-    if (!this.told && !g.tries) g.hintNow = TELL;
-    else if (q.miss >= this.given(N.say)) g.hintNow = q.ask;
+    // whoever has made him burst is told at once, hole by hole
+    if (this.burst || q.miss >= this.given(N.say)) g.hintNow = q.ask;
+    else if (!this.told && !g.tries) g.hintNow = TELL;
     this.told = 1;
     this.move = q.m;
     yield* this[q.m](q);
@@ -402,7 +403,10 @@ export class Dun extends Keeper {
     this.woken = null;
     this.swell = -1;
     if (q && !q.done && g.tries) q.miss++; // the first time it does not count: she has not seen it yet. The others have their turn meanwhile
-    if (!g.hintNow || g.hintNow === TELL || (q && g.hintNow === q.ask)) g.hintNow = ENOUGH;
+    this.burst = true;
+    g.hintNow = ENOUGH;
+    // her eyes are on the blade, not on the foot of the screen
+    g.popAt(p.x, p.cy + 150, '别砍', { size: 9, color: '#ffd9cf', glow: '0 0 20px #c01808', life: 1100 });
     const G = (this.gush = { t: 0, k: 0 });
     this.pain = 1;
     g.sfx('whale');
