@@ -89,7 +89,13 @@ export class Dove extends Soldier {
   }
 
   get hoverY() {
-    return this.g.player.safeY + N.up + (this.flit > 0 ? 130 : 0) + Math.sin(this.g.t * 1.9 + this.ph) * 22;
+    const { cam, player, r, t } = this.g;
+    const base = player.safeY + N.up;
+    // Leave space for the head, the lifted wings and the white cue on
+    // the high causeway. A passing blade may still drive it out of reach.
+    const top = cam.y + r.halfH / cam.zoom - this.h - 26;
+    const high = this.flit > 0 ? base + 130 : clamp(top, player.safeY + 165, base);
+    return high + Math.sin(t * 1.9 + this.ph) * 22;
   }
 
   ready(d) {

@@ -110,11 +110,15 @@ export class Soldier extends Foe {
     for (const s of [first, -first]) {
       const x = this.x + s * STEP.distance;
       if (x < lo + 20 || x > hi - 20 || g.block(this.x, x, this.y, this.w) !== null) continue;
-      if (!g.level.plats.some(p => !p.off && p.y === this.y && p.x0 <= Math.min(this.x, x) && p.x1 >= Math.max(this.x, x)))
+      if (
+        !g.level.plats.some(
+          (p) => !p.off && p.y === this.y && p.x0 <= Math.min(this.x, x) && p.x1 >= Math.max(this.x, x),
+        )
+      )
         continue;
       this.to('sidestep');
       this.stun = STEP.time;
-      this.vx = s * STEP.distance / STEP.time;
+      this.vx = (s * STEP.distance) / STEP.time;
       this.cool = 0;
       g.fx.dust(this.x, this.y, 5, -s);
       return;
@@ -219,6 +223,32 @@ export class Soldier extends Foe {
     this.vx *= 0.3;
   }
 
+  // Let the next weapon be seen when the player is backed up against a
+  // seal. Only yield ground after impact, never during a tell or a combo.
+  makeRoom(d) {
+    const g = this.g;
+    if (!g.arena || g.lesson || this.then || !this.ground || d > 145) return 0;
+    const [l, r] = g.arena.lock,
+      p = g.player;
+    const side = p.x < l + 135 ? 1 : p.x > r - 135 ? -1 : 0;
+    if (
+      !side ||
+      !g.foes.some(
+        (e) =>
+          e !== this &&
+          e.awake &&
+          !e.gone &&
+          !e.lamp &&
+          !e.boss &&
+          Math.abs(e.x - p.x) < 265 &&
+          Math.abs(e.y - this.y) < 115,
+      )
+    )
+      return 0;
+    const x = this.x + side * 75;
+    return g.level.plats.some((q) => !q.off && q.y === this.y && x >= q.x0 && x <= q.x1) ? side : 0;
+  }
+
   inView() {
     const { r, cam } = this.g;
     return Math.abs(this.x - cam.x) < r.halfW / cam.zoom - 36 && Math.abs(this.cy - cam.y) < r.halfH / cam.zoom - 12;
@@ -305,14 +335,18 @@ export class Soldier extends Foe {
       this.f = sign(dx || 1);
       const want = this.want,
         mine = g.token(this),
+        back = !mine && d < 128 ? this.makeRoom(d) : 0,
         room = g.r.halfW / g.cam.zoom + this.f * (p.x - g.cam.x) - 100,
         gap = g.lesson
           ? mine && this.cool < 0.35
             ? want
             : want + 120 + (this.slot || 0) * 80
-          : Math.min(want + (mine ? 0 : this.slot * 86), Math.max(100, room));
+          : // The +24 stand-off below must not strand a waiting axe
+            // just beyond its reach when the front line never steps away.
+            Math.min(want + (mine ? 0 : this.slot * 86), Math.max(100, room), (this.meleeRange || Infinity) - 30);
       let v = 0;
       if (d > gap + 24) v = this.f * (!g.lesson && d > gap + 110 ? 1.55 : 1);
+      else if (back) v = back * 1.08;
       else if (d < gap - 60 && !B) v = -this.f * 0.6;
       this.vx = damp(this.vx, v * this.sp, 7, dt);
       [q, m] = this.stroll(dt);
@@ -345,7 +379,9 @@ export class Soldier extends Foe {
       a.tick && a.tick(dt);
       if (this.t >= a.time && (this.ground || this.t > 2)) this.to('rest');
     } else if (this.st === 'rest') {
-      this.vx = damp(this.vx, 0, 9, dt);
+      const back = this.t > Math.max(0.16, this.act.rest - 0.32) ? this.makeRoom(d) : 0;
+      if (back && r.move) r.stop();
+      this.vx = damp(this.vx, back * this.sp * 1.35, back ? 13 : 9, dt);
       if (!r.move) [q, m] = this.stroll(dt);
       if (this.t >= this.act.rest) {
         // The authored recovery is the punish window. Do not add a second

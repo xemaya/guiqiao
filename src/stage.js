@@ -143,6 +143,10 @@ export class Stage {
     const g = this.g,
       p = g.player;
     if (q.st === 'wait') {
+      // A patrol's spawn radius can reach into the previous arena. If
+      // spawned now, fallTo clamps the whole patrol to its locked edge.
+      // Let the active group finish all its waves before loading the next.
+      if (g.arena) return;
       if (q.foes && p.x > q.at - 900) {
         q.st = 'on';
         q.live = q.foes.map((o) => this.spawn(o));
@@ -151,6 +155,7 @@ export class Stage {
         // y: up there, not for somebody who is just falling past it
         q.st = 'on';
         q.w = 0;
+        this.sealRoad(q.at);
         g.arena = { lock: q.lock, t: 0 };
         g.sfx('gong');
         q.live = q.waves[0].map((o) => this.spawn(o, true));
@@ -168,6 +173,24 @@ export class Stage {
       }
       if (p.x < g.level.end - 200 && !p.dead) this.rest(q);
     }
+  }
+
+  // Leaving a patrol behind is not a kill, a checkpoint or a refill.
+  // Resolve it before narrowing bounds, or every pursuer (and even a
+  // sleeping archer) teleports onto the new arena's left seal.
+  sealRoad(at) {
+    const g = this.g;
+    for (const q of g.groups) {
+      if (!q.foes || q.st !== 'on' || q.at >= at) continue;
+      q.st = 'done';
+      for (const e of q.live) {
+        if (!e.gone && Math.abs(e.x - g.player.x) < 800) g.fx.ink(e.x, e.y + 70, 9, 260);
+        e.gone = true;
+      }
+    }
+    // The only attacks in flight at the first gong belong to the old fight.
+    g.shots.length = g.haz.length = g.waves.length = 0;
+    g.combat.tells.clear();
   }
 
   // level.mids: those who stand in her way before the end of the road: [{ k: who (bosses/mids.js), at, lock, x, cue }].
@@ -204,6 +227,7 @@ export class Stage {
       p = g.player,
       mid = B.k && MIDS[B.k],
       id = mid ? `${g.dream.id}:${B.k}` : g.dream.id;
+    this.sealRoad(B.at);
     for (const f of g.foes)
       if (!f.gone && !f.lamp) {
         f.gone = true;

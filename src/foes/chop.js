@@ -10,6 +10,7 @@ const N = {
   dmg: 17,
   sp: 250,
   want: 180,
+  meleeRange: 238,
   cast: 'ding',
   notice: 'over',
   fig: { lamp: 40, hip: 92 },
@@ -35,7 +36,7 @@ export class Chop extends Soldier {
 
   ready(d) {
     // The axe is short. The long lunge is only for a hanging seam.
-    return super.ready(d) && (d < 238 || !!this.seam);
+    return super.ready(d) && (d < this.meleeRange || !!this.seam);
   }
 
   begin(d) {

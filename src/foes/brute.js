@@ -70,7 +70,11 @@ export class Brute extends Soldier {
           g.fx.dust(x, this.y, 20, 0);
           g.wave(x, this.y, 1, BLOW.slam.wave);
           g.wave(x, this.y, -1, BLOW.slam.wave);
-          for (let i = 1; i < 4; i++) g.after(i * 0.09, () => g.burstUp(x + this.f * i * 105, this.y, BLOW.slam.fire));
+          const arena = g.arena;
+          for (let i = 1; i < 4; i++)
+            g.after(i * 0.09, () => {
+              if (g.arena === arena) g.burstUp(x + this.f * i * 105, this.y, BLOW.slam.fire);
+            });
         }
         if (this.t < 0.18 && this.t > 0.05) this.hitbox(130, 70, 110, 90, this.dmg + BLOW.slam.add);
       },
