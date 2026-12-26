@@ -4,11 +4,13 @@ const B0 = (g) => { const x = g.bossFoe.x; return { mouth: x - 150, tear: x + 31
 const stones = () => (__g.rules.find((r) => r.list) || { list: [] }).list;
 window.auto = (
   id,
-  { skill = 0.75, max = 400, at = null, wings = 0, dash = 0.16, ring = 2, atk = 0.75, sip = true } = {},
+  { skill = 0.75, max = 400, at = null, wings = 0, dash = 0.16, ring = 2, atk = 0.75, sip = true, fromHere = false } = {},
 ) => {
   const { g, set } = bot,
     p = g.player;
-  bot.play(null, id);
+  // A continuous run must inherit the actual checkpoint and combat progress.
+  if (!fromHere) bot.play(null, id);
+  else if (g.mode !== 'play' || g.level.id !== id) throw new Error(`Expected ${id}, got ${g.mode}/${g.level.id}`);
   if (wings) {
     p.maxWings = wings;
     p.wings = wings;
@@ -248,6 +250,15 @@ window.auto = (
   };
   for (let f = 0; f < max * 60; f++) {
     const t = (now = f / 60);
+    // With story beats active, turn the pages and use the newly learnt
+    // ultimate in a fight. Leave the silent, per-chapter trials unchanged.
+    if (!g.fast && g.mode === 'play' && g.level.id === id) {
+      if (g.talk.on || g.talk.reading) {
+        if (f % 20 === 0) g.key('atk');
+      } else if (g.arena && f % 9 === 0 && g.combat.canPrepare()) {
+        g.key('ult');
+      }
+    }
     if (g.level.id === id) {
       if (p.hp < hp0 - 0.5) {
         lost += hp0 - p.hp;
@@ -371,7 +382,12 @@ window.auto = (
         T.some((e) => p.seams.some((q) => q.hits.has(e)))
       )
         p.press('sheath');
-      else if (n && n.d < 620 && Math.abs(n.e.x - p.x) < 620) {
+      // At the right-hand barrier a retreating enemy can be just outside
+      // normal pursuit range. Turn back into the arena instead of walking
+      // into the wall until timeout.
+      else if (g.arena && !g.bossFoe && n && n.e.awake && n.d >= 620 && p.x >= g.arena.lock[1] - 40) {
+        ax = Math.sign(n.e.x - p.x);
+      } else if (n && n.d < 620 && Math.abs(n.e.x - p.x) < 620) {
         const dx = n.e.x - p.x,
           dy = n.e.cy - p.cy;
         ax = Math.abs(dx) > 90 ? Math.sign(dx) : 0;
