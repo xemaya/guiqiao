@@ -1,4 +1,4 @@
-// 信号自检：序幕、前五章的新敌人，每一招都先闪光后落招，颜色说真话，抬手够长；关掉声音也打得了。
+// 信号自检：序幕、前六章的新敌人，每一招都先闪光后落招，颜色说真话，抬手够长；关掉声音也打得了。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { measure } from '../tools/moves.mjs';
@@ -15,6 +15,10 @@ const SIGN = {
     deng: { huo: '弹', gan: '白' },
     xian: { dang: '红', fu: '白', zhen: '弹' },
     zhong: { huan: '白', dao: '地' },
+    wei: { san: '白', jin: '白', hou: '红' },
+    gong: { xian: '地', chi: '白', chui: '红' },
+    '飞光 · 沉岳': { dian: '白', fan: '白', pi: '红', zhen: '地', jiao: '白' },
+    七窍魔: { huan: '白', bi: '白', xi: '红', lang: '红', zhao: '白', shi: '红', xiao: '红' },
     断戈卫: { heng: '白', ci: '红', dun: '地' },
     监河侯: { fei: '弹', yu: '地', yin: '红', fu: '白' },
     鲋鱼王: { li: '红', yue: '地', wei: '白', zhu: '弹', tun: '白', pao: '弹', lang: '红', bai: '白' },
@@ -40,10 +44,12 @@ const SIGN = {
     'ze@hou': '监河侯',
     'jing@nong': '水月判官',
     'kun@niao': '鲁侯',
+    'qiao@shuang': '飞光 · 沉岳',
     four: '伶人',
     ze: '鲋鱼王',
     jing: '影主 · 罔两',
     kun: '纸鸢',
+    qiao: '七窍魔',
   };
 const rows = await measure({
   foes: {
@@ -52,6 +58,7 @@ const rows = await measure({
     ze: ['jiao', 'shi'],
     jing: ['ci', 'deng'],
     kun: ['xian', 'zhong'],
+    qiao: ['wei', 'gong'],
   },
   bosses: Object.fromEntries(Object.entries(bosses).map(([k, who]) => [k, Object.keys(SIGN[who])])),
 });

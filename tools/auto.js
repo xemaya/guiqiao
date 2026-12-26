@@ -141,6 +141,20 @@ window.auto = (
         return true;
       }
     }
+    // 七窍魔: the nail that shines
+    if (B && B.nails && B.lit && !B.over) {
+      const q = B.lit.gap,
+        d = q.x - p.x,
+        s = Math.sign(d) || p.f,
+        w = p.canDash && p.thread(s, 0);
+      go = [Math.abs(d) < 60 ? (q.y - p.cy > 140 ? 0 : -s) : s, 0];
+      if (w && w.q === q) {
+        go = [s, 0];
+        p.press('dash');
+        threads++;
+      } else if (q.y - p.cy > 140 && p.ground) return 'up';
+      return true;
+    }
     // 提线飞仙: over her head
     if (n && n.e.kind === 'xian' && n.e.awake) {
       const d = Math.abs(n.e.x - p.x),

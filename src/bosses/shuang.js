@@ -1,0 +1,595 @@
+// 守阙双剑: two swords that kept the hall door so long that they came to life. They thought it a pity, somebody without eyes or ears, and chiselled him a hole a day, seven days long. 飞光 is still pleased with it.
+// One rope round both their waists. What it asks: do not stare at one of them. Get them into one line, one road through both (K along the rope), and sheathe: they run into each other, and stand there.
+// Their lights never come closer together than SPACE; nobody ever has to turn the one and go through the other at the same moment.
+import { clamp, damp, E, lerp, PI, segBox, sign } from '../util.js';
+import { Figure } from '../figure.js';
+import { M, STRIDE } from '../batch.js';
+import { bladeCut, bladeHit } from '../combat/blade.js';
+import { Foe, HOT } from '../foes/foe.js';
+import { Burst } from '../hazards.js';
+import { Mid } from './mid.js';
+
+const N = {
+  name: '飞光 · 沉岳',
+  sub: '守阙双剑',
+  hp: 3300,
+  need: 1e9,
+  w: 22,
+  h: 168,
+  cast: 'boss',
+  as: 'self',
+  fig: { hip: 82, lamp: 0, first: 'stand', names: { sleep: 'stand', walk0: 'stand', walk1: 'run' } },
+  tint: [1.5, 1.14, 0.56, 1],
+  guard: { n: 3, through: 0.4, hand: 0.52, open: 3, worth: 1.5 },
+  rest: [0.7, 0.55], // before half of it is gone, and after
+  off: 1.5, // so long a collision takes that was not the last
+  slack: 2.4, // and so long after it the rope hangs loose
+  rope: 520,
+  dian: { wind: 0.55, d: 12, reach: 210, v: 1500 },
+  fan: { wind: [0.6, 0.5], d: 11 },
+  pi: { wind: 1.1, d: 21, reach: 330 },
+  zhen: { wind: 1.0, d: 14, step: 165, w: 62, h: 230 },
+  jiao: { wind: [0.7, 0.7], d: [12, 19] },
+};
+const BIG = { w: 44, h: 236, as: 'brute', fig: { hip: 100, lamp: 0, scale: 1.04 }, tint: [0.34, 0.33, 0.4, 1] };
+const TELL = { k: [['K'], '顺着红绳穿', ['L'], '归鞘'], big: '一刀两个' },
+  RED = [1, 0.12, 0.05, 1],
+  PALE = [1, 0.93, 0.78, 1],
+  CORD = [0.86, 0.09, 0.05, 1],
+  GOLD = [1, 0.8, 0.4, 1];
+const through = (s, e) => s.hits.has(e) || segBox(s.a[0], s.a[1], s.b[0], s.b[1], e.x - e.w, e.y, e.x + e.w, e.y + e.h);
+
+export class Shuang extends Mid {
+  static is = {
+    name: '守阙双剑',
+    moves: {
+      dian: ['电刺', '白'],
+      fan: ['折返两刺', '白'],
+      pi: ['重劈', '红'],
+      zhen: ['震阶', '地'],
+      jiao: ['交错', '白'],
+    },
+  };
+
+  constructor(g, o) {
+    super(g, o, { ...N, guard: { ...N.guard, tell: TELL } });
+    this.fr = 'stand';
+    this.n = 0;
+    this.big = new Big(g, { x: o.x + 190, y: o.y || 0, of: this });
+    g.foes.push(this.big);
+    if (g.beats) g.beats.who.chen = this.big; // the slow one has a voice of his own
+    this.taut = 0; // the rope, when it is the line to go along
+  }
+
+  get late() {
+    return this.hp < this.maxHp / 2 ? 1 : 0;
+  }
+
+  // both of them on one side of her, and near enough for one road
+  get lined() {
+    const p = this.g.player,
+      a = this.x - p.x,
+      b = this.big.x - p.x;
+    return a * b > 0 && Math.max(Math.abs(a), Math.abs(b)) < 400 && Math.abs(a - b) < 260;
+  }
+
+  *wakes() {
+    this.to_('stand', null, 8);
+    this.g.sfx('shing');
+    yield 0.5;
+  }
+
+  // ---- what comes next
+  *think(w) {
+    const g = this.g,
+      p = g.player,
+      B = this.big;
+    this.to_('walk');
+    B.to_('walk');
+    // the fast one runs to where he likes to stand: twice out of three times beside his brother, else on her other side
+    const s = sign(B.x - p.x),
+      beside = this.n % 3 !== 2 && !this.apart_;
+    this.apart_ = 0;
+    this.tick = (dt) => {
+      const [a, b] = this.stage,
+        d = Math.abs(B.x - p.x);
+      B.vx = damp(B.vx, d > 300 ? -s * 170 : d < 200 ? s * 120 : 0, 5, dt);
+      B.f = sign(p.x - B.x || 1);
+      const to = clamp(beside ? B.x - s * 120 : p.x - s * 250, a + 70, b - 70),
+        dx = to - this.x;
+      this.vx = damp(this.vx, clamp(dx * 5, -620, 620), 9, dt);
+      this.f = Math.abs(this.vx) > 200 ? sign(this.vx) : sign(p.x - this.x || 1);
+    };
+    yield w;
+    const L = this.late ? ['jiao', 'fan', 'pi', 'jiao', 'dian', 'zhen'] : ['dian', 'pi', 'jiao', 'fan', 'zhen'],
+      m = this.force || L[this.n % L.length];
+    this.force = null;
+    this.n++;
+    this.move = this.last = m;
+    yield* this[m]();
+    this.move = null;
+    this.next(p.dead ? 1 : N.rest[this.late]);
+  }
+
+  wait_() {
+    this.vx = 0;
+    this.big.vx = 0;
+  }
+
+  // ---- the fast one
+  // he is in front of her, on side s, and has gone in by the time the light has come and gone
+  *stab(T, d, past = 0) {
+    const g = this.g,
+      p = g.player;
+    this.rig.play('w', [
+      [T * 0.5, 'wind', { x: 0 }, { x: -14, r: 0.05 }],
+      [T * 0.5, 'wind', { x: -14, r: 0.05 }, { x: -26, r: 0.1 }],
+    ]);
+    this.tick = (dt) => {
+      const s = sign(this.x - p.x);
+      this.f = -s;
+      this.vx = damp(this.vx, clamp((p.x + s * 200 - this.x) * 6, -900, 900), 12, dt);
+      this.big.idle(dt);
+    };
+    yield* this.lead(T, false);
+    g.sfx('swing', 1);
+    g.sfx('dash', 1);
+    this.rig.play('h', [
+      [0.1, 'dash', { sx: 1.3, sy: 0.86 }, { sx: 1.1 }],
+      [0.4, 'cut', { x: 12 }, {}],
+    ]);
+    const f = (this.f = sign(p.x - this.x || 1)),
+      to = clamp(p.x + f * (past || -96), this.stage[0] + 70, this.stage[1] - 70);
+    this.arc(10, 96, 60, N.dian.reach, { a0: 0.5, a1: -0.4, sq: 0.4, life: 0.18, c: GOLD });
+    let t = 0,
+      met = 0;
+    this.tick = (dt) => {
+      t += dt;
+      const x = this.x;
+      this.vx = 0;
+      this.x = f > 0 ? Math.min(to, x + N.dian.v * dt) : Math.max(to, x - N.dian.v * dt);
+      if (f * (to - x) < 0) this.x = x;
+      if (t < 0.13 && !met && this.strike([this.x + f * 60, this.y + 92, 120, 40], d, false)) met = 1;
+      this.big.idle(dt);
+    };
+    yield 0.2;
+  }
+
+  *dian() {
+    yield* this.stab(N.dian.wind, N.dian.d);
+    yield 0.4;
+  }
+
+  *fan() {
+    const [a, b] = N.fan.wind;
+    yield* this.stab(a, N.fan.d, 210);
+    this.f = sign(this.g.player.x - this.x || 1);
+    yield* this.stab(b, N.fan.d);
+    yield 0.4;
+  }
+
+  // ---- the slow one. The other stands by him meanwhile
+  *beside() {
+    const B = this.big,
+      p = this.g.player;
+    this.to_('walk');
+    this.tick = (dt) => {
+      const s = sign(B.x - p.x);
+      this.vx = damp(this.vx, clamp((B.x + s * 110 - this.x) * 5, -700, 700), 9, dt);
+      this.f = sign(p.x - this.x || 1);
+      B.vx = damp(B.vx, 0, 8, dt);
+    };
+  }
+
+  *pi() {
+    const g = this.g,
+      p = g.player,
+      B = this.big,
+      T = N.pi.wind;
+    // he does not lift it for somebody he cannot reach
+    for (let t = 0; t < 1.4 && Math.abs(p.x - B.x) > 300; t += 0.03) {
+      B.look();
+      B.vx = B.f * 330;
+      yield 0.03;
+    }
+    yield* this.beside();
+    B.look();
+    B.rig.play('w', [
+      [T * 0.4, 'over', { y: 0 }, { x: -10, r: 0.05 }],
+      [T * 0.6, 'over', { x: -10, r: 0.05 }, { x: -20, r: 0.12, sy: 1.05 }],
+    ]);
+    yield T - 0.34;
+    B.look();
+    B.flashTip(true);
+    yield 0.34;
+    B.rig.play('h', [
+      [0.07, 'over', { r: 0 }, { r: -0.4, x: 34 }, E.in],
+      [0.1, 'crush', { sy: 0.8, sx: 1.16, x: 30 }, { x: 16 }],
+      [0.7, 'crush', { x: 16 }, { x: 10 }],
+    ]);
+    g.sfx('swing', 4);
+    B.vx = B.f * clamp(Math.abs(p.x - B.x) * 2.4, 200, 760);
+    yield 0.07;
+    g.sfx('slam');
+    g.shake(18, 0, -14);
+    B.arc(20, 130, 130, N.pi.reach);
+    const x = B.x + B.f * 170;
+    g.fx.ring(x, B.y + 8, 260, HOT, 2, 0.4, 0.25);
+    g.fx.dust(x, B.y, 18, 0);
+    let met = 0,
+      t = 0;
+    this.tick = (dt) => {
+      t += dt;
+      B.vx = damp(B.vx, 0, 10, dt);
+      if (t < 0.13 && !met && B.strike([B.x + B.f * 150, B.y + 90, 170, 96], N.pi.d, true)) met = 1;
+      this.vx = damp(this.vx, 0, 8, dt);
+    };
+    yield 0.75;
+  }
+
+  // the ground says where, a second before
+  *zhen() {
+    const g = this.g,
+      p = g.player,
+      B = this.big,
+      { wind: T, d, step, w, h } = N.zhen;
+    yield* this.beside();
+    B.look();
+    const [a, b] = this.stage;
+    for (const i of [-1, 0, 1]) {
+      const x = p.x + i * step;
+      if (x > a + 30 && x < b - 30) g.haz.push(new Burst(x, B.y, d, h, w, T));
+    }
+    B.rig.play('w', [
+      [T * 0.5, 'over', { y: 0 }, { y: 6, sy: 1.04 }],
+      [T * 0.5, 'over', { y: 6, sy: 1.04 }, { y: 14, sy: 1.08 }],
+    ]);
+    yield T - 0.34;
+    B.flashTip(true);
+    yield 0.34;
+    B.rig.play('h', [
+      [0.09, 'crush', { sy: 0.74, sx: 1.2 }, {}],
+      [0.6, 'crush', {}, {}],
+    ]);
+    g.sfx('slam');
+    g.shake(15, 0, -12);
+    yield 0.7;
+  }
+
+  // one white, one red: and at the moment of the red they stand one behind the other
+  *jiao() {
+    const g = this.g,
+      p = g.player,
+      B = this.big,
+      [t0, t1] = N.jiao.wind,
+      [d0, d1] = N.jiao.d;
+    const s = sign(B.x - p.x);
+    if (sign(this.x - p.x) !== s) {
+      // first to his brother's side
+      this.to_('walk');
+      let t = 0;
+      this.tick = (dt) => {
+        t += dt;
+        this.vx = damp(this.vx, clamp((p.x + s * 190 - this.x) * 7, -1100, 1100), 14, dt);
+        this.f = sign(this.vx || 1);
+      };
+      for (; t < 0.7 && (this.x - p.x) * s < 90;) yield 0.02;
+    }
+    yield* this.stab(t0, d0);
+    this.to_('stand', { x: -6 }, 9);
+    this.f = -s;
+    B.look();
+    B.rig.play('w', [
+      [t1 * 0.5, 'side', { x: 0 }, { x: -14, r: 0.04 }],
+      [t1 * 0.5, 'side', { x: -14, r: 0.04 }, { x: -24, r: 0.08 }],
+    ]);
+    this.tick = (dt) => {
+      this.vx = 0;
+      B.vx = damp(B.vx, clamp((p.x + s * 235 - B.x) * 5, -520, 520), 10, dt);
+    };
+    yield t1 - 0.34;
+    B.flashTip(true);
+    this.taut = 1;
+    yield 0.34;
+    B.rig.play('h', [
+      [0.1, 'sweep', { sx: 1.2, x: 30 }, { x: 12 }],
+      [0.6, 'sweep', { x: 12 }, {}],
+    ]);
+    g.sfx('swing', 4);
+    g.shake(7);
+    B.arc(0, 118, 130, N.pi.reach, { a0: 2.8, a1: -0.8, sq: 0.34, life: 0.26 });
+    let t = 0,
+      met = 0;
+    this.tick = (dt) => {
+      t += dt;
+      B.vx = damp(B.vx, 0, 10, dt);
+      if (t < 0.13 && !met && B.strike([B.x + B.f * 150, B.y + 96, 190, 60], d1, true)) met = 1;
+    };
+    yield 0.85;
+  }
+
+  // ---- what is done to them
+  // one road through both of them, and the blade home
+  both(L = []) {
+    return L.some((s) => through(s, this) && through(s, this.big));
+  }
+
+  clash() {
+    const g = this.g,
+      s = g.seq || g.t;
+    if (this.met_ === s || this.over || this.open || this.loose > 0) return;
+    this.met_ = s;
+    const m = (this.x + this.big.x) / 2;
+    g.sfx('clang');
+    g.sfx('gong');
+    g.shake(16);
+    g.stop(0.1);
+    g.fx.ring(m, this.y + 100, 260, GOLD, 2.2, 0.45);
+    for (const a of [0, PI]) g.fx.spark(m, this.y + 104, a, 16, GOLD, 1000, 0.6);
+    g.popAt(m, this.y + 290, '撞', { size: 9, color: '#ffe9b8', glow: '0 0 20px #a02a08', life: 760 });
+    this.jolt = 1;
+    this.whole = true;
+    this.hurtBy(60);
+    this.whole = false;
+    if (this.over || this.wear(1)) return;
+    // not the last one: they are only thrown together
+    this.halt();
+    this.onBreak();
+    this.st = 'stun';
+    this.off = true;
+    this.stunT = N.off;
+    this.loose = N.off + N.slack;
+    this.apart_ = 1; // and the next thing they do is get away from each other
+  }
+
+  onCut(n, lines, ins, gold, L) {
+    if (this.over) return false;
+    if (this.both(L)) {
+      this.marks.length = this.big.marks.length = 0;
+      const was = this.open;
+      if (!was) this.clash();
+      if (!was) return this.over;
+    }
+    return super.onCut(n, lines, ins, gold, L);
+  }
+
+  // the same life, and another place
+  hitOther(q, a) {
+    const g = this.g;
+    if (this.over) return false;
+    if (!this.open && this.st !== 'stun') this.spent(0.34);
+    this.plain = true;
+    bladeHit(this, a);
+    this.plain = false;
+    q.crack(a.heavy ? 2 : 1);
+    q.rig.flash = 0.05;
+    q.rig.squash(0.8);
+    g.sfx(a.heavy ? 'hitBig' : 'hit');
+    g.fx.spark(q.x - a.dir * 14, q.cy + 20, a.dir > 0 ? 0.3 : PI - 0.3, a.heavy ? 16 : 9);
+    g.fx.burst(q.x, q.cy, 84, [1, 0.62, 0.3, 1], 0.55, 0.11);
+    return true;
+  }
+
+  cutOther(q, n, ins, gold, L) {
+    if (this.over) return false;
+    q.marks.length = 0;
+    if (!this.open && this.both(L)) {
+      this.clash();
+      return this.over;
+    }
+    if (!this.open) this.spent(1);
+    bladeCut(this, n, ins, gold, q.spend(), L);
+    q.rig.flash = 0.1;
+    return this.over;
+  }
+
+  // three times through is through both of them, too
+  onButterfly(power) {
+    const r = super.onButterfly(power);
+    if (r && !this.over && !this.open) this.clash();
+    return r;
+  }
+
+  onBreak() {
+    super.onBreak();
+    this.taut = 0;
+    if (!this.big) return;
+    this.big.vx = 0;
+    this.big.rig.stop();
+    this.big.to_('hurt', null, 26);
+  }
+
+  up() {
+    this.big.to_('walk');
+    super.up();
+  }
+
+  finish() {
+    if (this.over) return;
+    super.finish();
+    this.snapped = 0.001;
+    this.g.sfx('snip');
+  }
+
+  *leaves() {
+    this.big.to_('walk', null, 6);
+    this.to_('stand', null, 6);
+    yield 0.8;
+  }
+
+  update(dt) {
+    const p = this.g.player,
+      B = this.big;
+    super.update(dt);
+    if (this.snapped) this.snapped += dt;
+    this.loose = Math.max(0, (this.loose || 0) - dt);
+    this.taut = damp(this.taut, this.lined && !this.loose && !this.over && this.st !== 'intro' ? 1 : 0, 6, dt);
+    if (this.jolt) {
+      // thrown against each other
+      this.jolt = Math.max(0, this.jolt - dt * 4);
+      const m = (this.x + B.x) / 2,
+        s = sign(B.x - this.x);
+      this.x = damp(this.x, m - s * 44, 16, dt);
+      B.x = damp(B.x, m + s * 44, 16, dt);
+    }
+    // so far and no further apart
+    const d = B.x - this.x;
+    if (Math.abs(d) > N.rope && !this.over) B.x = this.x + sign(d) * N.rope;
+    if (this.st === 'intro' || this.over) {
+      B.f = this.f;
+      if (this.over) B.f = sign(p.x - B.x || 1);
+    }
+  }
+
+  glow() {}
+
+  // the rope hangs between them; when it is the line to go along it is taut, and shines
+  overlay(b) {
+    super.overlay(b);
+    if (this.st === 'gone' && !this.snapped) return;
+    const B = this.big,
+      a = [this.x, this.y + 78],
+      z = [B.x, B.y + 100],
+      k = clamp(this.taut),
+      sag = (1 - k) * clamp(1 - Math.abs(z[0] - a[0]) / N.rope) * 66 + 6,
+      P = [];
+    for (let i = 0; i <= 10; i++) {
+      const u = i / 10;
+      if (this.snapped && Math.abs(u - 0.5) < 0.06) continue;
+      const fall = this.snapped ? clamp(this.snapped * 1.6) * (0.5 - Math.abs(u - 0.5)) * 190 : 0;
+      P.push([
+        lerp(a[0], z[0], u),
+        Math.max(6, lerp(a[1], z[1], u) - sag * Math.sin(u * PI) - fall + Math.sin(this.t * 3 + u * 5) * 1.4 * (1 - k)),
+      ]);
+    }
+    const draw = (L) => {
+      if (L.length < 2) return;
+      b.tube(
+        L,
+        L.map(() => 3.6),
+        [0.1, 0.01, 0.01, 1],
+        M.BODY,
+        0,
+      );
+      b.tube(
+        L,
+        L.map(() => 2.2 + k),
+        CORD,
+        M.GLOW,
+        0.35 + k * 0.9,
+      );
+    };
+    if (this.snapped) {
+      draw(P.slice(0, P.length / 2));
+      draw(P.slice(P.length / 2));
+    } else draw(P);
+    if (k > 0.1 && !this.snapped) b.seam(a[0], a[1], z[0], z[1], 9 * k, [1, 0.3, 0.12, 0.5 * k], M.SEAM, 0.8, 1, 3);
+  }
+}
+
+// 沉岳: as wide as a wall, and never in a hurry
+class Big extends Foe {
+  constructor(g, o) {
+    super(g, { w: BIG.w, h: BIG.h, hp: 1, big: true, ...o });
+    this.awake = this.boss = this.mate = true;
+    this.kind = 'shuang';
+    this.rig = new Figure('foes', BIG.as, BIG.fig);
+    this.rig.tint = BIG.tint;
+    this.fr = 'sleep';
+    this.mod = null;
+    this.pk = 9;
+    this.walk = 0;
+    this.arc = o.of.arc;
+    this.gap = undefined;
+  }
+
+  // what is done to him is done to both
+  get st() {
+    return this.of ? this.of.st : 'calm';
+  }
+
+  set st(v) {}
+
+  get over() {
+    return !!this.of && this.of.over;
+  }
+
+  to_(fr, mod, k = 12) {
+    this.rig.stop();
+    this.fr = fr;
+    this.mod = mod;
+    this.pk = k;
+  }
+
+  look() {
+    this.f = sign(this.g.player.x - this.x || 1);
+  }
+
+  idle(dt) {
+    this.vx = damp(this.vx, 0, 6, dt);
+    this.look();
+  }
+
+  flashTip(red) {
+    const [x, y] = this.rig.j.tip;
+    this.g.combat.signal(this, red, 0.34);
+    this.g.sfx('glint');
+    this.g.fx.glint(x, y, red ? RED : PALE, 1.7);
+  }
+
+  onHit(a) {
+    return this.of.hitOther(this, a);
+  }
+
+  onCut(n, lines, ins, gold, L) {
+    return this.of.cutOther(this, n, ins, gold, L);
+  }
+
+  onParry(p, fine) {
+    this.of.onParry(p, fine);
+  }
+
+  onPass(p, a) {
+    super.onPass(p, a);
+    this.of.hurtBy(4);
+    return true;
+  }
+
+  onButterfly() {
+    return false;
+  }
+
+  update(dt) {
+    const o = this.of,
+      r = this.rig;
+    this.base(dt);
+    const [a, b] = o.stage;
+    if (o.st === 'stun') {
+      this.vx = 0;
+      if (!r.move) this.to_('hurt', { r: Math.sin(this.t * 7) * 0.015 }, 20);
+    }
+    this.x = clamp(this.x + this.vx * dt, a + 70, b - 70);
+    if (r.move && r.done) r.stop();
+    r.heat = o.rig.heat;
+    const s = clamp(Math.abs(this.vx) / 170, 0, 1.3);
+    let fr = this.fr,
+      m = this.mod;
+    if (fr === 'walk') {
+      this.walk += dt * 2.6 * s;
+      fr = s > 0.15 ? 'walk' + (Math.floor(this.walk) & 1) : 'walk0';
+      m = { y: Math.sin((this.walk % 1) * PI) * 6 * Math.min(1, s * 2) };
+    }
+    r.update(dt, this.x, this.y, this.f, fr, m, this.pk);
+  }
+
+  draw(b) {
+    this.own.reset();
+    this.rig.draw(this.own);
+    b.d.set(this.own.d.subarray(0, this.own.n * STRIDE), b.n * STRIDE);
+    b.n += this.own.n;
+  }
+
+  overlay(b) {
+    this.ring(b);
+  }
+}

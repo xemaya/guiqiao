@@ -6,5 +6,6 @@ import { Hai } from './hai.js';
 import { Hou } from './hou.js';
 import { Nong } from './nong.js';
 import { Niao } from './niao.js';
+import { Shuang } from './shuang.js';
 
-export const MIDS = { ge: Ge, lei: Lei, hai: Hai, hou: Hou, nong: Nong, niao: Niao };
+export const MIDS = { ge: Ge, lei: Lei, hai: Hai, hou: Hou, nong: Nong, niao: Niao, shuang: Shuang };

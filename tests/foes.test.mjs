@@ -8,12 +8,13 @@ import { ORDER, dreamOf } from '../src/dreams/index.js';
 const G = await boot({ also: RING }),
   { g, bot } = G;
 g.render = () => {};
-const AT = { four: 11300, ding: 17470, ze: 5600, jing: 9000, kun: 17800, paper: 3000 },
+const AT = { four: 11300, ding: 17470, ze: 5600, jing: 9000, kun: 17800, qiao: 10000, paper: 3000 },
   HOME = {
     ding: ['chop', 'hook', 'ward', 'jian', 'lu'],
     ze: ['han', 'jiao', 'nu', 'shi', 'zui'],
     jing: ['ti', 'ci', 'deng'],
     kun: ['dove', 'gale', 'xian', 'zhong'],
+    qiao: ['ji', 'she', 'wei', 'gong'],
     paper: ['shade', 'penumbra', 'skull'],
   };
 const fights = (id) =>
@@ -86,11 +87,16 @@ test('相邻两处的敌人不是同一拨', () => {
 });
 
 test('新兵头一回露面都是单独一个', () => {
-  for (const id of ['jing', 'kun', 'paper']) {
+  for (const id of ['jing', 'kun', 'qiao', 'paper']) {
     const seen = new Set();
     for (const w of fights(id)) {
       const fresh = [...new Set(w.map((f) => f.k))].filter((k) => HOME[id].includes(k) && !seen.has(k));
       if (!fresh.length) continue;
+      // 雪里的仪仗是跪着的一整列，不拦人
+      if (fresh.every((k) => ['ji', 'she'].includes(k))) {
+        fresh.forEach((k) => seen.add(k));
+        continue;
+      }
       assert.equal(fresh.length, 1, `${id} 一处冒出 ${fresh}`);
       // 罔两要有人可描，不能真的一个人站着
       if (fresh[0] !== 'penumbra') assert.equal(w.length, 1, `${id} ${fresh[0]}`);

@@ -172,9 +172,12 @@ export class UI {
     this.prs.innerHTML = k ? `<kbd>${k}</kbd>` : '';
   }
 
-  bossBar(name, v) {
+  // cells: into how many the bar is parted, for whoever is counted and not worn down
+  bossBar(name, v, cells = 0) {
     const on = name !== null;
     this.boss.classList.toggle('on', on);
+    this.boss.style.setProperty('--cells', cells || 1);
+    this.boss.classList.toggle('cells', !!cells);
     this.hint.style.bottom = on ? '13.5vh' : '';
     if (on) {
       if (this.bn !== name) {

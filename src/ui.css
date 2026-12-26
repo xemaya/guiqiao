@@ -290,6 +290,16 @@
 #ui .boss .bar u {
   background: linear-gradient(90deg, #8e1512, #e23b22);
 }
+#ui .boss.cells .bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    #0000 0 calc(100% / var(--cells) - 4px),
+    #0b0908 0 calc(100% / var(--cells))
+  );
+}
 #ui .title {
   position: absolute;
   inset: 0;

@@ -20,6 +20,7 @@ const CHAPTER = {
     ze: '第三章 · 涸辙泽',
     jing: '第四章 · 罔两城',
     kun: '第五章 · 扶摇海',
+    qiao: '第六章 · 七窍京',
   },
   dreams = [BEFORE, ...ORDER],
   own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);

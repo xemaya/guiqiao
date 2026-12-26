@@ -21,7 +21,7 @@ if (process.argv.includes('--one')) {
     [road, crowd] = name.split(':'),
     [id, mid] = road.split('@'),
     foes = crowd && crowd.split('+').map((k, i) => [k, (i & 1 ? -1 : 1) * (330 + (i >> 1) * 110)]),
-    at = { four: 11300, ding: 17470, ze: 5600, jing: 9000, kun: 17800, paper: 3000 }[id],
+    at = { four: 11300, ding: 17470, ze: 5600, jing: 9000, kun: 17800, qiao: 10000, paper: 3000 }[id],
     G = await boot({ also: RING });
   G.g.render = () => {};
   vm.runInThisContext(await readFile(path.join(ROOT, 'tools/duel.js'), 'utf8'), { filename: 'duel.js' });
@@ -32,7 +32,7 @@ if (process.argv.includes('--one')) {
   process.exit(0);
 }
 
-const ids = (process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'four,ding,ze,kun,paper').split(
+const ids = (process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'four,ding,ze,jing,kun,qiao,paper').split(
     ',',
   ),
   hands = arg('who', 'two,chopL,mix,light,read').split(','),

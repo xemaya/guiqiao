@@ -95,7 +95,7 @@ RUNS.流程 = (G) => {
       hold(0, 0);
     }
     // some of them have to be beaten once for every phase
-    go(12, () => !b.over && b.st === 'fight' && b.hurtBy(1e6));
+    go(12, () => !b.over && b.st === 'fight' && (b.nails ? b.finish() : b.hurtBy(1e6)));
     let t = 0;
     while (g.level.id === from && g.mode !== 'end' && t++ < 60)
       go(1, (i) => {

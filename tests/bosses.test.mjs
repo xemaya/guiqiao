@@ -17,7 +17,7 @@ const run = promisify(execFile),
     const out = path.join(dir, `${who}${more.join('')}.json`);
     await run(process.execPath, [
       path.join(ROOT, 'tools/bouts.mjs'),
-      ...['four,ding,ze,jing,kun,paper', '--who', who, '--n', '10', '--jobs', '2', '--out', out, ...more],
+      ...['four,ding,ze,jing,kun,qiao,paper', '--who', who, '--n', '10', '--jobs', '2', '--out', out, ...more],
     ]);
     return JSON.parse(await readFile(out, 'utf8'));
   };

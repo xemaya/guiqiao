@@ -142,12 +142,14 @@ window.duel = (
     if (p.perfectT > 0 && !perfect) out.passes++;
     perfect = p.perfectT > 0;
     if (p.dead) break;
-    if (foes ? !g.foes.some((e) => !e.gone && !e.lamp && e.rig) : b && b.over) {
+    if (foes ? !g.foes.some((e) => !e.gone && !e.lamp && e.rig) : b && (b.over || b.parting)) {
       out.over = true;
       break;
     }
-    if (b && b.st === 'stun' && !broke) out.opens++;
-    broke = b && b.st === 'stun';
+    // 七窍魔 never reels: the gold in one of his nails is the same thing
+    const bare = b && (b.st === 'stun' || !!b.lit);
+    if (bare && !broke) out.opens++;
+    broke = bare;
     out.safe += p.safe || p.outT > 0 || p.perfectT > 0 ? 1 : 0;
     out.seq += g.seq ? 1 : 0;
     if (p.hp < 45 && p.flask > 0 && p.ctl && !g.seq && p.heal <= 0 && p.st !== 'drink' && now > lastSip + 1.2) {
@@ -368,6 +370,58 @@ const KNOW = {
         return true;
       }
       return b.move === 'long' || false;
+    },
+    // 守阙双剑: whatever the light says; and when both of them stand on one side, one road through both, and home
+    shuang(a, b, n) {
+      const { p } = a,
+        B = b.big,
+        both = p.seams.some((s) => s.hits.has(b) && s.hits.has(B));
+      if (b.open) return n ? burst(a, n) : false;
+      if (both) return (p.press('sheath'), true);
+      if (n && glance(a, n)) return true;
+      if (b.st === 'stun') return n ? burst(a, n) : false;
+      const u = b.x - p.x,
+        v = B.x - p.x;
+      if (p.canDash && u * v > 0 && Math.max(Math.abs(u), Math.abs(v)) < 330) return (a.set(Math.sign(u), 0), p.press('dash'), true);
+      if (b.move) return true;
+      return false;
+    },
+    // 七窍魔: answer what comes out of the hole, and then along the gold in its nail
+    qiao(a, b, n) {
+      const { p } = a,
+        into = (q) => {
+          const f = Math.sign(q.x - p.x) || p.f,
+            w = p.canDash && p.thread(f, 0);
+          if (w && w.q === q) (a.set(f, 0), p.press('dash'));
+          else {
+            a.set(Math.abs(q.x - p.x) < 50 ? -f : f, 0);
+            if (q.y - p.cy > 140 && p.ground) a.jump();
+          }
+          a.soon();
+          return true;
+        };
+      if (b.parting) return p.seams.some((s) => s.gap && s.gap.src === b) ? (p.press('sheath'), true) : into(b.road);
+      if (b.lit) return into(b.lit.gap);
+      const m = b.move,
+        S = a.g.foes.find((e) => e.of === b && e.q && !e.gone);
+      if (S) return b.shell > 1 || !a.g.combat.hasHeavy ? (a.cut(S), true) : heavy(a, S);
+      if (m === 'lang') return through(a) || true;
+      if (m === 'xi') {
+        const x = b.nails[2].gap.x;
+        if (n && glance(a, { e: b, d: 100 })) return true;
+        a.set(Math.abs(x - p.x) > 40 ? Math.sign(x - p.x) : 0, 0);
+        return true;
+      }
+      if (m === 'xiao') {
+        a.set(Math.abs(b.x - p.x) > 50 ? Math.sign(b.x - p.x) : 0, 0);
+        return true;
+      }
+      if (m === 'shi' && b.look_ && !b.look_.cut) {
+        if (b.look_.t > 0.62 && p.canDash) (a.set(a.face(b), 1), p.press('dash'));
+        a.soon();
+        return true;
+      }
+      return glance(a, { e: { x: p.x + p.f * 40, w: 30 }, d: 60 }) || true;
     },
     // 影主: whatever undid the one whose shape it has. Then it is her: across her own roads before its blade is home
     jing(a, b, n, T) {
@@ -709,6 +763,29 @@ const KNOW = {
   },
   // and what some of the others are
   FOE = {
+    // 司礼天工: a line of his across the way: aslant over it. Then everything
+    gong(a, e, n) {
+      const { p, g } = a,
+        q = g.haz.find((h) => h.cord && h.from === e && !h.done && h.t > 0.05);
+      if (e.st === 'hurt') return burst(a, n);
+      if (q) {
+        const [, y] = q.at(p.x);
+        if (p.canDash && q.t > 0.2) (a.set(a.face(e), y > p.cy - 30 ? 1 : -1), p.press('dash'));
+        a.soon();
+        return true;
+      }
+      if (glance(a, n)) return true;
+      if (n.d > 420) return (a.set(a.face(e), 0), true);
+      return true;
+    },
+    // 相府玉卫: turn all of the white ones. He says himself when it is over
+    wei(a, e, n) {
+      if (e.st === 'hurt') return burst(a, n);
+      if (glance(a, n)) return true;
+      if (e.st === 'wind' || e.st === 'hit') return (a.soon(), true);
+      if (n.d > 300) return (a.set(a.face(e), 0), true);
+      return true;
+    },
     // 提线飞仙: over her head, slantwise, and home. When she lies there, flat will do
     xian(a, e, n) {
       const { p } = a,

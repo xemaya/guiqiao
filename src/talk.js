@@ -14,8 +14,8 @@ export const spans = (s, gap = 0.055, d0 = 0) => {
     .join('');
 };
 
-// how fast the brush goes, by voice: the lamp chatters, the old man takes his time
-const PACE = { zhu: 0.045, yin: 0.085, qin: 0.065 };
+// how fast the brush goes, by voice: the lamp chatters, the old man takes his time; and there are two swords, one fast, one slow
+const PACE = { zhu: 0.045, yin: 0.085, qin: 0.065, fei: 0.026, chen: 0.12 };
 const TURN = '<kbd>J</kbd> 往下　<kbd>Enter</kbd> 跳过',
   SKIP = '<kbd>Enter</kbd> 跳过',
   PUT = '<div class="put"><kbd>J</kbd> 收起</div>',

@@ -202,7 +202,7 @@ export class Stage {
     if (!b) return;
     if (b.season !== undefined)
       S.force = b.snap ? b.season : damp(S.force === undefined ? S.s : S.force, b.season, 2.2, dt); // he carries the light of the dream with him
-    g.ui.bossBar(b.over || b.st === 'intro' ? null : b.say, b.hp / b.maxHp);
+    g.ui.bossBar(b.over || b.st === 'intro' ? null : b.say, b.hp / b.maxHp, b.cells);
   }
 
   exit(dt) {

@@ -372,5 +372,5 @@ test('纸鸢散场：断柱，牵着的人一个个放下来；回头等她，�
     REST.words.said.kun.map((l) => l[1]),
   );
   bot.set(1, 0);
-  assert.ok(go(40, null, () => g.level.id === 'paper' && g.mode === 'play'));
+  assert.ok(go(40, null, () => g.level.id === 'qiao' && g.mode === 'play'));
 });
