@@ -240,6 +240,30 @@ test('过身的红光要是被归鞘盖住，他等她收完，再亮一次才�
   assert.ok(lights[1].t >= t && blows[0].t - lights[1].t > 0.32, '重亮以后照样有 0.34 秒');
 });
 
+test('白光被归鞘盖住也一样重亮，重亮的那一下仍是近战的大白光，先有银弧，再有 0.34 秒', () => {
+  for (const m of ['zheng', 'tui', 'tai']) {
+    const b = only('paper', m),
+      tell = () => g.combat.tells.get(b);
+    go(4, null, () => lights.length > 0);
+    assert.ok(tell().melee && !tell().red, m);
+    g.seq = { step() {}, done: false };
+    go(0.7);
+    g.seq = null;
+    let arcs = 0;
+    go(
+      3,
+      () => tell()?.preparing && arcs++,
+      () => lights.length > 1,
+    );
+    assert.equal(lights.length, 2, m);
+    assert.ok(arcs >= 6, `${m} 重亮以前没有银弧`);
+    assert.ok(tell().melee && !tell().red, `${m} 重亮的光画小了`);
+    const t = now;
+    go(1, null, () => blows.length > 0 || b.sleeve);
+    assert.ok(now - t > 0.3, m);
+  }
+});
+
 test('一直砍他的架势，他就不在那儿了；没格开过剑的人照样等得到交剑；输过三次的人他站着让砍', () => {
   const chop = (b) =>
       go(
