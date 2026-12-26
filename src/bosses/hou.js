@@ -420,22 +420,28 @@ export class Hou extends Mid {
         if (k < 0.1) continue;
         edict(o, cx, cy, a - PI / 2 + Math.sin(t * 2 + i) * 0.02, 1.05, false, j);
       }
+    // The pole runs under the carved seat. The wrapped grips keep their red ties below it.
+    const shake = this.stuck > 0 ? Math.sin(t * 34) * 2 : 0;
+    o.tube(
+      [
+        [x - 116, y + 37 + shake],
+        [x + 116, y + 37 - shake],
+      ],
+      [5, 5],
+      POLE,
+      M.BODY,
+      0.04,
+    );
+    for (const side of [-1, 1])
+      cutout(o, 'barge', 'seal.roll', x + side * 111, y + 34 - side * shake, 20, 54 * side, {
+        angle: -PI / 2 - shake / 116,
+        tint: [0.85, 0.7, 0.62, 1],
+      });
     cutout(o, 'barge', 'seal.chair', x - f * 11, y + 107, 176 * f, 216);
   }
   front(o) {
     if (this.broke) return;
-    const { x, y, f, t } = this,
-      s = this.stuck > 0 ? Math.sin(t * 34) * 2 : 0;
-    const bar = [
-      [x - 131, y + 37 + s],
-      [x + 131, y + 37 - s],
-    ];
-    o.tube(bar, [5, 5], POLE, M.BODY, 0.08);
-    o.tube(bar, [1.6, 1.6], GILT, M.BODY, 0.14);
-    for (const e of [-1, 1]) {
-      o.quad(x + e * 124, y + 37 - e * s, 10, 15, 0, GILT, M.BODY, 0.12);
-      o.quad(x + e * 113, y + 37 - e * s, 6, 13, 0, WOOD, M.BODY, 0.08);
-    }
+    const { x, y, f } = this;
     sealBox(o, x + f * 34, y + 70, 37, 0);
   }
   draw(b) {
@@ -447,27 +453,23 @@ export class Hou extends Mid {
     }
   }
 
+  // Three closed ink scrolls. A returned order unfurls in gold at its own place.
   pips(b) {
-    if (this.st === 'intro' || this.over) return;
-    const n = this.open ? 0 : Math.round(N.guard.n - this.left);
-    for (let i = 0; i < 3; i++) {
-      const [X, Y] = this.place(i),
-        a = this.open ? 0 : 1;
-      if (!a) continue;
-      if (i < n) {
-        edict(b, X, Y, 0.06, 1.1 + this.pop[i] * 0.5, false);
-        b.glow(X, Y, 60 + this.pop[i] * 90, [1, 0.8, 0.4, 1], 0.5 + this.pop[i]);
+    if (this.st === 'intro' || this.over || this.open) return;
+    const filled = Math.round(N.guard.n - this.left);
+    for (let i = 0; i < N.guard.n; i++) {
+      const [x, y] = this.place(i),
+        angle = 0.075 * Math.sin(this.t * 1.7 + i);
+      if (i < filled) {
+        const hit = this.pop[i];
+        b.glow(x, y, 48 + hit * 56, [1, 0.7, 0.26, 1], 0.16 + hit * 0.55);
+        edict(b, x, y, angle, 1.09 + hit * 0.23);
       } else {
-        const P = [
-          [X - 21, Y - 27],
-          [X + 21, Y - 27],
-          [X + 21, Y + 27],
-          [X - 21, Y + 27],
-          [X - 21, Y - 27],
-        ];
-        b.shape(P.slice(0, 4), [0.1, 0.06, 0.03, 0.42], M.GLOW, 0, 3);
-        for (let j = 0; j < 4; j++)
-          b.seam(...P[j], ...P[j + 1], 4.4, [1, 0.8, 0.42, 0.75 + 0.2 * Math.sin(this.t * 4)], M.SEAM, 0.6);
+        cutout(b, 'barge', 'seal.roll', x, y, -this.f * 26, 55, {
+          angle,
+          alpha: 0.78,
+          tint: [0.035, 0.074, 0.23, 1],
+        });
       }
     }
   }

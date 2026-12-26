@@ -364,7 +364,16 @@ export class Hai extends Mid {
     const S = L.filter((s) => s.gap && s.gap.src === this);
     this.marks.length = 0;
     if (!S.length) {
-      this.refuse('只响');
+      // Keep the ordinary refusal cadence. Put the callout above the three jade markers.
+      if (this.g.t >= (this.saidAt || -9) + 2.2) {
+        this.saidAt = this.g.t;
+        this.g.popAt(this.x, this.y + this.h + 132, '只响', {
+          size: 6,
+          life: 700,
+          color: '#fff2cc',
+          glow: '0 1px 2px #081d18, 0 0 4px #0c251e, 0 0 8px #0c281f, 0 0 13px #0c281f',
+        });
+      }
       this.knock(2 * n);
       return false;
     }
@@ -453,7 +462,19 @@ export class Hai extends Mid {
     if (this.gap) {
       const q = this.gap,
         k = clamp(this.lit_.t / this.lit_.T);
-      if (this.lit_.t > 0.6 || Math.sin(this.t * 26) > -0.3)
+      if (this.lit_.t > 0.6 || Math.sin(this.t * 26) > -0.3) {
+        // A dark jade recess separates the active joint from the ox's own gold inlay.
+        const half = q.len / 2 + 10,
+          dx = Math.cos(q.a) * half,
+          dy = Math.sin(q.a) * half;
+        b.tube(
+          [-1, -0.86, 0, 0.86, 1].map((u) => [q.x + u * dx, q.y + u * dy]),
+          [2, 7, 9, 7, 2],
+          [0.014, 0.054, 0.043, 0.87],
+          M.GLOW,
+          0,
+          0,
+        );
         joint(
           b,
           q,
@@ -463,6 +484,7 @@ export class Hai extends Mid {
           this.t,
           this.g.env ? this.g.env.ink : 0,
         );
+      }
     }
     if (this.aim) {
       const k = clamp(this.aim.t / this.aim.T);

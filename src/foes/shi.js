@@ -2,7 +2,7 @@
 // What he asks: go through, and then go back through. His waves come from both sides by turns; every one she meets leaves a gold seam. Two of them, and home (L):
 // the waves fall together and he falls off his edict.
 import { clamp, damp, hex, lerp, PI, sign } from '../util.js';
-import { M } from '../batch.js';
+import { PAINT, frameOf, sizeOf } from '../figure.js';
 import { cutout } from '../drawings/cutout.js';
 import { Sent } from '../hazards.js';
 import { Surge } from '../surge.js';
@@ -30,8 +30,6 @@ const BLOW = {
   pi: { wind: 0.7, time: 0.6, rest: 0.9, v: 700 },
 };
 const GILT = hex(0xe8b84c),
-  DEEP = hex(0x9a6a20),
-  INK = [0.16, 0.08, 0.05, 1],
   SEAL = hex(0xc22a1c);
 
 export class Shi extends Soldier {
@@ -243,43 +241,75 @@ export class Shi extends Soldier {
     });
   }
 
-  // the edict he stands on, unrolled, and all that hangs behind it
   draw(b) {
-    const { f, t } = this,
-      y = this.y - 6,
-      down = this.low ? 1 : 0;
-    if (!down) {
-      const P = [];
-      for (let i = 0; i < 12; i++) {
-        const u = i / 11,
-          q = this.trail[Math.min(8, Math.floor(u * 8))];
-        P.push([
-          lerp(this.x + f * 78, q[0] - f * 210, u),
-          lerp(y, q[1] - 10, u) + Math.sin(u * 8 - t * 3.6) * (4 + u * 15),
-        ]);
-      }
-      const W = P.map((_, i) => 13 - i * 0.55),
-        at = (s) => P.map(([X, Y], i) => [X, Y + s * W[i] * 0.55]);
-      b.shape([...at(1), ...at(-1).reverse()], DEEP, M.PAPER, 0.1, 2);
-      b.shape([...at(0.72), ...at(-0.72).reverse()], GILT, M.PAPER, 0.3, 2);
-      for (let i = 1; i < 11; i++)
-        b.tube(
-          [
-            [P[i][0], P[i][1] + 5],
-            [P[i][0] + 2, P[i][1] - 5],
-          ],
-          [1.7, 1.2],
-          INK,
-          M.BODY,
-          0,
-          0,
-        );
-      b.quad(P[2][0], P[2][1], 11, 11, 0.1, SEAL, M.BODY, 0.2);
-      scroll(b, P[0][0], P[0][1], 0.2, 0.8);
-      b.glow(this.x, y, 130, [1, 0.74, 0.3, 1], 0.3);
-    }
+    if (!this.low) flyingEdict(b, this);
     super.draw(b);
   }
+}
+
+// Bend the same painted order that the river lord throws. Stretch the blank silk
+// between the ink strokes and the vermilion seal, keeping the stamp compact.
+const folds = [
+  // distance along the path, row in seal.edict; third value repeats only the ink, never the red seal
+  [0, 0],
+  [0.04, 0.09],
+  [0.13, 0.16],
+  [0.21, 0.19],
+  [0.3, 0.23],
+  [0.39, 0.36],
+  [0.43, 0.5, 0.24],
+  [0.49, 0.35],
+  [0.54, 0.39],
+  [0.62, 0.49],
+  [0.7, 0.54],
+  [0.76, 0.83],
+  [0.84, 0.86],
+  [0.93, 0.91],
+  [1, 1],
+];
+function flyingEdict(b, owner) {
+  const { x, y, f, t, trail, rig } = owner,
+    [W, H] = sizeOf('barge'),
+    [rx, ry, rw, rh] = frameOf('barge', 'seal.edict').r,
+    heel = y + rig.m.y - 6,
+    row = (v) => 1 - (ry + 0.5 + v * (rh - 1)) / H,
+    corner = (p, side) =>
+      b.v(
+        p.x + side * f * 5,
+        p.y + side * p.radius,
+        0,
+        0,
+        (rx + (side > 0 ? 0.5 : rw - 0.5)) / W,
+        p.v,
+        side > 0 ? p.light : p.dark,
+        PAINT.barge,
+        0,
+      );
+  let last;
+  for (const [u, v, restart] of folds) {
+    const q = trail[Math.round(u * (trail.length - 1))],
+      wave = 8 * u - t * 3.6,
+      shade = 0.72 + 0.21 * Math.cos(wave),
+      p = {
+        x: lerp(x + f * 78, q[0] - f * 210, u),
+        y: lerp(heel, q[1] - 10, u * u) + Math.sin(wave) * (2 + u * u * 20),
+        radius: 21 - 6 * u,
+        light: [shade, shade * 0.99, shade * 1.3, 1],
+        dark: [shade * 0.54, shade * 0.41, shade * 0.52, 1],
+        v: row(v),
+      };
+    if (last) {
+      corner(last, 1);
+      corner(last, -1);
+      corner(p, -1);
+      corner(last, 1);
+      corner(p, -1);
+      corner(p, 1);
+    }
+    if (restart !== undefined) p.v = row(restart);
+    last = p;
+  }
+  cutout(b, 'barge', 'seal.roll', x + f * 78, heel, 20, 47, { angle: -f * 0.23 });
 }
 
 // an edict, rolled up
