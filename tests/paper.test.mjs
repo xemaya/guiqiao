@@ -200,7 +200,7 @@ test('二相绕不过去：连砍留的痕截不断红路和银丝；架势磨�
   for (let i = 0; i < 2; i++) {
     only(b, 'deng');
     assert.ok(go(12, null, () => b.home && b.roads.length === 3));
-    assert.equal(g.hintNow, null);
+    assert.equal(!!g.hintNow, i > 0); // 错过一回，它再出来就说怎么破
     const x = (b.roads[0].a[0] + b.roads[0].b[0]) / 2;
     b.crossed({ a: [x - 260, 180], b: [x + 260, 186], hits: new Set() });
     assert.equal(b.roads.length, 3);
@@ -211,6 +211,11 @@ test('二相绕不过去：连砍留的痕截不断红路和银丝；架势磨�
   assert.equal(g.hintNow.big, '你见过这一幕');
   assert.ok(go(12, null, () => b.scene !== 'deng'));
   assert.equal(g.hintNow, null);
+  // 三幕合起来算：两幕各错一次，第三幕头一回出来就带提示
+  Object.assign(b.fails, { deng: 1, yun: 1, tai: 0 });
+  only(b, 'tai');
+  assert.ok(go(4, null, () => b.scene === 'tai'));
+  assert.equal(g.hintNow.big, '你见过这一幕');
   delete p.hurt;
 });
 

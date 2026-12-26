@@ -221,12 +221,16 @@ test('七窍魔：砍几下，离刀最近的那个窍提前出招；它的光�
   for (let i = 0; i < 3; i++) b.onHit({ heavy: false });
   assert.ok(go(0.6, null, () => b.move));
   assert.equal(b.move, 'shi', '醒的不是最近的那个');
+  g.hintNow = { big: '敲不出来', k: [] }; // 屏幕上挂着别的提示，也要换下来
   for (let i = 0; i < 9; i++) b.onHit({ heavy: false });
   go(0.05);
   assert.ok(b.gush && !b.move);
   assert.equal(g.hintNow.big, '别砍它');
   assert.ok(go(4, null, () => !b.gush && b.move));
   assert.equal(q.miss, 0);
+  // 喷过一次，往后每个窍一轮到就说怎么答，不用先白看两遍
+  assert.equal(b.now.miss, 0);
+  assert.equal(g.hintNow, b.now.ask);
   // 归一次鞘，身上几道痕都只算一次
   b.next(9);
   b.sore = 0;
