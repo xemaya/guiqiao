@@ -323,7 +323,8 @@ window.auto = (
     if (t >= next && !g.seq && p.ctl) {
       next = t + 0.05 + (1 - skill) * 0.16 * R();
       const T0 = g.targets().filter((e) => !e.lamp && !e.husk),
-        T = T0.length ? T0 : g.foes.filter((e) => e.below && !e.gone),
+        // nobody within sight of targets(): in a shut arena the last of them may stand at its far end
+        T = T0.length ? T0 : g.foes.filter((e) => !e.gone && (e.below || (g.arena && !g.bossFoe && e.awake && !e.lamp))),
         near = T.map((e) => ({ e, d: Math.hypot(e.x - p.x, e.cy - p.cy) })).sort((a, b) => a.d - b.d),
         n = near[0];
       ax = 1;
