@@ -38,22 +38,16 @@ export default function level() {
         lock: [860, 2420],
         awake: 1,
         waves: [
-          [S('spear', 1900), S('spear', 2050), S('fan', 2200), S('bow', 2000, { y: 200 })],
-          [S('brute', 2250), S('brute', 960, { f: 1 }), S('bow', 1300, { y: 200, f: 1 })],
-          [
-            S('spear', 940, { f: 1 }),
-            S('spear', 1040, { f: 1 }),
-            S('fan', 1140, { f: 1 }),
-            S('spear', 2300),
-            S('spear', 2200),
-            S('fan', 2100),
-          ],
+          [S('shade', 1700)], // 景: what she does, it does. Stand still
+          [S('skull', 1900)], // 髑髅: her blade finds nothing till it lies in a heap
+          [S('penumbra', 2280), S('spear', 1900), S('fan', 2060)], // 罔两: whom she kills it draws again
+          [S('penumbra', 960, { f: 1 }), S('shade', 1160, { f: 1 }), S('skull', 2200), S('shade', 2320)],
         ],
       },
       {
         at: 2700,
         foes: Array.from({ length: 13 }, (_, i) =>
-          S(['spear', 'spear', 'fan', 'spear', 'brute'][i % 5], 3300 + i * 104, { f: i % 4 === 3 ? -1 : 1 }),
+          S(['shade', 'spear', 'shade', 'fan', 'shade', 'brute'][i % 6], 3300 + i * 104, { f: i % 4 === 3 ? -1 : 1 }),
         ),
       },
     ],

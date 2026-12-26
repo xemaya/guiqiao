@@ -1,4 +1,5 @@
-// 天灯: a drifting sky lantern. It belongs to nobody; pass through it and a butterfly comes back to you.
+// An exploration lantern may pay back one actual crossing. Never a combat resource.
+import { grant, inCombat } from '../combat/qi.js';
 import { damp, rnd } from '../util.js';
 import { M } from '../batch.js';
 import { Foe } from './foe.js';
@@ -17,13 +18,16 @@ export class Lamp extends Foe {
   }
 
   get aim() {
-    return this.off <= 0;
+    return this.off <= 0 && !inCombat(this.g, this.g.player);
   }
 
   onPass(p) {
-    if (this.off > 0) return;
+    if (!this.aim) return;
     this.off = this.stay ? 2.6 : 3;
-    p.gain(1);
+    if (p.dashing && p.dashCost) {
+      grant(p, p.dashCost);
+      p.dashCost = 0;
+    }
     this.g.sfx('lamp');
     this.g.fx.petals(this.x, this.cy, 10, [1, 0.55, 0.15, 1], 300, 0.8);
     this.g.fx.ring(this.x, this.cy, 70, [1, 0.6, 0.2, 1], 1.8, 0.35);

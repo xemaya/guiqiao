@@ -1,4 +1,5 @@
-// Words on the screen. No bars around the action: butterflies are the gauge, one brush line is the life.
+// Keep the play plane clear. The white stroke is health, each celadon interval is one K.
+import { TUNE, isBroken } from './combat/tuning.js';
 import CSS from './ui.css';
 export class UI {
   constructor(g) {
@@ -7,9 +8,22 @@ export class UI {
     const st = document.createElement('style');
     st.textContent = CSS;
     document.head.append(st);
-    this.el.innerHTML = `<div class="hp"><svg viewBox="0 0 330 26" preserveAspectRatio="none"><path d="M3 15 C60 7 180 20 327 11" stroke="#05060a" stroke-opacity=".55" stroke-width="13" fill="none" stroke-linecap="round"/><path class="lag" d="M3 15 C60 7 180 20 327 11" stroke="#e8573a" stroke-width="7" fill="none" pathLength="100"/><path class="now" d="M3 15 C60 7 180 20 327 11" stroke="#f6f1e4" stroke-width="7.5" fill="none" pathLength="100"/></svg></div><div class="yao"></div><div class="keys"></div><div class="combo"><b></b><span>斩</span></div><div class="hint"></div><div class="lesson"></div><div class="press"></div><div class="boss"><b></b><div class="bar"><s></s><u></u></div></div><div class="pops"></div><div class="card"><section><div></div><p></p></section></div><div class="veil"></div><div class="nap"><img alt=""></div><div class="fin"></div><div class="title"></div><div class="stat"></div>`;
+    this.el.innerHTML = `<div class="hp"><svg viewBox="0 0 330 26" preserveAspectRatio="none"><path d="M3 15 C60 7 180 20 327 11" stroke="#05060a" stroke-opacity=".55" stroke-width="13" fill="none" stroke-linecap="round"/><path class="lag" d="M3 15 C60 7 180 20 327 11" stroke="#e8573a" stroke-width="7" fill="none" pathLength="100"/><path class="now" d="M3 15 C60 7 180 20 327 11" stroke="#f6f1e4" stroke-width="7.5" fill="none" pathLength="100"/></svg>
+      <div class="qiTrack"><div class="qiNow"></div><div class="qiTicks"></div></div>
+      <div class="qiLabel">气</div>
+      <div class="transform"><div class="chargeRing"></div><div class="transformText">蝶</div><small>U</small></div>
+      </div><div class="yao"></div><div class="keys"></div><div class="combo"><b></b><span>斩</span></div><div class="hint"></div><div class="lesson"></div><div class="press"></div><div class="boss"><b></b><div class="bar"><s></s><u></u></div><div class="bladeTrack"><div class="bladeValue"></div><span></span></div></div><div class="pops"></div><div class="card"><section><div></div><p></p></section><blockquote></blockquote></div><div class="veil"></div><div class="nap"><img alt=""></div><div class="fin"></div><div class="title"></div><div class="stat"></div>`;
     const q = (s) => this.el.querySelector(s);
     this.hp = q('.hp');
+    this.qi = q('.qiTrack');
+    this.qiNow = q('.qiNow');
+    this.ticks = q('.qiTicks');
+    this.qiLabel = q('.qiLabel');
+    this.focus = q('.transform');
+    this.ring = q('.chargeRing');
+    this.blade = q('.bladeTrack');
+    this.bladeValue = q('.bladeValue');
+    this.bladeLabel = this.blade.querySelector('span');
     this.yao = q('.yao');
     this.yk = '';
     this.now = q('.now');
@@ -43,6 +57,50 @@ export class UI {
       this.lagV = v;
       this.lag.style.strokeDasharray = `${v * 100} 200`;
     }
+  }
+
+  combat(p, combat) {
+    this.el.classList.toggle('metamorphosis', !!combat.ultimate);
+    if (p.maxMp !== this.lastCapacity) {
+      this.lastCapacity = p.maxMp;
+      this.ticks.style.backgroundSize = (TUNE.dash / p.maxMp) * 100 + '% 100%';
+    }
+    if (p.mp !== this.lastMp || p.maxMp !== this.scaleMp) {
+      this.lastMp = p.mp;
+      this.scaleMp = p.maxMp;
+      this.qiNow.style.transform = 'scaleX(' + Math.min(1, p.mp / p.maxMp) + ')';
+      this.qi.classList.toggle('dry', !p.canDash);
+    }
+    const k = combat.hasButterfly;
+    if (this.unlocked !== k) {
+      this.unlocked = k;
+      this.focus.style.display = k ? 'grid' : 'none';
+    }
+    if (k) {
+      const value = combat.ultimate ? 1 - combat.ultimate.progress : combat.focus / TUNE.focus.max;
+      this.ring.style.setProperty('--full', value * 360 + 'deg');
+      this.focus.classList.toggle('ready', combat.focus >= TUNE.focus.max);
+    }
+    const b = this.g.bossFoe;
+    if (b && !b.over && b.need) {
+      const down = isBroken(b),
+        ratio = down ? b.stunT / (b.breakTime || 2.3) : b.poise / b.need;
+      this.bladeValue.style.transform = 'scaleX(' + Math.max(0, Math.min(1, ratio)) + ')';
+      this.blade.classList.toggle('broken', down);
+      const label = down ? (b.payoff && combat.hasHeavy ? '破刃　↓ J' : '破刃') : '';
+      if (this.bladeLabel.textContent !== label) this.bladeLabel.textContent = label;
+    }
+  }
+
+  shortBreath() {
+    this.qi.animate([{ transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'none' }], 150);
+    this.qiLabel.animate(
+      [
+        { color: '#ffaf6c', transform: 'scale(1.4)' },
+        { color: '#d6faf2', transform: 'none' },
+      ],
+      370,
+    );
   }
 
   flasks(max, n, low) {
@@ -169,9 +227,13 @@ export class UI {
     this.cn = n;
   }
 
-  chapter(a, b, ms = 3200) {
+  // its name, where that is, and a line of 庄子 beside it: | begins the next column
+  chapter(a, b, ms = 3200, verse = '') {
     this.card.querySelector('div').textContent = a;
     this.card.querySelector('p').textContent = b || '';
+    this.card.querySelector('blockquote').innerHTML = verse
+      .replaceAll('，', '<span class="pt">，</span>')
+      .replaceAll('|', '<br>');
     this.card.classList.add('on');
     clearTimeout(this.ct);
     this.ct = setTimeout(() => this.card.classList.remove('on'), ms);

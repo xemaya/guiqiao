@@ -1,5 +1,5 @@
 // Anything that can be cut: the marks and cracks her blade leaves on it, how it notices her, how it falls and lands.
-import { clamp, damp, PI, rnd, sign, chance, mix } from '../util.js';
+import { clamp, damp, PI, rnd, sign, chance, mix, inHull } from '../util.js';
 import { Batch, M } from '../batch.js';
 
 export const AMBER = [1, 0.45, 0.1, 1],
@@ -87,6 +87,20 @@ export class Foe {
     return C.length;
   }
 
+  // is it really inside the closed ring, and not just touched by one of its seams?
+  get ringed() {
+    const q = this.g.seq;
+    return !!(q && q.H && inHull(q.H, this.x, this.cy, -20));
+  }
+
+  // she has tried something that does not work on this one: say so at once, but not every time
+  refuse(s, h = this.h + 60, every = 2.2) {
+    const g = this.g;
+    if (g.t < (this.saidAt || -9) + every) return;
+    this.saidAt = g.t;
+    g.popAt(this.x, this.y + h, s, { size: 6, color: '#f6f1e4', glow: '0 0 14px #000', life: 700 });
+  }
+
   // something heavy has come down on this one. -> true if that was the end of it
   crush(src, a, dir) {
     return false;
@@ -143,6 +157,9 @@ export class Foe {
   fallTo(dt, grav = 2600) {
     const o = this.y,
       ox = this.x;
+    // sure: this one knows where the boards end, and is not carried over the edge by a rush of his own
+    if (this.sure && this.ground && this.g.level.floorAt(ox + this.vx * dt + sign(this.vx) * 24, o + 14) === null)
+      this.vx = 0;
     if (!this.ground) {
       this.vy -= grav * dt;
       this.y += this.vy * dt;
@@ -201,6 +218,8 @@ export class Foe {
     r.flash = f;
   }
   glint(red) {
+    const remaining = this.act?.wind - this.t;
+    if (this.kind !== 'bow' && this.as !== 'bow') this.g.combat.signal(this, red, remaining > 0 ? remaining : 0.34);
     const t = this.rig.j.tip;
     this.g.sfx('glint');
     this.g.fx.glint(t[0], t[1], red ? RED : PALE, 1.25);

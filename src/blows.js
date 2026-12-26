@@ -49,8 +49,10 @@ export class Blows {
     const hers = segBox(s.x, s.y, s.x - c * 50, s.y - n * 50, p.x - 16, p.y + 10, p.x + 16, p.y + 158);
     if (
       !s.back &&
+      !s.spent &&
       p.atk &&
       p.atk.hits &&
+      !p.atk.committed &&
       p.t > p.atk.t0 - 0.03 &&
       p.t < p.atk.t1 + 0.05 &&
       hyp(s.x - p.x - p.f * 50, s.y - p.cy) < 125
@@ -62,11 +64,23 @@ export class Blows {
       for (const e of g.targets())
         if (!e.lamp && Math.abs(e.x - s.x) < e.w + 30 && Math.abs(e.cy - s.y) < e.h / 2 + 10) {
           const d = sign(Math.cos(s.a));
-          e.onHit({ dmg: 60, push: 300 * d, lift: 300, dir: d, launch: 1, heavy: 1, pierce: 1 });
+          e.onHit({
+            move: 'reflect',
+            reflected: true,
+            committed: false,
+            charged: false,
+            dmg: 60,
+            push: 300 * d,
+            lift: 300,
+            dir: d,
+            launch: 1,
+            heavy: 1,
+            pierce: 1,
+          });
           return false;
         }
     } else if (!s.spent && hers) {
-      const q = p.hurt(s.dmg, sign(c), s.from, true);
+      const q = p.hurt(s.dmg, sign(c), s.from, true, true);
       if (q === 'hit') return false;
       if (q === 'pass') s.spent = 1;
     }
@@ -84,6 +98,7 @@ export class Blows {
       tx = gone ? s.x + g.player.f * 500 : s.from.x,
       ty = gone ? s.y : s.from.cy;
     s.back = true;
+    g.combat.reflect(s);
     s.a = Math.atan2(ty - s.y, tx - s.x);
     s.v = 2100;
     g.sfx('clang');

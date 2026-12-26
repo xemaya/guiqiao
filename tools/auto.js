@@ -62,7 +62,8 @@ window.auto = (
   const lv = g.level,
     fl = (x, y) => lv.floorAt(x, y);
   // stone: go in along the gold line, sheathe once nothing more stands in the way
-  let go = [0, 0],
+  let gw = false,
+    go = [0, 0],
     threads = 0,
     parted = 0;
   const gapWork = (t, n, T, R) => {
@@ -90,6 +91,51 @@ window.auto = (
       return true;
     }
     if (C && R() < skill) return K(C.gap);
+    // 鲋鱼王: a dry vein, if there is one close by and he is not
+    const V =
+      B && B.veins && !B.over && B.phase === 1 && !B.open && !held.length && B.veins.list.filter((q) => q.st === 'dry');
+    if (V && V.length && !(n && n.d < 260) && !B.veins.wet) {
+      const v = V.sort((q, k) => Math.abs(q.x - p.x) - Math.abs(k.x - p.x))[0];
+      if (Math.abs(v.x - p.x) < 200 && p.ground && p.canDash && R() < skill * 0.4) return K(v.gap);
+      go = [Math.abs(v.x - p.x) < 130 ? 0 : Math.sign(v.x - p.x), 0];
+      return true;
+    }
+    // 水闸: through the break in the chain, and then leave the seam alone until the gate is wedged
+    const L = g.rules.find((r) => r.wedged === false && Math.abs(r.x - p.x) < 520);
+    if (L && !(n && n.e.awake && n.d < 400)) {
+      if (L.seam) go = [0, 0];
+      else if (L.st === 'hang' && Math.abs(L.gap.x - p.x) < 190) return p.canDash && K(L.gap);
+      else go = [Math.abs(L.gap.x - p.x) < 150 ? 0 : Math.sign(L.gap.x - p.x), 0];
+      return true;
+    }
+    // 玉骸: one of its three lines shows. Along it, the way each of them lies
+    if (B && B.lit_ && !held.length) {
+      const q = B.gap,
+        d = q.x - p.x,
+        s = Math.sign(d) || p.f,
+        w = p.thread(q.part === 'neck' ? 0 : s, q.part === 'neck' ? 1 : 0);
+      go = [q.part === 'neck' ? Math.sign(q.x + (Math.cos(q.a) > 0 ? -30 : 30) - p.x) : s, 0];
+      if (w && w.q === q) {
+        go = q.part === 'neck' ? [0, 1] : [s, 0];
+        p.press('dash');
+        threads++;
+      } else if (q.part === 'spine' && p.ground && Math.abs(d) < 330) return 'up';
+      return true;
+    }
+    // 玉骨剑侍: light ones until the cracks run together, then the heavy one, held to the full
+    if (n && n.e.kind === 'jian' && n.e.shell && n.e.awake) {
+      const d = n.e.x - p.x;
+      go = [Math.abs(d) > 90 ? Math.sign(d) : 0, 0];
+      p.f = Math.sign(d) || p.f;
+      if (n.e.split < 3) {
+        if (Math.abs(d) < 170 && R() < 0.5) p.press('atk');
+      } else if (p.ground && Math.abs(d) < 140) {
+        go = [0, -1];
+        g.input.atk = true;
+        p.press('atk');
+      }
+      return true;
+    }
     if (n && n.e.kind === 'ward' && n.e.awake) {
       const q = held.some((k) => k.gap.src === n.e);
       if (q && R() < 0.5) {
@@ -107,7 +153,7 @@ window.auto = (
       go = [1, 0];
       return true;
     }
-    if (held.length && !W.length && !(p.vy > 0 && !p.ground && held.some((q) => q.gap.src.rib) && p.x < 8760)) {
+    if (held.length && !W.length && !(p.vy > 0 && !p.ground && held.some((q) => q.gap.src.rib) && p.x < 11860)) {
       go = [0, 0];
       p.press('sheath');
       return true;
@@ -169,7 +215,7 @@ window.auto = (
     }
     if (t >= next && !g.seq && p.ctl) {
       next = t + 0.05 + (1 - skill) * 0.16 * R();
-      const T = g.targets().filter((e) => !e.lamp),
+      const T = g.targets().filter((e) => !e.lamp && !e.husk),
         near = T.map((e) => ({ e, d: Math.hypot(e.x - p.x, e.cy - p.cy) })).sort((a, b) => a.d - b.d),
         n = near[0];
       ax = 1;
@@ -191,7 +237,7 @@ window.auto = (
         seen++;
         const d = n.e.x - p.x;
         if (sig.red) {
-          if (p.wings > 0 && n.d < 420) {
+          if (p.canDash && n.d < 420) {
             ax = Math.sign(d) || 1;
             ay = 0;
             p.press('dash');
@@ -205,13 +251,17 @@ window.auto = (
           p.press('atk');
           next = t + 0.12;
         }
-      } else if (gapWork(t, n, T, R)) {
+      } else if ((gw = gapWork(t, n, T, R))) {
         ax = go[0];
         ay = go[1];
+        if (gw === 'up') {
+          p.press('jump');
+          jumpT = 1;
+        }
       } else if (fast && R() < skill) {
         p.press('atk');
       } else if (low && R() < skill) {
-        if (p.wings > 0 && n) {
+        if (p.canDash && n) {
           ax = Math.sign(n.e.x - p.x) || 1;
           p.press('dash');
         } else {
@@ -220,7 +270,7 @@ window.auto = (
         }
       } else if (
         p.seams.length &&
-        (p.seams.length >= ring || p.wings === 0 || (n && !n.e.awake && n.d > 300)) &&
+        (p.seams.length >= ring || !p.canDash || (n && !n.e.awake && n.d > 300)) &&
         T.some((e) => p.seams.some((q) => q.hits.has(e)))
       )
         p.press('sheath');
@@ -233,7 +283,7 @@ window.auto = (
           if (R() < 0.2) ay = 1;
           p.f = Math.sign(dx) || p.f;
         }
-        if (p.wings > 0 && n.d < 440 && R() < (n.e.awake ? dash : 0.75)) {
+        if (p.canDash && n.d < 440 && R() < (n.e.awake ? dash : 0.75)) {
           ax = Math.abs(dx) > Math.abs(dy) * 0.5 ? Math.sign(dx) : 0;
           ay = Math.abs(dy) > 80 ? Math.sign(dy) : 0;
           p.press('dash');
@@ -255,11 +305,11 @@ window.auto = (
           const L = g.foes.filter(
             (e) => e.lamp && e.aim && e.x > p.x + 20 && Math.hypot(e.x - p.x, e.cy - p.cy) < 460,
           )[0];
-          if (L && p.wings > 0) {
+          if (L && p.canDash) {
             ay = L.cy - p.cy > 60 ? 1 : 0;
             p.press('dash');
           } else if (p.jumps > 0) p.press('jump');
-          else if (p.wings > 0) {
+          else if (p.canDash) {
             ay = 1;
             p.press('dash');
           }
@@ -267,6 +317,8 @@ window.auto = (
         jumpT = 1;
       }
     }
+    if (!p.atk || !p.atk.charging) g.input.atk = g.input.atk && p.freshAttack > 0;
+    else ((ax = 0), (ay = -1));
     set(ax, ay, !p.ground && p.vy > 0 ? true : !!jumpT);
     try {
       g.update(1 / 60);
@@ -280,7 +332,7 @@ window.auto = (
       );
       break;
     }
-    if (Math.abs(p.x - last) > 260) {
+    if (Math.abs(p.x - last) > 260 || g.bossFoe || g.arena) {
       last = p.x;
       lastT = t;
     }

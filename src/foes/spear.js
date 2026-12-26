@@ -13,6 +13,11 @@ const BLOW = {
 };
 
 export class Spear extends Soldier {
+  static is = {
+    name: '枪兵',
+    moves: { thrust: ['直刺', '白'], triple: ['连刺三下', '白'], charge: ['挺枪冲', '白'], leap: ['跳起来扎', '红'] },
+  };
+
   constructor(g, o) {
     super(g, { ...N, ...o });
   }

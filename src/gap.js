@@ -89,3 +89,36 @@ export function line(b, x0, y0, x1, y1, w, a = 1) {
     0,
   );
 }
+
+// what a line looks like that somebody has to hold: both ends of it are being pulled outwards, and the break is red.
+// The same everywhere, so that whoever has seen it once knows it again. pull: 0 at rest, 1 about to go; held: her seam is in it
+export function strained(b, q, t, pull, held) {
+  const c = Math.cos(q.a),
+    s = Math.sin(q.a),
+    L = q.len / 2,
+    j = held ? Math.sin(t * 70) * 1.6 : Math.sin(t * 46) * 2.4 * pull;
+  if (!held) {
+    b.glow(q.x, q.y, 70, [1, 0.2, 0.08, 1], 0.4 + 0.2 * Math.sin(t * 6));
+    for (const e of [-1, 1])
+      for (let i = 0; i < 3; i++) {
+        // red strokes that run outwards, away from each other
+        const u = (t * 0.9 + i / 3) % 1,
+          a = 12 + u * (L - 8);
+        b.seam(
+          q.x + c * a * e,
+          q.y + s * a * e,
+          q.x + c * (a + 26) * e,
+          q.y + s * (a + 26) * e,
+          6,
+          [1, 0.22, 0.08, 0.95 * Math.sin(u * PI)],
+          M.SEAM,
+          0.9,
+        );
+      }
+  } else
+    for (const [w, a] of [
+      [16, 0.35],
+      [6, 1],
+    ])
+      b.seam(q.x - c * L, q.y - s * L + j, q.x + c * L, q.y + s * L - j, w, [0.5, 0.96, 1, a], M.SEAM, 0.9);
+}

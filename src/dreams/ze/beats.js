@@ -1,0 +1,247 @@
+// 涸辙泽: boats in the sky; a small fish that asks for water; the sluice that must not be let go of; two old ones in the mud, and a tassel smoothed down; rain, and what the water shows.
+import { chance, rnd } from '../../util.js';
+import { Zhu } from '../../people/zhu.js';
+import { Ling } from '../../people/fish.js';
+import { Passer, Shower } from '../../people/passer.js';
+import { Sleeper } from '../../murmur.js';
+import { Bed } from './bed.js';
+import { Mirror, Old } from './folk.js';
+import { Sluice } from './sluice.js';
+
+const PALE = [0.3, 0.46], // what two pillars have cost her, and what the third does
+  STROLL = 0.32,
+  FISH = 1260, // where the small one waits
+  OLD = 13180,
+  GOLD = [1, 0.78, 0.4, 1];
+
+export default (S) => {
+  const { g, level: lv, words } = S,
+    p = g.player,
+    END = lv.end,
+    POOL = END + 1280,
+    gate = g.rule(Sluice),
+    bed = g.rule(Bed),
+    { count, rail, drunk } = g.dream.words.aside;
+  // whom she passes
+  S.cast('count', new Passer(g, 3420, { like: 'spear', side: -1, hue: 0 }));
+  S.cast('tally', new Passer(g, 3510, { like: 'fan', f: -1, side: 1, hue: 1 }));
+  S.murmur(count, { near: 420 });
+  S.cast('lord', new Passer(g, 9660, { y: 315, like: 'bow', f: -1, side: -1 }));
+  S.cast('lady', new Passer(g, 9760, { y: 315, like: 'fan', f: -1, side: 1, hue: 1 }));
+  S.murmur(rail, { near: 420 });
+  S.cast('drunk', new Sleeper(g, 10040 + 96 * 4));
+  S.murmur(drunk);
+  const old = S.put(new Old(g, OLD)),
+    pool = S.put(new Mirror(g, POOL)),
+    rain = new Shower(lv.x0 - 900, lv.x1 + 900),
+    zhu = S.cast('zhu', new Zhu(g, { pale: PALE[0] })),
+    fish = S.cast('fish', new Ling(g, { x: FISH, y: 70, ring: [40, 20] }));
+  pool.lamp = zhu;
+  let wet = false; // it has begun to rain
+  const walk = () => {
+      zhu.side = 0;
+      zhu.follow();
+    },
+    // under the lamp, and nowhere else: when the lamp is out nobody sees it either
+    keep = () => {
+      fish.lamp = zhu;
+      fish.at = () => {
+        const [x, y] = zhu.lamp();
+        return [x, y - 26];
+      };
+      fish.ring = [46, 24];
+    };
+  S.put({
+    enter(at) {
+      zhu.follow(true);
+      if (at.x > FISH) keep();
+    },
+    update(dt) {
+      const b = g.bossFoe;
+      if (b && b.rain) wet = true;
+      if (wet) rain.update(dt);
+      if (wet && chance(dt * 26)) {
+        const x = g.cam.x + rnd(-1100, 1100);
+        g.fx.ring(x, 4, 16, [0.75, 0.95, 1, 1], 0.5, 0.3, 0.3);
+      }
+    },
+    draw() {},
+    front(b, x, hw) {
+      if (wet) rain.front(b, x, hw);
+    },
+  });
+  return [
+    {
+      id: 'mouth',
+      at: lv.start[0] + 10,
+      to: 700,
+      *run() {
+        if (!S.mute) p.stroll = STROLL;
+        yield S.mute ? 0 : 1.2;
+        yield* S.say(words.mouth, (i, again) => {
+          if (again || S.mute) return;
+          g.cam.look = i === 0 || i === 2 ? [p.x + 260, 0.6, 330] : null;
+        });
+      },
+      after(before) {
+        p.stroll = 1;
+        if (!before) g.cam.look = null;
+      },
+    },
+    {
+      id: 'fish',
+      at: FISH - 190,
+      to: FISH + 400,
+      when: () => !g.arena && !S.busy,
+      *run() {
+        yield* S.talk(words.fish, (i) => {
+          if (i !== 2) return;
+          keep();
+          g.sfx('drip');
+        });
+      },
+      after(before) {
+        keep();
+        if (!before) walk();
+      },
+    },
+    // the sluice: what the lamp has to say about it, three times and no more
+    ...[1, 2, 3].map((n) => ({ id: 'drop' + n, on: 'sluice:drop' + n, run: () => S.say(words['drop' + n]) })),
+    {
+      // from the fourth time on the key is written there, and only that
+      id: 'again',
+      on: 'sluice:drop3',
+      *run() {
+        while (S.busy) yield 0.1;
+        yield 2;
+        if (!gate.wedged) g.hintNow = { k: [['K'], '穿过去'] };
+        while (!gate.wedged) yield 0.1;
+        g.hintNow = null;
+      },
+      after(before) {
+        if (!before) g.hintNow = null;
+      },
+    },
+    {
+      id: 'water',
+      on: 'sluice:held',
+      *run() {
+        fish.joy = 5;
+        yield* S.say(words.water);
+      },
+      after() {},
+    },
+    {
+      id: 'old',
+      at: OLD - 300,
+      to: OLD + 200,
+      when: () => !g.arena && !S.busy,
+      *run() {
+        if (S.mute) return void old.bite();
+        p.ctl = false;
+        p.vx = 0;
+        zhu.come(p.x - 118, 30);
+        g.cam.look = [OLD - 90, 0.85];
+        g.cam.tz = 1.18;
+        yield 2.6;
+        old.bite();
+        yield 1.8;
+        p.ctl = true;
+        yield* S.talk(words.old.slice(0, 1));
+        p.ctl = false;
+        // for once she has nothing to say
+        yield 3.4;
+        p.ctl = true;
+        yield* S.talk(words.old.slice(1));
+        // no answer. She puts out her hand and smooths the tassel of the lamp down
+        p.ctl = false;
+        zhu.come(p.x - 58, 26);
+        yield 0.7;
+        p.f = -1;
+        g.cam.look = [p.x - 30, 1, 60];
+        g.cam.tz = 1.5;
+        zhu.want = 0.72;
+        yield 0.8;
+        p.rig.play('sip', [
+          [0.5, 'guard', { x: 0 }, { x: 5 }],
+          [1.1, 'guard', { x: 5 }, { x: 4 }],
+        ]);
+        g.sfx('silk');
+        yield 0.7;
+        zhu.want = 1.15;
+        g.sfx('lamp');
+        g.fx.ring(...zhu.lamp(), 60, GOLD, 0.8, 0.6);
+        yield 2.4;
+        zhu.want = 1;
+      },
+      after(before) {
+        old.bite();
+        if (before) return;
+        p.ctl = true;
+        g.cam.look = null;
+        g.cam.tz = 1;
+        walk();
+      },
+    },
+    {
+      id: 'home',
+      on: 'over',
+      *run() {
+        g.exit = null;
+        wet = true;
+        bed.puddle(POOL + 420, 0, 90);
+        bed.puddle(POOL - 400, 0, 70);
+        pool.open = 1;
+        zhu.pale = PALE[1];
+        if (S.mute) return;
+        // she walks up to it by herself
+        walk();
+        g.hintNow = null;
+        // she may have run past it while the fish king was still speaking
+        const near = () => p.x > POOL - 250;
+        for (let t = 0; !near() && t < 40; t += 0.1) yield 0.1;
+        p.ctl = false;
+        p.vx = 0;
+        const d = p.x < POOL ? 1 : -1;
+        p.f = d;
+        zhu.come(p.x - d * 120, 26);
+        g.cam.look = [Math.max(POOL, (POOL + p.x) / 2), 0.9, -40];
+        g.cam.tz = 1.3;
+        yield 1.4;
+        for (let t = 0; t < 1.6; t += 0.03) {
+          pool.show = Math.min(1, t / 1.4);
+          yield 0.03;
+        }
+        yield 0.5;
+        // two light, one heavy: in the water, and then on her own scabbard
+        for (const who of [0, 1]) {
+          for (const [w, v] of [
+            [0.34, 0],
+            [0.34, 0],
+            [0.95, 1],
+          ]) {
+            if (!who) pool.tap();
+            g.sfx(who ? 'click' : 'pot', v);
+            if (who) g.fx.ring(p.x - p.f * 24, p.y + 74, 14 + v * 12, [0.8, 0.95, 1, 1], 0.7, 0.25);
+            yield w;
+          }
+          yield who ? 1.1 : 0.4;
+        }
+        pool.show = 0.2;
+        p.ctl = true;
+        yield* S.talk(words.pool);
+      },
+      after(before) {
+        zhu.pale = PALE[1];
+        pool.open = 1;
+        wet = true;
+        if (before) return;
+        p.ctl = true;
+        g.cam.look = null;
+        g.cam.tz = 1;
+        g.exit = { t: 0, x: lv.x1 - 150 };
+        walk();
+      },
+    },
+  ];
+};

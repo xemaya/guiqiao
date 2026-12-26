@@ -22,6 +22,8 @@ const BLOW = {
 };
 
 export class Chop extends Soldier {
+  static is = { name: '斫', moves: { cleave: ['劈', '白'], swipe: ['横抹', '红'], snip: ['剪刀痕', '白'] } };
+
   constructor(g, o) {
     super(g, { ...N, ...o });
   }
@@ -90,6 +92,8 @@ export class Chop extends Soldier {
   }
 
   snip(s) {
+    if (!s || !s.a) s = hanging(this.g.player)[0]; // told to do nothing else (tools/try) he waits for one
+    if (!s) return;
     const x = (s.a[0] + s.b[0]) / 2;
     this.f = sign(x - this.x || 1);
     this.chop(BLOW.snip, clamp(Math.abs(x - this.x) - 90, 0, 330) * 9.4);

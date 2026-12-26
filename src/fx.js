@@ -1,5 +1,5 @@
 // Short-lived things: petals, sparks, crescents, seams' butterflies, ink, falling halves.
-import { rnd, clamp, hyp, PI, TAU, wob, pick, chance, mix } from './util.js';
+import { rnd, clamp, damp, hyp, PI, TAU, wob, pick, chance, mix } from './util.js';
 import { M } from './batch.js';
 import { AIR } from './look.js';
 import { solid } from './figure.js';
@@ -16,10 +16,25 @@ export class FX {
     this.flies = [];
     this.air = [];
     this.texts = [];
+    this.sky(null);
+    this.airA = 1;
+  }
+
+  // what falls stops (kind null), or something else than the season's comes down from the top of the picture. sky(null): the season's own again
+  sky(w) {
+    this.weather = w;
+    if (!w || w.kind === null) return;
+    this.airA = 0;
+    for (const q of this.air) {
+      q.out = q.h > 0.4; // not to be seen before it has gone round once
+      if (!q.out && this.g.cam) q.y = this.g.cam.y + rnd(80, 420);
+    }
   }
 
   clear() {
     for (const k of ['p', 'slashes', 'rings', 'ghosts', 'debris', 'flies', 'air', 'texts']) this[k].length = 0;
+    this.sky(null);
+    this.airA = 1;
   }
 
   add(o) {
@@ -194,7 +209,9 @@ export class FX {
     const drift = this.g.dream.look.air,
       s = env.season,
       A = this.air,
-      want = drift.count;
+      want = drift.count,
+      w = this.weather;
+    this.airA = damp(this.airA, w && w.kind === null ? 0 : 1, w && w.kind === null ? 4 : 1.6, dt);
     while (A.length < want)
       A.push({
         x: cam.x + rnd(-hw, hw) * 1.2,
@@ -207,7 +224,7 @@ export class FX {
       });
     for (const q of A) {
       q.a += dt;
-      const kind = drift.kind(s, q.h);
+      const kind = w && w.kind !== null ? w.kind : drift.kind(s, q.h);
       let vx = -60,
         vy = -60;
       if (kind === AIR.petals) {
@@ -222,6 +239,9 @@ export class FX {
       } else if (kind === AIR.snow) {
         vx = -46 - 30 * q.s;
         vy = -85 * q.s;
+      } else if (kind === AIR.flakes) {
+        vx = -8;
+        vy = -58 - 34 * q.s;
       } else if (kind === AIR.wind) {
         vx = -620 * q.s * (this.g.wind === undefined ? 1 : this.g.wind);
         vy = 12;
@@ -239,15 +259,21 @@ export class FX {
         H = hh * 1.15;
       if (q.x < cam.x - W) q.x += W * 2;
       if (q.x > cam.x + W) q.x -= W * 2;
-      if (q.y < cam.y - H) q.y += H * 2;
+      if (q.y < cam.y - H) {
+        q.y += H * 2;
+        q.out = false;
+      }
       if (q.y > cam.y + H) q.y -= H * 2;
     }
   }
 
   drawAmbient(b, env) {
     const bloom = this.g.dream.look.lights[0].bloom;
+    const have = this.airA; // they dwindle rather than fade
+    if (have < 0.01) return;
     for (const q of this.air) {
-      const z = q.z,
+      if (q.out) continue;
+      const z = q.z * have,
         k = q.kind,
         t = q.a;
       if (k === AIR.petals)
@@ -278,7 +304,8 @@ export class FX {
           0.12,
           t * 3.4 * q.s,
         );
-      else if (k === AIR.snow) b.glow(q.x, q.y, 3.4 * z * q.s + 1.4, [0.85, 0.92, 1, 1], 0.85);
+      else if (k === AIR.snow) b.glow(q.x, q.y, 3.4 * z * q.s + 1.4 * have, [0.85, 0.92, 1, 1], 0.85);
+      else if (k === AIR.flakes) b.glow(q.x, q.y, 5.2 * z * q.s + 1.6 * have, [0.95, 0.97, 1, 1], 1);
       else if (k === AIR.wind) b.quad(q.x, q.y, 90 * z, 1.5 * z, 0, [0.9, 0.95, 1, 0.16], M.GLOW, 0.3);
       else if (k === AIR.dust) b.glow(q.x, q.y, 3.2 * z, [1, 0.8, 0.5, 1], 0.4 + 0.3 * Math.sin(t * 2 + q.h * 9));
       else if (q.h > 0.55)

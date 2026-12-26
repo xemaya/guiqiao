@@ -8,8 +8,8 @@ export class Camera {
     Object.assign(this, { x: 0, y: CAM_Y, zoom: 1, roll: 0, vx: 0 });
     // sx sy: a push that dies away; sh: how much it trembles; tz: closer for a moment, while the blade goes home
     Object.assign(this, { sx: 0, sy: 0, sh: 0, tz: 1 });
-    this.look = null; // [x, how much]: somebody wants this place seen
-    this.view = null; // a wide view for a while: { a → b, z zoom, t left of T }
+    this.look = null; // [x, how much, how far up]: somebody wants this place seen
+    this.view = null; // a wide view for a while: { a → b, z zoom, t left of T, rest: for how much of it the picture stays at a }
   }
 
   // a new place: no travelling there
@@ -46,11 +46,14 @@ export class Camera {
       ty = CAM_Y + 14;
       tx = lerp(p.x, bf.x, 0.5);
     }
-    if (this.look) tx = lerp(tx, this.look[0], this.look[1]);
+    if (this.look) {
+      tx = lerp(tx, this.look[0], this.look[1]);
+      ty += this.look[2] || 0;
+    }
     const V = this.view;
     if (V) {
       V.t -= real;
-      tx = lerp(V.a, V.b, clamp(1.25 - V.t / V.T - 0.42) / 0.7);
+      tx = lerp(V.a, V.b, clamp((1 - V.t / V.T - (V.rest || 0.17)) / 0.7));
       z = V.z;
       ty = CAM_Y + (1 / z - 1) * 170;
       if (V.t <= 0 || p.dead) this.view = null;

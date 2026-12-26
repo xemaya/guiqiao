@@ -1,5 +1,8 @@
 // People speaking: brush columns beside whoever speaks, one line at a time. Any action key turns the page, Enter closes the book.
+// Who speaks: me = 蝶, it = the one across from her, or the name somebody goes by in the dream's beats (beats.js): zhu, yin, qin.
+// Three ways to say a thing: start() stops her and waits; road() goes along while she walks; bark() is thrown out in the middle of a fight.
 import CSS from './talk.css';
+import { WASHED, TO } from './story.js';
 export const spans = (s, gap = 0.055, d0 = 0) => {
   let n = 0;
   return [...s]
@@ -10,6 +13,13 @@ export const spans = (s, gap = 0.055, d0 = 0) => {
     )
     .join('');
 };
+
+// how fast the brush goes, by voice: the lamp chatters, the old man takes his time
+const PACE = { zhu: 0.045, yin: 0.085, qin: 0.065 };
+const TURN = '<kbd>J</kbd> 往下　<kbd>Enter</kbd> 跳过',
+  SKIP = '<kbd>Enter</kbd> 跳过',
+  PUT = '<div class="put"><kbd>J</kbd> 收起</div>',
+  HELD = 0.35; // the blow that found the slip must not put it back as well
 
 export class Talk {
   constructor(g) {
@@ -27,54 +37,88 @@ export class Talk {
     this.box = el('lines');
     this.turn = el('turn');
     this.bam = el('bamboo');
-    this.turn.innerHTML = '<kbd>J</kbd> 往下　<kbd>Enter</kbd> 跳过';
+    this.turn.innerHTML = TURN;
     this.on = false;
+    this.along = null; // the line that goes along with her
     this.barks = [];
+    this.lows = []; // what others say to themselves
   }
 
+  // foe: who stands across from her, if anybody does
   start(lines, foe) {
+    this.hush();
     this.L = lines;
     this.foe = foe;
     this.i = -1;
     this.on = true;
     this.t = 0;
     this.bars.classList.add('on');
+    this.turn.innerHTML = TURN;
     this.turn.classList.add('on');
     this.g.ui.show(false);
     this.g.ui.tell(null);
+    this.call(lines, true);
+    this.facing((lines.find(([w]) => w !== 'me') || ['it'])[0], foe);
     this.next();
   }
 
-  place(e, who, foe) {
-    // beside the speaker, on the side away from the other
-    const g = this.g,
-      p = g.player,
-      r = g.r,
-      c = g.cam,
-      sx = (x) => Math.max(0.09, Math.min(0.91, ((x - c.x) * c.zoom) / r.halfW / 2 + 0.5)),
-      me = sx(p.x),
-      it = sx(foe.x),
-      d = me <= it ? 1 : -1,
-      right = who === 'me' ? d < 0 : d > 0,
-      X = who === 'me' ? me : it,
-      off = who === 'me' ? 0.055 : foe.w > 50 ? 0.14 : 0.085;
-    e.style.top = who === 'me' ? '21vh' : '13vh';
-    if (right) e.style.left = Math.min(0.84, X + off) * 100 + '%';
-    else e.style.right = Math.min(0.84, 1 - X + off) * 100 + '%';
+  // some of them are only there while they are wanted: whoever has a line in it is told when it begins, and when it is over
+  call(lines, yes) {
+    const who = (this.g.beats && this.g.beats.who) || {};
+    for (const n of new Set(lines.map(([w]) => w))) if (who[n] && who[n].ask) who[n].ask(yes);
   }
 
-  line(who, s, foe) {
-    const e = document.createElement('div');
-    e.className = `ln ${who}${this.g.env && this.g.env.ink > 0.5 ? ' dk' : ''}`;
-    e.innerHTML = spans(s, 0.06);
-    this.place(e, who, foe);
+  // whoever goes by that name. Nobody there: the words still have a place, at her side
+  who(name, foe) {
+    const g = this.g;
+    if (name === 'me') return g.player;
+    return (name !== 'it' && g.beats && g.beats.who[name]) || foe || { x: g.player.x + 260, w: 30 };
+  }
+
+  // she answers whoever spoke last
+  facing(who, foe) {
+    if (who !== 'me') this.other = this.who(who, foe);
+  }
+
+  // beside the speaker, on the side away from the other; never out of the picture, and not across anybody's body if the other side is free
+  place(e, who, foe, right) {
+    const g = this.g,
+      c = g.cam,
+      sx = (x) => ((x - c.x) * c.zoom) / g.r.halfW / 2 + 0.5,
+      q = this.who(who, foe),
+      me = sx(g.player.x),
+      X = Math.max(0.05, Math.min(0.95, sx(q.x))),
+      off = who === 'me' ? 0.055 : q.gap || (q.w > 50 ? 0.14 : 0.085),
+      left = (r) => (r ? Math.min(X + off, 0.975 - e.wide) : Math.max(X - off - e.wide, 0.025));
+    if (right === undefined) {
+      const d = me <= sx((this.other || q).x) ? 1 : -1,
+        there = [me, X, ...(this.other ? [sx(this.other.x)] : []), ...(g.bossFoe ? [sx(g.bossFoe.x)] : [])],
+        over = (r) => there.filter((u) => u > left(r) - 0.03 && u < left(r) + e.wide + 0.03).length;
+      right = who === 'me' ? d < 0 : d > 0;
+      if (over(right) > over(!right)) right = !right;
+    }
+    if (q.side) right = q.side > 0;
+    e.style.top = q.top || (who === 'me' ? '21vh' : '13vh');
+    e.style.left = left(right) * 100 + '%';
+    return right;
+  }
+
+  line(who, s, foe, low) {
+    const e = document.createElement('div'),
+      other = who !== 'me' && who !== 'it';
+    e.className = `ln ${other ? 'it ' : ''}${low ? 'low ' : ''}${who}${this.g.dream.look.pale || (this.g.env && this.g.env.ink > 0.5) ? ' dk' : ''}`;
+    e.innerHTML = spans(s, PACE[who] || 0.06);
+    this.facing(who, foe);
     this.box.append(e);
-    this.g.sfx(who === 'me' ? 'say' : 'sayIt', s.length);
+    e.wide = e.offsetWidth / innerWidth;
+    e.right = this.place(e, who, foe);
+    if (!low) this.g.sfx(who === 'me' ? 'say' : 'sayIt', s.length);
     return e;
   }
 
   drop(e) {
     if (!e) return;
+    this.lows = this.lows.filter((q) => q.e !== e);
     e.classList.add('out');
     setTimeout(() => e.remove(), 320);
   }
@@ -89,7 +133,7 @@ export class Talk {
     const [who, s] = this.L[this.i];
     this.cur = this.line(who, s, this.foe);
     this.t = 0;
-    this.full = [...s].length * 0.06 + 0.35;
+    this.full = [...s].length * (PACE[who] || 0.06) + 0.35;
     this.hold = this.full + 0.95 + [...s].length * 0.11;
   }
 
@@ -107,6 +151,7 @@ export class Talk {
     this.drop(this.cur);
     this.cur = null;
     this.on = false;
+    this.call(this.L, false);
     this.bars.classList.remove('on');
     this.turn.classList.remove('on');
     if (this.g.mode === 'play') this.g.ui.show(true);
@@ -118,13 +163,39 @@ export class Talk {
     this.barks.push({ e, t: 0, life: 1.7 + [...s].length * 0.12 });
   }
 
+  // a line that goes along with her: it stays beside whoever says it, while both of them move. -> how many seconds it takes to read
+  road(who, s) {
+    this.hush();
+    this.along = { e: this.line(who, s), who };
+    this.along.e.classList.add('road');
+    this.turn.innerHTML = SKIP;
+    this.turn.classList.add('on');
+    return 1 + [...s].length * 0.13;
+  }
+
+  // what somebody says to himself: smaller, silent, beside him as he moves. It stays until it is given back to drop()
+  low(who, s) {
+    const e = this.line(who, s, null, true);
+    this.lows.push({ e, who });
+    return e;
+  }
+
+  // and is gone at once when something else matters more
+  hush() {
+    if (!this.along) return;
+    this.drop(this.along.e);
+    this.along = null;
+    if (!this.on) this.turn.classList.remove('on');
+  }
+
   clear() {
     this.box.innerHTML = '';
     this.barks = [];
+    this.lows = [];
     this.cur = null;
+    this.hush();
     if (this.on) this.end();
-    this.bam.classList.remove('on');
-    this.bt = 0;
+    this.close();
   }
 
   update(real) {
@@ -132,28 +203,58 @@ export class Talk {
       this.t += real;
       if (this.t > this.hold) this.next();
     }
+    if (this.along) this.place(this.along.e, this.along.who, null, this.along.e.right);
+    for (const q of this.lows) this.place(q.e, q.who, null, q.e.right);
     for (const q of this.barks)
       if ((q.t += real) > q.life) {
         this.drop(q.e);
         q.dead = 1;
       }
     this.barks = this.barks.filter((q) => !q.dead);
-    if (this.bt > 0 && (this.bt -= real) <= 0) this.bam.classList.remove('on');
   }
 
-  // an old slip, held up at the side while the game goes on
+  // an old slip. It is held up as soon as nobody is in the way; then everything stands still until she puts it back (J)
   slip(s) {
-    this.bam.innerHTML = strips(s);
-    this.bam.classList.add('on');
-    this.bt = 3.4 + [...s].length * 0.16;
+    this.bam.innerHTML = `<div class="leaf">${strips(s)}</div>${PUT}`;
+    this.waits = !this.g.fast || this.g.slowTalk;
+    this.reading = false;
+  }
+
+  // the world asks: is she reading?
+  read(real) {
+    if (this.reading) this.rt += real;
+    else if (this.waits && this.g.free()) {
+      this.waits = false;
+      this.reading = true;
+      this.rt = 0;
+      this.bam.classList.add('on');
+      this.box.classList.add('aside');
+      this.turn.classList.add('aside');
+    }
+    return this.reading;
+  }
+
+  putBack(k) {
+    if (this.rt < HELD || (k !== 'atk' && k !== 'ok')) return;
+    this.close();
+    this.g.player.holdLock = true; // and J still held down is no blow
+    this.g.sfx('slip');
+  }
+
+  close() {
+    this.waits = this.reading = false;
+    this.bam.classList.remove('on');
+    for (const e of [this.box, this.turn]) e.classList.remove('aside');
   }
 }
 
+// □□: two characters the water got at. Something was written there once; nobody can read it now
+const wash = `<span class="wash">${[...TO].map((c) => `<i>${c}</i>`).join('')}</span>`;
 export const strips = (s, no) =>
   (s || '|')
     .split('|')
     .map(
       (q) =>
-        `<div class="strip${no ? ' no' : ''}">${q.replace(/[，。、]/g, '<span class="pt">$&</span>') || '　'}</div>`,
+        `<div class="strip${no ? ' no' : ''}">${q.replace(/[，。、：]/g, '<span class="pt">$&</span>').replace(WASHED, wash) || '　'}</div>`,
     )
     .join('');

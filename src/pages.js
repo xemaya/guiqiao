@@ -116,7 +116,7 @@ export class Nap {
       g.flow.wake();
       g.snd.duck(false);
       if (g.naps < 4 || this.d > 1.5)
-        g.ui.pop(0.5, 0.42, '又醒了一个', { size: 8, color: '#f6f1e4', life: 1900, ls: '.3em', glow: '0 0 20px #000' });
+        g.ui.pop(0.5, 0.42, '刀还在手里', { size: 8, color: '#f6f1e4', life: 1900, ls: '.3em', glow: '0 0 20px #000' });
       g.ui.fade(0, 800);
     }
   }

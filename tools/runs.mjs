@@ -1,6 +1,6 @@
 // The runs every build has to go through. One run = one process: node tools/runs.mjs <name> prints the result as one line of JSON.
 import { boot, watch } from './headless.mjs';
-import { ORDER } from '../src/dreams/index.js';
+import { ORDER, REST } from '../src/dreams/index.js';
 
 const DREAMS = ORDER.map((d) => d.id);
 export const RUNS = {};
@@ -27,6 +27,7 @@ RUNS.流程 = (G) => {
     for (let i = 0; i < sec * 60; i++) {
       film();
       each && each(i);
+      if (g.talk.reading) g.key('atk');
       g.tick(1 / 60);
     }
   };
@@ -92,7 +93,8 @@ RUNS.流程 = (G) => {
       });
       hold(0, 0);
     }
-    b.hurtBy(1e6);
+    // some of them have to be beaten once for every phase
+    go(12, () => !b.over && b.st === 'fight' && b.hurtBy(1e6));
     let t = 0;
     while (g.level.id === from && g.mode !== 'end' && t++ < 60)
       go(1, (i) => {
@@ -100,7 +102,7 @@ RUNS.流程 = (G) => {
         if (b.parting && p.ctl) {
           if (p.seams.length && i % 20 === 10) p.press('sheath');
           else if (i % 20 === 0) {
-            hold(Math.sign(b.x - p.x) || 1, 0);
+            hold(Math.sign((b.road || b).x - p.x) || 1, 0); // the line may be a long way from him
             p.press('dash');
           }
         } else if (b.mine) {
@@ -111,9 +113,19 @@ RUNS.流程 = (G) => {
       });
     hold(0, 0);
     log.push([id, b.phase, !!b.over, g.level.id, g.mode, t]);
+    if (g.level.id !== REST.id) continue;
+    // what is said in the courtyard, and out on the other side
+    t = 0;
+    while (g.level.id === REST.id && t++ < 60)
+      go(1, (i) => {
+        hold(g.exit ? 1 : 0, 0);
+        if (i % 30 === 0) g.talk.press('atk');
+      });
+    hold(0, 0);
+    log.push([REST.id, id, !!g.save.told(`${REST.id}.${id}`), g.level.id, g.mode, t]);
   }
   go(36, (i) => hold(i % 120 < 80 ? 1 : 0, i % 90 < 50 ? 1 : 0));
-  log.push([g.mode, g.level.id, g.end && !!g.end.done, g.ui.stat.innerHTML.includes('再睡一会')]);
+  log.push([g.mode, g.level.id, g.end && !!g.end.done, g.ui.stat.innerHTML.includes('再入梦')]);
   return { log };
 };
 
@@ -136,6 +148,7 @@ RUNS.起落 = async (G) => {
         v.duration = 20;
       }
       each && each(i);
+      if (g.talk.reading) g.key('atk');
       g.tick(1 / 60);
       now += 1000 / 60;
       for (const q of timers)
@@ -163,10 +176,26 @@ RUNS.起落 = async (G) => {
   hold(1, 0);
   await go(6);
   log.push(['落笔', ...at()]);
+  let met = null;
   await go(
-    90,
+    170,
     (i) => {
+      const b = g.bossFoe;
       hold(1, 0);
+      if (b && !b.over) {
+        // the one at the bridge: through him and home, over and over
+        met = b;
+        const d = b.x - p.x;
+        hold(Math.abs(d) > 200 ? Math.sign(d) : 0, 0);
+        if (g.talk.on && i % 30 === 0) g.talk.press('ok');
+        if (i % 22 || (!p.ground && p.y > 200)) return; // not higher and higher over his head
+        if (p.seams.length > 1 || p.seams.some((s) => s.gap)) p.press('sheath');
+        else {
+          p.f = Math.sign(d) || p.f;
+          p.press(p.canDash ? 'dash' : 'atk');
+        }
+        return;
+      }
       if (i % 100 === 99) g.key('ok');
       if (p.ground && g.level.floorAt(p.x + 70, 12) === null) p.press('jump');
       if (i % 170 === 20) p.press('atk');
@@ -176,7 +205,7 @@ RUNS.起落 = async (G) => {
     },
     () => g.level.id === 'four',
   );
-  log.push(['学完', ...at(), !!g.lesson, g.save.game.learnt]);
+  log.push(['学完', ...at(), !!g.lesson, !!met && met.over, g.save.game.learnt]);
   await go(3);
   hold(0, 0);
   g.lesson = null;
@@ -245,7 +274,7 @@ RUNS.起落 = async (G) => {
     const f = g.bossFoe;
     log.push([id + ' 输两次', ...at(), f && Math.round(f.maxHp), g.tries, p.flaskMax, g.naps]);
   }
-  G.bot.play(6750, 'ding');
+  G.bot.play(9850, 'ding');
   g.fast = false;
   g.god = true;
   await go(0.5);

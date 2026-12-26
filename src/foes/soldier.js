@@ -4,8 +4,10 @@
 // This is what all of them share. Each one is a file of its own: his numbers N, the numbers of his blows, and the blows.
 //   N      hp, w and h (half his width, his height), dmg (what a blow costs her), sp (speed), want (how far from her he likes to stand),
 //          far (he fights from this far, at any height), heavy (cannot be thrown), cast (whose sheet he is painted on), fig (his lamp and where his hips are)
+//          as (he has no paintings of his own yet: whose he wears), tint (in what colour), poses (and which of them stands for which of his)
 //   blows  wind (the sign before it), time (the blow), rest (the opening after it), in seconds; red (cannot be turned); lead (the flash comes this long before it, 0.34 if not said)
 //          push (how fast he comes with it), add (damage on top of dmg), wave (damage of the wave along the ground)
+//   static is = { name, rank, moves: { method: [what the move is called, 白 红 弹 地] } }: nothing in the game reads it, the sandbox (tools/try) lists him by it
 import { clamp, damp, PI, rnd, sign, pick } from '../util.js';
 import { Figure } from '../figure.js';
 import { M, STRIDE } from '../batch.js';
@@ -15,7 +17,12 @@ const COMMON = { cast: 'foes', notice: 'wind', step: 6.4, bob: 5 }; // the pose 
 export class Soldier extends Foe {
   constructor(g, o) {
     super(g, { ...COMMON, ...o });
-    this.rig = new Figure(this.cast, this.kind, { lamp: 32, hip: 78, first: 'sleep', ...this.fig });
+    this.rig = new Figure(this.cast, this.as || this.kind, { lamp: 32, hip: 78, first: 'sleep', ...this.fig });
+    if (this.tint) this.rig.tint = this.tint;
+    if (this.poses) {
+      const F = this.rig.frame;
+      this.rig.frame = (n = this.rig.fr) => F.call(this.rig, this.poses[n] || n);
+    }
     this.walk = rnd(6);
     this.f = o.f || -1;
     this.pat = o.pat || 0;
@@ -109,6 +116,7 @@ export class Soldier extends Foe {
       asleep = !this.awake;
     let d = 24 * n + (inHull ? 30 : 0) + gold * 16 + 15 * this.spend();
     if (asleep) d = this.heavy ? 100 * n : 999;
+    else d = Math.round(d * g.combat.cutScale);
     this.hp -= d;
     this.marks.length = 0;
     this.rig.flash = 0.1;

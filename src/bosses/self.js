@@ -4,7 +4,9 @@ import { Figure } from '../figure.js';
 import { MOVES } from '../moves.js';
 import { Moth } from '../hazards.js';
 import { M, STRIDE } from '../batch.js';
-import { Boss, WARN } from '../boss.js';
+import { WARN } from '../boss.js';
+import { turn } from '../gap.js';
+import { Guarded } from './guard.js';
 import { shatter, centre } from '../slice.js';
 import { stamp, frameOf } from '../figure.js';
 
@@ -33,7 +35,7 @@ const CUT = {
 };
 
 const N = {
-  hp: 4000,
+  hp: 3700,
   need: 17,
   turn: [0.66, 0.33],
   slow: [1, 0.9, 0.8],
@@ -46,18 +48,45 @@ const N = {
   combo: { wind: { first: 0.46, then: 0.1, last: 0.4 } }, // the four cuts of CUT
   moths: { n: [5, 7, 9], wind: 0.55, d: 9, v: 470 },
   // home: how long his blade takes to go home; click: what it costs her to be on his roads, or inside them, when it does
-  pass: { n: [[1, 2], [3], [3]], wind: { first: 0.62, then: 0.38 }, d: 9, home: 0.62, click: 21 },
+  pass: { n: [[1, 2], [3], [3]], wind: { first: 0.62, then: 0.38 }, d: 9, home: [0.95, 0.85, 0.78], click: 21 },
   drop: { wind: 0.26, d: 15, wave: 10 },
   behind: { gone: 0.62, wind: { first: 0.46, then: 0.34 } },
-  empty: 2.3, // how long he stands there when all his roads have been cut
+  // 空鞘: he knows her sheath: it is his own. Seams along his line he has already drawn himself. Lay one across his roads before his blade is home
+  // and there is nothing left for it to close on; then he stands there with an empty scabbard
+  guard: {
+    n: 1,
+    through: 0.3,
+    open: 4.6,
+    worth: 1.5,
+    tell: { k: [['W', 'K'], '斜穿他的红路，再归鞘'], big: '他会你会的' },
+  },
+  slant: 0.3, // how far across it has to lie, radians; a little short still counts, by `reach` at either end
+  reach: 44,
+  stall: 0.3, // and every road she cuts holds his blade up that much longer
+  red: 0.5, // while he has not been emptied, how often he draws his roads
 };
 
-export class Self extends Boss {
+export class Self extends Guarded {
+  static is = {
+    name: '另一只',
+    ages: ['一', '二', '三'],
+    turn: N.turn,
+    moves: {
+      combo: ['四刀', '白'],
+      pass: ['红路收刀', '红'],
+      drop: ['落刺', '地'],
+      moths: ['放蛾', '弹'],
+      behind: ['化蝶到背后', '白', 2],
+    },
+  };
+
   constructor(g, o) {
-    super(g, { name: '另一只', hp: N.hp, w: 26, h: 178, need: N.need, ...o });
+    super(g, { name: '另一只', hp: N.hp, w: 26, h: 178, need: N.need, ...o }, N.guard);
+    this.turns = N.turn;
     this.rig = new Figure('boss', 'self', { scale: 0.98, hip: 82, first: 'stand' });
     this.roads = [];
     this.f = -1;
+    this.home = null;
     this.mid = (o.lock[0] + o.lock[1]) / 2;
     this.st = 'intro';
     this.fr = null;
@@ -127,7 +156,7 @@ export class Self extends Boss {
       return;
     }
     const set = this.by(N.moves).filter((s) => s !== this.last && (s === 'pass' || s !== this.last2));
-    const m = this.force || pick(set);
+    const m = this.force || (this.left > 0 && set.includes('pass') && rnd() < N.red ? 'pass' : pick(set));
     this.force = null;
     this.last2 = this.last;
     this.last = m;
@@ -148,6 +177,7 @@ export class Self extends Boss {
       yield Math.max(0.02, first - 0.3);
       g.sfx('glint');
       const t = this.rig.j.tip;
+      g.combat.signal(this, false, 0.3);
       g.fx.glint(t[0], t[1], PALE, 1.3);
       yield 0.3;
     }
@@ -244,6 +274,7 @@ export class Self extends Boss {
       p = g.player,
       C = this.by(N.pass.n),
       n = C.length > 1 ? pick(C) : C[0];
+    this.torn = 0;
     this.ground = this.y <= 1;
     for (let i = 0; i < n; i++) {
       this.f = sign(p.x - this.x || 1);
@@ -303,17 +334,17 @@ export class Self extends Boss {
     this.fr = null;
     this.rig.play('sheath', SH);
     g.sfx('sheath');
-    this.home = { t: 0, T: N.pass.home * k };
+    this.home = { t: 0, T: this.by(N.pass.home) };
     const H = this.home;
     this.tick = (dt) => {
       H.t += dt;
-      if (!this.roads.length && !H.off) H.off = 1;
+      if (this.torn >= n / 2) H.off = 1; // half of them gone: the ring does not close
     };
-    for (let t = 0; t < H.T; t += 0.04) {
+    while (H.t < H.T) {
       yield 0.04;
       if (H.off) {
         this.fizzle();
-        return;
+        yield 9; // never comes back here: he has been halted. To return would be to go on with the next move
       }
     }
     this.home = null;
@@ -361,15 +392,29 @@ export class Self extends Boss {
     this.float = false;
     this.ground = false;
     g.popAt(this.x, this.y + 230, '空鞘', { size: 9, color: '#0b0a0c', life: 900 });
-    this.stagger(N.empty);
+    this.wear(1);
+  }
+
+  // she has closed her blade on him while his own was free: he answers with a road
+  onCut(n, lines, ins, gold, L) {
+    const shut = !this.open && this.st === 'fight' && !this.home && !this.roads.length;
+    const r = super.onCut(n, lines, ins, gold, L);
+    if (shut && !this.over && this.st === 'fight' && this.last !== 'pass') this.force = 'pass';
+    return r;
   }
 
   crossed(s) {
     // a new road of hers
-    const g = this.g;
+    const g = this.g,
+      a = Math.atan2(s.b[1] - s.a[1], s.b[0] - s.a[0]),
+      c = Math.cos(a) * N.reach,
+      d = Math.sin(a) * N.reach,
+      A = [s.a[0] - c, s.a[1] - d],
+      B = [s.b[0] + c, s.b[1] + d];
     let n = 0;
     this.roads = this.roads.filter((r) => {
-      if (!cross(s.a, s.b, r.a, r.b)) return true;
+      const t = Math.atan2(r.b[1] - r.a[1], r.b[0] - r.a[0]);
+      if (turn(a, t) < N.slant || !cross(A, B, r.a, r.b)) return true;
       n++;
       const m = [(r.a[0] + r.b[0]) / 2, (r.a[1] + r.b[1]) / 2];
       g.fx.petals(m[0], m[1], 14, RED, 420, 0.5);
@@ -382,6 +427,8 @@ export class Self extends Boss {
       g.stop(0.06);
       g.shake(6);
       this.poise += n;
+      this.torn += n;
+      if (this.home) this.home.T += N.stall * n;
     }
   }
 
@@ -414,6 +461,7 @@ export class Self extends Boss {
       [2, 'plunge', { y: 14 }, { y: 16 }],
     ]);
     const J = this.rig.j.tip;
+    g.combat.signal(this, true, this.mark.T);
     g.fx.glint(J[0], J[1], RED);
     g.sfx('glint');
     yield this.mark.T;
@@ -731,10 +779,13 @@ export class Self extends Boss {
       this.rig.stop();
       this.fr = this.off ? 'hurt' : 'down';
       this.mod = { r: Math.sin(this.t * 9) * 0.015 };
-      if (this.stunT <= 0) this.next(0.25);
+      if (this.stunT <= 0) {
+        if (!this.off) this.recover();
+        this.next(0.25);
+      }
     } else this.drive(dt);
-    const ph = this.due(N.turn);
-    if (ph > this.phase && this.st === 'fight' && !this.over && !this.roads.length) {
+    const ph = this.st === 'fight' && !this.roads.length && this.rise(N.turn);
+    if (ph) {
       this.phase = ph;
       this.force = 'pass';
       this.bark(this.script['p' + ph]);
@@ -800,6 +851,7 @@ export class Self extends Boss {
   }
 
   overlay(b) {
+    this.pips(b);
     this.ring(b);
     const t = this.g.t;
     if (this.aim && this.aim.d) {

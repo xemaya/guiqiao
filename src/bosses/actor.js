@@ -1,9 +1,13 @@
-// 伶人, the singer with the long sleeves.
-import { clamp, lerp, damp, hyp, PI, E, rnd, sign, chance, pick, segDist } from '../util.js';
+// 伶人, the singer with the long sleeves. One night, four parts: 生 in spring, 旦 in summer, 净 in autumn, 丑 in winter.
+import { AIR } from '../look.js';
+import { clamp, lerp, damp, hyp, PI, E, rnd, sign, chance, pick, segDist, segBox } from '../util.js';
 import { Figure, ribbon } from '../figure.js';
 import { M, STRIDE } from '../batch.js';
 import { Foe } from '../foes/foe.js';
-import { Boss, WARN } from '../boss.js';
+import { WARN } from '../boss.js';
+import { turn } from '../gap.js';
+import { Keeper, Pillar } from './pillar.js';
+import { blot } from './blot.js';
 import { Moth } from '../hazards.js';
 
 const VER = [1, 0.12, 0.05, 1],
@@ -34,35 +38,91 @@ function silk(b, pts, o = {}) {
 }
 
 const N = {
-  hp: 5000,
+  hp: 3800,
   need: 17,
-  turn: [0.66, 0.33],
-  slow: [1, 0.92, 0.86],
-  rest: [0.7, 0.55, 0.5],
+  turn: [0.75, 0.5, 0.25],
+  slow: [1, 0.96, 0.92, 0.88],
+  rest: [0.7, 0.6, 0.55, 0.45],
+  // each part asks for something else: turn his white silk; go across it; find him among three; and then two of what he has shown, one on the heels of the other
   moves: [
-    ['stab', 'spear', 'bloom', 'whirl', 'leap', 'sweep'],
-    ['stab', 'spear', 'bloom', 'whirl', 'leap', 'faces', 'rain'],
-    ['spear', 'bloom', 'whirl', 'leap', 'faces', 'storm', 'stab'],
+    ['stab', 'spear', 'leap'],
+    ['bind', 'bloom', 'sweep'],
+    ['faces', 'whirl', 'leap'],
+    ['rain', 'reel', 'gust'],
   ],
+  first: { 2: 'bind', 3: 'faces', 4: 'rain' }, // what a part opens with
   far: [480, ['spear', 'whirl']],
   low: ['sweep', 'spear'],
-  stab: { n: [2, 3, 3], wind: { first: 0.68, then: 0.44 }, d: 14, reach: 980 },
+  stab: { n: [2, 2, 2, 3], wind: { first: 0.68, then: 0.44 }, d: 14, reach: 980 },
   sweep: { wind: 0.7, d: 16, reach: 1300 },
+  bind: { wind: 0.8, d: 15, reach: 1240, y: 104, hang: 1.25, pull: 620 }, // hang: how long the sleeve stays out, stretched, when it has bitten or missed
   whirl: { wind: 0.6, time: 1.7, d: 11, r: 215, v: 390 },
   // three thrusts; hold: before the flash
   spear: { hold: { first: 0.36, then: 0.08, last: 0.3 }, d: { then: 11, last: 17 }, v: { then: 1150, last: 1700 } },
-  bloom: { n: [5, 7, 9], wind: 0.52, d: 10, v: 560 },
+  bloom: { n: [5, 7, 7, 7], wind: 0.52, d: 10, v: 560 },
   leap: { up: 0.38, wind: 0.46, d: 19, wave: 13 }, // wind: how long the mark lies on the boards
   // every: not again before this many other moves; give: what it takes out of him to be found
-  faces: { wind: 2.0, d: 15, reach: 560, every: 4, give: 6 },
-  rain: { n: [5, 5, 7], wind: 0.68, step: 0.21, d: 14 },
-  storm: { slow: 0.92 }, // rain, then sweep, then whirl; the rain comes a little faster
+  faces: { wind: 2.0, d: 15, reach: 560, every: 2, give: 6 },
+  rain: { n: [5, 5, 5, 6], wind: 0.68, step: 0.21, d: 14 },
   cut: 3, // her sheath through a sleeve in flight
+  // 水袖: silk wound round him, two turns of it. Turning his white silk (J) tears one, so does a seam drawn across a sleeve in flight (K, L),
+  // and the blade that finds him among the three takes all of it
+  guard: {
+    n: 2,
+    through: 0.28,
+    open: 4.4,
+    worth: 1.9,
+    tell: { k: [['白光', ''], ['J'], '格开，袖子就裂'], big: '水袖是他的甲' },
+  },
+  gives: 0.62, // while he is wrapped, how often he comes with something that can cost him his silk
 };
 
-export class Actor extends Boss {
+const GIVES = ['stab', 'spear', 'bind', 'faces', 'reel'], // what she can take silk off him with
+  COLUMN = 521, // from the middle of the stage to the red column on its right
+  // what a part is called, what flies about when it begins, and its light
+  PART = {
+    2: [
+      '夏',
+      [
+        [1, 0.72, 0.8, 1],
+        [0.5, 0.85, 0.62, 1],
+      ],
+      [0.5, 0.95, 0.75, 1],
+    ],
+    3: [
+      '秋',
+      [
+        [1, 0.3, 0.05, 1],
+        [1, 0.6, 0.1, 1],
+      ],
+      [1, 0.5, 0.15, 1],
+    ],
+    4: ['冬', [0.85, 0.92, 1, 1], [0.6, 0.8, 1, 1]],
+  };
+
+export class Actor extends Keeper {
+  static is = {
+    name: '伶人',
+    ages: ['生 · 春', '旦 · 夏', '净 · 秋', '丑 · 冬'],
+    turn: N.turn,
+    moves: {
+      stab: ['连袖', '白'],
+      spear: ['三枪', '白'],
+      leap: ['扑落', '地'],
+      bind: ['缠袖', '红', 2],
+      bloom: ['落花', '弹', 2],
+      sweep: ['低扫', '红', 2],
+      faces: ['分身', '红', 3],
+      whirl: ['旋身', '红', 3],
+      rain: ['落雪', '地', 4],
+      reel: ['连袖接旋身', '白', 4],
+      gust: ['落花接低扫', '弹', 4],
+    },
+  };
+
   constructor(g, o) {
-    super(g, { name: '伶人', hp: N.hp, w: 40, h: 226, need: N.need, ...o });
+    super(g, { name: '伶人', hp: N.hp, w: 40, h: 226, need: N.need, ...o }, N.guard);
+    this.turns = N.turn;
     this.rig = new Figure('boss', 'actor', { scale: 1.1, hip: 100, first: 'veil' });
     this.lash = [];
     this.f = -1;
@@ -116,6 +176,7 @@ export class Actor extends Boss {
     g.cam.look = null;
     g.player.ctl = true;
     this.st = 'fight';
+    this.cry(this.script.p1);
     this.next(0.5);
   }
 
@@ -159,14 +220,16 @@ export class Actor extends Boss {
     }
     const d = Math.abs(g.player.x - this.x),
       air = g.player.y > 150;
-    let set = this.by(N.moves).filter((s) => s !== this.last && s !== this.last2);
+    const all = this.by(N.moves).filter((s) => s !== this.last);
+    let set = all;
     if (d > N.far[0]) set = set.filter((s) => !N.far[1].includes(s));
     if (air) set = set.filter((s) => !N.low.includes(s));
     if (this.sinceFaces < N.faces.every) set = set.filter((s) => s !== 'faces');
     this.sinceFaces = (this.sinceFaces || 0) + 1;
-    const m = this.force || pick(set) || 'stab';
+    const W = set.filter((s) => GIVES.includes(s));
+    if (this.left > 0 && W.length && chance(N.gives)) set = W;
+    const m = this.force || pick(set.length ? set : all);
     this.force = null;
-    this.last2 = this.last;
     this.last = m;
     if (m === 'faces') this.sinceFaces = 0;
     this.met = 0;
@@ -282,7 +345,7 @@ export class Actor extends Boss {
   *sweep(sl) {
     const g = this.g;
     this.f = sign(g.player.x - this.x || 1);
-    this.rig.play('w', [[0.8, 'wind', { sy: 1 }, { sy: 0.82, sx: 1.06, x: -16 }]]);
+    this.rig.play('w', [[0.8, 'slam', { sy: 1 }, { sy: 0.86, sx: 1.04, x: -20 }]]); // low, both sleeves on the boards: not how he lifts a white one
     const F = (this.floor = { t: 0, T: N.sweep.wind * sl });
     this.tick = (dt) => {
       F.t += dt;
@@ -329,10 +392,10 @@ export class Actor extends Boss {
       p = g.player;
     this.f = sign(p.x - this.x || 1);
     this.rig.play('w', [
-      [0.2, 'wind', {}, { x: -10, r: 0.05 }],
-      [0.6, 'wind', { x: -10, r: 0.05 }, { x: -26, r: 0.1, sy: 0.94 }],
+      [0.2, 'leap', {}, { x: -8, r: 0.04 }],
+      [0.6, 'leap', { x: -8, r: 0.04 }, { x: -22, r: 0.09, sy: 0.95 }],
     ]);
-    yield* this.lead(N.whirl.wind * sl, true, 0.17);
+    yield* this.lead(N.whirl.wind * sl, true);
     g.sfx('spin');
     this.rig.play('t', this.twirl(0.085, 40));
     const W = (this.wheel = { t: 0, r: 0 });
@@ -411,7 +474,7 @@ export class Actor extends Boss {
     this.rig.play('t', this.twirl(0.09, 6));
     g.sfx('spin');
     g.fx.petals(this.x, this.y + 130, 26, BLUSH, 360, 0.3);
-    yield N.bloom.wind * sl;
+    yield* this.lead(Math.max(N.bloom.wind * sl, 0.56), false);
     this.f = sign(p.x - this.x || 1);
     this.rig.play('s', [
       [0.14, 'strike', { sx: 1.2, x: 24, r: 0.12 }, { x: 8 }],
@@ -432,7 +495,7 @@ export class Actor extends Boss {
     const g = this.g,
       p = g.player;
     this.rig.play('w', [[0.4, 'kneel', { sy: 0.95 }, { sy: 0.8, sx: 1.08 }]]);
-    this.flashTip(true);
+    this.glintJaw(true);
     yield N.leap.up * sl;
     g.sfx('flap');
     this.ground = false;
@@ -456,7 +519,11 @@ export class Actor extends Boss {
       this.drop.t += dt;
       this.x = damp(this.x, x, 14, dt);
     };
-    yield this.drop.T;
+    yield this.drop.T - 0.14; // he falls for a fifth of a second: together that is as long as any flash comes before a blow
+    g.sfx('glint');
+    blot(g, x, 120);
+    g.fx.glint(x, 120, VER, 1.6); // he is over the edge of the picture: it shows where he will be
+    yield 0.14;
     this.tick = null;
     this.x = x;
     this.vy = -3100;
@@ -518,9 +585,13 @@ export class Actor extends Boss {
     this.fan = { t: 0, T: N.faces.wind * sl };
     this.tick = (dt) => {
       this.fan.t += dt;
-      if (this.fan.t > this.fan.T - 0.4 && this.fr !== 'wind') {
+      if (this.fan.t > this.fan.T - 0.34 && this.fr !== 'wind') {
         this.to_('wind', { x: -16 }, 18);
         g.sfx('glint');
+        for (const s of [this, ...this.decoys.filter((d) => !d.gone)]) {
+          blot(g, s.x, 110);
+          g.fx.glint(s.x, 110, VER, 1.4);
+        }
       }
     };
     yield this.fan.T;
@@ -577,7 +648,7 @@ export class Actor extends Boss {
       [0.3, 'leap', { sy: 0.9 }, {}],
       [9, 'leap', {}, {}],
     ]);
-    this.flashTip(true);
+    this.glintJaw(true);
     this.ground = false;
     this.vy = 0;
     this.float = 1;
@@ -590,6 +661,10 @@ export class Actor extends Boss {
       this.vy = 0;
       for (const q of R) {
         q.t += dt;
+        if (q.t > -0.34 && !q.lit) {
+          q.lit = 1;
+          g.fx.glint(q.x, 60, VER, 1.1);
+        }
         if (q.t > 0 && !q.said) {
           q.said = 1;
           g.sfx('silk');
@@ -618,18 +693,80 @@ export class Actor extends Boss {
     yield 0.3;
   }
 
-  *storm(sl) {
-    yield* this.rain(sl * N.storm.slow);
-    yield* this.sweep(sl);
+  // the red light among red curtains: an ink blot behind it, and where the blow starts from
+  glintJaw(red) {
+    const g = this.g,
+      L = this.level_,
+      [x, y] = L ? [this.x + this.f * 118, this.y + N.bind.y] : this.rig.j.tip;
+    g.sfx('glint');
+    if (red) blot(g, x, y);
+    g.fx.glint(x, y, red ? VER : PALE, 1.5);
+  }
+
+  // 缠袖: one long sleeve at the height of her heart. Whoever is caught is drawn in; whoever goes through it finds it still hanging there, stretched: go across
+  *bind(sl) {
+    const g = this.g,
+      p = g.player,
+      B = N.bind;
+    this.f = sign(p.x - this.x || 1);
+    this.rig.play('w', [
+      [0.3, 'veil', { x: 0 }, { x: -14, r: 0.05 }],
+      [0.7, 'veil', { x: -14, r: 0.05 }, { x: -30, r: 0.1, sy: 0.96 }],
+    ]);
+    const F = (this.level_ = { t: 0, T: B.wind * sl });
+    this.tick = (dt) => {
+      F.t += dt;
+      if (F.t < F.T - 0.4) this.f = sign(p.x - this.x || 1);
+    };
+    yield* this.lead(F.T, true);
+    this.level_ = null;
+    const f = this.f;
+    this.rig.play('s', [
+      [0.12, 'strike', { sx: 1.24, sy: 0.92, x: 36, r: -0.1 }, { x: 14, r: -0.06 }],
+      [3, 'strike', { x: 14, r: -0.06 }, { x: 10, r: -0.05 }],
+    ]);
+    g.sfx('silk');
+    g.shake(6);
+    const q = this.lashTo(f > 0 ? 0 : PI, B.reach, { w: 1.2, at: () => [this.x + f * 130, this.y + B.y] });
+    let t = 0;
+    this.tick = (dt) => {
+      t += dt;
+      q.k = E.out(clamp(t / 0.13));
+      q.taut = clamp(t / 0.09) * 0.94;
+      if (t < 0.2 && !q.done) {
+        const hp = p.hp;
+        this.touch(q, 46, B.d, true);
+        if (q.done && p.hp < hp) p.vx = -f * B.pull;
+      }
+    };
+    yield 0.13 + B.hang;
+    t = 0;
+    this.tick = (dt) => {
+      t += dt;
+      q.k = 1 - E.io(clamp(t / 0.24));
+      q.taut = 0.7 - t * 2;
+    };
+    yield 0.24;
+    this.lash = [];
+    this.tick = null;
+    yield 0.25;
+  }
+
+  // 丑: what the three before him did, two and two, and no breath between them. The lights are as honest as ever
+  *reel(sl) {
+    yield* this.stab(sl);
     yield* this.whirl(sl);
-    this.to_('kneel');
-    yield 0.7;
+  }
+
+  *gust(sl) {
+    yield* this.bloom(sl);
+    yield* this.sweep(sl);
   }
 
   onBreak() {
     this.lash = [];
     this.unface();
-    this.aimAt = this.floor = this.drop = this.rains = this.wheel = null;
+    this.aimAt = this.floor = this.level_ = this.drop = this.rains = this.wheel = null;
     this.hidden = false;
     this.vanish = 0;
     this.float = 0;
@@ -637,14 +774,68 @@ export class Actor extends Boss {
     this.rig.stop();
   }
 
-  onCut(n, lines, ins, gold) {
+  onCut(n, lines, ins, gold, L = []) {
     const g = this.g;
     if (this.lash.length && this.st !== 'stun') {
       for (const [x, y] of this.lash[0].pts || []) if (chance(0.7)) g.fx.petals(x, y, 1, BLUSH, 200, 0.2);
       this.poise += N.cut;
+      if (this.across()) this.tear(1);
     }
-    if (this.faced) this.poise += N.faces.give;
-    return super.onCut(n, lines, ins, gold);
+    if (this.faced) this.found();
+    return super.onCut(n, lines, ins, gold, L);
+  }
+
+  onHit(a) {
+    if (this.faced) this.found();
+    return super.onHit(a);
+  }
+
+  // it was him: the other two go, and all his silk with them
+  found() {
+    this.poise += N.faces.give;
+    this.halt();
+    this.onBreak();
+    this.g.sfx('decoy');
+    this.tear(N.guard.n);
+  }
+
+  // one of her seams lies across a sleeve in flight, not along it
+  across() {
+    const S = this.g.seq ? this.g.seq.S : [];
+    return this.lash.some((q) => {
+      const P = q.pts;
+      if (!P || q.k < 0.4) return false;
+      return S.some(
+        (s) =>
+          turn(Math.atan2(s.b[1] - s.a[1], s.b[0] - s.a[0]), q.a) > 0.5 &&
+          P.some(([x, y]) => segBox(s.a[0], s.a[1], s.b[0], s.b[1], x - 30, y - 30, x + 30, y + 30)),
+      );
+    });
+  }
+
+  tear(k) {
+    const g = this.g;
+    g.sfx('silk');
+    g.sfx('shing');
+    g.fx.petals(this.x, this.y + 120, k < 1 ? 8 : 26, BLUSH, 520, 0.3);
+    if (k >= 1 && this.left > 0)
+      g.popAt(this.x, this.y + 300, '裂', { size: 8, color: '#ffe6e0', glow: '0 0 18px #a02020', life: 700 });
+    this.torn = 0.5;
+    return this.wear(k);
+  }
+
+  // each part is played to its end: none of her blows reaches into the next one
+  hurtBy(d) {
+    const t = N.turn[this.phase - 1],
+      least = t ? this.maxHp * (t - 0.004) : 0;
+    super.hurtBy(t ? Math.min(d, Math.max(0, this.hp - least)) : d);
+    this.hp = Math.max(this.hp, least);
+  }
+
+  onParry(p, fine) {
+    if (this.over || this.st === 'stun') return;
+    super.onParry(p, fine);
+    if (!this.over) this.tear(fine ? 1 : 0.5);
   }
 
   finish() {
@@ -660,12 +851,11 @@ export class Actor extends Boss {
     g.stop(0.25);
     g.shake(20);
     g.sfx('gong');
-    g.arena = null;
     this.vx = 0;
     this.run(this.bow());
   }
 
-  // he is not killed. He straightens his collar, bows, and does not come up again; behind her back his winter runs back to spring
+  // he goes down, and one of the red columns of his stage turns out to be of stone. That one is hers to cut
   *bow() {
     const g = this.g,
       p = g.player;
@@ -673,11 +863,43 @@ export class Actor extends Boss {
     g.cam.look = [(this.x + p.x) / 2, 0.7];
     this.to_('kneel', null, 9);
     g.fx.petals(this.x, 150, 40, [BLUSH, [1, 0.97, 0.95, 1]], 420, 0.2);
-    yield 1.4;
+    yield 1.3;
+    const C = (this.pillar = new Pillar(this.mid + COLUMN, 0));
+    C.up = 1;
+    g.cam.look = [C.x - 160, 0.75];
+    g.sfx('wood');
+    yield 1.1;
+    yield* this.part(
+      170,
+      [C.x - 200, 0.35],
+      (q) => {
+        q.x = C.x;
+        q.y = 82;
+      },
+      { k: [['K'], '穿过柱上的金缝'] },
+    );
+  }
+
+  // he is not killed. He straightens his collar, bows, and does not come up again
+  *apart() {
+    const g = this.g,
+      p = g.player;
+    p.ctl = false;
+    this.broken();
+    g.slow = 1.2;
+    g.sfx('beng');
+    g.sfx('slam');
+    g.shake(24);
+    this.pillar.fall(g, 82);
+    g.fx.sky({ kind: null }); // the snow of the stage stops with it
+    yield 1.7;
     this.f = sign(p.x - this.x || 1);
     p.f = -this.f;
+    g.cam.look = [(this.x + p.x) / 2, 0.7];
     this.to_('torn', null, 7);
-    yield 0.8;
+    yield 0.5;
+    g.fx.sky({ kind: AIR.flakes }); // and there is snow all the same
+    yield 1.5;
     yield* this.talk(this.script.out);
     this.to_('tidy', null, 6);
     g.sfx('silk');
@@ -687,9 +909,13 @@ export class Actor extends Boss {
     yield 1.7;
     g.cam.look = null;
     this.rig.still = true;
-    this.unwind = true;
     p.ctl = true;
     g.stage.cleared('walk');
+  }
+
+  // on the picture's own depth, between the painted stage and the people
+  behind(k) {
+    if (this.pillar) this.pillar.draw(k);
   }
 
   update(dt) {
@@ -701,20 +927,24 @@ export class Actor extends Boss {
       this.stunT -= dt;
       this.vx = damp(this.vx, 0, 8, dt);
       this.to_(this.off ? 'hurt' : 'kneel', { r: Math.sin(this.t * 9) * 0.015 }, 26);
-      if (this.stunT <= 0) this.next(0.3);
+      if (this.stunT <= 0) {
+        if (!this.off) this.wrap();
+        this.next(0.3);
+      }
     } else this.drive(dt);
     if (r.move && r.done) r.stop();
-    const ph = this.due(N.turn);
-    if (ph > this.phase && this.st === 'fight' && !this.over && !this.faced) {
+    const ph = (this.st === 'fight' || this.st === 'stun') && !this.faced && this.rise(N.turn);
+    if (ph) {
       this.phase = ph;
-      this.season = ph === 2 ? 2 : 3;
+      this.season = ph - 1;
+      this.st = 'fight'; // on his knees or not: the next part begins
       this.halt();
       this.onBreak();
       this.poise = 0;
       this.run(this.turn(ph));
     }
-    if (this.unwind) this.season = damp(this.season, 0, 0.42, dt);
-    this.age = damp(this.age, (this.phase === 3 || this.over) && !this.unwind ? 1 : 0, 0.8, dt);
+    this.age = damp(this.age, this.phase === 4 || this.over ? 1 : 0, 0.8, dt);
+    if (this.pillar) this.pillar.step(dt);
     r.tint = [0.88 - this.age * 0.12, 0.86 - this.age * 0.02, 0.88 + this.age * 0.12, 1];
     this.x = clamp(this.x, this.stage[0] + 40, this.stage[1] - 40);
     if (this.float) this.x += this.vx * dt;
@@ -726,32 +956,29 @@ export class Actor extends Boss {
     r.update(dt, this.x, this.y, this.f, this.fr, m, this.pk);
   }
 
+  // new silk; where turning is in his part he comes out of it turning
+  wrap() {
+    this.recover();
+    this.g.sfx('silk');
+    if (this.by(N.moves).includes('whirl')) this.force = 'whirl';
+  }
+
   *turn(ph) {
     const g = this.g;
+    this.recover();
     g.slow = 0.6;
     g.sfx('gong');
     this.to_('veil', null, 24);
     yield 0.35;
     this.rig.play('t', this.twirl(0.08, 9));
     g.sfx('spin');
-    g.fx.petals(
-      this.x,
-      this.cy,
-      60,
-      ph === 2
-        ? [
-            [1, 0.3, 0.05, 1],
-            [1, 0.6, 0.1, 1],
-          ]
-        : [0.85, 0.92, 1, 1],
-      900,
-      0.3,
-    );
-    g.fx.ring(this.x, this.cy, 420, ph === 2 ? [1, 0.5, 0.15, 1] : [0.6, 0.8, 1, 1], 2, 0.7);
-    g.ui.chapter(ph === 2 ? '秋' : '冬', '', 1500);
+    const [name, cloth, ring] = PART[ph];
+    g.fx.petals(this.x, this.cy, 60, cloth, 900, 0.3);
+    g.fx.ring(this.x, this.cy, 420, ring, 2, 0.7);
+    g.ui.chapter(name, '', 1500);
     yield 0.9;
     this.bark(this.script['p' + ph]);
-    this.force = ph === 2 ? 'faces' : 'storm';
+    this.force = N.first[ph];
     this.sinceFaces = 9;
     this.next(0.3);
   }
@@ -759,13 +986,21 @@ export class Actor extends Boss {
   hoop(b, front) {
     const W = this.wheel;
     if (!W || W.r < 20) return;
-    const P = [],
-      y = this.y + 104;
+    this.turnOf(b, front, W, this.y + 104);
+  }
+
+  // one turn of silk round him: half of it behind, half in front
+  turnOf(b, front, W, y) {
+    const P = [];
     for (let i = 0; i <= 22; i++) {
       const a = (front ? -PI : 0) + (i / 22) * PI,
         x = Math.cos(a) * W.r,
         z = Math.sin(a);
-      P.push([this.x + x, y + z * 44 + Math.sin(a * 3 + W.t * 14) * 9 + Math.cos(a) * 12, front ? 1.05 : 0.7]);
+      P.push([
+        this.x + x,
+        y + z * 44 * (W.flat || 1) + Math.sin(a * 3 + W.t * 14) * 9 + Math.cos(a) * (W.lean || 12),
+        (front ? 1.05 : 0.7) * (W.thin || 1),
+      ]);
     }
     ribbon(b, 'boss', 'sleeve', P, {
       k: SK,
@@ -774,19 +1009,37 @@ export class Actor extends Boss {
     });
   }
 
+  // what is still wound round him
+  wound(b, front) {
+    if (this.wheel || this.st === 'intro' || this.over) return;
+    for (let i = 0; i < 2; i++) {
+      const k = clamp(this.kept - i);
+      if (k > 0.06)
+        this.turnOf(
+          b,
+          front,
+          { r: (62 + i * 14) * k, t: this.t * 0.22 + i, flat: 0.34, lean: i ? -26 : 22, thin: 0.42 * k },
+          this.y + 84 + i * 52,
+        );
+    }
+  }
+
   draw(b) {
     if (this.vanish) return;
     const o = this.own;
     o.reset();
     this.hoop(o, false);
+    this.wound(o, false);
     for (const q of this.lash) silk(o, this.shape(q), { w: q.w, fade: 3, tint: this.rig.tint });
     this.rig.draw(o);
     this.hoop(o, true);
+    this.wound(o, true);
     this.paint(b);
   }
 
   overlay(b) {
     this.ring(b);
+    if (!this.faced) this.pips(b); // three of him: that would tell which one he is
     const A = this.aimAt;
     if (A && A.o) {
       const k = clamp(A.t / A.T),
@@ -806,6 +1059,12 @@ export class Actor extends Boss {
       const k = clamp(this.floor.t / this.floor.T);
       b.seam(this.x - 1300, this.y + 22, this.x + 1300, this.y + 22, lerp(2, 11, k), WARN(true, k), M.SEAM, 0);
     }
+    if (this.level_) {
+      const k = clamp(this.level_.t / this.level_.T),
+        y = this.y + N.bind.y;
+      b.seam(this.x, y, this.x + this.f * 1300, y, lerp(4, 16, k), WARN(true, k), M.SEAM, 0);
+    }
+    if (this.parting) this.pillar.line(b, this.road, this.went, this.t, this.g.env ? this.g.env.ink : 0);
     if (this.drop) {
       const k = clamp(this.drop.t / this.drop.T);
       b.seam(this.drop.x, 0, this.drop.x, 900, lerp(3, 18, k), WARN(true, k), M.SEAM, 0);

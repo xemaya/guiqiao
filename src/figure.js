@@ -209,7 +209,7 @@ export class Figure {
         SH[i] = this.air || solid ? 1 : 0.66 + 0.34 * clamp(((q.o[1] - py) * s) / 64);
       }
     const d = b.d,
-      e = solid ? 1 : Math.min(1, this.flash * 14),
+      e = solid ? (solid[3] === 0 ? 0 : 1) : Math.min(1, this.flash * 14),
       ht = this.heat;
     let o = b.n * STRIDE;
     const P = (k, cu, cv) => {

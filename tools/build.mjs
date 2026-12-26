@@ -1,5 +1,6 @@
 // node tools/build.mjs            -> dist/ (minified, ready to open through any static server)
 // node tools/build.mjs --serve [port]  -> rebuilds on request, serves the project, saves POST /__shot?name=x into .shots/
+//                                          /try is 试招场 (tools/try), /at?four@15700 the game from that place on (tools/at.js): the same page with another script. Neither is ever built into dist/
 import * as esbuild from 'esbuild';
 import { createServer } from 'node:http';
 import { readFile, writeFile, mkdir, cp, rm } from 'node:fs/promises';
@@ -22,10 +23,10 @@ if (at < 0) {
   await mkdir(path.join(root, 'dist'), { recursive: true });
   await esbuild.build({ ...opt, minify: true, outfile: path.join(root, 'dist/game.js') });
   await cp(path.join(root, 'index.html'), path.join(root, 'dist/index.html'));
-  for (const d of ['art', 'font', 'music', 'film'])
+  for (const d of ['art', 'font', 'music', 'film', 'live', 'sfx'])
     await cp(path.join(root, 'assets', d), path.join(root, 'dist/assets', d), {
       recursive: true,
-      filter: (f) => !f.endsWith('.ttf'),
+      filter: (f) => !f.endsWith('.ttf') && path.basename(f) !== 'before',
     });
   console.log('built dist/');
 } else {
@@ -38,6 +39,7 @@ if (at < 0) {
       '.woff2': 'font/woff2',
       '.json': 'application/json',
       '.mp3': 'audio/mpeg',
+      '.wav': 'audio/wav',
       '.m4a': 'audio/mp4',
       '.jpg': 'image/jpeg',
       '.mp4': 'video/mp4',
@@ -57,9 +59,27 @@ if (at < 0) {
       return;
     }
     try {
-      if (u.pathname === '/game.js') {
+      if (u.pathname === '/try' || u.pathname === '/try/') {
+        if (u.pathname === '/try/') {
+          s.writeHead(302, { location: '/try' + u.search });
+          s.end();
+          return;
+        }
+        const h = await readFile(path.join(root, 'index.html'), 'utf8');
+        s.writeHead(200, { 'content-type': types['.html'], 'cache-control': 'no-store' });
+        s.end(h.replace('src="game.js"', 'src="try.js"').replace(/<title>[^<]*/, '<title>试招场 · 归鞘'));
+        return;
+      }
+      if (u.pathname === '/at') {
+        const h = await readFile(path.join(root, 'index.html'), 'utf8');
+        s.writeHead(200, { 'content-type': types['.html'], 'cache-control': 'no-store' });
+        s.end(h.replace('src="game.js"', 'src="at.js"'));
+        return;
+      }
+      if (['/game.js', '/try.js', '/at.js'].includes(u.pathname)) {
+        const entryPoints = { '/try.js': [path.join(root, 'tools/try/page.js')], '/at.js': [path.join(root, 'tools/at.js')] }[u.pathname] || opt.entryPoints;
         const r = await esbuild
-          .build({ ...opt, write: false, sourcemap: 'inline', logLevel: 'silent' })
+          .build({ ...opt, entryPoints, write: false, sourcemap: 'inline', logLevel: 'silent' })
           .catch((e) => ({ err: e }));
         s.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' });
         s.end(

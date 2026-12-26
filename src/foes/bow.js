@@ -13,6 +13,8 @@ const BLOW = {
 };
 
 export class Bow extends Soldier {
+  static is = { name: '弓手', moves: { volley: ['齐射三支', '弹'], rain: ['箭雨', '地'], hop: ['跳开放一箭', '弹'] } };
+
   constructor(g, o) {
     super(g, { ...N, ...o });
   }

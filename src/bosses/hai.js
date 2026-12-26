@@ -1,0 +1,473 @@
+// 十九年巨牛 · 玉骸: what is left of the ox of nineteen years, put together again out of jade and poured gold. There is no man in it to cut at.
+// What it asks: look for the joints. Three of them hold it; each shows its gold line only after one thing it does, and only for so long:
+//   前腿  go through its charge (红, K), then along the line above its forelegs
+//   脖子  turn its horns (白, J); its head sinks, and the line in its neck lies open, from below or from above
+//   脊背  when it stamps (地) jump what comes along the floor: the line on its back lies in the air
+// Along the line and home (K, L): the joint hangs loose, and the line goes out. A second time, and that piece falls off, and with it what it did with it.
+// Everything else only rings.
+import { clamp, damp, lerp, PI, rnd, sign } from '../util.js';
+import { Batch, M } from '../batch.js';
+import { WARN } from '../boss.js';
+import { gapOf, joint } from '../gap.js';
+import { rubble } from '../rubble.js';
+import { floorMark } from './ge.js';
+import { Ox } from './ox.js';
+import { Mid } from './mid.js';
+
+const PARTS = ['leg', 'neck', 'spine'],
+  WORD = { leg: '腿断', neck: '头落', spine: '脊开' };
+const N = {
+  name: '十九年巨牛',
+  sub: '玉骸',
+  hp: 900,
+  need: 1e9,
+  w: 170,
+  h: 262,
+  cast: 'valley',
+  as: 'jian', // nobody sees this one: ox.js takes its place
+  guard: { n: 3, through: 0, open: 2.5, worth: 1 },
+  each: 2, // so many times cut along its line, and that piece falls
+  open: 2.5, // how long a line shows
+  rest: 0.55,
+  haste: [1, 0.94, 0.88], // the fewer pieces, the shorter its signs
+  chong: { wind: 1.0, d: 18, v: 1500, time: 0.62, slip: 0.14, near: 620 },
+  shuai: { wind: 0.75, d: 13, near: 430 },
+  ta: { wind: 0.9, d: 16, wave: 9, at: 110, r: 190, near: 460 },
+  tuo: { wind: 0.8, d: 14, v: 760, near: 470 },
+  chip: 18, // whoever only cuts: after so many blows the nearest line opens by itself
+};
+const TURN = 0.4, // so long before it runs its direction is settled
+  // where the lines lie, in its own measure (it looks to the right): x, y, angle, length
+  LINE = { leg: [128, 78, 0, 150], neck: [160, 168, 1.96, 130], spine: [-20, 246, 0, 230] },
+  TELL = { k: [['K'], '顺着金缝穿过去', ['L'], '归鞘'], big: '砍石头没有用' };
+
+export class Hai extends Mid {
+  static is = {
+    name: '十九年巨牛 · 玉骸',
+    moves: { chong: ['冲撞', '红'], shuai: ['甩角', '白'], ta: ['踏地', '地'], tuo: ['拖身扫', '白'] },
+  };
+
+  constructor(g, o) {
+    super(g, o, { ...N, guard: { ...N.guard, tell: TELL } });
+    this.rig = new Ox();
+    this.own = new Batch(26000);
+    this.fr = 'sleep';
+    this.has = { leg: N.each, neck: N.each, spine: N.each };
+    this.lines = {};
+    for (const k of PARTS) this.lines[k] = Object.assign(gapOf(this, 0, 0, LINE[k][2], LINE[k][3]), { part: k });
+    this.lit_ = null; // the line that shows, and for how long still
+    this.chips = 0;
+    this.lay();
+    this.rig.update(0.001, this.x, this.y, -1, 'sleep');
+  }
+
+  get gap() {
+    return this.lit_ && !this.over ? this.lines[this.lit_.k] : null;
+  }
+
+  get lost() {
+    return PARTS.filter((k) => !this.has[k]).length;
+  }
+
+  lay() {
+    for (const k of PARTS) {
+      const [x, y, a, l] = LINE[k],
+        q = this.lines[k];
+      q.x = this.x + this.f * x;
+      q.y = this.y + y - (k === 'neck' && !this.has.leg ? 26 : 0);
+      q.a = this.f > 0 ? a : PI - a;
+      q.len = l;
+    }
+  }
+
+  *wakes() {
+    const g = this.g;
+    this.lit = 1;
+    g.sfx('alert');
+    rubble(g, this.x, this.y + 150, 3);
+    g.shake(9, 0, -6);
+    this.to_('stand', { head: 0.3 }, 5);
+    yield 0.35;
+    g.sfx('roar');
+    yield 0.5;
+    this.to_('stand', null, 6);
+  }
+
+  // before it falls apart it turns its head
+  *leaves() {
+    const g = this.g;
+    // at the lamp, if there is one: it was an ox once, and is afraid of fire
+    const zhu = g.beats && g.beats.who.zhu;
+    if (zhu) {
+      zhu.come(zhu.behind(190), 34);
+      this.f = sign(zhu.x - this.x || 1);
+      this.to_('stand', { head: 0.34, body: -0.03 }, 3);
+      yield 1.3;
+    }
+    this.to_('sleep', { head: 0.12 }, 2.5);
+    yield 0.9;
+    this.lit = 0;
+    g.sfx('beng');
+    g.shake(12, 0, -8);
+    for (const n of ['neck', 'spine', 'ribs', 'leg', 'hind']) {
+      this.rig.drop(g, n, n === 'hind' ? -this.f : this.f);
+      g.fx.dust(this.x + rnd(-150, 150), this.y, 8, 0);
+      yield 0.09;
+    }
+    yield 0.7;
+  }
+
+  // ---- what comes next
+  *think(w) {
+    const g = this.g,
+      p = g.player;
+    this.pace(this.has.leg ? 280 : 240, 400, this.has.leg ? 210 : 170);
+    const m = this.force || this.choose();
+    this.force = null;
+    yield w;
+    for (let i = 0; i < 160 && Math.abs(p.x - this.x) > N[m].near; i++) yield 0.02;
+    this.still();
+    this.f = sign(p.x - this.x || 1);
+    this.move = this.last = m;
+    yield* this[m]();
+    this.move = null;
+    this.next(N.rest);
+  }
+
+  // what it still has the pieces for; whichever it has not done for longest
+  choose() {
+    const L = [];
+    if (this.has.leg) L.push('chong');
+    if (this.has.neck) L.push('shuai');
+    if (this.has.spine) L.push('ta');
+    if (!this.has.leg) L.push('tuo');
+    this.did = this.did || {};
+    // from far off it charges, if it did not just do that
+    const far = this.has.leg && this.last !== 'chong' && Math.abs(this.g.player.x - this.x) > 560,
+      m = far ? 'chong' : L.sort((a, b) => (this.did[a] || 0) - (this.did[b] || 0))[0];
+    this.did[m] = this.t;
+    return m;
+  }
+
+  get haste() {
+    return N.haste[Math.min(2, this.lost)];
+  }
+
+  // 冲撞
+  *chong() {
+    const g = this.g,
+      p = g.player,
+      T = N.chong.wind * this.haste,
+      A = (this.aim = { t: 0, T });
+    this.foiled = false;
+    this.to_('stand', { head: -0.34, body: -0.05, x: -30, y: -6 }, 6);
+    this.tick = (dt) => {
+      A.t += dt;
+      if (A.t < T - TURN) this.f = sign(p.x - this.x || 1);
+      this.mod.fore = Math.max(0, Math.sin(A.t * 13)) * 0.3; // it paws the ground
+      if (Math.sin(A.t * 13) > 0.96) g.fx.dust(this.x + this.f * 120, this.y, 2, -this.f);
+    };
+    yield* this.lead(T, true);
+    this.aim = null;
+    const f = this.f;
+    this.going = true;
+    g.sfx('roar');
+    g.shake(6);
+    let t = 0,
+      done = 0,
+      end = N.chong.time;
+    this.to_('walk', { head: -0.42, step: 1.5, y: 4 }, 20);
+    this.tick = (dt) => {
+      t += dt;
+      if (this.foiled && end > t + N.chong.slip) end = t + N.chong.slip; // she went between its ribs: its forelegs give
+      const run = t < end;
+      this.vx = run ? f * N.chong.v : damp(this.vx, 0, this.foiled ? 13 : 7, dt);
+      this.mod.body = Math.sin(t * 24) * 0.05;
+      if (run && (t * 20) % 2 < 1) g.fx.dust(this.x - f * 130, this.y, 2, -f);
+      if (run && !done && this.strike([this.x + f * 130, this.y + 96, 130, 80], N.chong.d, true)) done = 1;
+      this.going = run;
+    };
+    while (t < end + 0.28) yield 0.02;
+    this.going = false;
+    this.still();
+    if (this.foiled) yield* this.show('leg');
+    else {
+      this.to_('stand', { head: -0.2 }, 6);
+      yield 0.5;
+    }
+  }
+
+  // 甩角
+  *shuai() {
+    const g = this.g;
+    this.to_('stand', { head: 0.42, body: 0.04, x: -20 }, 7);
+    yield* this.lead(N.shuai.wind * this.haste, false);
+    const f = this.f;
+    this.to_('stand', { head: -0.42, body: -0.04, x: 46 }, 34);
+    this.vx = f * 420;
+    g.sfx('swing', 4);
+    g.shake(6);
+    this.arc(150, 130, 120, 270, { a0: 1.9, a1: -1.1, sq: 0.8, life: 0.26 });
+    let t = 0,
+      done = 0;
+    this.tick = (dt) => {
+      t += dt;
+      this.vx = damp(this.vx, 0, 8, dt);
+      if (t < 0.13 && !done && this.strike([this.x + f * 250, this.y + 104, 150, 90], N.shuai.d, false)) done = 1;
+    };
+    yield 0.75;
+    this.still();
+  }
+
+  // 踏地: up on its hind legs, and down where the ground has already said so
+  *ta() {
+    const g = this.g,
+      f = this.f,
+      T = N.ta.wind * this.haste,
+      x = clamp(this.x + f * N.ta.at, this.stage[0] + 40, this.stage[1] - 40);
+    this.mark = { x, r: N.ta.r, t: 0, T };
+    this.tick = (dt) => (this.mark.t += dt);
+    this.to_('stand', { body: 0.36, head: 0.1, fore: 0.5 }, 5);
+    yield* this.lead(T, true);
+    this.mark = null;
+    this.tick = null;
+    this.to_('stand', { body: -0.04, head: -0.3, y: -4 }, 38);
+    yield 0.04;
+    g.shake(20, 0, -16);
+    g.sfx('slam');
+    g.sfx('beng');
+    g.fx.ring(x, this.y + 8, 330, [1, 0.55, 0.3, 1], 2, 0.45, 0.25);
+    g.fx.dust(x, this.y, 24, 0);
+    this.strike([x, this.y + 40, N.ta.r - 20, 60], N.ta.d, true);
+    for (const s of [1, -1]) g.wave(x + s * 70, this.y, s, N.ta.wave, 0.62);
+    yield* this.show('spine');
+  }
+
+  // 拖身扫: without its forelegs it throws itself along the floor behind its horns
+  *tuo() {
+    const g = this.g;
+    this.to_('stand', { head: 0.34, x: -34 }, 6);
+    yield* this.lead(N.tuo.wind * this.haste, false);
+    const f = this.f;
+    this.to_('stand', { head: -0.2, x: 40 }, 30);
+    this.vx = f * N.tuo.v;
+    g.sfx('swing', 4);
+    g.sfx('beng');
+    this.arc(150, 90, 120, 280, { a0: 2.6, a1: -0.7, sq: 0.4, life: 0.28 });
+    let t = 0,
+      done = 0;
+    this.tick = (dt) => {
+      t += dt;
+      this.vx = damp(this.vx, 0, 5, dt);
+      g.fx.dust(this.x + f * 120, this.y, 1, -f);
+      if (t < 0.2 && !done && this.strike([this.x + f * 230, this.y + 84, 170, 70], N.tuo.d, false)) done = 1;
+    };
+    yield 0.85;
+    this.still();
+  }
+
+  // ---- the lines
+  // it stands there with one of its joints open. Lost to it before: a little longer
+  *show(k) {
+    if (!this.has[k]) return;
+    const g = this.g,
+      T = N.open + (g.tries || 0) * 0.35;
+    this.lit_ = { k, t: T, T };
+    this.chips = 0;
+    this.still();
+    g.sfx('open');
+    this.to_(
+      'stand',
+      { leg: { head: -0.16, body: -0.03, fore: -0.1 }, neck: { head: -0.5 }, spine: { head: -0.24 } }[k],
+      9,
+    );
+    while (this.lit_ && this.lit_.t > 0) {
+      this.lit_.t -= 0.02;
+      yield 0.02;
+    }
+    this.lit_ = null;
+  }
+
+  opens(k) {
+    this.halt();
+    this.onBreak();
+    this.run(
+      (function* (o) {
+        yield* o.show(k);
+        o.next(0.25);
+      })(this),
+    );
+  }
+
+  onBreak() {
+    super.onBreak();
+    this.aim = this.lit_ = null;
+    this.going = false;
+  }
+
+  onFoiled() {
+    if (this.move === 'chong') this.foiled = true;
+  }
+
+  // from close by she is behind it before it runs: that is through it as well, once it can no longer turn
+  onPass(p, a) {
+    this.g.sfx('mark');
+    if (this.move === 'chong' && (this.aim ? this.aim.t > this.aim.T - TURN : this.going)) this.foiled = true;
+  }
+
+  onParry(p, fine) {
+    if (this.over || this.st === 'stun' || this.lit_) return;
+    this.met = fine ? 2 : 1;
+    this.rig.squash(1.4);
+    if (this.has.neck) this.opens('neck');
+    else if (fine) this.opens(this.has.leg ? 'leg' : 'spine');
+  }
+
+  crossed(s) {
+    if (s.gap && s.gap.src === this) s.hits.add(this);
+  }
+
+  onThread() {
+    this.g.sfx('perfect');
+    this.rig.flash = 0.05;
+  }
+
+  // jade rings
+  knock(k, heavy) {
+    const g = this.g;
+    this.rig.flash = 0.03;
+    this.rig.squash(heavy ? 1.2 : 0.4);
+    g.sfx('qing', 1 + (this.chips % 5));
+    this.spent(0.34 * k);
+    if (this.lit_ || this.st !== 'fight' || this.move) return;
+    this.chips += k;
+    if (this.chips >= N.chip) this.opens(PARTS.find((n) => this.has[n]));
+  }
+
+  onHit(a) {
+    if (this.over) return false;
+    this.g.fx.spark(
+      this.x - a.dir * 100,
+      this.y + rnd(70, 160),
+      a.dir > 0 ? PI - 0.4 : 0.4,
+      9,
+      [0.8, 1, 0.92, 1],
+      620,
+      0.8,
+    );
+    this.knock(1, a.heavy);
+    return true;
+  }
+
+  onCut(n, lines, ins, gold, L = []) {
+    if (this.over) return false;
+    const S = L.filter((s) => s.gap && s.gap.src === this);
+    this.marks.length = 0;
+    if (!S.length) {
+      this.refuse('只响');
+      this.knock(2 * n);
+      return false;
+    }
+    for (const k of PARTS) {
+      if (S.some((s) => s.gap.part === k)) this.part(k); // however often she went along it: once each time it shows
+      if (this.over) return true;
+    }
+    return false;
+  }
+
+  // 化蝶 finds a joint by itself: the one whose turn it is
+  onButterfly() {
+    if (this.over) return false;
+    this.part(PARTS.find((k) => this.has[k]));
+    return true;
+  }
+
+  // k comes apart a little further
+  part(k) {
+    const g = this.g,
+      q = this.lines[k];
+    if (!this.has[k] || this.over) return;
+    this.has[k]--;
+    this.hp -= this.maxHp / (PARTS.length * N.each);
+    this.lit_ = null;
+    g.sfx('jie', 3 + this.lost);
+    for (const e of [0, PI]) g.fx.spark(q.x, q.y, q.a + e, 18, [1, 0.8, 0.4, 1], 1200, 0.14);
+    g.fx.ring(q.x, q.y, 200, [1, 0.76, 0.34, 1], 1.8, 0.4);
+    if (this.has[k]) {
+      this.rig.slack[k] = 1;
+      this.rig.squash(2);
+      g.shake(7);
+      this.off = true; // a moment only
+      this.halt();
+      this.stunT = 0.7;
+      this.st = 'stun';
+      return;
+    }
+    g.popAt(q.x, q.y + 90, WORD[k], { size: 8, color: '#ffe3ae', glow: '0 0 18px #a02020', life: 800 });
+    this.rig.drop(g, k, this.f);
+    if (this.lost === PARTS.length) return void this.finish();
+    this.stagger(1.5);
+  }
+
+  // nothing else touches it
+  hurtBy() {}
+
+  crush(src, a, dir) {
+    this.part(
+      PARTS.find((k) => this.has[k]),
+      1,
+    );
+    return this.over;
+  }
+
+  finish() {
+    if (this.over) return;
+    this.lit_ = null;
+    super.finish();
+  }
+
+  update(dt) {
+    super.update(dt);
+    if (this.lines) this.lay();
+  }
+
+  // the red about its head goes with the head
+  glow(b) {
+    if (this.rig.on.neck) super.glow(b);
+  }
+
+  // three stones over it: a piece that hangs by half is half a stone
+  pips(b) {
+    if (this.st === 'intro' || this.lit_) return;
+    const y = this.y + this.h + 74;
+    PARTS.forEach((k, i) => {
+      const x = this.x + (i - 1) * 46,
+        n = this.has[k] / N.each;
+      b.quad(x, y, 34, 34, PI / 4, [0.04, 0.03, 0.03, 0.8], M.GLOW, 0);
+      if (n) b.quad(x, y, 22, 22, PI / 4, [1, 0.76, 0.34, n < 1 ? 0.42 : 1], M.GLOW, 1.2);
+    });
+  }
+
+  overlay(b) {
+    super.overlay(b);
+    if (this.gap) {
+      const q = this.gap,
+        k = clamp(this.lit_.t / this.lit_.T);
+      if (this.lit_.t > 0.6 || Math.sin(this.t * 26) > -0.3)
+        joint(
+          b,
+          q,
+          1,
+          0.5 + 0.5 * k,
+          this.g.player.seams.some((s) => s.gap === q),
+          this.t,
+          this.g.env ? this.g.env.ink : 0,
+        );
+    }
+    if (this.aim) {
+      const k = clamp(this.aim.t / this.aim.T);
+      b.seam(this.x, this.y + 90, this.x + this.f * 900, this.y + 90, lerp(3, 16, k), WARN(true, k), M.SEAM, 0);
+    }
+    if (this.mark) floorMark(b, this.mark, this.y);
+  }
+}

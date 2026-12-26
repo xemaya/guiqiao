@@ -68,6 +68,12 @@ export function program(gl, vs, fs, name = '') {
           case gl.FLOAT_VEC4:
             gl.uniform4fv(e.l, v);
             break;
+          case gl.FLOAT_MAT3:
+            gl.uniformMatrix3fv(e.l, false, v);
+            break;
+          case gl.FLOAT_MAT4:
+            gl.uniformMatrix4fv(e.l, false, v);
+            break;
           case gl.INT:
           case gl.BOOL:
             gl.uniform1i(e.l, v);

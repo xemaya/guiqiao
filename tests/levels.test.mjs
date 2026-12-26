@@ -11,6 +11,7 @@ const isRoad = (q) => ({ x0: q.x - q.w / 2, x1: q.x + q.w / 2, y: q.y + q.h, thi
 const ground = (d) => {
   const lv = d.level();
   for (const q of lv.things) if (q.k === 'floor') lv.plats.push(isRoad(q));
+  if (lv.river) lv.plats.push({ x0: lv.river[0], x1: lv.river[1], y: 0 }); // 日晷的光桥
   return lv;
 };
 

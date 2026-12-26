@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { playAll } from '../tools/compare.mjs';
 import { RUNS } from '../tools/runs.mjs';
-import { ORDER, AFTER } from '../src/dreams/index.js';
+import { ORDER, AFTER, REST } from '../src/dreams/index.js';
 
 const all = await playAll();
 for (const { name, result } of all)
@@ -23,11 +23,18 @@ for (const { name, result } of all)
     }
     const line = [...ORDER, AFTER].map((d) => d.id);
     for (const [i, id] of ORDER.map((d) => d.id).entries()) {
-      const to = line[i + 1];
-      assert.ok(
-        result.log.some((q) => q[0] === id && q[2] === true && q[3] === to),
-        `${id} 没有走到 ${to} ${log}`,
-      );
+      const to = line[i + 1],
+        by = REST.words.said[id]
+          ? [
+              [id, REST.id],
+              [REST.id, to],
+            ]
+          : [[id, to]]; // through the courtyard, if anything is said there
+      for (const [a, b] of by)
+        assert.ok(
+          result.log.some((q) => q[0] === a && q[2] === true && q[3] === b),
+          `${a} 没有走到 ${b} ${log}`,
+        );
     }
     assert.deepEqual(result.log.at(-1), ['end', 'room', true, true], `没有走到尾页 ${log}`);
   });

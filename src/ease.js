@@ -12,6 +12,7 @@ export const EASE = {
   // each time she loses to the same boss:
   thinner: 0.08, // he comes back with this much less life,
   thinnest: 0.4, // until this much is gone
+  seep: 0.12, // this much more of every blow gets through what guards him (bosses/guard.js),
   spare: 2, // and she carries one bottle more, up to this many
   nap: { first: 1.9, then: 1.1, last: 0.6 }, // seconds she sleeps before she wakes again. Long the first two times, short after the fourth
 };

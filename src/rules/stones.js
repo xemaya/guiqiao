@@ -40,6 +40,7 @@ export class Thing {
       B = this.box,
       [x, y, len] = chord(this.x + this.gap[0], this.y + this.gap[1], a, B[0], B[1], B[2], B[3]);
     this.q = gapOf(this, x, y, a, len);
+    this.q.freeQi = !this.temp; // Structural traversals must always be reachable.
     if (this.k === 'floor') {
       this.plat = { x0: B[0], x1: B[2], y: B[3], h: this.h, thin: true, hide: true, t: 'bone' };
       g.level.plats.push(this.plat);
@@ -513,6 +514,32 @@ export class Stones extends Rule {
     return null;
   }
 
+  // A stone he has raised stands loose: her heavy blow, held to the full, pushes it over. One blow, one stone; those that belong to the place still want their gold line
+  onChargedStrike(p, attack, x, y) {
+    if (attack.pushedStone) return;
+    let nearest = null;
+    for (const stone of this.list) {
+      if (!stone.wall || !stone.temp || attack.hits.has(stone) || stone.up < 0.99) continue;
+      const [left, bottom, right, top] = stone.box;
+      if (
+        x + attack.box[2] < left ||
+        x - attack.box[2] > right ||
+        y + attack.box[3] < bottom ||
+        y - attack.box[3] > top
+      )
+        continue;
+      if (!nearest || Math.abs(stone.x - p.x) < Math.abs(nearest.x - p.x)) nearest = stone;
+    }
+    if (!nearest) return;
+    attack.pushedStone = true;
+    attack.hits.add(nearest);
+    this.g.sfx('hitBig');
+    this.g.stop(0.08);
+    this.g.shake(11);
+    nearest.ring(1);
+    nearest.part(sign(nearest.x - p.x), 0.06); // away from her, and down on him if he is behind it (come)
+  }
+
   gaps(list) {
     const x = this.g.player.x;
     for (const q of this.list) if (!q.open && Math.abs(q.x - x) < 900) list.push(q.q);
@@ -546,14 +573,16 @@ export class Stones extends Rule {
       const xs = parts.map((v) => v.q.x),
         x0 = Math.min(...xs, p.x) - 330,
         x1 = Math.max(...xs, p.x) + 420,
-        m = (x0 + x1) / 2;
+        m = (x0 + x1) / 2,
+        many = parts.length > 5;
       g.cam.view = {
         x: m,
         a: m,
         b: lerp(m, p.x + 260 * sign(p.x - m), 0.7),
         z: clamp((g.r.halfW * 2) / (x1 - x0), 0.56, 1),
-        t: 3.1,
-        T: 3.1,
+        t: many ? 3.9 : 3.1,
+        T: many ? 3.9 : 3.1,
+        rest: many ? 0.44 : 0.17, // all seven, and she sees every one of them go
       };
     }
     return parts.length ? parts : null;
@@ -599,6 +628,10 @@ export class Stones extends Rule {
     for (const q of this.list) if (q.rib && q.open && q.x > p.safeX) q.stand();
   }
   enter(at) {
+    // remembered from before this road was built anew, and there is water there now: she wakes on the last ground before it
+    const lv = this.level,
+      dry = (x) => lv.floorAt(x, (at.y || 0) + 60) !== null || lv.floorAt(x, lv.top) !== null;
+    for (let i = 0; !dry(at.x) && at.x > lv.x0 && i < 300; i++) at.x -= 40;
     for (const q of this.list) if (q.x < at.x - 30) q.settle();
   }
 

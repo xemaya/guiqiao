@@ -1,6 +1,7 @@
 // What the browser remembers: where she is (the game) and what has been found (the book). Dreams are remembered by name, never by number.
 const GAME = 'guiqiao.v1',
   BOOK = 'guiqiao.book';
+export const ALL = -1; // told to the end. Any other number: so many lines of it
 const read = (k) => {
   try {
     return JSON.parse(localStorage.getItem(k) || '{}');
@@ -42,7 +43,8 @@ export class Save {
     this.book = { runs: 0, seen: {}, last: null, ...sorted({ slips: {}, ...read(BOOK) }) };
   }
 
-  // game: id x y where she stands, wings, reach = the furthest dream, learnt, stat of this dream, sum of the ones before, done
+  // game: id x y where she stands, wings, reach = the furthest dream, learnt, stat of this dream, sum of the ones before, done,
+  //   from = the dream she has come out of, while she rests in the courtyard, told = what she has been told tonight (beats.js)
   put(game) {
     this.game = game;
     write(GAME, game);
@@ -50,6 +52,27 @@ export class Save {
 
   keep() {
     write(BOOK, this.book);
+  }
+
+  told(id) {
+    return this.game.told && this.game.told[id];
+  }
+
+  // Before the first white page of a night there is no save of it yet, and the one of the night before stays as it is
+  tell(id, n) {
+    if (this.told(id) === n) return;
+    this.game.told = { ...this.game.told, [id]: n };
+    if (this.game.id) write(GAME, this.game);
+  }
+
+  // the two washed-out characters at the head of every old letter can be read from now on: 第四章, after 罔两
+  get named() {
+    return !!this.book.named;
+  }
+
+  name() {
+    this.book.named = 1;
+    this.keep();
   }
 
   hasSlip(dream, i) {

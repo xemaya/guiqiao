@@ -1,0 +1,169 @@
+// 首领自检：四个首领各有各的守。照他怕的去打，比死循环快；死循环慢，但也赢得了；输过几次，他就好打。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import { ROOT, boot } from '../tools/headless.mjs';
+import { ORDER } from '../src/dreams/index.js';
+import { AIR } from '../src/look.js';
+
+const run = promisify(execFile),
+  dir = await mkdtemp(path.join(tmpdir(), 'bouts-')),
+  mid = (L) => L.slice().sort((a, b) => a - b)[Math.floor(L.length / 2)],
+  play = async (who, more = []) => {
+    const out = path.join(dir, `${who}${more.join('')}.json`);
+    await run(process.execPath, [
+      path.join(ROOT, 'tools/bouts.mjs'),
+      ...['four,ding,ze,kun,paper', '--who', who, '--n', '10', '--jobs', '2', '--out', out, ...more],
+    ]);
+    return JSON.parse(await readFile(out, 'utf8'));
+  };
+const [plain, tired] = await Promise.all([play('two,chopL,read'), play('chop', ['--tries', '3'])]);
+await rm(dir, { recursive: true });
+
+for (const { id } of ORDER.filter((d) => d.boss)) {
+  const of = (who) => plain.filter((r) => r.id === id && r.who === who),
+    time = (L) => mid(L.map((r) => r.t));
+  test(`${id} 的首领：谁都赢得了，读懂了的打得更快，也破得开他`, () => {
+    for (const r of plain.filter((q) => q.id === id)) assert.ok(r.over && !r.dead && !r.nan, JSON.stringify(r));
+    const t = time(of('read'));
+    // 伶人现在演四相，一相一换，文档里给他 40–70 秒
+    assert.ok(t < (id === 'four' || id === 'ze' ? 62 : 50), `读懂了还要 ${t} 秒`);
+    assert.ok(mid(of('read').map((r) => r.opens)) >= 1, '一次也没破开过他');
+    for (const who of ['two', 'chopL']) assert.ok(t < time(of(who)) * 0.9, `${who} ${time(of(who))} 秒，读懂 ${t} 秒`);
+  });
+  test(`${id} 的首领：输过三次，只会砍也赢得了`, () => {
+    for (const r of tired.filter((q) => q.id === id)) assert.ok(r.over && !r.dead, JSON.stringify(r));
+  });
+}
+
+// ---- what takes his guard away, one by one
+const G = await boot({ also: "import { seed } from './util.js'; globalThis.__seed = seed;" }),
+  { g, bot } = G;
+g.render = () => {};
+function face(id) {
+  bot.play(null, id);
+  const p = g.player;
+  for (const q of g.groups) q.st = 'done';
+  g.tried = id;
+  g.tries = 0;
+  g.god = true;
+  globalThis.__seed(3);
+  p.reset(g.level.boss.at + 30, 0);
+  g.tried = id;
+  g.tries = 1; // no talk before the fight
+  for (let i = 0; i < 1500 && !(g.bossFoe && g.bossFoe.st === 'fight' && p.ctl); i++) g.update(1 / 60);
+  return g.bossFoe;
+}
+const go = (sec) => {
+  for (let i = 0; i < sec * 60; i++) g.update(1 / 60);
+};
+
+test('守着的时候，归鞘只进去一部分；破开了，进去的比原来多', () => {
+  for (const id of ['four', 'ding', 'paper']) {
+    const b = face(id),
+      cost = () => {
+        const h = b.hp;
+        b.onCut(2, [[b.x, b.cy, 0.2]], false, 0, []);
+        return h - b.hp;
+      },
+      shut = cost();
+    b.wear(b.left);
+    assert.ok(b.open, `${id} 没有破开`);
+    const open = cost();
+    assert.ok(open > shut * 2.5, `${id} 守着 ${shut} 破开 ${open}`);
+  }
+});
+
+test('伶人：精准格开两次白袖，他就没了遮挡', () => {
+  const b = face('four');
+  b.onParry(g.player, true);
+  assert.equal(b.left, 1);
+  go(1.2);
+  b.st = 'fight';
+  b.onParry(g.player, true);
+  assert.ok(b.open);
+});
+
+test('纸鸢：断了线就掉下来，过一阵换一节再系上', () => {
+  const b = face('kun'),
+    on = b.knot.on;
+  b.unstring();
+  assert.ok(b.open);
+  go(1);
+  assert.ok(b.py < 160, `还在天上 ${b.py}`);
+  go(5);
+  assert.ok(!b.open && b.left === 1 && b.knot.on !== on);
+});
+
+test('另一只：斜穿他的红路，他归的是空鞘，真的站着挨打', () => {
+  const b = face('paper');
+  b.force = 'pass';
+  b.next(0.05);
+  for (let i = 0; i < 400 && !(b.home && b.home.t > 0.1); i++) g.update(1 / 60);
+  assert.ok(b.home, '没有等到他归鞘');
+  for (const r of b.roads.slice()) {
+    const m = [(r.a[0] + r.b[0]) / 2, (r.a[1] + r.b[1]) / 2];
+    b.crossed({ a: [m[0], m[1] - 200], b: [m[0] + 10, m[1] + 200] });
+  }
+  go(0.3);
+  assert.ok(b.open, b.st);
+  go(1.5);
+  assert.ok(b.open, '空鞘之后马上又出招了');
+});
+
+test('另一只：顺着他的路穿，断不了他的路', () => {
+  const b = face('paper');
+  b.torn = 0;
+  b.roads = [{ a: [0, 90], b: [400, 90], t: 0, sd: 1 }];
+  b.crossed({ a: [-50, 95], b: [450, 85] });
+  assert.equal(b.roads.length, 1);
+  b.crossed({ a: [200, 0], b: [260, 300] });
+  assert.equal(b.roads.length, 0);
+});
+
+test('断柱：伶人守第一根，庖丁守第二根；亲手断了，归鞘永远重半成，重打不再给', () => {
+  const c = g.combat,
+    p = g.player;
+  c.restore({});
+  assert.equal(c.cutScale, 1);
+  const fell = (id) => {
+    const b = face(id);
+    b.phase = 4;
+    b.hp = 1;
+    b.finish();
+    for (let i = 0; i < 60 * 40 && !b.parting; i++) {
+      if (g.talk.on && i % 20 === 0) g.talk.press('ok');
+      g.update(1 / 60);
+    }
+    assert.ok(b.parting, `${id} 没有露出柱上的缝`);
+    p.mp = 0; // the way through a pillar is never shut
+    for (let i = 0; i < 60 * 12 && b.parting; i++) {
+      const held = p.seams.some((s) => s.gap && s.gap.src === b);
+      bot.set(held ? 0 : Math.sign(b.road.x - p.x) || 1, 0);
+      if (i % 30 === 0 && !g.seq) p.press(held ? 'sheath' : 'dash');
+      g.update(1 / 60);
+    }
+    bot.set(0, 0);
+    assert.ok(!b.parting, `${id} 的柱子断不了`);
+  };
+  fell('four');
+  const sky = [];
+  for (let i = 0; i < 60 * 12 && !sky.includes(AIR.flakes); i++) {
+    const w = g.fx.weather;
+    if (w && !sky.includes(w.kind)) sky.push(w.kind);
+    g.update(1 / 60);
+  }
+  assert.deepEqual(sky, [null, AIR.flakes], '台上的假雪先停，真的雪再落');
+  assert.equal(c.record.pillars, 1);
+  assert.equal(c.cutScale, 1.05);
+  fell('ding');
+  assert.equal(c.record.pillars, 3);
+  assert.equal(c.cutScale, 1.1);
+  fell('four');
+  assert.equal(c.cutScale, 1.1);
+  c.restore({});
+});

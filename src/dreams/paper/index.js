@@ -2,6 +2,9 @@ import level from './level.js';
 import look from './look.js';
 import words from './words.js';
 import { Self } from '../../bosses/self.js';
+import { Shade } from '../../foes/shade.js';
+import { Penumbra } from '../../foes/penumbra.js';
+import { Skull } from '../../foes/skull.js';
 import { Scribe } from './scribe.js';
 
 export default {
@@ -12,6 +15,7 @@ export default {
   look,
   words,
   boss: Self,
+  foes: { shade: Shade, penumbra: Penumbra, skull: Skull },
   hand: Scribe,
   music: 'paper',
   cues: {

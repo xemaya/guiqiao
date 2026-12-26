@@ -1,8 +1,8 @@
 // Who is on, and when: groups wake as she comes near, an arena shuts until everyone in it is gone, and at the end somebody is waiting.
 import { clamp, damp, rnd } from './util.js';
 import { FOES } from './foes/index.js';
+import { MIDS } from './bosses/mids.js';
 import { Bottle } from './yao.js';
-import { CYAN } from './player.js';
 import { EASE, bossLife, flasks } from './ease.js';
 
 const DRINK = { k: [['H'], '喝药'] };
@@ -76,7 +76,11 @@ export class Stage {
       p = g.player;
     for (const q of g.groups) this.group(q);
     if (g.arena) g.arena.t += dt;
-    if (B && !g.bossFoe && p.x > B.at && !p.dead && !g.arena) this.meet(B);
+    if (!g.bossFoe && !p.dead && !g.arena) {
+      const M = this.mids().find((q) => !q.done && p.x > q.at && p.x < q.lock[1]);
+      if (M) this.meet(M);
+      else if (B && p.x > B.at) this.meet(B);
+    }
     this.boss(dt);
     this.exit(dt);
     this.hint();
@@ -112,6 +116,15 @@ export class Stage {
     }
   }
 
+  // level.mids: those who stand in her way before the end of the road: [{ k: who (bosses/mids.js), at, lock, x, cue }].
+  // Whoever is behind the place where she woke has been dealt with
+  mids() {
+    const g = this.g,
+      L = g.level.mids || [];
+    for (const q of L) if (q.done === undefined) q.done = q.at < g.check.x - 100;
+    return L;
+  }
+
   // a fight is over: a bottle is refilled, and this is where she would wake again
   rest(q) {
     const g = this.g,
@@ -121,35 +134,64 @@ export class Stage {
       g.sfx('yao');
       g.ui.gotFlask();
     }
-    g.check = { x: clamp(p.safeX, q.lock ? q.lock[0] + 80 : -1e9, 1e9), y: p.safeY };
-    g.flow.store();
+    const least = q.k ? q.at + 140 : q.lock ? q.lock[0] + 80 : -1e9; // past the line where he wakes, or he would be there again
+    g.check = { x: clamp(p.safeX, least, 1e9), y: q.k && p.safeX < least ? 0 : p.safeY };
+    this.store();
   }
 
-  // the one at the end
+  // the first road keeps nothing: who leaves it halfway begins it again
+  store() {
+    if (!this.g.lesson) this.g.flow.store();
+  }
+
+  // the one at the end, or one of those on the way (B.k). Each of them counts for himself how often she has lost to him
   meet(B) {
     const g = this.g,
-      p = g.player;
+      p = g.player,
+      mid = B.k && MIDS[B.k],
+      id = mid ? `${g.dream.id}:${B.k}` : g.dream.id;
     for (const f of g.foes)
       if (!f.gone && !f.lamp) {
         f.gone = true;
         g.fx.ink(f.x, f.y + 70, 9, 260);
       }
-    for (const q of g.groups) q.st = 'done';
-    g.flow.reel(); // the next film has the whole fight to arrive
-    const b = (g.bossFoe = new g.dream.boss(g, { ...B, y: B.y || 0 }));
-    if (g.tried !== g.dream.id) {
-      g.tried = g.dream.id;
+    for (const q of g.groups) if (!mid || q.at < B.at) q.st = 'done';
+    if (g.tried !== id) {
+      g.tried = id;
       g.tries = 0;
     }
+    if (!mid) g.flow.reel(); // the next film has the whole fight to arrive
+    const b = (g.bossFoe = new (mid || g.dream.boss)(g, { ...B, y: B.y || 0 }));
     b.hp *= bossLife(g.tries);
     b.maxHp = b.hp;
+    p.mp = p.maxMp;
+    p.breathDelay = 0;
     p.flaskMax = flasks(g.tries);
     p.flask = p.flaskMax; // the same dream wears thinner every time you wake from it
     g.foes.push(b);
     if (B.lock) g.arena = { lock: B.lock, t: 0 };
     g.check = { x: B.at - 60, y: B.py || 0 };
-    g.flow.store();
-    g.snd.music(B.cue);
+    this.store();
+    if (B.cue) g.snd.music(B.cue);
+  }
+
+  // one of those on the way has stood aside. He stays where he is; the road is open again
+  passed(b) {
+    const g = this.g,
+      p = g.player,
+      M = this.mids().find((q) => q.k === b.k);
+    g.bossFoe = null;
+    g.arena = null;
+    g.tried = null;
+    g.tries = 0;
+    g.ui.bossBar(null);
+    g.sfx('open');
+    if (M.cue) g.snd.music(g.dream.music || 'calm');
+    M.done = true;
+    p.flaskMax = flasks(0);
+    p.flask = Math.min(p.flask, p.flaskMax);
+    this.rest(M);
+    if (g.beat) g.beat('mid:' + b.k, b);
   }
 
   boss(dt) {
@@ -194,22 +236,12 @@ export class Stage {
     g.ui.tell(h);
   }
 
-  // he is beaten: one more butterfly for her. how: 'walk' = she walks out herself; otherwise she is taken along after a while
+  // A boss kill is not a pillar. Only a manual crossing and click grants growth. how: 'walk' = she walks out herself; otherwise she is taken along after a while
   cleared(how) {
-    const g = this.g,
-      p = g.player,
-      b = g.bossFoe;
+    const g = this.g;
     g.arena = null;
     g.ui.bossBar(null);
     g.snd.music('calm');
-    const given = () => {
-      p.maxWings++;
-      p.gain(1);
-      g.sfx('perfect');
-      g.fx.ring(p.x, p.cy, 150, CYAN, 2, 0.6);
-      g.ui.pop(0.5, 0.3, '又添一蝶', { size: 8, color: '#f6f1e4', life: 1800, ls: '.3em', glow: '0 0 20px #000a' });
-    };
-    g.after(1.1, () => g.fx.fly(b.x, b.cy, { to: () => [p.x, p.cy], life: 6, size: 22, done: given }));
     if (how === 'walk' && !g.fast) g.exit = { t: 0, x: g.level.x1 - 150 };
     else g.after(how ? 5.2 : 4.4, () => g.flow.leave());
   }

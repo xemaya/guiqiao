@@ -3,7 +3,8 @@ import { clamp, lerp, damp, hyp, PI, E, rnd, sign, chance, pick } from '../util.
 import { Figure, stamp, frameOf } from '../figure.js';
 import { Batch, M } from '../batch.js';
 import { shatter, centre } from '../slice.js';
-import { Boss, WARN } from '../boss.js';
+import { WARN } from '../boss.js';
+import { Keeper } from './pillar.js';
 import { chord, gapOf, hanging, joint, line } from '../gap.js';
 import { Stones } from '../rules/stones.js';
 import { rubble } from '../rubble.js';
@@ -14,7 +15,7 @@ const PALE = [1, 0.93, 0.78, 1],
   INK = [0.012, 0.012, 0.018, 1];
 const OXW = 1500;
 const N = {
-  hp: 6400,
+  hp: 5000,
   need: 18,
   turn: [0.68, 0.34],
   slow: [1, 0.94, 0.88],
@@ -45,11 +46,44 @@ const N = {
   },
   crushed: { hp: 230, poise: 5 }, // a stone on his head
   own: 170, // her sheath through his own line
+  // 有间: he is put together like everything else in the hall. After every blow he settles, and the line between his joints shows, each time at another slant.
+  // A dash along it and the sheath take one; so does a stone on his head. Across it her blade finds nothing but bone
+  guard: {
+    n: 2,
+    through: 0.44,
+    open: 4,
+    worth: 1.5,
+    tell: { k: [['K'], '顺着他身上的金线', ['L'], '归鞘'], big: '砍不进去，就顺着来' },
+  },
+  // show: how long the line stays; slant: which way it may lie, for each phase. 1 rises away from her (up and forward), 0 is level, -1 comes down toward her
+  show: 1.9,
+  slant: [
+    [1, 0, 1],
+    [1, 1, 0, -1],
+    [1, -1, 1, 0],
+  ],
 };
+const SLOPE = 0.72;
 
-export class Cook extends Boss {
+export class Cook extends Keeper {
+  static is = {
+    name: '庖丁',
+    ages: ['奏刀', '有间', '五拍'],
+    turn: N.turn,
+    moves: {
+      zou: ['奏刀', '白'],
+      pi: ['批郤', '白'],
+      zu: ['立石', '红'],
+      dao: ['直斩', '红'],
+      lian: ['刀网', '红', 2],
+      you: ['循痕', '白', 2],
+      sang: ['五拍', '白', 3],
+    },
+  };
+
   constructor(g, o) {
-    super(g, { name: '庖丁', hp: N.hp, w: 42, h: 246, need: N.need, ...o });
+    super(g, { name: '庖丁', hp: N.hp, w: 42, h: 246, need: N.need, ...o }, N.guard);
+    this.turns = N.turn;
     this.rig = new Figure('ding', 'cook', { scale: 1.14, hip: 108, first: 'stand', lamp: 0.001 });
     this.f = -1;
     this.stage = [o.lock[0], o.lock[1]];
@@ -135,7 +169,17 @@ export class Cook extends Boss {
     this.last2 = this.last1;
     this.last1 = m;
     yield* this[m](slow);
+    if (this.left > 0) this.settle();
     this.next(this.by(N.rest));
+  }
+
+  // the blow is over and his joints come to rest: there is the line
+  settle() {
+    this.vis = N.show;
+    this.sets = (this.sets || 0) + 1;
+    const L = this.by(N.slant);
+    this.gapA = L[this.sets % L.length] * SLOPE * sign(this.x - this.g.player.x || 1);
+    this.g.sfx('qing', 3);
   }
 
   face() {
@@ -276,6 +320,10 @@ export class Cook extends Boss {
       if (!this.toldStone) {
         this.toldStone = 1;
         g.hintNow = { k: [['K'], '穿过它', ['L'], '砸回去'] };
+        g.after(4.6, () => (g.hintNow = null));
+      } else if (this.toldStone === 1) {
+        this.toldStone = 2;
+        g.hintNow = { k: [['S', 'J'], '按住，压满，朝他推倒'], big: '重的推得动石头' };
         g.after(4.6, () => (g.hintNow = null));
       }
     }
@@ -432,18 +480,14 @@ export class Cook extends Boss {
 
   get gap() {
     return this.parting
-      ? this.road
+      ? super.gap
       : this.vis > 0 && !this.over
         ? this.own_ || (this.own_ = gapOf(this, 0, 0, 0, 100))
         : null;
   }
 
   onThread(p) {
-    if (this.parting) {
-      this.went = 1;
-      this.g.sfx('perfect');
-      return;
-    }
+    if (super.onThread(p)) return true;
     this.g.sfx('qing', 6);
     this.rig.flash = 0.05;
   }
@@ -459,7 +503,8 @@ export class Cook extends Boss {
     if (this.over) return;
     this.poise += N.crushed.poise;
     this.vis = Math.max(this.vis, 1.6);
-    if (this.poise >= this.need) this.stagger();
+    if (this.wear(1)) return;
+    if (this.poise >= this.need) this.expose();
     else {
       this.halt();
       this.onBreak();
@@ -471,30 +516,27 @@ export class Cook extends Boss {
 
   // on his knees he cannot be brought to his knees
   onCut(n, lines, ins, gold, L = []) {
-    if (this.parting) {
-      if (L.some((s) => s.gap && s.gap.src === this)) {
-        this.parting = false;
-        this.run(this.apart());
-      }
-      return false;
-    }
+    if (this.parting) return super.onCut(n, lines, ins, gold, L);
     if (L.some((s) => s.gap && s.gap.src === this)) {
+      this.whole = !this.open;
       this.hurtBy(N.own);
+      this.whole = false;
       this.vis = 0;
       this.g.sfx('jie', 5);
       this.g.fx.ring(this.x, this.cy, 200, GOLD, 1.6, 0.4);
-      if (this.over) return false;
+      rubble(this.g, this.x, this.y + 130, 2);
+      if (this.over || this.wear(1)) return false;
     }
     const down = this.st === 'stun',
       k = this.poise;
     if (down) this.poise = -1e3;
-    const r = super.onCut(n, lines, ins, gold);
+    const r = super.onCut(n, lines, ins, gold, L);
     if (down) this.poise = k;
     return r;
   }
   stagger(t) {
     super.stagger(t);
-    this.bare(2.4);
+    if (t !== undefined) this.bare(2.4);
   }
 
   onBreak() {
@@ -510,6 +552,7 @@ export class Cook extends Boss {
     const g = this.g,
       p = g.player;
     g.haz = g.haz.filter((h) => !h.curtain);
+    this.recover();
     if (ph === 2) {
       p.ctl = false;
       p.vx = 0;
@@ -580,36 +623,24 @@ export class Cook extends Boss {
     g.cam.look = [this.mid, 0.75];
     this.wide = true;
     yield 0.7;
-    yield* this.talk(this.script.last);
     this.to_('home', null, 7);
     this.f = sign(p.x - this.x || 1);
-    this.road = gapOf(this, 0, 0, 0, 900);
-    this.parting = true;
-    this.rdT = 0;
-    g.sfx('perfect');
-    p.ctl = true;
-    p.wings = p.maxWings;
-    g.cam.look = [this.mid, 0.6];
-    g.hintNow = { k: [['K']] };
-    while (this.parting) {
+    // this one lies in front of her wherever she stands: it goes through all of it
+    yield* this.part(900, [this.mid, 0.6], (q, p) => {
       const room = (d) => (d > 0 ? this.stage[1] - p.x : p.x - this.stage[0]),
         d = room(p.f) > 420 ? p.f : -p.f;
-      this.road.len = clamp(room(d) - 220, 160, 1050);
-      this.road.x = p.x + d * (this.road.len / 2 + 70);
-      this.road.y = p.y + 82;
-      this.road.a = 0;
-      g.hintNow = p.seams.some((s) => s.gap && s.gap.src === this) ? { k: [['L'], '归鞘'] } : { k: [['K']] };
-      for (const s of p.seams) if (s.gap) s.t = 0;
-      yield 0.016;
-    }
+      q.len = clamp(room(d) - 220, 160, 1050);
+      q.x = p.x + d * (q.len / 2 + 70);
+      q.y = p.y + 82;
+    });
   }
 
   *apart() {
     const g = this.g,
       p = g.player;
-    g.hintNow = null;
     p.ctl = false;
     this.broke = 1;
+    this.broken();
     g.slow = 1.4;
     g.sfx('beng');
     g.sfx('slam');
@@ -707,7 +738,7 @@ export class Cook extends Boss {
     if (this.oxA < 0.02 || this.broke) return;
     if (!this.oxC) this.oxC = this.oxV();
     const a = this.oxA;
-    for (let n = this.over ? 2 : 1; n--; )
+    for (let n = this.over ? 2 : 1; n--;)
       k.put(this.oxC, 0, 0, 0, 0, 0, (d, i) => {
         d[i + 9] *= a;
       });
@@ -723,11 +754,14 @@ export class Cook extends Boss {
       this.stunT -= dt;
       this.vx = damp(this.vx, 0, 8, dt);
       this.to_(this.off ? 'hurt' : 'kneel', { r: Math.sin(this.t * 9) * 0.012 }, 26);
-      if (this.stunT <= 0) this.next(0.3);
+      if (this.stunT <= 0) {
+        if (!this.off) this.recover();
+        this.next(0.3);
+      }
     } else this.drive(dt);
     if (r.move && r.done) r.stop();
-    const ph = this.due(N.turn);
-    if (ph > this.phase && this.st === 'fight' && !this.over && !this.float) {
+    const ph = this.st === 'fight' && !this.float && this.rise(N.turn);
+    if (ph) {
       this.phase = ph;
       this.halt();
       this.onBreak();
@@ -743,8 +777,8 @@ export class Cook extends Boss {
     if (this.fr === 'stand') m = { r: -0.05 * v, k: 0.04 * v, y: Math.abs(Math.sin(this.t * 4.4)) * 6 * Math.abs(v) };
     if (this.fr === 'wipe') m = { r: Math.sin(this.t * 2) * 0.008 };
     r.update(dt, this.x, this.y, this.f, this.fr, m, this.pk);
-    const q = this.own_;
-    if (q && this.vis > 0) {
+    const q = this.parting ? null : this.gap; // asked for here, so that it is there to be seen before she tries it
+    if (q) {
       const [x, y, l] = chord(this.x, this.y + 128, this.gapA || 0, this.x - 62, this.y + 4, this.x + 62, this.y + 250);
       Object.assign(q, { x, y, a: this.gapA || 0, len: l });
     }
@@ -760,6 +794,7 @@ export class Cook extends Boss {
 
   overlay(b) {
     if (!this.over) this.ring(b);
+    this.pips(b);
     const L = this.line;
     if (L) {
       const k = clamp(L.t / L.T);

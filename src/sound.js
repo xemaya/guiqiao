@@ -624,6 +624,19 @@ export class Sound {
       });
   }
 
+  // 隐几先生 beats his clay pot; v: how hard
+  _pot(v = 1) {
+    this.bell(v > 0.8 ? 172 : 236, 0.2, 0.5 * v, 0.35, 0, [1, 1.52, 2.7]);
+    this.drum(v > 0.8 ? 74 : 104, 0.16, 0.42 * v);
+    this.n({ f: 1500, a: 0.001, d: 0.02, v: 0.16 * v, q: 1.4 });
+  }
+
+  // one string of the 琴. o: k which note, v how near
+  _qin(o) {
+    this.pluck(this.deg(o.k, 45), 2.6, 0.5 * o.v, 0.75);
+    this.pluck(this.deg(o.k, 57), 1.3, 0.12 * o.v, 0.8, 0.004);
+  }
+
   _paper() {
     this.n({ f: 2800, f1: 1200, a: 0.01, d: 0.18, v: 0.2, q: 0.7 });
   }
@@ -706,8 +719,23 @@ export class Sound {
     this.cue = null;
   }
 
-  // one recording locked to a film: start at the film's own second, start again if the two drift apart
-  clip(name, t = 0, tail = 0.05) {
+  // a recording is brought here before it is needed
+  fetch(name) {
+    if (!this.ctx || this.buf[name] || this.getting === name) return;
+    this.getting = name;
+    fetch(`assets/music/${name}.mp3`)
+      .then((r) => r.arrayBuffer())
+      .then((a) => this.ctx.decodeAudioData(a))
+      .then((d) => {
+        this.buf[name] = d;
+        this.getting = null;
+      })
+      .catch(() => {});
+  }
+
+  // one recording locked to a film: start at the film's own second, start again if the two drift apart.
+  // own: it was made with this very instrument (dreams/four/lamp-sound.js) and has been through the limiter already
+  clip(name, t = 0, tail = 0.05, own = false) {
     const c = this.ctx,
       q = this.reel;
     if (!name) {
@@ -721,17 +749,7 @@ export class Sound {
     if (!c || c.state !== 'running') return;
     const b = this.buf[name];
     if (!b) {
-      if (!this.getting) {
-        this.getting = name;
-        fetch(`assets/music/${name}.mp3`)
-          .then((r) => r.arrayBuffer())
-          .then((a) => c.decodeAudioData(a))
-          .then((d) => {
-            this.buf[name] = d;
-            this.getting = null;
-          })
-          .catch(() => {});
-      }
+      this.fetch(name);
       return;
     }
     if (q && Math.abs(c.currentTime - q.t0 - t) < 0.14) return;
@@ -741,9 +759,9 @@ export class Sound {
       g = c.createGain();
     s.buffer = b;
     s.connect(g);
-    g.connect(this.out);
+    g.connect(own ? this.main : this.out);
     g.gain.setValueAtTime(0, c.currentTime);
-    g.gain.linearRampToValueAtTime(0.8, c.currentTime + 0.03);
+    g.gain.linearRampToValueAtTime(own ? 1 : 0.8, c.currentTime + (t < 0.05 ? 0.005 : 0.03));
     s.start(c.currentTime, t);
     this.reel = { s, g, t0: c.currentTime - t };
   }
@@ -806,10 +824,11 @@ export class Sound {
       own = calm ? 1 : lerp(0.8, 1.05, this.heat),
       far = clamp((g.slow - 0.16) / 0.3), // while the world crawls it sounds from far away; the short crawl after a sheath does not count
       open = (calm ? 15000 : lerp(2600, 16000, this.heat ** 1.3)) * lerp(1, 0.15, far);
+    const hush = g.combat?.ultimate?.hush;
     this.mus.gain.setTargetAtTime(
-      (q ? q.v : 0) * own * (this.ducked ? 0.25 : lerp(1, 0.5, held)),
+      (q ? q.v : 0) * own * (hush ?? (this.ducked ? 0.25 : lerp(1, 0.5, held))),
       c.currentTime,
-      held ? 0.05 : 0.14,
+      hush !== undefined ? 0.025 : held ? 0.05 : 0.14,
     );
     this.lp.frequency.setTargetAtTime(
       this.ducked ? 420 : open * (Math.min(900, open) / open) ** held,

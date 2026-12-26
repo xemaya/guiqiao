@@ -1,12 +1,17 @@
-// 学步: six short lessons on one road. A lesson ends when it has been done, never by reading.
+// 学步: six short lessons on one road. A lesson ends when it has been done, never by reading. After them the one at the bridge (bosses/ge.js):
+// he is met like anybody else, only that he cannot kill her.
 // A figure of light shows the move first; for 格 and 无厚 the world stops a hair before the blade lands and waits for the right key.
 import { clamp, lerp, damp, sign, rnd, PI } from '../../util.js';
 import { M } from '../../batch.js';
+import { TUNE } from '../../combat/tuning.js';
 import { Figure } from '../../figure.js';
 import { FOES } from '../../foes/index.js';
+import { SWORD } from './place.js';
 
-const GO = { k: [['D'], '往前走'], big: '入梦' },
-  LIGHT = [0.35, 0.9, 1, 1];
+const GO = { k: [['D'], '往前走'] },
+  LIGHT = [0.35, 0.9, 1, 1],
+  SHADE = [0.05, 0.3, 0.38, 0], // the same figure where the world is as bright as she is: a shadow, it gives no light
+  LEAST = 34; // more than the hardest blow at the bridge
 // show: [seconds, painting, x0, y0, x1, y1, which key lights up, seam it leaves, turn]
 const dummy = (Kind) =>
   class extends Kind {
@@ -92,7 +97,7 @@ const teacher = (Kind) =>
 // where: [start line, left wall, right wall]
 const LESSONS = [
   {
-    at: -999,
+    at: 130, // past the tree
     name: '跳',
     keys: [['W'], '空中再按', ['W'], '按住滑翔'],
     line: 'A D 走。跳两次，第二下按住不放，张翅滑过去',
@@ -131,7 +136,7 @@ const LESSONS = [
     lock: [2650, 3900],
     name: '穿',
     keys: [['K'], '穿过去', ['L'], '归鞘'],
-    line: '刀过无声。能连穿三次，再一起收',
+    line: '穿一次耗一格气，满气连穿四次。收鞘不回气',
     foes: [
       ['spear', 3180, 1],
       ['bow', 3300, 1],
@@ -174,7 +179,7 @@ const LESSONS = [
     lock: [5470, 6720],
     name: '格',
     keys: [['J'], '白光一闪就斩'],
-    line: '刀碰刀，把他弹开。远处射来的箭也能斩回去',
+    line: '白光按斩，格挡回气。空心圈里的箭可以斩回去',
     want: 'parry',
     teacher: ['spear', 6260, 'thrust'],
     need: 2,
@@ -185,7 +190,7 @@ const LESSONS = [
     lock: [6810, 8120],
     name: '无厚',
     keys: [['K'], '红光一闪就穿'],
-    line: '红光格不住。迎着它穿过去，时间会慢下来',
+    line: '红光格不住。迎着穿过，退回一格气，留下金痕',
     want: 'pass',
     teacher: ['brute', 7640, 'slam'],
     need: 2,
@@ -203,7 +208,7 @@ export class Learn {
     this.st = 0;
     this.k = 0;
     this.frozen = null;
-    this.end = 8640;
+    this.end = g.level.end;
     if (!hold) this.next();
   }
 
@@ -219,12 +224,12 @@ export class Learn {
     this.st = 0;
     this.k = 0;
     this.busy = 0;
-    if (this.L && this.L.at < -900) this.enter();
   }
 
   enter() {
     const L = this.L,
       g = this.g;
+    g.player.mp = g.player.maxMp;
     this.on_ = true;
     for (const e of g.foes)
       if (!e.gone) {
@@ -276,7 +281,7 @@ export class Learn {
       g.sfx('open');
     }
     g.popAt(g.player.x, g.player.cy + 170, '会了', { size: 9, color: '#f6f1e4', glow: '0 0 20px #000c', life: 900 });
-    g.player.gain(3);
+    g.player.mp = g.player.maxMp;
     for (const e of this.foes)
       if (!e.gone && e.st !== 'dead') {
         e.gone = true;
@@ -312,6 +317,7 @@ export class Learn {
 
   // a blow is about to land. true = nothing happens to her
   hold(src, red) {
+    if (this.g.bossFoe) return false;
     if (!this.on_ || this.done || !this.L.want) return true;
     if (src !== this.master) return true;
     const p = this.g.player,
@@ -326,7 +332,7 @@ export class Learn {
       p.f = sign(src.x - p.x) || p.f;
       p.to('idle');
       p.buf.atk = p.buf.dash = 0;
-      if (w === 'pass' && p.wings < 1) p.gain(1);
+      if (w === 'pass') p.mp = Math.max(p.mp, TUNE.dash);
       this.g.sfx('glint');
       this.g.v.ab = 0.2;
       this.g.ui.press(w === 'parry' ? 'J' : 'K');
@@ -360,6 +366,10 @@ export class Learn {
       p = g.player,
       L = this.L;
     g.scn.force = 0;
+    if (g.bossFoe) {
+      p.hp = Math.max(p.hp, LEAST);
+      return;
+    }
     p.hp = p.maxHp;
     if (!L) {
       g.hintNow = GO;
@@ -370,6 +380,7 @@ export class Learn {
       return;
     }
     if (!this.on_) {
+      if (!this.i) g.hintNow = p.x < SWORD + 200 ? GO : null;
       if (p.x > L.at) this.enter();
       return;
     }
@@ -412,8 +423,9 @@ export class Learn {
     const q = L.show[this.k],
       u = clamp(this.st / q[0]),
       w = this.fig,
-      a = this.shown * 0.55,
-      run = q[1] === 'run';
+      a = this.shown * (this.g.dream.look.pale ? 0.78 : 0.55),
+      run = q[1] === 'run',
+      C = this.g.dream.look.pale ? SHADE : LIGHT;
     w.x = lerp(q[2], q[4], u);
     w.y = lerp(q[3], q[5], q[1] === 'fall' ? u * u : u);
     w.f = 1;
@@ -422,9 +434,9 @@ export class Learn {
     for (let i = 0; i < this.k + 1; i++) {
       const s = L.show[i][7];
       if (!s || (i === this.k && u < 0.9)) continue;
-      b.seam(s[0], s[1], s[2], s[3], 6, [...LIGHT.slice(0, 3), a], M.SEAM, 0.2, 1, i);
+      b.seam(s[0], s[1], s[2], s[3], 6, [...C.slice(0, 3), a], M.SEAM, C[3] * 0.2, 1, i);
     }
-    w.sheet(b, run ? 'run' + (Math.floor(this.g.t * 13) % 8) : q[1], w.m, a, LIGHT);
-    b.glow(w.x, w.y + 82, 130, LIGHT, 0.14 * this.shown);
+    w.sheet(b, run ? 'run' + (Math.floor(this.g.t * 13) % 8) : q[1], w.m, a, C);
+    if (C === LIGHT) b.glow(w.x, w.y + 82, 130, C, 0.14 * this.shown);
   }
 }

@@ -1,16 +1,16 @@
 // The way through the game: title, into a dream, out of it, the next one, the last page. Nothing here knows how anybody fights.
 import { HAN } from './util.js';
-import { T } from './player.js';
 import { flasks } from './ease.js';
 import { strips } from './talk.js';
-import { OPENING, woke } from './story.js';
-import { ORDER, BEFORE, AFTER, placeOf, nextOf } from './dreams/index.js';
+import { OPENING, woke, letter } from './story.js';
+import { ALL } from './save.js';
+import { ORDER, BEFORE, AFTER, REST, placeOf, nextOf, dreamOf } from './dreams/index.js';
 import { Dawn, LastPage } from './pages.js';
 
 const WHITE = '#f8f3e8',
   BLACK = '#05070b';
-const SLIPS = ORDER.flatMap((d) => (d.words.slips || []).map((text, i) => ({ d: d.id, i, text }))); // the order they are met in
-const slipText = (q, last) => (typeof q.text === 'function' ? q.text(last) : q.text);
+const SLIPS = [BEFORE, ...ORDER].flatMap((d) => (d.words.slips || []).map((text, i) => ({ d: d.id, i, text }))); // the order they are met in
+const slipText = (q, save) => letter(typeof q.text === 'function' ? q.text(save.book.last) : q.text, save.named);
 const button = (a, s) => `<button data-a="${a}">${s}</button>`;
 
 export class Flow {
@@ -18,6 +18,7 @@ export class Flow {
   constructor(g) {
     this.g = g;
     this.sum = null;
+    this.from = null; // while she is in the courtyard: the dream she has come out of
   }
   dark(ms) {
     this.g.ui.veil.style.background = BLACK;
@@ -26,7 +27,10 @@ export class Flow {
 
   announce() {
     const g = this.g;
-    g.ui.chapter(g.dream.name, g.dream.sub);
+    const { id, name, sub, verse } = g.dream,
+      old = id === REST.id && g.book.seen[id]; // she comes back here again and again: the verse once
+    g.ui.chapter(name, sub, verse && !old ? 4200 : 3200, old ? '' : verse);
+    if (id === REST.id) g.book.seen[id] = 1;
   }
 
   // ---- the title. It stands in the first dream
@@ -42,15 +46,16 @@ export class Flow {
     g.mode = 'title';
     g.ui.tell(null);
     g.talk.clear();
-    if (!book.seen.xu) g.film.ready('xu');
+    if (!book.seen.xu && !OPENING.old) g.film.ready('xu');
     g.ui.show(false);
     g.player.ctl = false;
+    // 章: one of the seven of the new story. The two that still tell the old one stay 梦
     const dreams = ORDER.map((d, i) =>
-      i && placeOf(game.reach) >= i ? button(i, `第${HAN[i + 1]}梦 ${d.name}`) : '',
+      i && placeOf(game.reach) >= i ? button(i, `第${HAN[i + 1]}${d.chapter ? '章' : '梦'} ${d.name}`) : '',
     ).join('');
-    const rest = `${anySlip || book.seen.xu ? '<i style="flex-basis:100%"></i>' : ''}${anySlip ? button('slips', '旧简') : ''}${book.seen.xu ? button('xu', '序') : ''}`;
+    const rest = `${anySlip || book.seen.xu ? '<i style="flex-basis:100%"></i>' : ''}${anySlip ? button('slips', '旧信') : ''}${book.seen.xu && !OPENING.old ? button('xu', '序') : ''}`;
     const keys =
-      '<p style="opacity:.8"><kbd>A</kbd><kbd>D</kbd> 走　<kbd>W</kbd> 跳　<kbd>J</kbd> 斩与格　<kbd>K</kbd> 穿　<kbd>L</kbd> 归鞘　<kbd>H</kbd> 喝药</p>';
+      '<p style="opacity:.8"><kbd>A</kbd><kbd>D</kbd> 走　<kbd>W</kbd> 跳　<kbd>J</kbd> 斩与格　<kbd>K</kbd> 耗气穿行　<kbd>L</kbd> 归鞘　<kbd>H</kbd> 喝药</p>';
     e.style.opacity = 1;
     e.innerHTML = `<section><h1>间蝶<em>归鞘</em></h1><div class="menu">${game.id ? button('go', '续梦') : ''}${button('new', '入梦')}${game.learnt ? button('learn', '学步') : ''}${dreams}${rest}</div>${keys}</section>`;
     g.menu.open([...e.querySelectorAll('button')], (a) => this.begin(a));
@@ -66,7 +71,7 @@ export class Flow {
       return;
     }
     g.sfx('sheath');
-    const film = a === 'xu' || (a === 'new' && !g.book.seen.xu && !g.fast),
+    const film = !OPENING.old && (a === 'xu' || (a === 'new' && !g.book.seen.xu && !g.fast)),
       enter = async () => {
         await g.paintings();
         this.start(a);
@@ -97,11 +102,13 @@ export class Flow {
       p = g.player,
       old = g.save.game,
       back = a === 'go' && old.id,
-      pick = +a ? ORDER[+a] : a === 'learn' || !old.learnt ? BEFORE : ORDER[0],
+      // the first road once, for the story it tells; after that only when she asks for the lessons
+      pick = +a ? ORDER[+a] : a === 'learn' || !g.book.seen[BEFORE.id] ? BEFORE : ORDER[0],
       pro = a === 'new' && !g.fast;
     g.stat = {};
     this.sum = back ? old.sum : null;
-    p.maxWings = (back ? old.wings : +a ? T.wings + +a : 0) || T.wings; // one more butterfly for every dream before this one
+    this.from = back ? old.from : null;
+    g.combat.restore(back || a === 'learn' || +a ? old.combat : null);
     if (back) {
       g.load(old.id, { x: old.x, y: old.y || 0 });
       Object.assign(g.stat, old.stat);
@@ -114,7 +121,7 @@ export class Flow {
     g.mode = 'play';
     p.ctl = true;
     if (pro) {
-      g.pro = new Dawn(g);
+      g.pro = new (g.dream.opening || Dawn)(g);
       g.v.paper = 1;
       p.hide = true;
       p.ctl = false;
@@ -132,9 +139,16 @@ export class Flow {
   learnt() {
     const g = this.g;
     g.save.put({ ...g.save.game, learnt: 1 });
+    g.book.seen[BEFORE.id] = 1;
+    g.save.keep();
     g.player.ctl = false;
     this.dark(1100);
     g.after(1.2, () => {
+      if (this.rests(BEFORE)) {
+        this.from = BEFORE.id;
+        this.land(REST);
+        return;
+      }
       g.load(ORDER[0].id);
       g.player.ctl = true;
       g.ui.fade(0, 1400);
@@ -149,7 +163,7 @@ export class Flow {
     g.talk.slip(
       slipText(
         SLIPS.find((q) => q.d === d && q.i === i),
-        g.book.last,
+        g.save,
       ),
     );
   }
@@ -157,11 +171,11 @@ export class Flow {
   rack() {
     const g = this.g,
       s = g.ui.stat,
-      one = (q) => (g.save.hasSlip(q.d, q.i) ? strips(slipText(q, g.book.last)) : strips('', 1));
+      one = (q) => (g.save.hasSlip(q.d, q.i) ? strips(slipText(q, g.save)) : strips('', 1));
     g.sfx('slip');
     g.ui.title.style.opacity = 0;
     s.classList.add('on');
-    s.innerHTML = `<section><h2>旧简</h2><div class="rack">${SLIPS.map((q) => `<div>${one(q)}</div>`).join('')}</div><div class="menu" style="display:grid;justify-items:center">${button('t', '放回去')}</div></section>`;
+    s.innerHTML = `<section><h2>旧信</h2><div class="rack">${SLIPS.map((q) => `<div>${one(q)}</div>`).join('')}</div><div class="menu" style="display:grid;justify-items:center">${button('t', '放回去')}</div></section>`;
     g.menu.open([...s.querySelectorAll('button')], () => {
       s.classList.remove('on');
       this.title();
@@ -173,13 +187,27 @@ export class Flow {
     const g = this.g,
       s = g.ui.stat;
     g.mode = 'pause';
+    g.combat.queued = 0;
+    g.combat.audio.pause();
     g.snd.duck(true);
     s.classList.add('on');
-    s.innerHTML = `<section><h2>歇</h2><div class="menu" style="margin-top:5vh;display:grid;gap:.8em;justify-items:center">${button('r', '继续')}${g.lesson ? button('s', '跳过学步') : button('c', '回到上一处白纸')}${button('t', '回到开头')}</div></section>`;
+    const p = g.player,
+      combat = g.combat;
+    const guide = [
+      '生命 ' + Math.ceil(p.hp) + ' / ' + p.maxHp + '　气 ' + Math.floor(p.mp) + ' / ' + p.maxMp,
+      'K 穿行耗一格　迎红退气　白光按 J 格挡回气',
+      'J 四连破刃　L 归鞘断痕',
+      combat.hasHeavy ? '地面 ↓ + J 蓄力重击　破刃后蓄满追击' : '',
+      combat.hasButterfly ? 'U 化蝶　按一次连穿三次，自动归鞘　手柄按下右摇杆发动' : '',
+    ]
+      .filter(Boolean)
+      .join('<br>');
+    s.innerHTML = `<section><h2>歇</h2><p class="combatGuide">${guide}</p><div class="menu" style="margin-top:5vh;display:grid;gap:.8em;justify-items:center">${button('r', '继续')}${g.lesson ? button('s', '跳过学步') : button('c', '回到上一处白纸')}${button('t', '回到开头')}</div></section>`;
     g.menu.open([...s.querySelectorAll('button')], (a) => {
       s.classList.remove('on');
       g.snd.duck(false);
       g.mode = 'play';
+      if (a === 'r') g.combat.audio.resume();
       if (a === 'c') this.wake();
       if (a === 's') this.learnt();
       if (a === 't') this.home();
@@ -195,10 +223,13 @@ export class Flow {
       x: g.check.x,
       y: g.check.y,
       wings: g.player.maxWings,
+      combat: { ...g.combat.record },
       reach: placeOf(id) > placeOf(far) ? id : far,
       learnt: 1,
       sum: this.sum,
       stat: g.stat,
+      from: id === REST.id ? this.from : undefined,
+      told: g.save.game.told,
     });
   }
 
@@ -214,44 +245,58 @@ export class Flow {
 
   // ---- from one dream to the next, through the film that leads there; not every dream has one
   get next() {
-    return nextOf(this.g.dream) || AFTER;
+    const d = this.g.dream;
+    return nextOf(d === REST ? dreamOf(this.from) : d) || AFTER;
+  }
+
+  // has the courtyard something to say about this dream that it has not said tonight?
+  rests(d) {
+    return !!REST.words.said[d.id] && this.g.save.told(`${REST.id}.${d.id}`) !== ALL;
   }
 
   reel(d = this.next) {
-    if (d.words.film) this.g.film.ready(d.id);
+    if (d.words.film && !d.words.film.old) this.g.film.ready(d.id);
   }
 
   show(d, then) {
-    if (d.words.film) this.g.film.play(d.id, d.words.film, then);
+    if (d.words.film && !d.words.film.old) this.g.film.play(d.id, d.words.film, then);
     else then();
   }
 
   leave() {
     const g = this.g,
       p = g.player,
-      d = this.next,
-      w = p.maxWings;
+      from = g.dream,
+      rest = this.rests(from),
+      d = this.next;
     p.ctl = false;
-    if (d === AFTER) {
+    if (!rest && d === AFTER) {
       this.ending();
       return;
     }
     this.reel(d);
     this.dark(1300);
     g.after(1.5, () => {
-      this.count(g.stat);
-      this.show(d, () => {
-        g.mode = 'play';
-        g.load(d.id);
-        p.maxWings = p.wings = w;
-        this.store();
-        p.ctl = true;
-        g.ui.show(true);
-        g.ui.fade(0, 1900);
-        this.announce();
-        g.snd.music(g.dream.music);
-      });
+      if (from !== REST) this.count(g.stat);
+      if (rest) {
+        this.from = from.id;
+        this.land(REST);
+      } else this.show(d, () => this.land(d));
     });
+  }
+
+  // at the beginning of the next place
+  land(d) {
+    const g = this.g,
+      p = g.player;
+    g.mode = 'play';
+    g.load(d.id);
+    this.store();
+    p.ctl = true;
+    g.ui.show(true);
+    g.ui.fade(0, 1900);
+    this.announce();
+    g.snd.music(g.dream.music);
   }
 
   count(s) {
@@ -268,7 +313,13 @@ export class Flow {
     g.book.last = { kills: this.sum.kills, best: this.sum.best };
     g.book.runs++;
     g.save.keep();
-    g.save.put({ reach: ORDER[ORDER.length - 1].id, learnt: 1, sum: this.sum, done: 1 });
+    g.save.put({
+      reach: ORDER[ORDER.length - 1].id,
+      learnt: 1,
+      sum: this.sum,
+      done: 1,
+      combat: { ...g.combat.record },
+    });
     this.reel(AFTER);
     this.dark(1500);
     g.ui.show(false);
@@ -311,12 +362,12 @@ export class Flow {
       ['一鞘最多', S.best || 0],
       ['无声', S.silent || 0],
       ['成界', S.hulls || 0],
-      ['旧简', `${n} / ${SLIPS.length}`],
-      ['醒来', woke(S.deaths)],
+      ['旧信', `${n} / ${SLIPS.length}`],
+      ['重来', woke(S.deaths)],
     ];
     g.ui.last(null);
     s.classList.add('on', 'white');
-    s.innerHTML = `<section><dl>${rows.map(row).join('')}</dl><div class="menu" style="display:grid;justify-items:center">${button('t', '再睡一会')}</div></section>`;
+    s.innerHTML = `<section><dl>${rows.map(row).join('')}</dl><div class="menu" style="display:grid;justify-items:center">${button('t', '再入梦')}</div></section>`;
     g.menu.open([...s.querySelectorAll('button')], () => {
       s.classList.remove('on', 'white');
       this.sum = null;

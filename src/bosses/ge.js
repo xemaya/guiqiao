@@ -1,0 +1,357 @@
+// 断戈卫: the first who bars her way, and the last lesson of the first road. He still keeps a ford nobody relieved him from.
+// One thing at a time: turn the white blade (J) and one plate of him falls; go through the red one (K) and the other falls; then he kneels, a gold line
+// shows in his chest, through it and home (K, L). Nothing else ends him, and he cannot end her.
+import { clamp, damp, lerp, PI, sign } from '../util.js';
+import { M } from '../batch.js';
+import { WARN } from '../boss.js';
+import { gapOf, joint } from '../gap.js';
+import { Mid } from './mid.js';
+
+const N = {
+  name: '断戈卫',
+  sub: '守渡残甲',
+  hp: 1000,
+  need: 1e9, // only his two plates bring him to his knees
+  w: 44,
+  h: 236,
+  cast: 'ding',
+  as: 'ward',
+  fig: { scale: 1.16 },
+  tint: [1.12, 0.98, 0.72, 1],
+  rest: 0.75,
+  heng: { wind: 0.8, d: 14, v: 520 },
+  ci: { wind: 0.95, d: 18, v: 1650 },
+  dun: { wind: 1.0, d: 16, wave: 9, at: 150, r: 170 },
+  // two plates; open: how long he kneels
+  guard: { n: 2, through: 0.3, open: 4, worth: 1.3 },
+  chip: 26, // so many plain cuts wear a plate off as well; a seam counts for two
+  // he has to be cut through his own line three times. Before each of them nothing else brings his life below this
+  least: [0.7, 0.4, 0.1],
+};
+const TURN = 0.4, // so long before the thrust his direction is settled
+  PLATE = { heng: 'white', ci: 'red' },
+  TELL = {
+    heng: { k: [['白光', ''], ['J'], '格开，掉一片甲'], big: '先等他出手' },
+    ci: { k: [['红光', ''], ['K'], '迎着穿，掉另一片'], big: '这一下格不住' },
+    open: { k: [['K'], '穿过胸口的金缝', ['L'], '归鞘'], big: '甲都掉了' },
+  };
+
+export class Ge extends Mid {
+  static is = { name: N.name, moves: { heng: ['横戈', '白'], ci: ['断戈直刺', '红'], dun: ['顿地', '地'] } };
+
+  constructor(g, o) {
+    super(g, o, N);
+    this.plates = { white: 1, red: 1 };
+    this.chips = 0;
+    this.round = 0; // how often the line in his chest has been cut
+    this.learnt = {}; // which of his two blades she has answered once
+    this.own_ = gapOf(this, 0, 0, 0, 150);
+  }
+
+  get gap() {
+    return this.open && !this.over && !this.again ? this.own_ : null; // once each time he kneels
+  }
+
+  *wakes() {
+    const g = this.g;
+    this.lit = 1;
+    g.sfx('alert');
+    this.rig.squash(4);
+    this.to_('walk0', null, 8);
+    g.shake(5);
+    yield 0.5;
+  }
+
+  *leaves() {
+    this.lit = 0;
+    this.to_('sleep', { r: -0.03 }, 3);
+    this.g.sfx('wood');
+    yield 0.9;
+  }
+
+  *think(w) {
+    const g = this.g,
+      p = g.player;
+    this.pace(210, 330, 230);
+    const m = this.force || this.choose();
+    this.force = null;
+    g.hintNow = (!this.learnt[m] && TELL[m]) || null;
+    yield w;
+    for (let i = 0; i < 200 && Math.abs(p.x - this.x) > 420; i++) yield 0.02;
+    this.still();
+    this.f = sign(p.x - this.x || 1);
+    this.move = this.last = m;
+    yield* this[m]();
+    this.move = null;
+    this.next(N.rest);
+  }
+
+  // first only the white one, then only the red one; after that whatever the plates he still wears ask for, and the ground in between
+  choose() {
+    if (!this.learnt.heng) return 'heng';
+    if (!this.learnt.ci) return 'ci';
+    const L = Object.keys(PLATE).filter((m) => this.plates[PLATE[m]]);
+    this.n = (this.n || 0) + 1;
+    if (this.n % 3 === 0) return 'dun';
+    return L.find((m) => m !== this.last) || L[0] || 'dun';
+  }
+
+  // 横戈: the broken shaft across, level
+  *heng() {
+    const g = this.g;
+    this.rig.play('w', [
+      [0.4, 'side', { x: 0 }, { x: -16, r: 0.05 }],
+      [0.6, 'side', { x: -16, r: 0.05 }, { x: -28, r: 0.08 }],
+    ]);
+    yield* this.lead(N.heng.wind, false);
+    const f = this.f;
+    this.rig.play('h', [
+      [0.1, 'sweep', { sx: 1.18, x: 26 }, { x: 10 }],
+      [0.7, 'sweep', { x: 10 }, { x: 4 }],
+    ]);
+    this.vx = f * N.heng.v;
+    g.sfx('swing', 4);
+    g.shake(6);
+    this.arc(0, 128, 140, 330, { a0: 2.9, a1: -0.8, sq: 0.3, life: 0.26 });
+    let t = 0,
+      done = 0;
+    this.tick = (dt) => {
+      t += dt;
+      this.vx = damp(this.vx, 0, 8, dt);
+      if (t < 0.13 && !done && this.strike([this.x + f * 150, this.y + 100, 170, 50], N.heng.d, false)) done = 1;
+    };
+    yield 0.6;
+    this.still();
+  }
+
+  // 断戈直刺: he pulls it back to his hip, lowers his head and comes with it
+  *ci() {
+    const g = this.g,
+      p = g.player;
+    this.rig.play('w', [
+      [0.35, 'walk1', { x: 0 }, { x: -30, k: -0.12, sy: 0.96 }],
+      [0.7, 'walk1', { x: -30, k: -0.12, sy: 0.96 }, { x: -52, k: -0.2, sy: 0.9 }],
+    ]);
+    const A = (this.aim = { t: 0, T: N.ci.wind });
+    this.tick = (dt) => {
+      A.t += dt;
+      if (A.t < A.T - TURN) this.f = sign(p.x - this.x || 1);
+    };
+    yield* this.lead(A.T, true);
+    this.aim = null;
+    const f = this.f;
+    this.rig.play('h', [
+      [0.12, 'sweep', { sx: 1.34, sy: 0.86, x: 60, k: 0.1 }, { sx: 1.12, x: 30 }],
+      [0.7, 'sweep', { sx: 1.12, x: 30 }, { x: 8 }],
+    ]);
+    this.vx = f * N.ci.v;
+    g.sfx('swing', 3);
+    g.fx.dust(this.x, this.y, 9, -f);
+    let t = 0,
+      done = 0;
+    this.tick = (dt) => {
+      t += dt;
+      if (t > 0.2) this.vx = damp(this.vx, 0, 8, dt);
+      this.going = t < 0.26;
+      if (t < 0.26 && !done && this.strike([this.x + f * 130, this.y + 100, 140, 34], N.ci.d, true)) done = 1;
+    };
+    yield 0.9;
+    this.still();
+  }
+
+  // 顿地: the shaft goes into the ground where the ground has already said so
+  *dun() {
+    const g = this.g,
+      f = this.f,
+      x = clamp(this.x + f * N.dun.at, this.stage[0] + 40, this.stage[1] - 40);
+    this.mark = { x, r: N.dun.r, t: 0, T: N.dun.wind };
+    this.tick = (dt) => (this.mark.t += dt);
+    this.rig.play('w', [
+      [0.45, 'over', { y: 0 }, { x: -8, r: 0.05 }],
+      [0.7, 'over', { x: -8, r: 0.05 }, { x: -16, r: 0.1, sy: 1.04 }],
+    ]);
+    yield* this.lead(N.dun.wind, true);
+    this.mark = null;
+    this.tick = null;
+    this.rig.play('h', [
+      [0.1, 'crush', { sy: 0.78, sx: 1.16, x: 20 }, { x: 10 }],
+      [0.9, 'crush', { x: 10 }, { x: 6 }],
+    ]);
+    g.shake(18, 0, -14);
+    g.sfx('slam');
+    g.fx.ring(x, this.y + 8, 300, [1, 0.55, 0.3, 1], 2, 0.45, 0.25);
+    g.fx.dust(x, this.y, 20, 0);
+    this.strike([x, this.y + 40, N.dun.r - 20, 60], N.dun.d, true);
+    for (const s of [1, -1]) g.wave(x + s * 60, this.y, s, N.dun.wave, 0.5);
+    yield 0.95;
+  }
+
+  // ---- his two plates
+  drop(which) {
+    const g = this.g;
+    if (this.over || this.open || !this.plates[which]) return;
+    this.plates[which] = 0;
+    this.chips = 0;
+    this.learnt[which === 'white' ? 'heng' : 'ci'] = 1;
+    g.hintNow = null;
+    g.sfx('break');
+    g.stop(0.08);
+    g.popAt(this.x, this.y + 300, '甲落', { size: 8, color: '#ffe3ae', glow: '0 0 18px #a02020', life: 700 });
+    for (const s of [-1, 1])
+      g.fx.spark(
+        this.x,
+        this.y + (which === 'white' ? 170 : 110),
+        s > 0 ? 0.6 : PI - 0.6,
+        14,
+        [1, 0.8, 0.4, 1],
+        800,
+        0.8,
+      );
+    this.wear(1);
+  }
+
+  onParry(p, fine) {
+    if (this.over || this.st === 'stun') return;
+    super.onParry(p, fine);
+    this.drop('white');
+  }
+
+  onFoiled() {
+    if (this.move === 'ci') this.drop('red');
+  }
+
+  // from close by she is behind him before the blade is out: that is through it as well, once he can no longer turn
+  onPass(p, a) {
+    super.onPass(p, a);
+    if (this.move === 'ci' && (this.aim ? this.aim.t > this.aim.T - TURN : this.going)) this.drop('red');
+  }
+
+  chipped(k) {
+    if (this.over || this.open || this.st === 'stun') return;
+    this.chips += k;
+    if (this.chips >= N.chip) this.drop(this.plates.white ? 'white' : 'red');
+  }
+
+  onHit(a) {
+    const r = super.onHit(a);
+    this.chipped(1);
+    return r;
+  }
+
+  expose() {
+    super.expose();
+    this.g.hintNow = TELL.open;
+  }
+
+  crossed(s) {
+    if (s.gap === this.own_) s.hits.add(this);
+  }
+
+  onThread() {
+    this.g.sfx('perfect');
+    this.rig.flash = 0.05;
+  }
+
+  onCut(n, lines, ins, gold, L = []) {
+    if (this.over) return false;
+    if (!L.some((s) => s.gap && s.gap.src === this)) {
+      const r = super.onCut(n, lines, ins, gold, L);
+      this.chipped(2 * n);
+      return r;
+    }
+    const g = this.g;
+    this.marks.length = 0;
+    this.spend();
+    this.hp = Math.min(this.hp, this.least);
+    this.round++;
+    g.hintNow = null;
+    g.sfx('jie', 5);
+    g.fx.ring(this.x, this.cy, 220, [1, 0.76, 0.34, 1], 1.8, 0.4);
+    if (this.round >= N.least.length) this.finish();
+    else {
+      this.hp -= this.maxHp * 0.05;
+      this.stunT = Math.min(this.stunT, 0.7);
+      this.again = true;
+    }
+    return false;
+  }
+
+  get least() {
+    return this.maxHp * N.least[this.round];
+  }
+
+  // whatever else she does to him, that much of him stays on his feet
+  hurtBy(d) {
+    if (this.over) return;
+    const least = this.least;
+    super.hurtBy(Math.min(d, Math.max(0, this.hp - least) / 2)); // nothing makes a blow more than twice what it is
+    this.hp = Math.max(this.hp, least);
+  }
+
+  // left kneeling too long he gets up with one plate on; cut through, he has to put on both
+  up() {
+    const g = this.g;
+    if (g.hintNow === TELL.open) g.hintNow = null;
+    this.plates = this.again ? { white: 1, red: 1 } : this.last === 'ci' ? { white: 1, red: 0 } : { white: 0, red: 1 };
+    this.left = this.plates.white + this.plates.red;
+    this.again = false;
+    this.chips = 0;
+    g.sfx('clang');
+    this.next(0.3);
+  }
+
+  onBreak() {
+    super.onBreak();
+    this.aim = null;
+    this.going = false;
+  }
+
+  update(dt) {
+    super.update(dt);
+    if (this.own_) {
+      this.own_.x = this.x;
+      this.own_.y = this.y + 86;
+    }
+  }
+
+  // one plate answers to the white light, the other to the red: they hang over him in those colours
+  pips(b) {
+    if (this.st === 'intro' || this.open) return;
+    const y = this.y + this.h + 62;
+    for (const [i, k, c] of [
+      [-1, 'white', [1, 0.93, 0.78, 1]],
+      [1, 'red', [1, 0.16, 0.07, 1]],
+    ]) {
+      const x = this.x + i * 30;
+      b.quad(x, y, 38, 38, PI / 4, [0.04, 0.03, 0.03, 0.8], M.GLOW, 0);
+      if (this.plates[k]) b.quad(x, y, 24, 24, PI / 4, c, M.GLOW, 1.3);
+    }
+  }
+
+  overlay(b) {
+    super.overlay(b);
+    if (this.gap)
+      joint(
+        b,
+        this.own_,
+        1,
+        1,
+        this.g.player.seams.some((s) => s.gap === this.own_),
+        this.t,
+        this.g.env ? this.g.env.ink : 0,
+      );
+    if (this.aim) {
+      const k = clamp(this.aim.t / this.aim.T);
+      b.seam(this.x, this.y + 96, this.x + this.f * 760, this.y + 96, lerp(2, 11, k), WARN(true, k), M.SEAM, 0);
+    }
+    if (this.mark) floorMark(b, this.mark, this.y);
+  }
+}
+
+// where the ground is about to be struck: a rim as wide as the blow, and what fills it
+export function floorMark(b, m, y) {
+  const k = clamp(m.t / m.T);
+  b.quad(m.x, y + 5, m.r * 2, 34, 0, [1, 0.12, 0.05, 1], M.RING, 1.7, 0.3);
+  b.quad(m.x, y + 5, m.r * 2 * k, 26, 0, [1, 0.12, 0.05, 0.8], M.RING, 1.2, 0.5);
+  b.seam(m.x - m.r, y + 6, m.x + m.r, y + 6, lerp(2, 9, k), WARN(true, k), M.SEAM, 0);
+}

@@ -3,7 +3,9 @@ import { clamp, lerp, damp, hyp, PI, E, rnd, sign, chance, pick, wrap } from '..
 import { Batch, M, STRIDE } from '../batch.js';
 import { stamp, ribbon, frameOf } from '../figure.js';
 import { Foe } from '../foes/foe.js';
-import { Boss, WARN } from '../boss.js';
+import { WARN } from '../boss.js';
+import { Rule } from '../rules/rule.js';
+import { Guarded } from './guard.js';
 
 const RED = [0.9, 0.08, 0.05, 1],
   GOLD = [1, 0.6, 0.16, 1],
@@ -19,7 +21,7 @@ const SP = 84,
   HK = 0.27;
 const N = {
   // two phases; at the second share of `turn` he only speaks
-  hp: 6200,
+  hp: 5800,
   need: 24,
   turn: [0.55, 0.24],
   slow: [1, 0.84],
@@ -37,6 +39,21 @@ const N = {
   coil: { time: 2.1, d: 15 },
   spit: { n: [5, 8], wind: 0.55, step: [0.24, 0.17], d: 11, v: 900 },
   fire: { v: 1050, step: 118, wind: 0.62, d: 14 }, // step: between two flames; wind: how long the ground takes to answer
+  // 线: he is held up by one string, tied to one hoop of him; the knot rides `knot` above it. Go up there and through it, and sheathe (or cut at it `fray` times):
+  // he comes down, all of him, along the ground. While it holds, his hoops are pulled tight and a seam only dents them
+  guard: {
+    n: 1,
+    through: 0.42,
+    open: 4.4,
+    worth: 1.5,
+    tell: { k: [['W', 'K'], '上去，穿过线头', ['L'], '归鞘'], big: '有一根线提着他' },
+  },
+  bare: 2.6, // all his hoops gone, and the string still whole: that long till he has pulled in new ones
+  knot: 165,
+  sight: 300, // the knot stays at least this near the middle of the picture; its edge is at 376
+  fray: 3,
+  tight: 24, // what one seam does to a hoop while the string holds;
+  slack: 44, // and what cutting one through takes out of him once it does not
 };
 
 const fat = (i) => clamp(1.3 - i * 0.045, 0.72, 1.3);
@@ -75,9 +92,15 @@ class Seg extends Foe {
   }
 
   onCut(n, lines, ins, gold) {
-    this.d.hurtBy(20 + 8 * n + gold * 20 + this.spend() * 16);
-    this.d.poise += 0.5;
+    const D = this.d;
+    D.hurtBy(((D.open ? N.slack : 20) + 8 * n + gold * 20 + this.spend() * 16) * this.g.combat.cutScale);
+    D.poise += D.open ? 0 : 0.5 * D.through;
     if (this.gone) return true;
+    if (!D.open && (this.hp -= N.tight * n) > 0) {
+      this.fl = 0.08;
+      this.marks.length = 0;
+      return false;
+    }
     this.snap(lines, sign(this.x - this.g.player.x), true);
     return true;
   }
@@ -189,9 +212,128 @@ class Seg extends Foe {
   }
 }
 
-export class Dragon extends Boss {
+// where the string is tied. She can fly at it as she flies at a lantern
+class Knot extends Foe {
   constructor(g, o) {
-    super(g, { name: '纸鸢', hp: N.hp, w: 62, h: 96, need: N.need, ...o });
+    super(g, { w: 26, h: 56, ...o });
+    this.lamp = true;
+    this.worn = 0;
+    this.lit = 0;
+  }
+
+  get aim() {
+    return this.d.left > 0 && !this.d.over && this.d.st !== 'intro';
+  }
+
+  onPass() {
+    this.lit = 1;
+    this.g.sfx('qing', 4);
+    this.g.fx.ring(this.x, this.cy, 70, GOLD, 1.8, 0.35);
+  }
+
+  onHit(a) {
+    this.lit = 1;
+    this.g.sfx('hit');
+    this.g.fx.spark(this.x, this.cy, rnd(6), 9, GOLD, 600, 1.4);
+    this.worn += a.heavy ? 2 : 1;
+    if (this.worn >= N.fray) this.d.unstring();
+    return true;
+  }
+
+  update(dt) {
+    this.t += dt;
+    this.lit = Math.max(0, this.lit - dt * 0.7);
+    const s = this.on;
+    if (!s) return;
+    this.x = s.x + Math.sin(this.t * 2.3) * 5;
+    // near the top of the picture the string is shorter: what has to be cut must never be out of sight
+    const c = this.g.cam;
+    this.y = s.cy + clamp(c.y + N.sight / c.zoom - s.cy, -110, N.knot) - this.h / 2;
+  }
+
+  draw() {}
+
+  // in front of him, whichever way he winds
+  overlay() {}
+
+  show(b) {
+    if (!this.aim) return;
+    const x = this.x,
+      y = this.cy,
+      k = 1 + Math.sin(this.t * 5) * 0.07 + this.lit * 0.3;
+    b.glow(x, y, 96 * k, GOLD, 0.6 + this.lit * 0.5);
+    // a butterfly knot of red cord, with a tassel: loops of cord, dark under bright
+    for (const [w, c, e] of [
+      [9, [0.12, 0.01, 0.01, 1], 0],
+      [5.5, [0.9, 0.1, 0.05, 1], 0.5],
+    ])
+      for (const s of [-1, 1])
+        for (const [u, v] of [
+          [38, 26],
+          [30, -20],
+        ]) {
+          const P = [];
+          for (let i = 0; i <= 10; i++) {
+            const a = (i / 10) * PI * 2,
+              r = (1 - Math.cos(a)) / 2,
+              t = Math.sin(a) * 10;
+            P.push([x + s * (u * r - (v > 0 ? t : -t) * 0.6) * k, y + (v * r + t * 0.8) * k]);
+          }
+          b.tube(
+            P,
+            P.map(() => w * 0.5),
+            c,
+            M.GLOW,
+            e,
+          );
+        }
+    b.quad(x, y, 21 * k, 21 * k, PI / 4, [0.12, 0.01, 0.01, 1], M.GLOW, 0);
+    b.quad(x, y, 14 * k, 14 * k, PI / 4, [1, 0.8, 0.4, 1], M.GLOW, 1.5);
+    b.tube(
+      [
+        [x, y - 10],
+        [x + Math.sin(this.t * 3) * 4, y - 36],
+        [x + Math.sin(this.t * 3 - 0.7) * 10, y - 66],
+      ],
+      [3, 6, 1.5],
+      [0.85, 0.1, 0.05, 1],
+      M.GLOW,
+      0.4,
+    );
+  }
+}
+
+// a seam through the knot is heard when the blade goes home
+class Tether extends Rule {
+  sheath(S) {
+    const d = this.d;
+    return d && d.knot.aim && S.some((s) => s.hits.has(d.knot)) ? { d } : null;
+  }
+
+  click(seq, mine) {
+    if (mine) mine.d.unstring();
+  }
+}
+
+export class Dragon extends Guarded {
+  static is = {
+    name: '纸鸢',
+    ages: ['鸢', '鹏'],
+    turn: [N.turn[0]],
+    moves: {
+      dive: ['俯冲', '白'],
+      claw: ['爪', '白'],
+      coil: ['盘身', '红'],
+      spit: ['剑羽', '弹'],
+      sweep: ['贴地冲', '红'],
+      twice: ['连冲三次', '白', 2],
+      fire: ['落火', '地', 2],
+    },
+  };
+
+  constructor(g, o) {
+    super(g, { name: '纸鸢', hp: N.hp, w: 62, h: 96, need: N.need, ...o }, N.guard);
+    this.turns = N.turn;
     this.noShadow = true;
     this.zoom = 0.82;
     this.mid = (o.lock[0] + o.lock[1]) / 2;
@@ -213,6 +355,10 @@ export class Dragon extends Boss {
     for (let i = 0; i < 260; i++) this.path.push([this.px + i * 9, this.py + Math.sin(i * 0.05) * 60]);
     this.place();
     this.grow(N.hoops.first);
+    this.knot = new Knot(g, { x: this.px, y: this.py, d: this });
+    g.foes.push(this.knot);
+    g.rule(Tether).d = this;
+    this.tie();
     this.run(this.enter());
   }
 
@@ -245,7 +391,36 @@ export class Dragon extends Boss {
     this.segs = this.segs.filter((q) => q !== s);
     this.segs.forEach((q, i) => (q.i = i));
     this.squeal = 0.5;
-    if (!this.segs.length && !this.over && this.st !== 'stun') this.stagger(4);
+    if (this.knot && this.knot.on === s) this.tie();
+    if (!this.segs.length && !this.over && this.st !== 'stun') {
+      this.stagger(N.bare); // no body left for the moment; but the string still holds what there is
+      this.off = true;
+    }
+  }
+
+  // the string is made fast to another hoop, somewhere in the middle of him
+  tie() {
+    const L = this.segs.filter((s) => s.i > 1 && s.i < 8 && s !== this.knot.on);
+    this.knot.on = pick(L.length ? L : this.segs.length ? this.segs : [this]);
+    this.knot.worn = 0;
+  }
+
+  unstring() {
+    if (this.over || !this.knot.aim) return;
+    const g = this.g,
+      k = this.knot;
+    g.sfx('snip');
+    g.sfx('beng');
+    g.fx.petals(k.x, k.cy, 20, [RED, GOLD], 520, 0.6);
+    g.popAt(k.x, k.cy + 80, '断线', { size: 8, color: '#ffe3ae', glow: '0 0 20px #d03a10', life: 800 });
+    this.fell = { t: 0, x: k.x, y: k.cy };
+    this.wear(1);
+  }
+
+  recover() {
+    super.recover();
+    this.fell = null;
+    this.tie();
   }
 
   // steer: turn toward a point, never faster than `turn`
@@ -438,13 +613,12 @@ export class Dragon extends Boss {
     this.ang = s > 0 ? 0 : PI;
     this.spd = 0;
     const F = (this.floor = { t: 0, T: N.sweep.wind * k });
-    g.sfx('glint');
     this.want = 0.5;
     this.tick = (dt) => {
       F.t += dt;
       this.spd = 0;
     };
-    yield F.T;
+    yield* this.lead(F.T, true);
     this.floor = null;
     this.want = 1;
     g.sfx('wind');
@@ -489,9 +663,8 @@ export class Dragon extends Boss {
       if (t > T) this.touch(N.coil.d);
     };
     yield T - 0.5;
-    g.sfx('glint');
     this.eye = [() => [cx, cy], 0.5];
-    yield 0.5;
+    yield* this.lead(0.5, true);
     this.eye = null;
     g.sfx('silk');
     yield 0.62;
@@ -557,7 +730,8 @@ export class Dragon extends Boss {
     yield 0.35;
   }
 
-  glintJaw(red) {
+  glintJaw(red, lead) {
+    this.g.combat.signal(this, red, lead, () => this.mouth());
     const q = this.mouth();
     this.g.sfx('glint');
     this.g.fx.glint(q[0], q[1], red ? VER : PALE, 1.8);
@@ -588,12 +762,14 @@ export class Dragon extends Boss {
   onParry(p, fine) {
     if (this.over || this.st === 'stun') return;
     this.poise += fine ? 2 : 1;
+    this.whole = true;
     this.hurtBy(fine ? 26 : 12);
+    this.whole = false;
     this.fl = 0.1;
     this.squeal = 0.5;
     if (this.over) return;
     if (this.poise >= this.need) {
-      this.stagger();
+      this.expose();
       return;
     }
     const f = sign(this.px - p.x || 1);
@@ -694,19 +870,30 @@ export class Dragon extends Boss {
 
   // the string goes up out of the picture. Nobody has seen the hand
   string(b) {
-    const c = this.cutT,
-      x0 = this.px - Math.cos(this.ang) * 30,
-      y0 = this.py + 34,
+    const c = this.cutT !== undefined ? this.cutT : this.fell ? (this.fell.t += 1 / 60) : undefined,
+      last = this.over,
+      on = this.knot.on || this,
+      hx = last ? this.px - Math.cos(this.ang) * 30 : on.x,
+      hy = last ? this.py + 34 : on.cy,
+      x0 = last ? hx : c === undefined ? this.knot.x : this.fell.x,
+      y0 = last ? hy : c === undefined ? this.knot.cy : this.fell.y,
       P = [],
       w = [],
       x1 = this.mid - 220,
       y1 = 1500,
       up = c === undefined ? 0 : c * c * 2600;
+    if (!last && c === undefined) {
+      P.push([hx, hy]);
+      w.push(1.9);
+    }
     for (let i = 0; i <= 16; i++) {
       const u = i / 16,
         wv = c === undefined ? 0 : Math.sin(u * 14 + c * 20) * 60 * c * u;
-      P.push([lerp(x0, x1, u * u * 0.6 + u * 0.4) + wv, lerp(y0 + up, y1 + up, u) - Math.sin(PI * u) * 60]);
-      w.push(1.7);
+      P.push([
+        lerp(x0, x1, u * u * 0.6 + u * 0.4) + wv,
+        lerp(y0 + up, y1 + up, u) - (last ? Math.sin(PI * u) * 60 : 0),
+      ]);
+      w.push(last ? 1.7 : 2.3);
     }
     if (c === undefined || c < 1.2) {
       b.tube(P, w, [0.42, 0.05, 0.02, 1], M.GLOW, 0, 0);
@@ -736,6 +923,7 @@ export class Dragon extends Boss {
       this.ang = wrap(this.ang + clamp(wrap(a - this.ang), -4 * dt, 4 * dt));
       if (this.stunT <= 0) {
         this.st = 'fight';
+        this.recover();
         if (this.segs.length < N.hoops.few) {
           this.grow(this.by(N.hoops.back));
           this.g.sfx('open');
@@ -753,6 +941,7 @@ export class Dragon extends Boss {
     }
     if (this.phase === 2 && !this.told3 && this.hp < this.maxHp * N.turn[1] && !this.over) {
       this.told3 = 1;
+      this.turns = []; // The last scripted HP gate has already fired.
       this.bark(this.script.p3);
     }
     if (this.cutT !== undefined) this.cutT += dt;
@@ -819,6 +1008,7 @@ export class Dragon extends Boss {
 
   *soar() {
     const g = this.g;
+    this.recover();
     g.sfx('whale');
     g.sfx('roar');
     g.slow = 0.5;
@@ -894,6 +1084,8 @@ export class Dragon extends Boss {
   overlay(b) {
     this.string(b);
     this.ring(b);
+    this.knot.show(b);
+    if (this.knot.aim) this.pips(b, this.knot.x, this.knot.cy + 56, 1);
     if (this.line && this.line.a !== undefined) {
       const k = clamp(this.line.t / this.line.T);
       const q = this.mouth();

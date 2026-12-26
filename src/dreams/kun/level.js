@@ -65,23 +65,19 @@ export default function level() {
       [8420, 330],
     ],
     groups: [
-      { at: 700, foes: [S('spear', 1120, { f: 1, y: 60 }), S('spear', 1290, { f: 1, y: 60 })] },
-      {
-        at: 2300,
-        foes: [
-          S('spear', 2700, { f: 1, y: 80 }),
-          S('fan', 2850, { f: 1, y: 80 }),
-          S('spear', 3010, { f: 1, y: 80 }),
-          S('bow', 2760, { f: 1, y: 270 }),
-          S('spear', 3200, { f: -1, y: 80 }),
-        ],
-      },
+      // 学鸠, alone: do not fly at it, let it come down
+      { at: 700, foes: [S('dove', 1230, { f: 1, y: 60 })] },
+      // 御风, alone, on a small island with an edge to it
+      { at: 1500, foes: [S('gale', 1960, { f: -1, y: 170 })] },
+      // 蜩, alone: the shell first
+      { at: 2300, foes: [S('cicada', 2960, { f: -1, y: 80 })] },
+      // the wind below, the archer above
       {
         at: 4000,
         foes: [
-          S('brute', 4760, { f: -1, y: 170 }),
+          S('gale', 4560, { f: -1, y: 170 }),
           S('bow', 4620, { f: -1, y: 360 }),
-          S('spear', 4500, { f: -1, y: 170 }),
+          S('dove', 4860, { f: -1, y: 170 }),
         ],
       },
       {
@@ -89,31 +85,25 @@ export default function level() {
         lock: [6640, 8160],
         awake: 1,
         waves: [
-          [S('fan', 7700), S('fan', 7850), S('bow', 7720, { y: 200 })],
-          [S('brute', 7900), S('spear', 6760, { f: 1 }), S('spear', 6900, { f: 1 })],
-          [
-            S('spear', 6780, { f: 1 }),
-            S('spear', 8000),
-            S('fan', 7900),
-            S('fan', 6900, { f: 1 }),
-            S('bow', 7100, { y: 200, f: 1 }),
-          ],
+          [S('cicada', 7700), S('cicada', 6760, { f: 1 })],
+          [S('gale', 7900), S('dove', 7500), S('dove', 6900, { f: 1 })],
+          [S('gale', 6780, { f: 1 }), S('cicada', 7900), S('bow', 7720, { y: 200 }), S('dove', 7500)],
         ],
       },
+      // asleep on its back, all of them
       {
         at: 8300,
-        foes: [
-          S('spear', 8760, { f: 1 }),
-          S('spear', 8860, { f: 1 }),
-          S('brute', 8990, { f: 1 }),
-          S('spear', 9110, { f: 1 }),
-          S('spear', 9210, { f: 1 }),
-        ],
+        foes: ['spear', 'cicada', 'spear', 'gale', 'cicada', 'spear', 'cicada'].map((k, i) =>
+          S(k, 8700 + i * 98, { f: 1 }),
+        ),
       },
     ],
     boss: { cue: 'dragon', at: 9950, lock: [9500, 11100], x: 11400 },
     hints: [
       { x: -400, to: 700, k: [['K'], '穿过天灯，路就接上了'] },
+      { x: 860, to: 1420, k: [['J'], '等它下来，格'], big: '你去，它就飞' },
+      { x: 1500, to: 2200, k: [['K'], '穿过去，风带他下去'], big: '他不落地' },
+      { x: 2440, to: 3370, k: [['J'], '先砍破', ['K', 'L'], '再断'], big: '一上来就收刀，断不了它' },
       { x: 3380, to: 4200, k: [['K'], '一盏接一盏'], big: '别落地' },
     ],
     writing: [

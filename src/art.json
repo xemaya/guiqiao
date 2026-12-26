@@ -1,5 +1,7 @@
 {
 "arch":[1522,1011],
+"blade_ink":[1774,887],
+"break_ink":[704,704],
 "cloud_a":[2172,407],
 "desk":[2102,644],
 "far_autumn":[2172,724],
@@ -40,6 +42,7 @@
 "room_wake":[1672,941],
 "stage":[1752,856],
 "tree_autumn":[1519,1005],
+"tree_hollow":[1536,1024],
 "tree_sang":[1519,1011],
 "tree_spring":[1531,1021],
 "tree_summer":[1494,1014],

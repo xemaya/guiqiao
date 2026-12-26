@@ -23,6 +23,8 @@ const PALE = [1, 0.93, 0.78, 1],
   GOLD = [1, 0.76, 0.34, 1];
 const TURNS = [0, 0.48, -0.48, 0.2, 0.48, -0.3];
 export class Ward extends Brute {
+  static is = { name: '石像', rank: '精英' };
+
   constructor(g, o) {
     super(g, { ...N, ...o });
     this.k = 0;

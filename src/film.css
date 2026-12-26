@@ -9,6 +9,9 @@
 #film.on {
   display: block;
 }
+#film.live {
+  background: none;
+}
 #film video {
   position: absolute;
   inset: 0;
@@ -36,6 +39,9 @@
   transition:
     opacity 0.45s,
     filter 0.45s;
+}
+#film .cap.warm {
+  color: #ffe9c4;
 }
 #film .cap.dk {
   color: #151114;

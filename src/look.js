@@ -145,7 +145,7 @@ export const PAPER = {
 };
 
 // ---- what drifts in the air
-export const AIR = { petals: 0, fireflies: 1, leaves: 2, snow: 3, wind: 4, scraps: 5, dust: 6 };
+export const AIR = { petals: 0, fireflies: 1, leaves: 2, snow: 3, wind: 4, scraps: 5, dust: 6, flakes: 7 };
 const seasons = (s, h) => Math.round(clamp(s + (h - 0.5) * 0.6, 0, 3));
 // ---- the traits, and what holds when a dream says nothing
 export const look = (o) => ({
@@ -160,6 +160,7 @@ export const look = (o) => ({
   groundFog: 0.12,
   bareInInk: false, // trees and arches go when the ink comes
   paper: false, // the whole dream stands on a white page
+  pale: false, // the world is nearly white: what is written on it is written in ink
   dust: true, // her steps raise dust
   underSeam: false, // bright seams need a dark stroke beneath them
   ...o,

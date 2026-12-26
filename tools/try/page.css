@@ -1,0 +1,227 @@
+#signs {
+  pointer-events: none;
+  width: 100vw;
+  height: 100vh;
+}
+.try,
+.trybar,
+.trynote {
+  color: #f4efe2;
+  font-family: 'Songti SC', 'Noto Serif SC', 'STSong', serif;
+}
+.try kbd,
+.trybar kbd,
+.trynote kbd {
+  font:
+    600 0.78em/1.6 ui-monospace,
+    Menlo,
+    monospace;
+  border: 1px solid #f4efe288;
+  border-radius: 4px;
+  min-width: 1.6em;
+  padding: 0 0.4em;
+  display: inline-block;
+  text-align: center;
+  background: #0a0c12a8;
+}
+.trybar {
+  position: fixed;
+  right: 2vw;
+  top: 2.4vh;
+  text-align: right;
+  font-size: 13px;
+  line-height: 1.9;
+  letter-spacing: 0.08em;
+  text-shadow:
+    0 1px 6px #000,
+    0 0 2px #000;
+  pointer-events: none;
+  padding: 0.7em 1.2em 0.8em 5em;
+  background: linear-gradient(90deg, #070a1200, #070a1299 34%, #070a12a6);
+  border-radius: 4px;
+}
+.trybar em {
+  font-style: normal;
+  color: #f4d9a0;
+  margin-left: 0.9em;
+}
+.trybar .k {
+  opacity: 0.8;
+  font-size: 12px;
+}
+.trynote {
+  position: fixed;
+  left: 50%;
+  top: 9vh;
+  transform: translate(-50%, -14px);
+  opacity: 0;
+  transition: all 0.4s;
+  text-align: center;
+  padding: 4vh 8vw 4.4vh;
+  pointer-events: none;
+  background: radial-gradient(closest-side, #070a12e6, #070a12c4 64%, #070a1200);
+  text-shadow: 0 1px 8px #000;
+}
+.trynote.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.trynote h3 {
+  font:
+    400 clamp(24px, 4.6vh, 44px) / 1.1 'Kaiti SC',
+    STKaiti,
+    serif;
+  letter-spacing: 0.2em;
+  padding-left: 0.2em;
+}
+.trynote dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.35em 1.6em;
+  justify-content: center;
+  margin: 1.8vh 0;
+  font-size: 16px;
+}
+.trynote dt {
+  text-align: right;
+  opacity: 0.7;
+}
+.trynote dd {
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.trynote p {
+  font-size: 13px;
+  opacity: 0.8;
+}
+.try {
+  position: fixed;
+  inset: 0;
+  display: none;
+  overflow: auto;
+  background: #05070be0;
+}
+.try.on {
+  display: block;
+}
+.try .in {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 4vh 3vw;
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 0 3vw;
+}
+.try header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  gap: 1.6em;
+  margin-bottom: 2.4vh;
+}
+.try h2 {
+  font:
+    400 clamp(32px, 6vh, 56px) / 1 'Kaiti SC',
+    STKaiti,
+    serif;
+  letter-spacing: 0.18em;
+}
+.try header p {
+  opacity: 0.7;
+  font-size: 14px;
+}
+.try .row {
+  margin-bottom: 2vh;
+}
+.try h4 {
+  font-weight: 400;
+  font-size: 14px;
+  color: #f4d9a0;
+  letter-spacing: 0.12em;
+  margin-bottom: 0.5em;
+}
+.try .row > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35em 0.4em;
+}
+.try button {
+  all: unset;
+  cursor: pointer;
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  padding: 0.22em 0.8em;
+  border: 1px solid #f4efe22e;
+  border-radius: 4px;
+  opacity: 0.74;
+  transition: all 0.15s;
+}
+.try button:hover {
+  opacity: 1;
+  border-color: #f4efe288;
+}
+.try button.sel {
+  opacity: 1;
+  color: #fffaf0;
+  border-color: #f4d9a0;
+  background: #f4d9a026;
+}
+.try button small {
+  font-size: 11px;
+  opacity: 0.6;
+  margin-left: 0.5em;
+}
+.try button kbd {
+  margin-left: 0.55em;
+  opacity: 0.7;
+}
+.try button i {
+  font-style: normal;
+  font-size: 12px;
+  margin-left: 0.5em;
+}
+.try .g0 {
+  color: #fff3cf;
+}
+.try .g1 {
+  color: #ff6a4a;
+}
+.try .g2 {
+  color: #8fe9ff;
+}
+.try .g3 {
+  color: #ffb45a;
+}
+.try .n {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  margin-right: 1.4em;
+}
+.try .n b {
+  font-variant-numeric: tabular-nums;
+}
+.try .n button {
+  padding: 0 0.5em;
+}
+.try .go {
+  margin-top: 3vh;
+  display: flex;
+  gap: 1em;
+}
+.try .go button {
+  font-size: 22px;
+  letter-spacing: 0.3em;
+  padding: 0.3em 1.2em 0.3em 1.5em;
+}
+.try .go button + button {
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  border-color: #0000;
+  align-self: center;
+}
+@media (max-width: 860px) {
+  .try .in {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,5 +1,5 @@
 // Dangers that live on their own once they have been let loose. Each has step(dt, g) -> false when it is over, and draw(b, g).
-import { clamp, lerp, hyp, PI, E, rnd, sign } from './util.js';
+import { clamp, lerp, hyp, PI, E, rnd, sign, mix } from './util.js';
 import { M } from './batch.js';
 
 const RED = [1, 0.12, 0.05, 1],
@@ -126,6 +126,8 @@ export class Moth {
     return this.y;
   }
 
+  get reflectable() { return true; }
+
   onParry() {
     this.back = 1;
   }
@@ -160,8 +162,9 @@ export class Moth {
         return false;
       }
     } else {
-      if (p.atk && p.atk.hits && p.t < p.atk.t1 + 0.05 && hyp(this.x - p.x - p.f * 44, this.y - p.cy) < 118) {
+      if (p.atk && p.atk.hits && !p.atk.committed && p.t < p.atk.t1 + 0.05 && hyp(this.x - p.x - p.f * 44, this.y - p.cy) < 118) {
         this.back = 1;
+        g.combat.reflect(this);
         this.t = Math.max(this.t, 0.2);
         g.sfx('clang');
         g.stop(0.025);
@@ -169,14 +172,12 @@ export class Moth {
         return true;
       }
       if (d < 34) {
-        const q = p.hurt(this.dmg, sign(this.vx), this, !this.petal);
+        const q = p.hurt(this.dmg, sign(this.vx), this, !this.petal, true);
         if (q === 'hit') {
           g.fx.petals(this.x, this.y, 5, RED, 260, 0.6);
           return false;
         }
-        if (q === 'pass') {
-          this.back = 1;
-        }
+        if (q === 'pass') return false;
       }
     }
     return this.t < this.life && this.y > -140;
@@ -199,5 +200,143 @@ export class Moth {
     else g.fx.butterfly(b, this.x, this.y, s, this.t * 19 + this.ph, clamp(this.vx * 0.0008, -0.6, 0.6), c, 1.5);
     if (this.t > (this.wait || 0))
       b.seam(this.x - this.vx * 0.09, this.y - this.vy * 0.09, this.x, this.y, 5, [c[0], c[1], c[2], 0.6], M.SEAM, 0.3);
+  }
+}
+
+export class Sent {
+  // something thrown that is still his: white, and a cut sends it home. from.gotBack(this) is what it does to him there; paint(b, this) is what it looks like
+  constructor(from, x, y, vx, vy, dmg, o = {}) {
+    Object.assign(this, { from, x, y, vx, vy, dmg, t: 0, r: 46, g: 0, life: 1.6, home: 1700, ...o });
+  }
+
+  get cy() {
+    return this.y;
+  }
+
+  onParry() {
+    this.back = true;
+    this.t = 0;
+  }
+
+  step(dt, g) {
+    this.t += dt;
+    const o = this.from,
+      p = g.player;
+    if (this.back) {
+      if (o.gone) return false;
+      const dx = o.x - this.x,
+        dy = o.cy - this.y,
+        d = hyp(dx, dy) || 1;
+      this.vx = (dx / d) * this.home;
+      this.vy = (dy / d) * this.home;
+      if (d < 70) {
+        o.gotBack(this);
+        return false;
+      }
+    } else {
+      this.vy -= this.g * dt;
+      if (!this.spent && hyp(p.x - this.x, (p.cy - this.y) * 0.6) < this.r) {
+        const q = p.hurt(this.dmg, sign(this.vx), this, false);
+        if (q === 'hit') return false;
+        if (q === 'pass') this.spent = 1;
+      }
+      const f = this.g && g.level.floorAt(this.x, this.y + 30);
+      if (this.g && f !== null && this.y < f + 16) {
+        g.fx.dust(this.x, f, 4, 0);
+        return false;
+      }
+    }
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+    return this.t < this.life;
+  }
+
+  draw(b) {
+    this.paint(b, this);
+  }
+}
+
+export class Ring {
+  // 音环: a beat that runs along the ground, always at the same speed. It shows its light when it is LEAD away from her; one clean cut then sends it home.
+  // Whoever hews about her blunts it, no more.
+  // Low enough to be jumped over. Close to him there is a calm eye: a ring that starts with her inside it never bites.
+  // from.gotBack(this) is what it does to him who beat it
+  constructor(from, x, y, dir, v, dmg, o = {}) {
+    Object.assign(this, { from, x, y, dir, v, dmg, t: 0, h: 118, home: 1700, lead: 0.34, ...o });
+    this.x0 = x;
+  }
+
+  get cy() {
+    return this.y + this.h / 2;
+  }
+
+  onParry(p, fine) {
+    if (!fine) {
+      this.spent = this.dull = 1;
+      return;
+    }
+    this.back = true;
+    this.t = 0;
+  }
+
+  step(dt, g) {
+    this.t += dt;
+    if (this.gone || this.dull) return false;
+    const p = g.player,
+      o = this.from,
+      [a, b] = g.bounds();
+    if (this.back) {
+      this.x += (sign(o.x - this.x) || 1) * this.home * dt;
+      if (Math.abs(o.x - this.x) < 60) {
+        if (!o.gone && !o.over) o.gotBack(this);
+        return false;
+      }
+      return this.t < 2;
+    }
+    const d = (p.x - this.x) * this.dir;
+    if (this.calm === undefined) this.calm = d < this.v * this.lead + 40;
+    const near = (d - 34) / clamp(this.v - p.vx * this.dir, this.v * 0.6, this.v * 2);
+    if (!this.lit && !this.calm && d > 0 && near < this.lead) {
+      this.lit = 1;
+      g.sfx('glint');
+      g.fx.glint(this.x, this.y + this.h * 0.55, PALE, 1.3);
+    }
+    this.x += this.dir * this.v * dt;
+    if (!this.calm && !this.spent && Math.abs(p.x - this.x) < 34 && p.y < this.y + this.h * 0.72) {
+      const q = p.hurt(this.dmg, this.dir, this, false);
+      if (q === 'hit' || q === 'pass') this.spent = 1;
+    }
+    return this.x > a - 40 && this.x < b + 40;
+  }
+
+  // a hollow crescent, bowed the way it goes
+  draw(b) {
+    const k = clamp(Math.abs(this.x - this.x0) / (this.v * this.lead)) * (this.spent ? 0.35 : 1),
+      f = this.back ? sign(this.from.x - this.x) : this.dir,
+      c = this.back ? [0.4, 0.95, 1, 1] : this.calm ? [0.7, 0.62, 0.55, 0.6] : [1, 0.96, 0.86, 1],
+      side = (deep) =>
+        Array.from({ length: 13 }, (_, i) => {
+          const a = lerp(-1.32, 1.32, i / 12);
+          return [
+            this.x + f * (Math.cos(a) - 1) * deep,
+            this.y + 6 + (this.h / 2) * (1 + Math.sin(a) / Math.sin(1.32)) * (0.4 + 0.6 * k),
+          ];
+        }),
+      out = side(46),
+      inn = side(100).map(([x, y]) => [x - f * 6, y]);
+    b.shape([...out, ...inn.slice().reverse()], mix(c, [0, 0, 0, 0], 0.8), M.GLOW, 0.1, 3);
+    for (const [P, w] of [
+      [out, 4.2],
+      [inn, 2.4],
+    ])
+      b.tube(
+        P,
+        P.map(() => w),
+        [c[0], c[1], c[2], c[3] * (0.35 + 0.65 * k)],
+        M.GLOW,
+        1.1 * k,
+        0,
+      );
+    b.glow(this.x, this.y + 14, 60, c, 0.5 * k);
   }
 }

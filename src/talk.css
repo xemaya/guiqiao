@@ -54,6 +54,78 @@
 #ui .ln.it {
   font-size: clamp(28px, 6.2vh, 66px);
 }
+/* 宵烛: lamplight, a size smaller and quick */
+#ui .ln.zhu {
+  font-size: clamp(25px, 5.5vh, 58px);
+  color: #ffe7b6;
+  text-shadow:
+    0 0 2px #3a1400,
+    0 1px 5px #000d,
+    0 0 20px #c8620cd0,
+    0 0 46px #7a2c00a0;
+}
+/* 隐几先生: pale, and wide apart */
+#ui .ln.yin {
+  font-size: clamp(25px, 5.5vh, 58px);
+  letter-spacing: 0.15em;
+  color: #e6efe4;
+  text-shadow:
+    0 0 2px #000,
+    0 1px 5px #000d,
+    0 0 9px #0a2a24d0,
+    0 0 24px #0a2a24e0,
+    0 0 46px #0a2a24c0;
+}
+/* 琴师: old wood */
+#ui .ln.qin {
+  font-size: clamp(25px, 5.5vh, 58px);
+  color: #f0d3ae;
+  text-shadow:
+    0 0 2px #000,
+    0 1px 5px #000d,
+    0 0 24px #30140ae0,
+    0 0 46px #30140aa0;
+}
+/* 小鱼灵: thin and clear, like water */
+#ui .ln.fish {
+  font-size: clamp(22px, 4.8vh, 52px);
+  color: #c8f2ff;
+  text-shadow:
+    0 0 2px #00202c,
+    0 1px 5px #000d,
+    0 0 20px #0a5a7ad0,
+    0 0 46px #063a50a0;
+}
+/* not said to her */
+#ui .ln.low {
+  font-size: clamp(19px, 3.9vh, 42px);
+  opacity: 0.86;
+}
+#ui .ln.low.out {
+  opacity: 0;
+}
+#ui .ln.dk.zhu {
+  color: #7a3204;
+}
+#ui .ln.dk.yin {
+  color: #23423a;
+}
+#ui .ln.dk.qin {
+  color: #4a2a16;
+}
+#ui .ln.dk.fish {
+  color: #0d4658;
+}
+#ui .ln.dk {
+  text-shadow:
+    0 0 6px #fbf4e6,
+    0 0 16px #fbf4e6,
+    0 0 34px #fbf4e6;
+}
+/* the first road has a card with the keys on it; it steps aside while somebody talks */
+#ui:has(> .bars.on) > .lesson {
+  opacity: 0;
+}
 #ui .ln span,
 #ui .cap span {
   display: inline-block;
@@ -69,6 +141,7 @@
   filter: blur(5px);
 }
 #ui .ln .pt,
+#ui .card .pt,
 #ui .strip .pt,
 #film .side .pt {
   position: relative;
@@ -103,20 +176,41 @@
 #ui .turn.on {
   opacity: 0.66;
 }
+/* held up in the middle, while everything behind it stands still */
 #ui .bamboo {
   position: absolute;
-  right: 7vw;
-  top: 12vh;
+  inset: 0;
   display: flex;
-  flex-direction: row-reverse;
-  transform: translateY(-12vh) rotate(1.4deg);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3vh;
   opacity: 0;
-  transition: all 0.55s cubic-bezier(0.2, 0.9, 0.2, 1);
-  filter: drop-shadow(0 10px 18px #000a);
+  background: radial-gradient(ellipse at center, #05060a99, #05060a40 60%, #05060a1a);
+  transition: opacity 0.3s;
 }
 #ui .bamboo.on {
   opacity: 1;
+}
+#ui .leaf {
+  display: flex;
+  flex-direction: row-reverse;
+  transform: translateY(-7vh) rotate(1.4deg);
+  transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.2, 1);
+  filter: drop-shadow(0 10px 18px #000a);
+}
+#ui .bamboo.on .leaf {
   transform: rotate(-0.6deg);
+}
+#ui .put {
+  font-size: clamp(14px, 2vh, 19px);
+  letter-spacing: 0.12em;
+  color: #f4efe2;
+  text-shadow: 0 1px 5px #000c;
+}
+#ui .lines.aside,
+#ui .turn.aside {
+  opacity: 0;
 }
 #ui .strip {
   writing-mode: vertical-rl;
@@ -134,6 +228,31 @@
   background: linear-gradient(90deg, #7c4a1c, #c48a44 14% 30%, #b5793a 62%, #c08541 84%, #6f3f16);
   box-shadow: inset 0 1.9vh 0 -1.7vh #5b3110;
   position: relative;
+}
+#ui .wash {
+  position: relative;
+  display: inline-block;
+}
+#ui .wash i {
+  font-style: normal;
+  display: inline-block;
+  color: #2c1206;
+  opacity: 0.86;
+  filter: blur(0.15em);
+  transform: scale(1.2, 0.92) skewX(-9deg);
+}
+#ui .wash i:last-child {
+  filter: blur(0.16em);
+  opacity: 0.8;
+  transform: scale(1.1, 0.95) skewX(8deg);
+}
+#ui .wash::before {
+  content: '';
+  position: absolute;
+  inset: -0.2em -0.12em -0.35em;
+  background:
+    radial-gradient(ellipse at 40% 30%, #4a240c4a, #4a240c1e 46%, transparent 72%),
+    radial-gradient(ellipse at 66% 74%, #4a240c40, #4a240c18 50%, transparent 74%);
 }
 #ui .strip::before,
 #ui .strip::after {
@@ -155,10 +274,12 @@
 }
 #ui .rack {
   display: flex;
-  gap: min(1.4vw, 26px);
+  flex-wrap: wrap;
+  gap: 1.6vh min(1.5vw, 28px);
   justify-content: center;
   align-items: flex-start;
-  margin: 4vh 0 5vh;
+  max-width: 94vw;
+  margin: 2vh auto 2.4vh;
   flex-direction: row-reverse;
 }
 #ui .rack > div {
@@ -166,7 +287,14 @@
   flex-direction: row-reverse;
 }
 #ui .rack .strip {
-  height: min(54vh, 520px);
-  font-size: clamp(14px, min(3.3vh, 1.9vw), 34px);
-  padding: 3.2vh 0.22em 2.4vh;
+  height: 36.6vh;
+  font-size: 2.5vh;
+  letter-spacing: 0.02em;
+  padding: 2.3vh 0.26em 1.5vh;
+}
+#ui .rack .strip::before {
+  top: 1.3vh;
+}
+#ui .rack .strip::after {
+  bottom: 1.3vh;
 }

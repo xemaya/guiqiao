@@ -1,4 +1,4 @@
-// 旧简: a few bamboo strips on a red cord, left hanging by whoever carried the blade before. Touch one and it turns, and can be read.
+// 旧简: a few bamboo strips on a red cord. Somebody far below says them, and the dream writes them down up here. Touch one and it turns, and can be read.
 import { damp, PI, clamp } from './util.js';
 import { M } from './batch.js';
 import { Lamp } from './foes/lamp.js';

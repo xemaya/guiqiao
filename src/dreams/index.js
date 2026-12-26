@@ -7,23 +7,39 @@
 //   look      the lights, and how it wants to be painted (look.js)
 //   words     everything written or spoken, and the film that leads into it (words.js)
 //   boss      the one at its end (bosses/)
+//   pillar    1 to 6: which of the six pillars of the great dream he keeps; cutting it is worth something for good (combat/index.js, armPillar)
 //   foes      whoever only lives here, by the letter-name level.js calls them { chop: Chop }; the lantern people are everywhere
+//   verse     a line of 庄子 for its first moments, letter for letter; | begins the next column
 //   uses      the rules it brings (rules/): stones that open along a line
 //   music     the cue of the road; cues: what is played, { cue: { src: assets/music/<src>.mp3, v: loudness, key, bpm, beat: the second its first beat falls on } } (tools/beat.py finds the last three)
 //   keeps     what the door at its far end keeps of her: { red, blue, shadow }
 //   hand      somebody who writes while she walks (words.js of the engine)
+//   art       (r) => a promise: paintings that are not in the common atlas; nobody goes in before they are there
+//   opening   how she comes into the world when a new night begins here (pages.js has the one for everybody)
+//   beats     who speaks to her on the way, and what happens there that is not a fight (beats.js, and beats.js of the engine)
 import four from './four/index.js';
 import ding from './ding/index.js';
+import ze from './ze/index.js';
 import kun from './kun/index.js';
 import paper from './paper/index.js';
 import learn from './learn/index.js';
 import room from './room/index.js';
+import yard from './yard/index.js';
 
-export const ORDER = [four, ding, kun, paper];
+export const ORDER = [four, ding, ze, kun, paper];
 export const BEFORE = learn; // the road where one learns to walk
 export const AFTER = room; // the last page
+export const REST = yard; // 大椿庭院. She comes by after every dream it has something to say about: words.said, by the name of that dream
 
-const byId = Object.fromEntries([...ORDER, BEFORE, AFTER].map((d) => [d.id, d]));
+const byId = Object.fromEntries([...ORDER, BEFORE, AFTER, REST].map((d) => [d.id, d]));
+// the paintings some dreams bring along
+export const ART = [
+  ...new Set(
+    Object.values(byId)
+      .map((d) => d.art)
+      .filter(Boolean),
+  ),
+];
 export const dreamOf = (id) => byId[id] || ORDER[0];
 export const placeOf = (id) => ORDER.indexOf(byId[id]); // -1: not one of the dreams in the line
 export const nextOf = (d) => ORDER[ORDER.indexOf(d) + 1] || null;

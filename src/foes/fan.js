@@ -11,6 +11,8 @@ const BLOW = {
 };
 
 export class Fan extends Soldier {
+  static is = { name: '扇舞', moves: { whirl: ['旋身', '红'], boomerang: ['掷扇', '白'] } };
+
   constructor(g, o) {
     super(g, { ...N, ...o });
   }

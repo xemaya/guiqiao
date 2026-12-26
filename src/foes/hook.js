@@ -14,6 +14,8 @@ const PALE = [1, 0.93, 0.78, 1],
   ROPE = [0.86, 0.82, 0.72, 1],
   IRON = [0.2, 0.2, 0.22, 1];
 export class Hook extends Soldier {
+  static is = { name: '曳', moves: { fling: ['抛钩', '白'], rake: ['回耙', '白'] } };
+
   constructor(g, o) {
     super(g, { ...N, ...o });
   }

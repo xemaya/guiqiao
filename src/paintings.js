@@ -11,7 +11,7 @@ export const PAINTINGS = [
 ]; // room_a to d belong to the page (ui.js)
 
 const LAYERS = ['far', 'mid', 'tree', 'fore'],
-  EARLY_CASTS = ['cast_hero', 'cast_foes']; // she and the lantern people are everywhere; bosses come later
+  EARLY_CASTS = ['cast_hero', 'cast_foes', 'cast_people']; // she and the lantern people are everywhere, and somebody sits under the first tree; bosses come later
 function usedBy(d) {
   const lv = d.level(),
     n = new Set(lv.plats.map((g) => groundOf(g.t)));
@@ -23,4 +23,6 @@ function usedBy(d) {
 
 const soon = usedBy(ORDER[0]),
   later = new Set([...ORDER, AFTER].flatMap((d) => [...usedBy(d)]).filter((n) => !soon.has(n)));
+later.add('blade_ink');
+later.add('break_ink');
 export const FIRST = PAINTINGS.filter((n) => (n.startsWith('cast_') ? EARLY_CASTS.includes(n) : !later.has(n)));

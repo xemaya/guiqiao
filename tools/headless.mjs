@@ -280,7 +280,11 @@ function fakePage(marks, gl) {
 }
 
 // ---- start the game and hand it over. marks: 动作 how everyone moved, 画面 every number sent to the card, 界面 every word on the page, 声音 every sound asked for, 开机 the shaders and the order the pictures were loaded in
-export async function boot({ seed = 20261224, store = {} } = {}) {
+// also: a line of code that goes into the build after the game, for tools that need something the page itself does not show
+// boot({ also: RING }): globalThis.ring puts her in front of anybody (try/ring.js), globalThis.__seed begins the dice anew
+export const RING =
+  "import * as ring from '../tools/try/ring.js'; import { seed } from './util.js'; globalThis.ring = ring; globalThis.__seed = seed;";
+export async function boot({ seed = 20261224, store = {}, also = '' } = {}) {
   const marks = { 动作: new Hash(), 画面: new Hash(), 界面: new Hash(), 声音: new Hash(), 开机: new Hash() },
     gl = fakeGL(marks);
   let s = seed;
@@ -316,7 +320,11 @@ export async function boot({ seed = 20261224, store = {} } = {}) {
   }));
   set('createImageBitmap', async (b) => ({ width: 2048, height: 1024, name: b.name, close() {} }));
   const built = await esbuild.build({
-    entryPoints: [path.join(ROOT, 'src/main.js')],
+    stdin: {
+      resolveDir: path.join(ROOT, 'src'),
+      loader: 'js',
+      contents: "import './main.js'; import {seed as __s} from './util.js'; globalThis.__seedWorld = __s;" + (also || ''),
+    },
     bundle: true,
     format: 'iife',
     target: 'es2022',
@@ -348,6 +356,7 @@ export async function boot({ seed = 20261224, store = {} } = {}) {
     auto: globalThis.auto,
     bot: globalThis.bot,
     store,
+    seedWorld: globalThis.__seedWorld,
     reseed: () => {
       s = seed;
     },

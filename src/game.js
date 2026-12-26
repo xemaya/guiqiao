@@ -9,6 +9,7 @@ import { Camera } from './camera.js';
 import { Scenery } from './scenery.js';
 import { WATER } from './level.js';
 import { Player, CYAN, AU, T } from './player.js';
+import { Combat } from './combat/index.js';
 import { Lamp } from './foes/lamp.js';
 import { EASE, nap } from './ease.js';
 import { FX } from './fx.js';
@@ -19,6 +20,7 @@ import { Input } from './input.js';
 import { Sound, CUES } from './sound.js';
 import { Save } from './save.js';
 import { Words } from './words.js';
+import { Beats } from './beats.js';
 import { Talk } from './talk.js';
 import { Film } from './film.js';
 import { hang } from './slips.js';
@@ -32,7 +34,7 @@ import { Painter } from './painter.js';
 import { Pace } from './pace.js';
 import { Flow } from './flow.js';
 import { Nap } from './pages.js';
-import { ORDER, dreamOf, placeOf, lostBefore } from './dreams/index.js';
+import { ORDER, ART, dreamOf, placeOf, lostBefore } from './dreams/index.js';
 import { PAINTINGS, FIRST, paintingUrl } from './paintings.js';
 
 const STEP = 1 / 120,
@@ -46,6 +48,7 @@ const stay = () => ({
   groups: [], // from level.js, with st: wait, on, done
   bossFoe: null,
   rules: [], // what this dream brings of its own (rules/)
+  beats: null, // who speaks to her on the way (beats.js)
   arena: null, // { lock: [from, to], t }: shut in
   shots: [],
   waves: [],
@@ -85,6 +88,7 @@ export class Game {
     this.menu = new Menu(this);
     this.input = new Input((k, w) => this.key(k, w));
     this.player = new Player(this);
+    this.combat = new Combat(this);
     this.cam = new Camera();
     this.flow = new Flow(this);
     this.stage = new Stage(this);
@@ -119,14 +123,20 @@ export class Game {
     this.flow.home();
     this.loop(performance.now());
     this.r.load(PAINTINGS, paintingUrl);
+    this.more().catch(() => {}); // asked for again before anybody goes in
+  }
+
+  more() {
+    return Promise.all(ART.map((f) => f(this.r)));
   }
 
   // the rest of them, if they are not here yet
   async paintings() {
-    if (PAINTINGS.every((n) => this.r.tex[n])) return;
+    const more = this.more().catch((e) => console.error(e)); // without them the road is there all the same
+    if (PAINTINGS.every((n) => this.r.tex[n])) return more;
     this.ui.title.innerHTML = '<p>研墨…</p>';
     this.ui.title.style.opacity = 1;
-    await this.r.load(PAINTINGS, paintingUrl);
+    await Promise.all([this.r.load(PAINTINGS, paintingUrl), more]);
   }
 
   // ---- into a dream. at: { x, y } or its beginning; hold: the first lesson waits until she has appeared
@@ -138,15 +148,21 @@ export class Game {
       deaths = this.stat.deaths || 0;
     lv.id = D.id;
     this.dream = D;
+    this.combat.load(D);
     this.level = lv;
     this.ui.pops.innerHTML = '';
     this.talk.clear();
+    this.film.strike();
     this.words.load(D, lv);
     Object.assign(this, stay());
-    this.v.paper = 0;
+    Object.assign(this.v, { ink: 0, paper: 0, sat: 1, ab: 0, dark: 0, flash: 0, hurt: 0 });
+    this.cam.tz = 1;
+    this.cam.bx = this.cam.by = undefined;
+    this.cam.sx = this.cam.sy = this.cam.sh = 0;
     p.hide = false;
     this.r.lose = [lost.red || 0, lost.blue || 0];
     this.thin = !!lost.shadow; // each door has kept something of hers
+    this.ui.el.classList.toggle('pale', D.look.pale);
     this.scn = new Scenery(lv, D.look);
     this.fx.clear();
     this.foes = [
@@ -155,6 +171,7 @@ export class Game {
       ...shelf(this, lv.bottles),
     ];
     this.rules = (D.uses || []).map((K) => new K(this, lv));
+    if (D.beats) this.rules.push((this.beats = new Beats(this, lv)));
     this.ui.bossBar(null);
     const s = at || { x: lv.start[0], y: lv.start[1] };
     this.groups = lv.groups.map((g) => ({ ...g, st: g.at < s.x - 100 ? 'done' : 'wait' }));
@@ -173,6 +190,7 @@ export class Game {
     this.snd.unlock();
     if (k === 'mute') {
       this.snd.toggle();
+      if (this.snd.muted) this.combat.audio.stop();
       return;
     }
     if (this.mode === 'film') {
@@ -186,16 +204,25 @@ export class Game {
     }
     if (this.mode !== 'play' || k === 'blur') return;
     // whoever is first to want it gets it: a spoken line, the room, the boss, the lesson, she
+    if (k === 'ok' && w === 'pad') return; // on a pad that button is also the jump, and has been heard already
+    if (this.talk.reading) {
+      this.talk.putBack(k);
+      return;
+    }
     if (this.talk.on) {
       if (['jump', 'atk', 'dash', 'sheath', 'ok'].includes(k)) this.talk.press(k);
       return;
     }
+    if (this.pro && this.pro.key && this.pro.key(k)) return;
+    if (k === 'ok' && this.beats && this.beats.skip()) return;
     if (this.dying) {
       this.dying.hurry();
       return;
     }
+    if (this.combat.ultimate) return; // U is a single press. Other attacks do not queue behind it.
     if ((this.bossFoe && this.bossFoe.key(k)) || (this.lesson && this.lesson.key(k, w)) || (k === 'jump' && this.seq))
       return;
+    if (k === 'ult') this.combat.request();
     if (['jump', 'atk', 'dash', 'sheath', 'drink'].includes(k)) this.player.press(k);
   }
 
@@ -216,6 +243,12 @@ export class Game {
   after(t, f) {
     this.later.push({ t, f });
   }
+
+  // something has happened that a story may be waiting for: 'mid:ge', 'pillar'. who: whom it happened to
+  beat(name, who) {
+    if (this.beats) this.beats.hear(name, who);
+  }
+
   teach(ev, d) {
     if (this.lesson) this.lesson.on(ev, d);
   }
@@ -263,6 +296,35 @@ export class Game {
 
   burstUp(...a) {
     this.blows.burstUp(...a);
+  }
+
+  // is there a fight on? near: whoever is awake this near is one
+  hot(near = 900) {
+    const p = this.player;
+    return !!(
+      this.arena ||
+      this.seq ||
+      p.dead ||
+      (this.bossFoe && !this.bossFoe.over) ||
+      this.shots.length ||
+      this.foes.some((e) => !e.lamp && !e.gone && !e.over && e.awake && Math.abs(e.x - p.x) < near)
+    );
+  }
+
+  // and has she both feet on the ground and nothing in hand?
+  free() {
+    const p = this.player;
+    return (
+      this.mode === 'play' &&
+      p.ctl &&
+      p.ground &&
+      !p.dashing &&
+      !p.atk &&
+      !this.talk.on &&
+      !this.combat.ultimate &&
+      !this.dying &&
+      !this.hot()
+    );
   }
 
   // ---- the places where the dream's own rules have a say (rules/rule.js)
@@ -337,8 +399,8 @@ export class Game {
     if (src && src.onFoiled) src.onFoiled();
   }
 
-  sheath() {
-    this.seq = new Sheath(this);
+  sheath(manual = false) {
+    this.seq = new Sheath(this, manual);
   }
 
   stealthHit(e) {
@@ -434,7 +496,7 @@ export class Game {
     for (const R of this.rules) R.fell(p);
     this.sfx('splash');
     this.fx.petals(p.x, water + 10, 16, [0.7, 0.9, 1, 1], 500, 0.3);
-    this.fx.ring(p.x, WATER, 120, [0.7, 0.95, 1, 1], 1.4, 0.5, 0.25);
+    this.fx.ring(p.x, water, 120, [0.7, 0.95, 1, 1], 1.4, 0.5, 0.25);
     if (!this.god) p.hp -= EASE.fall;
     if (p.hp <= 0) {
       p.hp = 0;
@@ -442,9 +504,9 @@ export class Game {
       p.die();
       return;
     }
-    const { hp } = p;
+    const { hp, mp, breathDelay } = p;
     p.reset(p.safeX, p.safeY);
-    p.hp = hp;
+    Object.assign(p, { hp, mp, breathDelay });
     p.inv = 1.2;
     this.flashHurt();
   }
@@ -481,6 +543,7 @@ export class Game {
       if (this.mode === 'film') return;
     }
     if (this.mode !== 'pause') this.update(real);
+    else this.input.poll();
     this.render(real);
   }
 
@@ -488,6 +551,19 @@ export class Game {
     const v = this.v,
       p = this.player;
     this.input.poll();
+    // an old slip is held up: the water goes on, and nothing else does
+    if (this.mode === 'play' && this.talk.read(real)) {
+      this.t += real;
+      this.cam.update(this, real);
+      this.snd.update(real, this);
+      return;
+    }
+    this.combat.flush(real);
+    if (this.combat.ultimate && this.mode === 'play') {
+      this.combat.ultimate.step(real);
+      this.gauges(real, 0);
+      return;
+    }
     this.t += real;
     if (this.dying) this.dying.step(real);
     if (this.pro) this.pro.step(real);
@@ -544,6 +620,7 @@ export class Game {
     if (this.comboT < 0) this.combo = 0;
     ui.count(this.combo);
     ui.life(clamp(p.hp / p.maxHp), real);
+    ui.combat(p, this.combat);
     ui.flasks(this.lesson ? 0 : p.flaskMax, p.flask, p.hp < EASE.low);
   }
 
@@ -557,6 +634,7 @@ export class Game {
     }
     p.seamLife =
       p.seams.some((s) => s.gap) || this.foes.some((e) => !e.lamp && !e.gone && Math.abs(e.x - p.x) < 800) ? 7 : 1.1; // with nobody near, seams fade soon
+    if (play && !this.seq && !this.talk.on && p.ctl) this.combat.step(dt);
     for (const R of this.rules) R.step(dt);
     if (!this.seq && !p.hide) p.step(dt, play ? this.input : { x: 0, y: 0 });
     for (const e of this.foes) if (!e.gone && (e.boss || Math.abs(e.x - p.x) < 1700)) e.update(dt);

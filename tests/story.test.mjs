@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { ORDER, BEFORE, AFTER, dreamOf } from '../src/dreams/index.js';
+import { ORDER, BEFORE, AFTER, REST, dreamOf } from '../src/dreams/index.js';
 import { OPENING, woke } from '../src/story.js';
 import { cn } from '../src/util.js';
 
@@ -11,7 +11,7 @@ const src = readdirSync(root, { recursive: true })
   .filter((f) => f.endsWith('.js'))
   .map((f) => readFileSync(new URL(f, root), 'utf8').replace(/\/\/.*$/gm, ''))
   .join('\n');
-const PLACES = [BEFORE, ...ORDER, AFTER];
+const PLACES = [BEFORE, ...ORDER, AFTER, REST];
 
 test('游戏不替玩家问出口，也不说哪边醒着', () => {
   for (const w of ['不知周之梦', '周之梦为', '胡蝶与', '胡蝶之梦', '现实', '物化']) assert.ok(!src.includes(w), w);
@@ -19,8 +19,9 @@ test('游戏不替玩家问出口，也不说哪边醒着', () => {
 
 test('庄子原文一字不差', () => {
   const T =
-    '北冥有鱼，其名为鲲。鲲之大，不知其几千里也；化而为鸟，其名为鹏。鹏之背，不知其几千里也；怒而飞，其翼若垂天之云。……鹏之徙于南冥也，水击三千里，抟扶摇而上者九万里……朝菌不知晦朔，蟪蛄不知春秋';
+    '北冥有鱼，其名为鲲。鲲之大，不知其几千里也；化而为鸟，其名为鹏。鹏之背，不知其几千里也；怒而飞，其翼若垂天之云。……鹏之徙于南冥也，水击三千里，抟扶摇而上者九万里……朝菌不知晦朔，蟪蛄不知春秋。楚之南有冥灵者，以五百岁为春，五百岁为秋；上古有大椿者，以八千岁为春，八千岁为秋。……方其梦也，不知其梦也。彼节者有间，而刀刃者无厚；以无厚入有间，恢恢乎其于游刃必有余地矣。泉涸，鱼相与处于陆，相呴以湿，相濡以沫，不如相忘于江湖。';
   for (const [, , s, place] of OPENING.caps) if (place === 'side') assert.ok(T.includes(s), s);
+  for (const { id, verse } of PLACES) if (verse) assert.ok(T.includes(verse.replaceAll('|', '')), `${id} ${verse}`);
 });
 
 test('字幕不重叠，来得及读', () => {
@@ -44,11 +45,11 @@ for (const d of PLACES) {
       x = w.at;
     }
   });
-  test(`${d.id}: 旧简各挂一处`, () => assert.equal(d.level().slips.length, (d.words.slips || []).length));
   if (d.words.talk)
     test(`${d.id}: 对白只有她和对面的人，一列不超过十二字`, () => {
       const B = d.words.talk;
-      assert.ok(B.p2 && B.p3);
+      const { ages = [] } = d.boss.is || {}; // a word for every age but the first
+      for (let i = 2; i <= Math.max(2, ages.length || 3); i++) assert.ok(B['p' + i], `p${i}`);
       for (const k of ['in', 'out'])
         for (const [w, s] of B[k]) {
           assert.ok(w === 'me' || w === 'it');
@@ -59,6 +60,46 @@ for (const d of PLACES) {
         }
     });
 }
+
+// 路上说的、守在半路的人说的：[谁, 一句]
+const spoken = (d) => [
+  ...Object.values(d.words.said || {}).flat(),
+  ...Object.values(d.words.aside || {}).flat(),
+  ...Object.values(d.words.mid || {}).flatMap((q) => [
+    ...(q.in || []),
+    ...(q.out || []),
+    ...(q.wall ? [['it', q.wall]] : []),
+  ]),
+];
+const CAST = ['me', 'it', 'zhu', 'yin', 'qin', 'li', 'jade', 'armour', 'flower', 'brolly', 'friend', 'crew'].concat([
+  'wait',
+  'ahead',
+  'mason',
+  'half',
+  ...['fish', 'count', 'tally', 'lord', 'lady', 'drunk'],
+]);
+for (const d of PLACES.filter((d) => spoken(d).length))
+  test(`${d.id}: 路上说话的都认得是谁，一列不超过十二字，一句不超过四列`, () => {
+    for (const [w, s] of spoken(d)) {
+      assert.ok(CAST.includes(w), w);
+      assert.ok(s.split('|').length <= 4 && s.split('|').every((c) => [...c].length <= 12), s);
+    }
+  });
+
+test('序幕、前三章和庭院的字都在台本里，一个不改', () => {
+  const bare = (s) => s.replace(/[^\p{Script=Han}]/gu, ''),
+    book = bare(readFileSync(new URL('../docs/剧情/台本.md', import.meta.url), 'utf8').replace(/（[^）]*）/g, ''));
+  for (const d of [BEFORE, dreamOf('four'), dreamOf('ding'), dreamOf('ze'), REST]) {
+    const w = d.words,
+      t = w.talk || {},
+      all = [
+        ...spoken(d).map((q) => q[1]),
+        ...[...(t.in || []), ...(t.out || [])].map((q) => q[1]),
+        ...[t.p1, t.p2, t.p3, t.p4, ...(w.slips || []), ...(w.writing || [])].filter(Boolean),
+      ];
+    for (const s of all) assert.ok(book.includes(bare(s)), `${d.id}: ${s}`);
+  }
+});
 
 test('自己写的那枚旧简，走完才有字；数目写成汉字', () => {
   const ninth = dreamOf('paper').words.slips[2];

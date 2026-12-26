@@ -24,6 +24,12 @@ const BLOW = {
 };
 
 export class Brute extends Soldier {
+  static is = {
+    name: '大锤',
+    rank: '精英',
+    moves: { slam: ['砸地', '红'], sweep: ['横扫', '白'], antiair: ['朝天抡', '红'] },
+  };
+
   constructor(g, o) {
     super(g, { ...N, ...o });
   }

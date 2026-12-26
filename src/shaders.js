@@ -54,16 +54,23 @@ SH.blit = [
 ];
 SH.water = [
   FULL,
-  `in vec2 vUv;out vec4 o;uniform sampler2D uTex;uniform float uWL,uT,uRip,uSunX;uniform vec4 uDeep,uKey;${VIEW}${NOISE}
+  `in vec2 vUv;out vec4 o;uniform sampler2D uTex;uniform float uWL,uT,uRip,uSunX;uniform vec3 uWake;uniform vec4 uDeep,uKey;${VIEW}${NOISE}
 void main(){vec2 w=unproject(vUv*2.-1.);float d=uWL-w.y;if(d<0.)discard;
  float persp=1./(1.+d*.012);vec2 q=vec2(w.x*.012*persp+uT*.05,d*.055*persp-uT*.12);
  float n1=vn(q*vec2(2.,3.))-.5,n2=vn(q*vec2(5.,9.)+uT*.35)-.5;float amp=uRip*(3.+d*.16);
  vec2 m=vec2(w.x+(n1+n2*.6)*amp*2.2,uWL+d*1.02+(n1*.7+n2)*amp*1.6);
+ float wake=0.;
+ if(uWake.z>0.){
+   float ring=length(vec2(w.x-uWake.x,(d-4.)*4.1))-uWake.y+n1*7.;
+   float wave=sin(ring*.116)*exp(-abs(ring)*.016)*uWake.z;
+   m.y+=wave*(26.+d*.13);
+   wake=smoothstep(.06,.67,abs(wave))*(.4+n2*.43);
+ }
  vec2 s=project(m)*.5+.5;s.y=min(s.y,.995);vec3 c=texture(uTex,s).rgb*.55+texture(uTex,s+vec2(.004,.004)).rgb*.45;
  float fr=exp(-d*.0042);c=mix(uDeep.rgb,c*uDeep.a,.28+.6*fr);
  float gl=smoothstep(.72,.98,vn(vec2(w.x*.03+uT*.3,d*.22-uT*.7))*.6+vn(vec2(w.x*.011-uT*.2,d*.5))*.45);
  float sx=exp(-pow((w.x-uSunX)*.0035,2.));c+=uKey.rgb*gl*(.18+.95*sx)*uKey.a*(.35+fr);
- float line=smoothstep(3.5,0.,abs(d-1.5+n2*3.));c+=uKey.rgb*line*.35;o=vec4(c,0.);}`,
+ float line=smoothstep(3.5,0.,abs(d-1.5+n2*3.));c+=uKey.rgb*line*.35+vec3(.64,.9,1.)*wake;o=vec4(c,0.);}`,
 ];
 SH.batch = [
   `layout(location=0)in vec4 aP;layout(location=1)in vec2 aU;layout(location=2)in vec4 aC;layout(location=3)in vec2 aM;
@@ -87,8 +94,9 @@ void main(){
   if((vM&4)!=0){col=c.rgb*(1.+vE);add=clamp(vE*.3,0.,.8);}
   else{vec3 L=uSkyC*.9+uKeyC*.7+uGndC*.25;L/=max(dot(L,vec3(.3,.59,.11)),.05);float lum=dot(p,vec3(.3,.59,.11));
    vec2 t=(ux*uSun.x+uy*uSun.y)/px;float r1=s.a-art(k,vU+t*2.2,ux,uy).a,r2=s.a-art(k,vU+t*5.,ux,uy).a;float rim=clamp(r1*.6+r2*.6,0.,1.);
+   if(k==${SHEETS.indexOf('people')}){rim*=.10;p*=.89;} // cream robes and paper lamps retain their painted detail
    col=p*c.rgb*mix(vec3(1.),min(L,vec3(2.2)),.38)*1.12+(uKeyC*.75+uRimC*.35)*rim*(.3+p*1.2);
-   if(k==1||k==4){float m=vN.x*smoothstep(.12,.55,lum);col=mix(col,p*mix(vec3(1.5,1.05,.6),vec3(2.4,.24,.12),vN.y)*(1.+.08*sin(uT*13.)),m);}
+   if(k==1||k==4||k==${SHEETS.indexOf('valley')}){float m=vN.x*smoothstep(.12,.55,lum);col=mix(col,p*mix(vec3(1.5,1.05,.6),vec3(2.4,.24,.12),vN.y)*(1.+.08*sin(uT*13.)),m);}
    if(k==2){float g=smoothstep(.04,.3,min(p.b,p.g*1.3)-p.r*.72)*vN.x;col+=p*g*1.3;}
    col=mix(col,vec3(1.5,1.4,1.25),clamp(vE,0.,1.)*.85);}
   if(uFlipY>-9000.){float d=uFlipY-vW.y;col*=.62;a*=.78*exp(-d*.0035);}

@@ -4,5 +4,7 @@ import { Spear } from './spear.js';
 import { Bow } from './bow.js';
 import { Fan } from './fan.js';
 import { Brute } from './brute.js';
+import { Chan } from './chan.js';
+import { Wu } from './wu.js';
 
-export const FOES = { spear: Spear, bow: Bow, fan: Fan, brute: Brute };
+export const FOES = { spear: Spear, bow: Bow, fan: Fan, brute: Brute, chan: Chan, wu: Wu };

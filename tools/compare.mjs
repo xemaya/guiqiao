@@ -17,7 +17,7 @@ export async function playAll(names = Object.keys(RUNS)) {
     out = {},
     todo = [...names.filter((n) => long.includes(n)), ...names.filter((n) => !long.includes(n))]; // the two long ones start first
   const worker = async () => {
-    for (let n; (n = todo.shift()); )
+    for (let n; (n = todo.shift());)
       out[n] = JSON.parse(
         (await run(process.execPath, [path.join(ROOT, 'tools/runs.mjs'), n], { maxBuffer: 1 << 26 })).stdout,
       );
