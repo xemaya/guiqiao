@@ -123,6 +123,19 @@ test('读招按键和原 boss 工具同轨，计量不改变血量或格挡判�
   }
 });
 
+test('翻身、滴墨、石臂、墨爪和过身都有自己的可伤判定，不把预告当落刀', async () => {
+  const a = await sample(room, { ...config, key: 'qiao', who: 'idle' });
+  const b = await sample(room, { ...config, key: 'qiao', who: 'read' });
+  const c = await sample(room, { ...config, key: 'paper', who: 'idle' });
+  for (const r of [a, b, c]) assert.equal(r.unclassified, 0, r.key);
+  for (const name of ['roll', 'ink', 'arm', 'claw'])
+    assert.ok(
+      [...a.events, ...b.events].some((e) => e.source === name),
+      name,
+    );
+  assert.ok(c.events.some((e) => e.move === 'guo' && e.source === 'dash' && e.color === 'red'));
+});
+
 test('同一招连续射击保留多个生效时点，招式轮数只加一次', () => {
   const p = { x: 0, cy: 50, hp: 100, ctl: true },
     b = {

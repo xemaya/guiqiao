@@ -10,6 +10,9 @@ const MANY = 9,
   SILVER = [0.88, 0.94, 1, 1],
   RED = [1, 0.14, 0.06, 1];
 
+// Use the visible end of a descending string, including its silver bead.
+const tip = (q) => (q.down > 0 ? 0 : lerp(SKY, q.y, clamp(q.k)));
+
 export class Harp extends Rule {
   constructor(g, level) {
     super(g, level);
@@ -109,7 +112,7 @@ export class Harp extends Rule {
     for (const q of this.L) {
       if (q.cut || q.k < 0.6 || (q.x - x0) * (q.x - x1) > 0 || Math.abs(x1 - x0) < 1) continue;
       const y = lerp(y0, y1, (q.x - x0) / (x1 - x0));
-      if (y < q.y - 10) continue;
+      if (y < tip(q) - 10) continue;
       (s.harp || (s.harp = [])).push(q);
       q.lit = 1;
       q.at = y;
@@ -162,7 +165,7 @@ export class Harp extends Rule {
     for (const q of this.L) {
       if (q.cut > 1.4 || q.k < 0.01 || Math.abs(q.x - x) > hw + 60) continue;
       const c = q.cut * q.cut * 2600,
-        end = q.down > 0 ? 0 : lerp(SKY, q.y, q.k),
+        end = tip(q),
         am = q.hum ? 2 + 9 * q.hum : 2 * (1 - q.k) + q.lit * 4,
         P = [];
       for (let i = 0; i <= 10; i++) {

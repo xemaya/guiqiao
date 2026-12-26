@@ -420,11 +420,22 @@ export class Shuang extends Mid {
     this.G.tell = TELL;
   }
 
+  crossed(s) {
+    super.crossed(s);
+    if (s.free || !s.hits.has(this) || !s.hits.has(this.big)) return;
+    // The ordinary dash catches sleeves just beyond either endpoint.
+    // The rope needs one through-cut from the outside, not two grazes.
+    // Record the alignment now so moving during L cannot change the result.
+    const l = Math.min(s.a[0], s.b[0]) - 10,
+      r = Math.max(s.a[0], s.b[0]) + 10;
+    s.grazedPair = this.x < l || this.x > r || this.big.x < l || this.big.x > r;
+  }
+
   // one road through both of them, and the blade home
   both(L = []) {
     // Crossing is recorded while K is travelling. One of them stepping
     // onto yesterday's trail while L is playing cannot retroactively count.
-    return L.some((s) => (!s.free || s.gap) && s.hits.has(this) && s.hits.has(this.big));
+    return L.some((s) => !s.grazedPair && (!s.free || s.gap) && s.hits.has(this) && s.hits.has(this.big));
   }
 
   clash() {

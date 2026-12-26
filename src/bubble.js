@@ -45,6 +45,9 @@ export class Bubble {
   turnBack() {
     if (this.back) return;
     this.back = 1;
+    // An early return is still a hit, but only a bubble actually turned
+    // while the fish is inhaling can block the breath.
+    this.inBreath = !!this.from.inhale;
     this.t = 0;
     this.k = 1;
   }

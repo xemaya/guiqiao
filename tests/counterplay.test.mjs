@@ -47,6 +47,37 @@ test('单按白光还是 0.20 秒。接着连斩只能靠挥中的一段挡，�
   }
 });
 
+test('白锋亮起后主动按的第一刀能接住同一招。连按不能刷新时机，银弧阶段不代按', () => {
+  function answer(mode) {
+    const b = enter('four');
+    b.halt();
+    p.reset(b.x - 148, 0);
+    const c = g.combat;
+    c.tells.clear();
+    c.prepare(b, 0.4, 0.34);
+    if (mode === 'early') p.press('atk');
+    c.signal(b, false);
+    if (mode === 'mash') {
+      p.press('atk');
+      for (let i = 0; i < 26; i++) p.step(dt, { x: 0, y: 0 });
+    }
+    // The previous strike is still recovering. The new one starts as
+    // the fourth cut and its blade isn't out when the white sleeve arrives.
+    p.atk = { hits: new Set(), t0: 0.065, t1: 0.15, next: 0.19, end: 0.36 };
+    p.combo = 3;
+    p.comboT = 0.4;
+    p.lastCut = p.t = 0.21;
+    p.f = 1;
+    if (mode !== 'early') p.press('atk');
+    p.attack(0, 0);
+    p.t = 0.06;
+    assert.ok(p.atk.linked && p.atk.n === 'a4' && p.t < p.atk.t0);
+    return p.hurt(11, -1, mode === 'other' ? {} : b, mode === 'red');
+  }
+  assert.equal(answer('read'), 'foil');
+  for (const mode of ['early', 'mash', 'red', 'other']) assert.equal(answer(mode), 'hit', mode);
+});
+
 test('归鞘反照全程受保护，空耗一线只缩短合鞘后的保护，金痕和真破保留原收势', () => {
   for (const how of ['guard', 'gold', 'open', 'real', 'prior']) {
     const b = enter('lei');
@@ -157,6 +188,32 @@ test('飞诏必须另起一刀才能送回。连斩挡落仍然无伤，反射�
   }
 });
 
+test('鲋鱼王须在吸气时送回泡，不能提前挥刀让在途的泡自动呛住他', () => {
+  for (const early of [true, false]) {
+    const b = enter('ze', 'pao', 420, 0, 2);
+    until(() => g.haz.some((q) => q.turnBack), 5);
+    const q = g.haz.find((q) => q.turnBack);
+    b.inhale = early ? 0 : 0.5;
+    q.turnBack();
+    b.inhale = 1;
+    b.gotBack(q);
+    assert.equal(b.open, !early);
+  }
+});
+
+test('银弦从天而降，真正落到刀痕高度才能剪，没落下的部分不会提前算', () => {
+  const b = enter('kun', null, 400, 0, 3);
+  const harp = b.harp,
+    q = harp.L[4],
+    s = { a: [q.x - 60, 220], b: [q.x + 60, 220] };
+  q.k = 0.67;
+  harp.crossed(s);
+  assert.ok(!s.harp);
+  q.k = 1;
+  harp.crossed(s);
+  assert.deepEqual(s.harp, [q]);
+});
+
 test('纸鸢贴近高空目标时，白光到俯冲也有反应时间。翻飞到场外时，线结留在场内', () => {
   const b = enter('kun');
   b.halt();
@@ -200,6 +257,21 @@ test('纸鸢断掉纸箍不会误报破刃，也不取消已经扬起的剑羽',
   until(() => b.segs.length > 0);
   until(() => b.knot.aim);
   assert.equal(b.left, 1);
+});
+
+test('双剑要从一侧贯穿两人，原路擦到衣角不算。穿过以后换位不影响收刀', () => {
+  const b = enter('shuang');
+  const make = (x, y) => ({ a: [x, 82], b: [y, 82], hits: new Set([b, b.big]) });
+  b.x = b.mid;
+  b.big.x = b.mid + 165;
+  const graze = make(b.x + 30, b.big.x + 20),
+    pass = make(b.big.x + 80, b.x - 55);
+  b.crossed(graze);
+  b.crossed(pass);
+  b.x += 35;
+  b.big.x += 105;
+  assert.equal(b.both([graze]), false);
+  assert.ok(b.both([pass]));
 });
 
 test('七窍魔跃起时地面空刀不回气，镜头保留影子与身体，落地判定回到地面', () => {

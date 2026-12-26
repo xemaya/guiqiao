@@ -194,6 +194,8 @@ export class Player {
       holdT: 0,
       holdLock: false,
       freshAttack: 0,
+      replyTo: null,
+      replyT: 0,
       path: null,
       jumps: 1,
       coy: 0,
@@ -250,7 +252,18 @@ export class Player {
 
   press(k) {
     this.buf[k] = k === 'drink' ? 0.45 : T.buffer;
-    if (k === 'atk') this.freshAttack = T.buffer;
+    if (k === 'atk') {
+      this.freshAttack = T.buffer;
+      // Time a deliberate answer from the physical press, not from the
+      // end of the previous cut. Held auto-repeat doesn't go through press.
+      for (const [source, flash] of this.g.combat.tells) {
+        if (!flash.melee || flash.red || flash.preparing || flash.answered) continue;
+        flash.answered = true;
+        this.replyTo = source;
+        this.replyT = T.parry;
+        break;
+      }
+    }
   }
 
   took(k) {
@@ -266,6 +279,7 @@ export class Player {
     const g = this.g;
     this.t += dt;
     this.freshAttack -= dt;
+    if (this.replyTo && (this.replyT -= dt) <= 1e-8) this.replyTo = null;
     breathe(this, dt);
     for (const k in this.buf) this.buf[k] -= dt;
     this.inv -= dt;
@@ -1014,19 +1028,23 @@ export class Player {
       if (red && !deflectable && src && this.d && this.d[0] * dir < -0.25) this.g.combat.perfect(this, src);
       return 'pass';
     }
+    // The first answer to a real flash can arrive while the preceding
+    // slash is still recovering. Only the weapon that flashed can take it.
+    const reply = src && this.replyTo === src;
     // 格: a cut thrown in time turns a white blade. Red ones do not care.
     if (
       !red &&
       this.atk &&
       this.atk.hits &&
       !this.atk.committed &&
-      this.t < T.parry &&
-      // A deliberate new cut can meet a flash right from the wind-up.
-      // During a buffered/held chain only the moving blade guards.
-      (!this.atk.linked || (this.t >= this.atk.t0 && this.t < this.atk.t1)) &&
+      (reply || (this.t < T.parry && (!this.atk.linked || (this.t >= this.atk.t0 && this.t < this.atk.t1)))) &&
       !this.safe &&
       (Math.sign(-dir) === this.f || this.atk.both || !this.ground)
     ) {
+      if (reply) {
+        this.replyTo = null;
+        this.buf.atk = this.freshAttack = 0;
+      }
       this.parried(dir, src, this.fine && this.t <= TUNE.preciseWindow);
       return 'foil';
     }

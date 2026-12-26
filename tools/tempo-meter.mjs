@@ -20,6 +20,7 @@ const stage = (g, b) =>
 const distance = (p, b) => Math.hypot(p.x - b.x, p.cy - b.cy);
 const kinds = {
   Fall: ['fall', 'red'],
+  Gout: ['ink', 'red'],
   Burst: ['burst', 'red'],
   Seat: ['seat', 'red'],
   Law: ['law', 'red'],
@@ -331,11 +332,19 @@ export function meter({ g, b }, key, control, cast) {
         if (b.rig.move === 'dash' && b.tick && ['pass', 'xun'].includes(label())) return issue('dash', 'red', b.tick);
         break;
       case 'paper':
+        // Guo tests the swept blade directly, before the return stroke.
+        if (label() === 'guo' && b.rig.move === 'h' && b.rig.keys[0][1] === 'thrust' && b.rig.mt < 0.17 && b.tick)
+          return issue('dash', 'red', b.tick);
         if (previousAims && !b.aims && b.rig.move === 'h') return issue('roads', 'red', previousAims);
         if (b.strings?.hum && b.strings.L.some((s) => !s.cut)) return issue('strings', 'red', (strum ??= {}));
         strum = null;
         break;
       case 'qiao':
+        // The shadow and the reaching claw can be visible for a second
+        // before they can hurt. Inspect their release, not their presence.
+        if (b.roll?.k > 0 && b.roll.k < 0.12) return issue('roll', 'red', b.roll);
+        if (b.arm && !b.arm.stuck && (b.sweeping || b.arm.y < 205)) return issue('arm', 'white', b.arm);
+        if (b.claw && b.claw.k > (b.claw.red ? 0.3 : 0.45)) return issue('claw', b.claw.red ? 'red' : 'white', b.claw);
         for (const name of ['gush', 'jet', 'look_'])
           if (b[name]?.k > 0 && !b[name].cut) return issue(name, 'red', b[name]);
         if (b.howl) return issue('howl', 'red', b.howl);

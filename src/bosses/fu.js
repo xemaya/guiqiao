@@ -563,7 +563,7 @@ export class Fu extends Keeper {
     const g = this.g;
     if (this.over) return;
     this.fl = 0.08;
-    if (this.inhale && q instanceof Bubble) {
+    if (this.inhale && q instanceof Bubble && (q.inBreath || this.g.tries >= 2)) {
       froth(g, ...this.mouth, 12);
       return this.choke();
     }

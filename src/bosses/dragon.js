@@ -347,6 +347,11 @@ class Knot extends Foe {
   }
 }
 
+const UNFURL = [
+  null,
+  { big: '剑羽飞出后，找红金线头', k: N.guard.tell.k },
+  { big: '落火时，找红金线头', k: N.guard.tell.k },
+];
 const SNIP = { k: [['L'], '归鞘断线'] },
   PLUCK = { k: [['L'], '归鞘断弦'] },
   STRIKE = { big: '线断了', k: ['靠近纸鸢，按', ['J'], '追击'] },
@@ -381,6 +386,7 @@ class Tether extends Rule {
         const strings = d.phase === 3;
         const caught = strings ? p.seams.some((s) => s.harp?.some((q) => !q.cut)) : !!this.sheath(p.seams);
         if (caught) h = strings ? PLUCK : SNIP;
+        else if (!strings && d.furled) h = UNFURL[d.phase];
         else if (reminder)
           return; // the guard owns its own timeout
         else if (this.read > 0 && (!strings || d.harp.L.some((q) => !q.cut && q.k >= 0.6))) {
