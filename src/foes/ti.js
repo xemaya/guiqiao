@@ -4,29 +4,23 @@
 import { damp, hash, pick, rnd } from '../util.js';
 import { M } from '../batch.js';
 import { Shade } from './shade.js';
-import { blot, drowned, ripple } from './under.js';
+import { drowned, ripple } from './under.js';
 
-const runs = (a, b) => Object.fromEntries(Array.from({ length: 8 }, (_, i) => ['run' + i, i & 1 ? b : a]));
-// three wardrobes: whose shape it borrows until they are painted, its colour, and how the poses of her sheet are called there
-const WEAR = [
-  {
-    as: 'fan',
-    tint: [1.0, 0.62, 0.78, 1],
-    robe: [0.78, 0.42, 0.56, 1],
-    poses: { idle: 'guard', ...runs('glide', 'glide'), wind: 'wind', dash: 'glide', cut1: 'throw' },
-  },
-  {
-    as: 'spear',
-    tint: [0.5, 0.78, 0.82, 1],
-    robe: [0.3, 0.56, 0.62, 1],
-    poses: { idle: 'walk0', ...runs('walk0', 'walk1'), wind: 'wind', dash: 'leap', cut1: 'thrust' },
-  },
-  {
-    as: 'fan',
-    tint: [0.86, 0.78, 0.44, 1],
-    robe: [0.66, 0.56, 0.3, 1],
-    poses: { idle: 'dance', ...runs('glide', 'glide'), wind: 'wind', dash: 'glide', cut1: 'throw' },
-  },
+const POSES = {
+  sleep: 'stand',
+  idle: 'stand',
+  hurt: 'stand',
+  walk0: 'stand',
+  walk1: 'lift',
+  wind: 'lift',
+  dash: 'sweep',
+  cut1: 'sweep',
+  ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => ['run' + i, i < 4 ? 'stand' : 'lift'])),
+};
+const ROBES = [
+  [0.78, 0.42, 0.56, 1],
+  [0.3, 0.56, 0.62, 1],
+  [0.66, 0.56, 0.3, 1],
 ];
 
 export class Ti extends Shade {
@@ -34,20 +28,19 @@ export class Ti extends Shade {
 
   // wear: 0 1 2; fake: thrown by a lamp
   constructor(g, o) {
-    const w = o.wear === undefined ? Math.floor(hash(o.x * 0.37) * 3) : o.wear,
-      W = WEAR[w];
+    const w = o.wear === undefined ? Math.floor(hash(o.x * 0.37) * 3) : o.wear;
     super(g, {
-      cast: 'foes',
-      as: W.as,
-      tint: W.tint,
-      poses: W.poses,
+      cast: 'mirror',
+      as: 'ti' + w,
+      tint: [1, 1, 1, 1],
+      poses: POSES,
       fig: { lamp: 0, hip: 78, first: 'sleep' },
       ...(o.fake && { hp: 1 }),
       ...o,
     });
     this.wear = w;
     this.faceless = true; // no ember in it, as 景 has
-    this.robe = W.robe;
+    this.robe = ROBES[w];
   }
 
   // ---- a fake one: a touch, and there was nothing
@@ -112,7 +105,6 @@ export class Ti extends Shade {
     o.reset();
     this.vis = damp(this.vis === undefined ? on : this.vis, on, 14, 1 / 60);
     r.draw(o, 0.5 + 0.5 * this.vis);
-    blot(o, ...r.j.head, this.f, this.wear === 1 ? 0.86 : 1);
     this.paintOn(b);
   }
 
@@ -127,7 +119,7 @@ export class Ti extends Shade {
   mirror(m, t) {
     if (this.fake) return;
     this.knocked =
-      drowned(m, this.x, this.y, t, { f: this.f, robe: this.robe, seed: this.home, knock: this.awake ? 1 : 0.35 }) &&
+      drowned(m, this.x, this.y, t, { f: this.f, wear: this.wear, seed: this.home, knock: this.awake ? 1 : 0.35 }) &&
       !this.was;
     this.was = this.knocked || (this.was && Math.sin(t * 5.4) > 0.5);
   }

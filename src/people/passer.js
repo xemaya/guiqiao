@@ -19,7 +19,12 @@ export class Passer {
       { g, x, y: 15, w: 34, f: 1, like: 'fan', hold: '', hue: 0, scale: 0.88, t: hash(x) * 9, top: '19vh' },
       o,
     );
-    this.rig = new Figure('foes', this.like, { hip: 78, first: 'sleep', scale: this.scale });
+    this.rig = new Figure(this.sheet || 'foes', this.like, {
+      hip: 78,
+      first: 'sleep',
+      scale: this.scale,
+      names: this.names,
+    });
     this.rig.tint = TINT.map((v, i) => (i < 3 && this.hue ? v * [0.8, 1.08, 1.16][i] : v));
   }
 

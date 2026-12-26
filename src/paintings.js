@@ -15,6 +15,7 @@ const LAYERS = ['far', 'mid', 'tree', 'fore'],
 function usedBy(d) {
   const lv = d.level(),
     n = new Set(lv.plats.map((g) => groundOf(g.t)));
+  for (const g of lv.plats) if (g.skin) n.add(g.skin);
   for (const o of [...lv.props, ...lv.frames, ...lv.beasts]) n.add(o.n);
   for (const L of d.look.lights) for (const k of LAYERS) if (L[k]) n.add(L[k]);
   if (d.look.clouds) n.add('cloud_a');
@@ -25,6 +26,7 @@ const soon = usedBy(ORDER[0]),
   later = new Set(ORDER.flatMap((d) => [...usedBy(d)]).filter((n) => !soon.has(n)));
 later.add('blade_ink');
 later.add('break_ink');
+for (const n of PAINTINGS) if (n.startsWith('insert_')) later.add(n);
 // and what stands behind the menu once the last dream is over
 export const LAST = [...usedBy(ORDER[ORDER.length - 1])];
 export const FIRST = PAINTINGS.filter((n) => (n.startsWith('cast_') ? EARLY_CASTS.includes(n) : !later.has(n)));

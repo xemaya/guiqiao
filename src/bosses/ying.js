@@ -9,6 +9,7 @@ import { gapOf, joint } from '../gap.js';
 import { floorMark } from './ge.js';
 import { blot } from './blot.js';
 import { Pillar } from './pillar.js';
+import { cutout } from '../drawings/cutout.js';
 import { Self } from './self.js';
 import { drawSleeve, sleeves } from './sleeve.js';
 
@@ -84,7 +85,21 @@ const SEEN = { k: [], big: '你见过他们' },
       moves: ['li', 'wei'],
       tell: { k: [['K'], '迎着它穿过去', ['L'], '归鞘'], big: '你见过他们' },
     },
-    die: { cast: ['boss', 'self', { scale: 0.98, hip: 82, first: 'stand' }], w: 26, h: 178, moves: [] },
+    die: {
+      cast: [
+        'mirror',
+        'ying',
+        {
+          scale: 0.98,
+          hip: 82,
+          first: 'stand',
+          names: { spin: 'cut', dash: 'cut', plunge: 'hover', hurt: 'wind', sh1: 'wind', sh2: 'down' },
+        },
+      ],
+      w: 26,
+      h: 178,
+      moves: [],
+    },
   };
 
 export class Ying extends Self {
@@ -110,6 +125,7 @@ export class Ying extends Self {
     super(g, { ...o, name: '影主 · 罔两' }, { ...N, guard: { ...N.guard, tell: SEEN } });
     this.figs = Object.fromEntries(Object.entries(SHAPE).map(([k, q]) => [k, new Figure(...q.cast)]));
     for (const r of Object.values(this.figs)) r.tint = [0.17, 0.18, 0.26, 1];
+    this.figs.die.tint = [0.84, 0.97, 1, 1];
     this.torn_ = new Set(); // the shapes that have been seen through
     this.fails = { ling: 0, pao: 0, fu: 0 };
     this.steps = []; // her last roads
@@ -922,17 +938,8 @@ class Glass extends Pillar {
     for (let i = 0; i < 6; i++) {
       const Y = y + 82 + i * 124,
         r = 66 - (i % 3) * 8,
-        w = [1, 0.72, 0.9, 0.6, 1, 0.8][i], // each of them is turned a little another way
-        ring = (q, n, a = 0) =>
-          Array.from({ length: n }, (_, j) => [
-            x + Math.cos((j / n) * TAU + a) * q * w,
-            Y + Math.sin((j / n) * TAU + a) * q,
-            0,
-          ]);
-      b.shape(ring(r, 8, PI / 8), c(BRONZE, 0.8), M.PAPER, 0.06, 4);
-      b.shape(ring(r - 5, 8, PI / 8), c(BRONZE, 1.35), M.PAPER, 0.1, 4);
-      b.shape(ring(r - 15, 26), c(BRONZE, 0.5), M.PAPER, 0.02, 2);
-      b.shape(ring(r - 18, 26), c([0.46, 0.62, 0.76]), M.PAPER, 0.34, 10);
+        w = [1, 0.72, 0.9, 0.6, 1, 0.8][i];
+      cutout(b, 'mirror', 'mirror.ring', x, Y, 2 * r * w, 2 * r, { alpha });
       b.tube(
         [
           [x - (r - 30) * w, Y + r * 0.2],

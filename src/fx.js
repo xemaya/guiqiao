@@ -47,6 +47,7 @@ export class FX {
         drag: 0,
         r: 0,
         vr: 0,
+        fl: 5, // rotation for hand-spawned petals, shards and snow; NaN makes black cores
         size: 6,
         c: WHITE,
         e: 1,

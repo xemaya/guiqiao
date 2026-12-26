@@ -17,12 +17,20 @@ const N = {
   far: 640,
   heavy: true,
   sure: 1,
-  cast: 'boss',
-  as: 'self',
+  cast: 'mirror',
   fig: { lamp: 0, hip: 82, first: 'stand' },
-  tint: [0.62, 0.68, 0.78, 1],
+  tint: [0.88, 1, 1.12, 1],
   notice: 'stand',
-  poses: { sleep: 'stand', walk0: 'stand', walk1: 'run', hurt: 'hurt' },
+  poses: {
+    sleep: 'stand',
+    walk0: 'stand',
+    walk1: 'stand',
+    hurt: 'wind',
+    dash: 'cut',
+    hover: 'cut',
+    run: 'stand',
+    down: 'wind',
+  },
   lies: 2.5, // so long he lies on the wrong side of it
   turns: 3, // white blades turned before he is thrown out
   slant: 0.3, // how far across a line has to lie, radians

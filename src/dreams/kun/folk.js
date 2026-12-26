@@ -1,7 +1,8 @@
 // Who hangs here. Everybody has a string out of the middle of his back, straight up. From close by one can see them; far away there are hundreds, going up and down together.
 import { clamp, damp, hash, lerp, PI, smooth } from '../../util.js';
 import { M } from '../../batch.js';
-import { Figure } from '../../figure.js';
+import { cutout } from '../../drawings/cutout.js';
+import { feathered } from '../../drawings/wings.js';
 import { Passer } from '../../people/passer.js';
 
 const SILK = [0.86, 0.93, 1];
@@ -11,7 +12,7 @@ export class Hung extends Passer {
   constructor(g, x, o = {}) {
     super(g, x, { scale: 0.88, ...o });
     this.y0 = this.y;
-    this.rig = new Figure('foes', this.like, { hip: 78, first: 'sleep', scale: this.scale, lamp: 0 });
+    this.rig = feathered(this.like, this.scale);
     this.rig.tint = this.tint || [0.86, 0.92, 1.1, 1];
     this.pose = o.pose || 'sleep';
   }
@@ -76,7 +77,7 @@ export class Many {
       const s = 0.2 + q.p * 0.42,
         y = q.y + Math.max(0, Math.sin(t * 1.7 + q.i * 0.05)) * 26 * s - (1 - this.k) * 900,
         a = (0.16 + q.p * 0.5) * smooth(0, 0.3, this.k),
-        c = [0.3, 0.36, 0.56, a];
+        c = [0.65, 0.7, 0.9, 1];
       if (this.on)
         b.tube(
           [
@@ -89,44 +90,12 @@ export class Many {
           0.3,
           0,
         );
-      b.shape(
-        [
-          [X - 13 * s, y],
-          [X + 13 * s, y],
-          [X + 7 * s, y + 66 * s],
-          [X - 6 * s, y + 66 * s],
-        ],
-        c,
-        M.GLOW,
-        0,
-        3,
-      );
-      b.disc(X, y + 78 * s, 9 * s, c, M.GLOW, 0, 10);
-      const w = Math.sin(t * 1.7 + q.i) * 14 * s;
-      b.tube(
-        [
-          [X - 6 * s, y + 58 * s],
-          [X - 30 * s, y + 66 * s + w],
-          [X - 52 * s, y + 50 * s - w],
-        ],
-        [4 * s, 4 * s, 1],
-        c,
-        M.GLOW,
-        0,
-        0,
-      );
-      b.tube(
-        [
-          [X + 6 * s, y + 58 * s],
-          [X + 30 * s, y + 66 * s - w],
-          [X + 52 * s, y + 50 * s + w],
-        ],
-        [4 * s, 4 * s, 1],
-        c,
-        M.GLOW,
-        0,
-        0,
-      );
+      const kind = ['wing.man', 'wing.girl', 'wing.sage'][q.i % 3];
+      cutout(b, 'sky', kind, X, y + 44 * s, 55 * s * q.f, 95 * s, {
+        tint: c,
+        alpha: a * 0.7,
+        angle: 0.09 * Math.sin(t * 1.7 + q.i),
+      });
     }
   }
 }
@@ -156,64 +125,9 @@ export class Shade {
     const k = smooth(0, 0.14, u) * (1 - smooth(0.84, 1, u)),
       X = lerp(x + hw + 1500, x - hw - 1700, u),
       Y = 250 + Math.sin(u * PI) * 90,
-      fl = Math.sin(this.t * 1.5) * 130,
-      c = [0.03, 0.05, 0.14, 0.42 * k];
-    b.quad(x, 300, hw * 2.4, 1600, 0, [0.02, 0.04, 0.12, 0.24 * k], M.GLOW, 0);
-    // the body, two wings, the tail
-    b.shape(
-      [
-        [X - 620, Y],
-        [X - 380, Y + 80],
-        [X + 100, Y + 96],
-        [X + 620, Y + 34],
-        [X + 900, Y + 8],
-        [X + 620, Y - 20],
-        [X + 100, Y - 66],
-        [X - 400, Y - 56],
-      ],
-      c,
-      M.GLOW,
-      0,
-      30,
-    );
-    b.shape(
-      [
-        [X - 250, Y + 60],
-        [X + 60, Y + 330 + fl],
-        [X + 520, Y + 420 + fl * 1.5],
-        [X + 300, Y + 210 + fl * 0.6],
-        [X + 260, Y + 60],
-      ],
-      c,
-      M.GLOW,
-      0,
-      24,
-    );
-    b.shape(
-      [
-        [X - 200, Y - 40],
-        [X + 130, Y - 220 - fl * 0.6],
-        [X + 460, Y - 250 - fl],
-        [X + 300, Y - 130],
-        [X + 240, Y - 40],
-      ],
-      [c[0], c[1], c[2], c[3] * 0.7],
-      M.GLOW,
-      0,
-      24,
-    );
-    b.shape(
-      [
-        [X + 860, Y + 10],
-        [X + 1160, Y + 130 + fl * 0.4],
-        [X + 1080, Y + 10],
-        [X + 1160, Y - 90 + fl * 0.3],
-      ],
-      c,
-      M.GLOW,
-      0,
-      18,
-    );
+      bank = 0.04 * Math.sin(this.t * 1.5);
+    b.quad(x, 300, hw * 2.4, 1600, 0, [0.02, 0.04, 0.12, 0.19 * k], M.GLOW, 0);
+    cutout(b, 'sky', 'sky.shade', X, Y, 1630, 446, { angle: bank, tint: [0.11, 0.15, 0.29, 1], alpha: 0.58 * k });
   }
 }
 

@@ -3,48 +3,54 @@ import { hash } from '../../util.js';
 import { Level, PL, S } from '../../level.js';
 
 export default function level() {
-  const I = (x0, x1, y = 0, o = {}) => ({ x0, x1, y, t: 'stone', float: true, root: true, h: 86, ...o }),
+  const I = (x0, x1, y = 0, o = {}) => ({
+      x0,
+      x1,
+      y,
+      t: 'reef',
+      float: true,
+      skin: 'sky_island',
+      bare: true,
+      h: 86,
+      ...o,
+    }),
     EDGE = 19420, // here the wind lets nobody by
     AXLE = 19720,
     END = 21700,
     props = [];
-  for (let i = 0; i < 12; i++)
-    props.push({
-      n: 'tree_spring',
-      x: [-420, 1420, 3300, 4760, 6420, 8240, 10840, 12200, 13500, 18000, 19900, 22100][i],
-      p: 0.95,
-      w: [620, 420, 640, 560, 480, 620, 460, 600, 520, 640, 520, 560][i],
-      y: [-30, 10, 30, 30, 30, 390, -30, -40, -40, -40, -40, -40][i],
-      flip: i & 1,
-      fog: 0.1,
-      base: 0.15,
-      tint: [0.62, 0.72, 0.95, 1],
-    });
+  // The roofs and rib reefs belong to separate parallax planes. Nothing
+  // enters the vertical lane above the broken bridge or the vane.
   for (const [n, x, p, w, y] of [
-    ['gate', -40, 0.985, 560, -10],
-    ['pavilion', 3820, 0.96, 460, 40],
-    ['stage', 4560, 0.94, 900, 30],
-    ['pavilion', 8700, 0.96, 480, 400],
-    ['hall', 9060, 0.93, 720, 390],
-    ['stage', 14980, 0.95, 1360, -14],
-    ['pavilion', 14240, 0.9, 420, -14],
-    ['pavilion', 15760, 0.9, 420, -14],
-    ['gate', 20030, 0.985, 620, -10],
+    ['sky_chime', 210, 0.68, 492, 0],
+    ['sky_walk', 2130, 0.52, 720, 75],
+    ['sky_rib', 3380, 0.78, 537, -23],
+    ['sky_walk', 4930, 0.66, 884, -165],
+    ['sky_chime', 6125, 0.55, 385, 106],
+    ['sky_rib', 6990, 0.68, 665, -7],
+    ['sky_walk', 8600, 0.76, 944, 208],
+    ['sky_chime', 9530, 0.69, 670, 254],
+    ['sky_rib', 10820, 0.58, 694, -176],
+    ['sky_walk', 12700, 0.76, 816, -130],
+    ['sky_chime', 13600, 0.54, 482, 30],
+    ['sky_walk', 15100, 0.66, 1050, -210],
+    ['sky_rib', 16660, 0.84, 1380, -84],
+    ['sky_rib', 18140, 0.73, 1130, -180],
+    ['sky_chime', 19060, 0.51, 425, 128],
+    ['sky_walk', 20500, 0.47, 570, 60],
+    ['sky_rib', 22650, 0.58, 812, -110],
   ])
-    props.push({ n, x, p, w, y, fog: 0.1, glow: 0.6, sway: 0, tint: [0.8, 0.85, 1, 1] });
-  // islands nobody can get to
-  for (let i = 0; i < 9; i++)
+    props.push({ n, x, p, w, y, flip: x % 3 === 0, fog: 0.68 - 0.42 * p, base: 0.2, sway: 0, tint: [0.9, 0.86, 1, 1] });
+  for (let i = 0; i < 8; i++)
     props.push({
-      n: ['pavilion', 'tree_spring', 'hall'][i % 3],
-      x: 900 + i * 2360 + hash(i) * 500,
-      p: 0.45 + hash(i + 5) * 0.2,
-      w: 300 + hash(i * 3) * 220,
-      y: 60 + hash(i * 7) * 240,
+      n: i % 2 ? 'sky_walk' : 'sky_chime',
+      x: 680 + i * 3010 + hash(i) * 600,
+      p: 0.22 + hash(i + 7) * 0.15,
+      w: 190 + hash(i + 4) * 148,
+      y: 168 + hash(i + 8) * 260,
       flip: i & 1,
-      fog: 0.34,
-      base: 0.3,
+      fog: 0.57,
+      base: 0.2,
       sway: 0,
-      tint: [0.7, 0.8, 1, 1],
     });
   props.sort((a, b) => a.p - b.p);
   return new Level({
@@ -73,7 +79,7 @@ export default function level() {
       I(2260, 2640, 130),
       I(2960, 5220, 60),
       I(5440, 6560, 60),
-      PL(5820, 6160, 262),
+      PL(5820, 6160, 262, { t: 'reef', bare: true }),
       I(6780, 7520, 60),
       // up there the bells hang
       I(7570, 9320, 420),
@@ -84,9 +90,9 @@ export default function level() {
       { x0: 11490, x1: 11780, y: 0, t: 'wood', h: 16, hide: true, thin: true, float: true },
       I(11780, 13920),
       // a gallery to look down from, on eight strings in a row
-      PL(12470, 12730, 205),
+      PL(12470, 12730, 205, { t: 'reef', bare: true }),
       I(14080, 15900),
-      { x0: 16050, x1: EDGE, y: 0, t: 'kun', h: 128, tint: [0.62, 0.7, 0.82, 1] },
+      { x0: 16050, x1: EDGE, y: 0, t: 'kun', bare: true, h: 128, tint: [0.62, 0.7, 0.82, 1] },
       I(AXLE, END + 1300, 0),
     ],
     lamps: [

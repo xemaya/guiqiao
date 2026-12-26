@@ -15,10 +15,11 @@ const N = {
   sp: 330,
   want: 290,
   far: 640,
-  as: 'fan',
+  cast: 'sky',
+  poses: { sleep: 'dance', walk0: 'dance', walk1: 'glide', wind: 'glide', whirl: 'throw' },
   notice: 'dance',
   fig: { lamp: 0, hip: 78, first: 'dance' },
-  tint: [1.08, 1.1, 1.22, 1],
+  tint: [1.03, 1, 1, 1],
   up: 46, // her toes never touch the ground
   sky: 1500, // where the thread goes to
   lies: 2, // on the ground after her dive has been turned

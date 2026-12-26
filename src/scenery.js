@@ -153,8 +153,8 @@ export class Scenery {
 
   clouds(r, env, strip, fog) {
     const cam = r.cam;
-    strip('cloud_a', 2600, -190, 0.14, { alpha: 0.75, fog: fog(0.62), sway: 0.6, off: 0.2 + r.t * 0.004 });
-    strip('cloud_a', 3300, -330, 0.32, { alpha: 0.9, fog: fog(0.42), sway: 0.6, off: 0.6 + r.t * 0.007 });
+    strip('cloud_a', 2600, -190, 0.14, { alpha: 0.3, fog: fog(0.75), sway: 0.6, off: 0.2 + r.t * 0.004 });
+    strip('cloud_a', 3300, -330, 0.32, { alpha: 0.52, fog: fog(0.62), sway: 0.6, off: 0.6 + r.t * 0.007 });
     for (const o of this.lv.beasts || []) {
       if (!ART[o.n]) continue;
       const a = clamp(o.a(cam.x, this.s));
@@ -173,7 +173,7 @@ export class Scenery {
         { flip: o.flip, fog: fog(o.fog || 0.2), sway: 1.1, seed: 3, alpha: a, base: 0.1 },
       );
     }
-    strip('cloud_a', 3000, -400, 0.62, { alpha: 0.92, fog: fog(0.3), sway: 0.7, off: 0.1 + r.t * 0.011 });
+    strip('cloud_a', 3000, -400, 0.62, { alpha: 0.62, fog: fog(0.53), sway: 0.7, off: 0.1 + r.t * 0.011 });
   }
 
   // the path itself: painted blocks, their mirror image in the water, and the living edge
@@ -185,11 +185,21 @@ export class Scenery {
       if (o.p >= 0.999) this.prop(r, env, { ...o, fog: o.fog || 0 }, (a) => [env.fog[0], env.fog[1], env.fog[2], a]);
     for (const g of this.lv.plats) {
       if (g.x1 < cam.x - hw || g.x0 > cam.x + hw || g.hide) continue;
+      if (g.skin) {
+        // The lip of each hanging island is the collision surface. Wide
+        // platforms share a continuous lip with several tapered reefs below.
+        const N = Math.max(1, Math.round((g.x1 - g.x0) / 1040));
+        const w = (g.x1 - g.x0) / N;
+        for (let i = 0; i < N; i++) {
+          const h = Math.min(391, w * (0.31 + 0.12 * hash(i * 31 + g.x0)));
+          r.sprite(g.skin, g.x0 + i * w - 2, g.y - h - 12, w + 4, h, 1, { flip: i & 1, tint: [0.8, 0.78, 0.86, 1] });
+        }
+      }
       const n = groundOf(g.t),
         [aw, ah] = ART[n],
         tw = 1150,
         th = (tw * ah) / aw,
-        H = g.h || 62,
+        H = g.skin ? 22 : g.h || 62,
         v1 = this.look.crop[g.t] || 1,
         v0 = Math.max(0, v1 - H / th);
       const bare = g.tint || this.look.groundTint,
@@ -227,7 +237,7 @@ export class Scenery {
     for (const g of this.lv.plats) {
       const x0 = Math.max(g.x0, cam.x - hw),
         x1 = Math.min(g.x1, cam.x + hw);
-      if (x1 <= x0 || g.hide) continue;
+      if (x1 <= x0 || g.hide || g.skin) continue;
       const H = g.h || 62;
       if (g.float || g.x0 > cam.x - hw) this.end(b, g.x0, g.y, H, -1, env, g.t === 'wood');
       if (g.float || g.x1 < cam.x + hw) this.end(b, g.x1, g.y, H, 1, env, g.t === 'wood');

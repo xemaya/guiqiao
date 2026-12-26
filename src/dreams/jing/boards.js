@@ -3,6 +3,7 @@
 // It takes level.span = [from, to], and the plats marked `glass`.
 import { damp, hash, lerp } from '../../util.js';
 import { M } from '../../batch.js';
+import { cutout } from '../../drawings/cutout.js';
 import { Rule } from '../../rules/rule.js';
 
 const WAIT = 5, // so long she may stand there and think
@@ -62,31 +63,12 @@ export class Boards extends Rule {
       const X = lerp(a, z, (i + 0.5) / n);
       b.quad(X, 1, (z - a) / n - 4, 9, 0, c(WOOD, 0.8 + 0.3 * hash(i)), M.PAPER, 0.06);
     }
-    for (const y of [40, 70])
-      b.tube(
-        [
-          [a - 10, y],
-          [(a + z) / 2, y],
-          [z + 10, y],
-        ],
-        [2.6, 2.6, 2.6],
-        c([0.7, 0.2, 0.16]),
-        M.BODY,
-        0.06,
-        0,
-      );
+    for (let i = 0; i < 8; i++) {
+      const width = (z - a) / 8;
+      cutout(b, 'mirror', 'bridge.rail', a + (i + 0.5) * width, 42, width + 4, 83, { alpha: k });
+    }
     for (let i = 0; i <= 8; i++) {
       const X = lerp(a, z, i / 8);
-      b.tube(
-        [
-          [X, 0],
-          [X, 84],
-        ],
-        [4, 3.4],
-        c([0.7, 0.2, 0.16]),
-        M.BODY,
-        0.06,
-      );
       b.quad(X, 96 + Math.sin(t * 1.4 + i) * 1.5, 17, 21, 0, [1, 0.8, 0.5, 0.9 * k], M.PAPER, 0.6);
       b.glow(X, 96, 40, LAMP, 0.3 * k);
     }
@@ -98,18 +80,7 @@ export class Boards extends Rule {
     const w = (q.x1 - q.x0) / 2,
       X = (q.x0 + q.x1) / 2,
       y = q.y;
-    b.quad(X, y - 7, w * 2, 15, 0, [DARK[0], DARK[1], DARK[2], k], M.BODY, 0.04);
-    for (let i = 0; i < 4; i++)
-      b.quad(
-        q.x0 + (w / 2) * (i + 0.5),
-        y - 5,
-        w / 2 - 4,
-        11,
-        0,
-        [WOOD[0] * 1.3, WOOD[1] * 1.3, WOOD[2] * 1.3, k],
-        M.PAPER,
-        0.14,
-      );
+    cutout(b, 'mirror', 'bridge.board', X, y - 7, w * 2, 16, { alpha: k });
     b.seam(q.x0, y + 1, q.x1, y + 1, 3.4, [LAMP[0], LAMP[1], LAMP[2], 0.8 * k * lit], M.SEAM, 0.6);
   }
 

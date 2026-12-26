@@ -1,6 +1,7 @@
 // 九韶钟官: while the bell rings everybody dances, and if it stopped they would stop, so he has not dared to stop for a hundred years. One arm has grown longer than the other.
 // What he asks: do not forget who stands at the back. He strikes, and those in front stand under golden bells no blade goes into. Send his ring home (J) and all the bells break at once.
-import { clamp, damp, hex, PI, sign, TAU } from '../util.js';
+import { clamp, damp, PI, sign, TAU } from '../util.js';
+import { cutout } from '../drawings/cutout.js';
 import { M } from '../batch.js';
 import { Ring } from '../hazards.js';
 import { loose } from './freed.js';
@@ -16,12 +17,12 @@ const N = {
   far: 780,
   heavy: true,
   sure: 1,
-  as: 'brute',
+  cast: 'sky',
   step: 5,
   bob: 4,
   fig: { lamp: 0, hip: 90, first: 'walk0', scale: 0.86 },
-  poses: { sleep: 'walk0' },
-  tint: [0.66, 0.92, 0.84, 1],
+  poses: { sleep: 'walk0', walk1: 'walk0', side: 'over', wind: 'over', sweep: 'crush' },
+  tint: [0.98, 0.97, 1, 1],
   most: 2, // so many bells at a time
   daze: 1.5,
 };
@@ -30,10 +31,7 @@ const BLOW = {
   zhao: { wind: 1.2, time: 0.3, rest: 0.6, lead: -9 }, // hurts nobody: no flash
   dao: { wind: 1.0, time: 0.35, rest: 0.9, red: 1, d: 15, r: 74 },
 };
-const BRONZE = hex(0x4f8270),
-  DARK = hex(0x20382f),
-  GILT = hex(0xd8a64a),
-  GOLD = [1, 0.8, 0.36, 1],
+const GOLD = [1, 0.8, 0.36, 1],
   RED = [1, 0.12, 0.05, 1];
 
 export class Zhong extends Soldier {
@@ -207,11 +205,7 @@ export class Zhong extends Soldier {
 
   draw(b) {
     super.draw(b);
-    const w =
-      Math.sin(this.t * 12) * 0.12 * this.swing +
-      Math.sin(this.t * 34) * 0.07 * this.shook +
-      (this.st === 'hurt' ? 0.16 : 0);
-    bellOf(b, this.x, this.y + 62, 1, { tilt: w * this.f, t: this.t, lit: this.swing });
+    if (this.swing > 0.01) b.glow(this.x - this.f * 48, this.y + 121, 112, GOLD, this.swing * 0.34);
   }
 
   overlay(b) {
@@ -325,32 +319,7 @@ class Down {
 
 // a chime bell of bronze: x, y its mouth. o: tilt, a, lit
 export function bellOf(b, x, y, s = 1, o = {}) {
-  const c = Math.cos(o.tilt || 0),
-    n = Math.sin(o.tilt || 0),
-    a = o.a === undefined ? 1 : o.a,
-    H = 118,
-    at = (u, v) => [x + (u * c + (H - v) * n) * s, y + (v + u * n * 0.3) * s],
-    q = (C, k = 1) => [C[0] * k, C[1] * k, C[2] * k, a];
-  b.shape(
-    [at(-58, 0), at(-30, 9), at(0, 12), at(30, 9), at(58, 0), at(47, 60), at(38, H), at(-38, H), at(-47, 60)],
-    q(DARK),
-    M.BODY,
-    0.02,
-    5,
-  );
-  b.shape(
-    [at(-52, 5), at(-28, 14), at(0, 17), at(28, 14), at(52, 5), at(42, 60), at(34, H - 5), at(-34, H - 5), at(-42, 60)],
-    q(BRONZE, 1 + (o.lit || 0) * 0.5),
-    M.BODY,
-    0.06 + (o.lit || 0) * 0.3,
-    7,
-  );
-  for (const v of [34, 62, 92])
-    b.tube([at(-46 + v * 0.1, v), at(0, v + 3), at(46 - v * 0.1, v)], [2, 2.4, 2], q(GILT, 0.8), M.BODY, 0.1, 0);
-  // nine knobs on each face, as on every bell of that kind
-  for (const v of [70, 80])
-    for (let i = -2; i <= 2; i++) if (i) b.disc(...at(i * 13, v), 3.4 * s, q(GILT), M.BODY, 0.14, 8);
-  b.tube([at(-10, H), at(0, H + 20), at(10, H)], [4, 5, 4], q(DARK), M.BODY, 0.04);
+  cutout(b, 'sky', 'court.bell', x, y + 67 * s, 114 * s, 134 * s, { angle: o.tilt, alpha: o.a });
 }
 
 // 金钟罩: one sees through it
@@ -370,7 +339,11 @@ function glassBell(b, e) {
       [x - w * 0.52 - g, y + h * 0.9],
       [x - w * 0.8 - g, y + h * 0.5],
     ];
-  b.shape(P(0), [1, 0.76, 0.3, 0.2 + q], M.GLOW, 0.24, 6);
+  cutout(b, 'sky', 'court.bell', x, y + h * 0.5, 2 * w, h, {
+    alpha: k * (0.38 + q),
+    tint: [1.28, 1.07, 0.74, 1],
+    e: 0.11,
+  });
   const L = P(3);
   b.tube(
     [...L, L[0]],

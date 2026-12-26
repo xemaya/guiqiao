@@ -321,6 +321,7 @@ export default (S) => {
         brink.want = 1;
         yield 1.6;
         zhu.sits = true;
+        g.scn.seated = true;
         yield 1.2;
         p.ctl = true;
         yield* S.talk(words.brink);
@@ -328,6 +329,7 @@ export default (S) => {
         p.ctl = false;
         yield 0.4;
         while (!g.input.x && !g.input.jump && !g.fast) yield 0.05;
+        g.scn.seated = false;
         zhu.sits = false;
         yield 0.7;
         p.rig.stop();
@@ -335,6 +337,7 @@ export default (S) => {
       },
       after(before) {
         fades();
+        g.scn.seated = false;
         zhu.sits = false;
         if (before) return;
         p.rig.stop();

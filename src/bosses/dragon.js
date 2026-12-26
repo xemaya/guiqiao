@@ -921,9 +921,9 @@ export class Dragon extends Keeper {
     g.fx.petals(this.x, this.py, 70, [RED, GOLD, CREAM, TEAL], 700, 0.4);
     this.tick = null;
     const x = p.x < this.mid ? this.mid + 230 : this.mid - 230;
-    this.axle = new Pillar(x, 24, 1500, { w: 118, tint: [1.3, 0.98, 0.5, 1] });
-    this.her = new Figure('foes', 'fan', { lamp: 0, hip: 78, first: 'glide', scale: 0.86 });
-    this.her.tint = [1.08, 0.86, 0.7, 1];
+    this.axle = new Pillar(x, 24, 1500, { w: 118, art: ['sky', 'court.axle'], tint: [1, 0.96, 0.87, 1] });
+    this.her = new Figure('sky', 'kite', { lamp: 0, hip: 78, first: 'glide', scale: 0.94 });
+    this.her.clean = true;
     Object.assign(this, { bare: 1, x, y: 300, w: 22, h: 156, f: sign(p.x - x || 1), vx: 0, vy: 0, hang: 1 });
     this.y0 = 300;
     yield 0.8;

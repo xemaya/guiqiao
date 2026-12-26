@@ -2,6 +2,7 @@
 // What it asks: not whoever is nearest. Whom its lamp shines on, beside him there stands another, who cuts just as well and is not in the water. Send its fire back (J) and the lamp goes out: all of them are gone, and whoever was lit stands there dazzled.
 import { clamp, damp, hex, lerp, PI, rnd, sign } from '../util.js';
 import { M } from '../batch.js';
+import { cutout } from '../drawings/cutout.js';
 import { Sent } from '../hazards.js';
 import { Soldier } from './soldier.js';
 
@@ -15,11 +16,11 @@ const N = {
   far: 820,
   heavy: true,
   sure: 1,
-  as: 'bow',
+  cast: 'mirror',
   notice: 'up',
   fig: { lamp: 0, hip: 78, first: 'walk0' },
-  tint: [0.34, 0.36, 0.46, 1],
-  poses: { sleep: 'walk0', wind: 'draw' },
+  tint: [1, 1, 1, 1],
+  poses: { sleep: 'walk0', walk1: 'walk0', wind: 'up', draw: 'up', hurt: 'walk0' },
   most: 2, // so many false ones at a time
   dark: 6, // so long the lamp stays out
   daze: 1.1,
@@ -31,8 +32,7 @@ const BLOW = {
 };
 const COLD = [0.8, 0.92, 1, 1], // not the warm light of 宵烛
   FRAME = hex(0x2b3444),
-  POLE = hex(0x1d2430),
-  GLASS = [0.72, 0.86, 1, 1];
+  POLE = hex(0x1d2430);
 
 export class Deng extends Soldier {
   static is = {
@@ -236,11 +236,11 @@ export class Deng extends Soldier {
       [x, y] = this.lampAt(),
       { f } = this,
       on = this.out > 0 ? 0 : 1,
-      H = [this.x + f * 14, this.y + 88];
+      H = this.rig.j.tip;
     o.reset();
     o.tube(
-      [[this.x - f * 34, this.y + 40], H, [this.x + f * 62, y + 26], [x, y + 34]],
-      [3.4, 3.2, 2.4, 1.6],
+      [[H[0] - (x - H[0]) * 0.58, H[1] - (y + 34 - H[1]) * 0.58], H, [x, y + 34]],
+      [3.4, 3.2, 1.6],
       POLE,
       M.BODY,
       0,
@@ -281,62 +281,12 @@ export class Deng extends Soldier {
 
 // eight panes, larger than its own head
 export function lampOf(b, x, y, on, t = 0, s = 1) {
-  const c = on ? GLASS : [0.2, 0.25, 0.33, 1],
-    w = [13, 23, 25, 15],
-    h = [22, 11, -9, -21];
-  b.tube(
-    [
-      [x, y + 36 * s],
-      [x, y + 20 * s],
-    ],
-    [1.2, 1.2],
-    FRAME,
-    M.BODY,
-    0,
-  );
-  for (let j = 0; j < 3; j++)
-    b.shape(
-      [
-        [x - w[j] * s, y + h[j] * s],
-        [x + w[j] * s, y + h[j] * s],
-        [x + w[j + 1] * s, y + h[j + 1] * s],
-        [x - w[j + 1] * s, y + h[j + 1] * s],
-      ],
-      c,
-      M.PAPER,
-      on ? 1.1 : 0.02,
-      2,
-    );
-  for (const u of [-1, -0.36, 0.36, 1])
-    b.tube(
-      h.map((v, j) => [x + w[j] * u * s, y + v * s]),
-      [1.3, 1.5, 1.5, 1.3],
-      FRAME,
-      M.BODY,
-      0,
-      0,
-    );
-  for (const j of [0, 3])
-    b.tube(
-      [
-        [x - (w[j] + 4) * s, y + h[j] * s],
-        [x + (w[j] + 4) * s, y + h[j] * s],
-      ],
-      [2.4, 2.4],
-      FRAME,
-      M.BODY,
-      0.02,
-    );
-  b.tube(
-    [
-      [x, y - 22 * s],
-      [x + Math.sin(t * 2) * 3, y - 40 * s],
-    ],
-    [1.8, 2.6],
-    [0.5, 0.62, 0.8, 1],
-    M.BODY,
-    0.1,
-  );
+  cutout(b, 'mirror', 'light.cold', x, y, 45 * s, 77 * s, {
+    tint: on ? [0.74, 0.94, 1.22, 1] : [0.13, 0.2, 0.27, 1],
+    e: on ? 0.12 : 0,
+    angle: Math.sin(t * 2) * 0.03,
+  });
+  if (on) b.glow(x, y + 1, 46 * s, COLD, 0.48);
 }
 
 function flame(b, q) {

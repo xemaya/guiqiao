@@ -1,12 +1,11 @@
 // The winds of this place. One goes up, once the vane is lit: it lifts whoever stands in it to the island above. The other one stands at the edge of everything and lets nobody by,
 // until she has come apart into butterflies and together again. It is never seen; what it carries is.
 import { chance, clamp, damp, hash, hex, lerp, PI, rnd, TAU } from '../../util.js';
+import { cutout } from '../../drawings/cutout.js';
 import { M } from '../../batch.js';
 import { Rule } from '../../rules/rule.js';
 
 const LIFT = 780,
-  POST = hex(0x4a3a30),
-  GILT = hex(0xd8a64a),
   FIRE = [1, 0.66, 0.28, 1],
   AIR = [0.86, 0.95, 1, 1],
   TAILS = [hex(0xe86a4a), hex(0xf2d8a8), hex(0x6ab0c8)];
@@ -122,46 +121,9 @@ export class Winds extends Rule {
     if (Math.abs(U.x - x) < hw + 400) {
       const { x: X, y0: Y } = U,
         c = Math.cos(this.turn);
-      // a post, a lamp at its head, and above it a bird of gilt sheet that turns with the wind
-      b.tube(
-        [
-          [X, Y - 6],
-          [X, Y + 120],
-          [X, Y + 214],
-        ],
-        [9, 7, 5],
-        POST,
-        M.BODY,
-        0.03,
-      );
-      b.quad(X, Y + 4, 62, 16, 0, POST, M.BODY, 0.03);
-      b.shape(
-        [
-          [X - 16, Y + 150],
-          [X + 16, Y + 150],
-          [X + 12, Y + 190],
-          [X - 12, Y + 190],
-        ],
-        [1, 0.72 + 0.1 * U.k, 0.42, 1],
-        M.PAPER,
-        0.1 + U.k * 0.7,
-        4,
-      );
-      b.glow(X, Y + 170, 60 + 130 * U.k, FIRE, 0.12 + 0.7 * U.k);
-      b.shape(
-        [
-          [X - 46 * c, Y + 226],
-          [X - 8 * c, Y + 248],
-          [X + 34 * c, Y + 238],
-          [X + 60 * c, Y + 246],
-          [X + 36 * c, Y + 228],
-          [X + 4 * c, Y + 222],
-        ],
-        GILT,
-        M.BODY,
-        0.16,
-        4,
-      );
+      cutout(b, 'sky', 'sky.vane', X, Y + 104, 65, 214, { e: U.k * 0.09 });
+      b.glow(X, Y + 168, 60 + 130 * U.k, FIRE, 0.12 + 0.7 * U.k);
+      cutout(b, 'sky', 'sky.bird', X, Y + 232, 100 * c, 73);
       for (let i = 0; i < 3; i++) {
         const P = [];
         for (let j = 0; j <= 7; j++) {

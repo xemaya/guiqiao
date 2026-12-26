@@ -5,6 +5,7 @@ import { clamp, damp, lerp, sign, smooth, hex } from '../util.js';
 import { M } from '../batch.js';
 import { stamp, frameOf } from '../figure.js';
 import { fadeHem } from '../drawings/parts.js';
+import { cutout } from '../drawings/cutout.js';
 import { Person, tone } from './person.js';
 
 const FIRE = [1, 0.62, 0.24, 1],
@@ -124,6 +125,7 @@ export class Zhu extends Person {
 
   // where the lamp is
   lamp() {
+    if (this.g.scn?.seated) return [this.x - 31, this.y + 24];
     const n = this.near;
     if (this.painted && this.rig) {
       const [x, y] = this.rig.j.tip;
@@ -148,7 +150,11 @@ export class Zhu extends Person {
     const from = b.n,
       k = this.pale * 0.6 + (1 - this.near) * 0.9;
     if (this.near < 0.03) return;
-    this.rig.draw(b, this.alpha * smooth(0, 0.7, this.near));
+    if (this.g.scn?.seated)
+      cutout(b, 'sky', 'rest.lamp', this.x, this.y + 48, 120, 111 + Math.sin(this.t * 1.7), {
+        alpha: this.alpha * 0.65,
+      });
+    else this.rig.draw(b, this.alpha * smooth(0, 0.7, this.near));
     if (k > 0.01) fadeHem(b, from, this.rig.y, 152 * this.scale, k);
   }
 

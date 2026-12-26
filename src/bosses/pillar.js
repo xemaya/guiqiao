@@ -80,9 +80,10 @@ export class Pillar {
   }
 
   put(b, alpha) {
-    const f = frameOf('ding', 'pier'),
+    const [sheet, name] = this.art || ['ding', 'pier'];
+    const f = frameOf(sheet, name),
       { x, y, w, h } = this;
-    stamp(b, 'ding', 'pier', (u, v) => [lerp(x - w / 2, x + w / 2, u / f.r[2]), lerp(y + h, y, v / f.r[3])], {
+    stamp(b, sheet, name, (u, v) => [lerp(x - w / 2, x + w / 2, u / f.r[2]), lerp(y + h, y, v / f.r[3])], {
       alpha,
       tint: this.tint,
     });

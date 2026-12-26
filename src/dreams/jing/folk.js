@@ -1,23 +1,23 @@
 // The people of 罔两城: shadows in good clothes. What the water has of them is somebody else, who knocks and cannot be heard.
 import { clamp, damp, E, hash, lerp, PI, rnd } from '../../util.js';
 import { M } from '../../batch.js';
+import { cutout } from '../../drawings/cutout.js';
 import { Passer } from '../../people/passer.js';
-import { blot, drowned, ripple } from '../../foes/under.js';
+import { drowned, ripple } from '../../foes/under.js';
 import { lampOf } from '../../foes/deng.js';
-
-const BRONZE = [0.5, 0.4, 0.24, 1],
-  ROBES = [
-    [0.78, 0.42, 0.56, 1],
-    [0.3, 0.56, 0.62, 1],
-    [0.66, 0.56, 0.3, 1],
-    [0.4, 0.44, 0.6, 1],
-  ];
 
 // stands about, and has no face
 export class Shadow extends Passer {
   constructor(g, x, o = {}) {
-    super(g, x, { y: 3, side: 1, ...o });
-    this.robe = ROBES[o.robe || 0];
+    super(g, x, {
+      y: 3,
+      side: 1,
+      ...o,
+      sheet: 'mirror',
+      like: 'ti' + (o.robe === 3 ? 1 : o.robe || 0),
+      names: { sleep: 'stand' },
+    });
+    this.wear = o.robe === 3 ? 1 : o.robe || 0;
     if (o.tint) this.rig.tint = o.tint;
     if (this.sells) this.top = '14vh';
   }
@@ -31,7 +31,6 @@ export class Shadow extends Passer {
   draw(b, x, hw) {
     if (x !== undefined && Math.abs(this.x - x) > hw + 200) return;
     super.draw(b, x, hw);
-    blot(b, ...this.rig.j.head, this.f, 0.95);
     if (this.sells) this.stall(b);
   }
 
@@ -62,7 +61,7 @@ export class Shadow extends Passer {
 
   mirror(m, x, hw) {
     if (this.y > 20 || Math.abs(this.x - x) > hw) return;
-    const k = drowned(m, this.x, 0, this.t, { f: this.f, robe: this.robe, seed: this.x });
+    const k = drowned(m, this.x, 0, this.t, { f: this.f, wear: this.wear, seed: this.x });
     this.knocked = k && !this.was;
     this.was = k;
   }
@@ -89,7 +88,7 @@ export class Knocker {
   mirror(m, x, hw) {
     if (Math.abs(this.x - x) > hw) return;
     m.glow(this.x, 70, 170, [0.6, 0.8, 1, 1], 0.4);
-    const k = drowned(m, this.x, 0, this.t, { robe: ROBES[3], seed: 3, knock: 1.2, s: 1.1 });
+    const k = drowned(m, this.x, 0, this.t, { wear: 1, seed: 3, knock: 1.2, s: 1.1 });
     this.knocked = k && !this.was;
     this.was = k;
   }
@@ -157,14 +156,8 @@ export class Glasses {
         s = q.s * lerp(0.8, 1.25, this.k),
         turn = Math.max(0.3, Math.abs(Math.cos(this.t * 0.8 + q.ph + this.k * 3))),
         w = 62 * s * turn,
-        h = 112 * s,
-        oval = (u, v) =>
-          Array.from({ length: 22 }, (_, i) => [
-            X + Math.cos((i / 22) * PI * 2) * u,
-            Y + Math.sin((i / 22) * PI * 2) * v,
-          ]);
-      b.shape(oval(w + 8, h + 8), BRONZE, M.BODY, 0.08, 5, X, Y);
-      b.shape(oval(w, h), [0.5, 0.66, 0.8, 0.96], M.PAPER, 0.4, 14, X, Y);
+        h = 112 * s;
+      cutout(b, 'mirror', 'mirror.tall', X, Y, 2 * w + 10, 2 * h + 12, { alpha: 0.96 });
       // what is in it: not her
       for (let i = 0; i < 4; i++)
         this.g.fx.butterfly(
@@ -223,9 +216,7 @@ export class Lotus {
   }
 
   one(b, x, y, s, a, ph) {
-    for (const e of [-1, 0, 1])
-      b.quad(x + e * 9 * s, y + 3 * s, 15 * s, 13 * s, e * -0.6, [1, 0.62, 0.74, a], M.PETAL, 0.3, e);
-    b.quad(x, y + 10 * s, 6 * s, 10 * s, 0, [1, 0.9, 0.6, a], M.DISC, 1);
+    cutout(b, 'mirror', 'light.lotus', x, y + 9 * s, 37 * s, 26 * s, { alpha: a });
     b.glow(x, y + 9 * s, 40 * s, [1, 0.72, 0.4, 1], (0.5 + 0.1 * Math.sin(this.t * 1.1 + ph)) * a);
   }
 

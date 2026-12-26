@@ -9,7 +9,7 @@ export default function level() {
     // the street: nothing to see but the water itself
     W = (x0, x1) => ({ x0, x1, y: 0, t: 'stone', h: 250, hide: true, bare: true }),
     // slabs that lie on it, thin enough for the water to begin right under them
-    SLAB = (x0, x1, t = 'stone') => ({ x0, x1, y: 0, t, h: 8, bare: true, float: true }),
+    SLAB = (x0, x1, t = 'mirror') => ({ x0, x1, y: 0, t, h: 8, bare: true, float: true }),
     // the real boards: nobody sees them up here. How high they are; the first is too far off and too high to be walked onto by accident
     RISE = [66, 90, 106, 106, 88, 58],
     BOARD = (y, i) => {
@@ -23,26 +23,26 @@ export default function level() {
     const p = 0.4 + hash(i + 3) * 0.42,
       x = -1300 + i * 700 + hash(i + 13) * 260;
     if (x > 9900 && x < 11100) continue; // between the mirrors there is nothing
-    if (x > 13900) continue; // nor on the lake
+    if (x > 13900 || Math.abs(x) < 1080 || (x > 4550 && x < 5500) || (x > 5800 && x < 7160)) continue; // nor on the lake
     props.push({
-      n: ['hall', 'pavilion', 'hall', 'arch', 'pavilion'][i % 5],
+      n: ['jing_gallery', 'jing_house', 'jing_gallery', 'jing_house', 'jing_house'][i % 5],
       x,
       p,
-      w: [620, 330, 560, 300, 380][i % 5] * (0.6 + p * 0.7),
+      w: [610, 312, 550, 322, 335][i % 5] * (0.6 + p * 0.7),
       y: -14,
       flip: i & 1,
-      fog: 0.5 - p * 0.42,
+      fog: 0.83 - p * 0.4,
       base: 0.3,
       sway: 0,
     });
   }
   for (const [n, x, w, o] of [
-    ['gate', 120, 760, {}],
-    ['hall', 11300, 1180, {}],
-    ['hall', 12420, 980, { flip: 1 }],
-    ['stage', 13430, 1240, {}],
+    ['jing_gate', 55, 702, {}],
+    ['jing_house', 11280, 764, {}],
+    ['jing_gallery', 12230, 968, { flip: 1 }],
+    ['jing_stage', 13430, 840, {}],
   ])
-    props.push({ n, x, p: 0.96, w, y: -10, fog: 0.05, base: 0.12, sway: 0, tint: [0.72, 0.78, 0.94, 1], ...o });
+    props.push({ n, x, p: 0.96, w, y: -10, fog: 0.16, base: 0.28, sway: 0, tint: [0.72, 0.78, 0.94, 1], ...o });
   props.sort((a, b) => a.p - b.p);
   return new Level({
     mid: END / 2,

@@ -2,6 +2,7 @@
 // What he asks: do not back away to the edge. Every eight seconds the cage grows narrower. In its bars there is a gold line on either side: go along it (K) and sheathe, and that cage falls apart.
 // Three of them, and the roof comes down on his own head.
 import { chance, clamp, damp, E, hash, hex, lerp, PI, rnd, sign, TAU } from '../util.js';
+import { cutout } from '../drawings/cutout.js';
 import { M } from '../batch.js';
 import { gapOf, joint } from '../gap.js';
 import { Sent } from '../hazards.js';
@@ -15,10 +16,21 @@ const N = {
   need: 1e9,
   w: 46,
   h: 230,
-  cast: 'ding',
-  as: 'cook',
-  fig: { scale: 0.76 },
-  tint: [1.24, 1.02, 0.5, 1],
+  cast: 'sky',
+  as: 'niao',
+  fig: {
+    scale: 0.79,
+    names: {
+      sleep: 'stand',
+      walk0: 'stand',
+      walk1: 'stand',
+      side: 'stand',
+      dance: 'stand',
+      thrust: 'cut',
+      hurt: 'kneel',
+      crush: 'kneel',
+    },
+  },
   guard: { n: 3, through: 0.4, hand: 0.5, open: 3, worth: 1.7 },
   rest: 0.6,
   seat: 78, // how high they carry him
@@ -31,10 +43,8 @@ const N = {
 const TELL = { k: [['K'], '顺着栏杆上的金缝', ['L'], '归鞘'], big: '笼子在收' },
   GILT = hex(0xe8b84c),
   DEEP = hex(0x8a5a1c),
-  SHADE = hex(0x4c2f12),
   RED = [1, 0.13, 0.05, 1],
   LACQ = hex(0x8c2018),
-  SKIN = hex(0xd9b48c),
   PLUME = [
     [0.96, 0.97, 1, 1],
     [0.7, 0.82, 0.92, 1],
@@ -317,20 +327,6 @@ export class Niao extends Mid {
     ])
       puppet(o, x + s * f * 96, y, f, this.steps + k * PI, t, k);
     litter(o, x, y + h - 14, f, 1);
-    // feathers stuck all along his collar
-    for (let i = 0; i < 9; i++) {
-      const a = PI * (0.1 + (0.8 * i) / 8);
-      o.quad(
-        x + Math.cos(a) * 46,
-        y + h + 96 + Math.sin(a) * 58,
-        12,
-        40,
-        a - PI / 2 + Math.sin(t * 2 + i) * 0.05,
-        PLUME[i & 1],
-        M.PETAL,
-        0.1,
-      );
-    }
   }
 
   glow() {}
@@ -551,22 +547,7 @@ class Cage extends Rule {
         sh = Math.sin(t * 60) * 3 * this.shook,
         near = clamp(1 - Math.abs(p.x - X) / 460),
         held = p.seams.some((u) => u.gap === s.gap);
-      for (let i = -1; i <= 1; i++) {
-        const c = i ? DEEP : GILT;
-        b.tube(
-          [
-            [X + i * 9 + sh, this.y - 6],
-            [X + i * 9 + sh, this.y + 220],
-            [X + i * 7 + sh, this.y + 432],
-          ],
-          [i ? 3.4 : 5, i ? 3 : 4.4, i ? 2.4 : 3.6],
-          c,
-          M.BODY,
-          0.08,
-          0,
-        );
-      }
-      for (const v of [6, 214, 430]) b.quad(X + sh, this.y + v, 40, 9, 0, GILT, M.BODY, 0.12);
+      cutout(b, 'sky', 'court.rail', X + sh, this.y + 214, 49, 436);
       if (!this.from) joint(b, s.gap, near, 0.35, held, t, ink);
     }
   }
@@ -607,15 +588,8 @@ class Seat {
   draw(b) {
     const { x, y, dir: f } = this,
       k = clamp(this.t / 0.3),
-      r = this.go ? Math.sin(this.t * 30) * 0.05 : 0,
-      at = (u, v) => [x + (u * f + v * r) * k, y + (v + u * r) * k];
-    b.shape([at(-44, 0), at(-34, 0), at(-30, 58), at(-42, 58)], SHADE, M.BODY, 0.03, 3);
-    b.shape([at(32, 0), at(42, 0), at(42, 58), at(30, 58)], SHADE, M.BODY, 0.03, 3);
-    b.shape([at(-48, 50), at(48, 50), at(48, 66), at(-48, 66)], GILT, M.BODY, 0.1, 4);
-    // its back is the side away from her
-    b.shape([at(-50, 62), at(-32, 62), at(-36, 150), at(-46, 164), at(-58, 150)], LACQ, M.BODY, 0.06, 5);
-    b.tube([at(-34, 96), at(20, 92), at(40, 92)], [3, 4, 5], GILT, M.BODY, 0.1);
-    b.tube([at(38, 66), at(38, 92)], [3, 3], GILT, M.BODY, 0.1);
+      r = this.go ? Math.sin(this.t * 30) * 0.05 : 0;
+    cutout(b, 'sky', 'court.seat', x, y + 76 * k, 102 * k * f, 154 * k, { angle: r });
     if (!this.go) b.glow(x, y + 80, 90, RED, 0.35 + 0.2 * Math.sin(this.t * 14));
   }
 }
@@ -637,60 +611,15 @@ function dish(b, q) {
 }
 
 function puppet(b, x, y, f, st, t, drum) {
-  const s = Math.sin(st) * 13,
-    at = (u, v) => [x + u * f, y + v];
-  for (const e of [-1, 1])
-    b.tube([at(e * 6, 48), at(e * 6 + s * e * 0.5, 26), at(e * 5 + s * e, 0)], [6, 5, 4.6], LACQ, M.BODY, 0.04);
-  b.shape([at(-17, 44), at(17, 44), at(14, 92), at(-14, 92)], drum ? hex(0x2e5a5c) : hex(0x7a4a22), M.BODY, 0.05, 5);
-  b.disc(...at(1, 106), 14, SKIN, M.BODY, 0.08, 16);
-  b.shape([at(-15, 110), at(15, 110), at(9, 126), at(-8, 128)], SHADE, M.BODY, 0.03, 4);
-  b.disc(...at(7, 107), 1.8, [0.05, 0.02, 0.02, 1], M.GLOW, 0, 8);
-  // one hand is on the pole
-  b.tube([at(-10, 86), at(-22, 96), at(-14, 78)], [4, 4, 3], LACQ, M.BODY, 0.04);
-  if (drum) {
-    b.disc(...at(24, 66), 17, SHADE, M.BODY, 0.04, 18);
-    b.disc(...at(26, 66), 13, [0.93, 0.84, 0.66, 1], M.BODY, 0.1, 18);
-    b.tube([at(8, 84), at(24, 92), at(30, 70 + Math.abs(Math.sin(t * 5)) * 20)], [3.4, 3, 2.6], SKIN, M.BODY, 0.06);
-  } else {
-    for (let i = 0; i < 6; i++)
-      b.tube(
-        [at(18 + i * 3.4, 88), at(17 + i * 3.8, 116 + Math.sin((i / 5) * PI) * 16)],
-        [1.7, 1.5],
-        hex(0xc9a463),
-        M.BODY,
-        0.1,
-      );
-    b.quad(...at(27, 88), 24, 12, 0, SHADE, M.BODY, 0.04);
-  }
+  const lift = Math.max(0, Math.sin(st)) * 5;
+  cutout(b, 'sky', drum ? 'court.drum' : 'court.pipe', x, y + 49 + lift, 46 * f, 100, {
+    angle: f * (Math.sin(st) * 0.055 + Math.sin(t * 5) * 0.012),
+  });
 }
-
 function litter(b, x, y, f, tall) {
-  const at = (u, v) => [x + u * f, y + v * tall];
-  for (const v of [0, 9]) b.tube([at(-150, v + 2), at(0, v), at(150, v + 2)], [3.4, 4.4, 3.4], SHADE, M.BODY, 0.04, 0);
-  b.shape([at(-62, 4), at(62, 4), at(56, 22), at(-56, 22)], LACQ, M.BODY, 0.06, 5);
-  b.shape([at(-58, 20), at(-40, 20), at(-44, 128), at(-66, 134)], LACQ, M.BODY, 0.06, 6);
-  b.tube([at(-66, 134), at(-52, 146), at(-38, 126)], [4, 5, 3], GILT, M.BODY, 0.14);
-  b.tube([at(-46, 60), at(16, 56), at(40, 56)], [4, 4, 5], GILT, M.BODY, 0.1);
+  cutout(b, 'sky', 'court.litter', x, y + 2 * tall, 315 * f, 66 * tall);
 }
-
-// the roof of a cage, with its ring on top
 function lidOf(b, x, y, r) {
-  const n = 9;
-  for (let i = 0; i < n; i++) {
-    const u = (i / (n - 1)) * 2 - 1;
-    b.tube(
-      [
-        [x + u * r, y - 230],
-        [x + u * r, y - 40],
-        [x + u * r * 0.6, y + 16],
-        [x, y + 34],
-      ],
-      [2, 2.6, 2.6, 3],
-      [GILT[0], GILT[1], GILT[2], 0.86],
-      M.BODY,
-      0.14,
-    );
-  }
-  for (const v of [-230, -40]) b.quad(x, y + v, r * 2 + 10, 10, 0, GILT, M.BODY, 0.14);
-  b.quad(x, y + 48, 30, 30, 0, GILT, M.RING, 0.7, 0.3);
+  for (let i = -3; i <= 3; i++) cutout(b, 'sky', 'court.rail', x + (i * r) / 3, y - 151, 20, 159, { alpha: 0.79 });
+  cutout(b, 'sky', 'court.dome', x, y - 12, 2 * r + 24, 174);
 }

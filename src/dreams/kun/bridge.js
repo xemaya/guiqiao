@@ -1,8 +1,9 @@
 // 浮桥. It has parted in the middle, and both ends pull. She goes through the break (K), and her seam holds it: as long as it hangs there people can come over, one after the other.
 // Sheathed too early it falls and they go back; it is hauled up again, and can be tried for ever. The marsh taught the same with a sluice, and here nobody says a word about it.
-import { chance, clamp, damp, hash, hex, lerp, PI } from '../../util.js';
+import { chance, clamp, damp, hash, lerp, PI } from '../../util.js';
 import { M } from '../../batch.js';
-import { Figure } from '../../figure.js';
+import { feathered } from '../../drawings/wings.js';
+import { frameOf, stamp } from '../../figure.js';
 import { gapOf, joint, strained } from '../../gap.js';
 import { Rule } from '../../rules/rule.js';
 
@@ -10,9 +11,6 @@ const WHO = ['fan', 'spear', 'bow'],
   PACE = 260, // how fast they come
   APART = 0.8, // seconds from one to the next
   BACK = 1.1, // after a fall: so long till the bridge is there again
-  WOOD = hex(0x6e4a34),
-  RAIL = hex(0xa04030),
-  ROPE = hex(0xc8a878),
   SILK = [0.86, 0.93, 1, 1];
 
 export class Bridge extends Rule {
@@ -30,7 +28,7 @@ export class Bridge extends Rule {
     this.wall = to + 26; // their strings, drawn tight across the way
     this.folk = WHO.map((as, i) => {
       const x = to + 90 + i * 74,
-        rig = new Figure('foes', as, { hip: 78, first: 'sleep', scale: 0.88, lamp: 0 });
+        rig = feathered(as);
       rig.tint = [0.94, 0.98, 1.12, 1];
       return { i, x, x0: x, y: 0, f: -1, home: home + i * 92, rig, st: 'wait', t: hash(i) * 5 };
     });
@@ -188,20 +186,11 @@ export class Bridge extends Rule {
       [from, a],
       [c, to],
     ]) {
-      const n = Math.round((e - s) / 26);
-      for (let i = 0; i < n; i++) {
-        const u = s + ((i + 0.5) * (e - s)) / n;
-        b.quad(u, -8 - this.low(u), 23, 11, (hash(i) - 0.5) * 0.06, WOOD, M.BODY, 0.03);
-      }
-      // hand ropes, and a red cord every so often
-      const P = Array.from({ length: 13 }, (_, i) => {
-        const u = lerp(s, e, i / 12);
-        return [u, 74 - this.low(u) - Math.sin((i / 12) * PI) * 12];
+      const [, , w, h] = frameOf('sky', 'sky.bridge').r;
+      stamp(b, 'sky', 'sky.bridge', (u, v) => {
+        const x = lerp(s, e, u / w);
+        return [x, (0.65 - v / h) * 125 - this.low(x)];
       });
-      b.tube(P, Array(13).fill(2.4), ROPE, M.BODY, 0.05, 0);
-      for (let i = 1; i < 12; i += 2)
-        b.tube([P[i], [P[i][0] + 2, -6 - this.low(P[i][0])]], [1.4, 1.4], ROPE, M.BODY, 0.03, 0);
-      b.quad(s === from ? s + 6 : e - 6, 40, 12, 108, 0, RAIL, M.BODY, 0.06);
     }
     for (const q of this.folk) {
       if (Math.abs(q.x - x) > hw + 160) continue;

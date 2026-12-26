@@ -1,15 +1,16 @@
 // 水月判官 · 弄影: he used to play shadow puppets, "two gentlemen quarrelling", so well that he went on changing faces and has lost his own.
 // What he asks: do not take the nearest. Seven of him stand on the water, and in the water six are painted hide on bamboo sticks and one is a man.
 // Turn the man's blade (J) and two of the six tear; turn a puppet's and only it does. None left, and he has nobody to hide among.
-import { clamp, damp, hex, lerp, PI, pick, rnd, sign } from '../util.js';
+import { clamp, damp, hex, lerp, PI, rnd, sign } from '../util.js';
+import { cutout } from '../drawings/cutout.js';
 import { Figure } from '../figure.js';
 import { M, STRIDE } from '../batch.js';
 import { Foe } from '../foes/foe.js';
 import { blot } from './blot.js';
 import { Mid } from './mid.js';
 
-const NAMES = { sleep: 'kneel', walk0: 'stand', walk1: 'stand' },
-  VIOLET = [0.86, 0.66, 1.06, 1];
+const NAMES = { sleep: 'kneel', walk0: 'stand', walk1: 'stand', spin: 'veil', hurt: 'kneel', thrust: 'strike' },
+  VIOLET = [1, 0.97, 1, 1];
 const N = {
   name: '水月判官',
   sub: '弄影',
@@ -17,8 +18,8 @@ const N = {
   need: 1e9,
   w: 26,
   h: 180,
-  cast: 'boss',
-  as: 'actor',
+  cast: 'mirror',
+  as: 'nong',
   fig: { scale: 0.86, first: 'stand', lamp: 0, names: NAMES },
   tint: VIOLET,
   guard: { n: 6, through: 0.24, hand: 0.5, open: 3, worth: 1.25 },
@@ -392,7 +393,7 @@ export class Nong extends Mid {
   }
 
   overlay(b) {
-    if (!this.over) hat(b, this);
+    if (this.gone_ && !this.bald) facing(b, ...this.rig.j.head, this.gone_, 0.68, 0);
     super.overlay(b);
     const Q = this.line;
     if (!Q) return;
@@ -511,7 +512,6 @@ class Paper extends Foe {
   }
 
   overlay(b) {
-    hat(b, this);
     this.ring(b);
   }
 
@@ -521,75 +521,24 @@ class Paper extends Foe {
       w = Math.sin(t * 2.3 + this.sway) * 0.12 + this.wob * Math.sin(t * 30) * 0.3,
       up = this.rig.move === 'w' ? 0.9 : this.rig.move === 'h' ? -0.6 : 0.15,
       at = (u, v) => [x + u * f + (v - 90) * w * 0.3, y + v];
-    const limb = (a, b, c, r) => {
-      m.tube([a, b], [r, r * 0.8], HIDE, M.PAPER, 0.5);
-      m.tube([b, c], [r * 0.8, r * 0.5], HIDE2, M.PAPER, 0.5);
-      for (const q of [a, b]) m.disc(...q, 2.6, PIN, M.GLOW, 0.5, 8);
-    };
+    const pins = [
+      [3, 154],
+      [-12, 123],
+      [22, 114],
+      [59, 132],
+      [-50, 60],
+      [12, 19],
+    ];
     m.glow(x, y + 90, 110, [1, 0.62, 0.3, 1], 0.25);
-    const hF = at(44 + up * 14, 104 + up * 46),
-      hB = at(-42, 92 - up * 20);
-    // the sticks go on down into the dark, where a hand would be
-    for (const [q, dx] of [
-      [at(0, 146), 8],
-      [hF, 40],
-      [hB, -36],
-    ])
-      m.tube([q, [q[0] + dx * f, q[1] + 230]], [2.2, 1.6], STICK, M.BODY, 0.3);
-    for (const s of [-1, 1]) limb(at(s * 9, 74), at(s * 15, 42), at(s * 12 + 6, 6), 9);
-    m.shape([at(-17, 70), at(17, 70), at(22, 100), at(15, 136), at(-15, 136), at(-22, 100)], HIDE, M.PAPER, 0.5, 6);
-    m.shape([at(-8, 78), at(8, 78), at(6, 126), at(-6, 126)], HIDE2, M.PAPER, 0.7, 3);
-    limb(at(15, 130), at(32, 112 + up * 16), hF, 7);
-    limb(at(-15, 130), at(-32, 108), hB, 7);
-    m.disc(...at(3, 154), 15, HIDE, M.PAPER, 0.7, 16);
-    m.shape([at(-20, 166), at(22, 166), at(14, 182), at(-12, 182)], HIDE2, M.PAPER, 0.5, 4);
-    m.disc(...at(9, 156), 2.4, [0.1, 0.04, 0.02, 1], M.GLOW, 0, 8);
+    for (const [u, v] of pins) {
+      const anchor = at(u, v);
+      m.tube([anchor, [anchor[0] + u * f * 0.63, anchor[1] + 210]], [1.45, 0.75], STICK, M.BODY, 0.24);
+    }
+    cutout(m, 'mirror', 'shadow.skin', x + f * up * 5, y + 92, 134 * f, 181, { angle: -w * 0.3, alpha: 0.95, e: 0.18 });
+    for (const [u, v] of pins.slice(1, 3)) m.disc(...at(u, v), 2.3, PIN, M.GLOW, 0.7, 8);
   }
 }
 
-// the cap with its two wings, and a painted face
-function hat(b, e) {
-  if (e.vanish || e.gone) return;
-  const [x, y] = e.rig.j.head,
-    f = e.f,
-    B = [0.05, 0.03, 0.08, 1];
-  b.shape(
-    [
-      [x - 17, y + 8],
-      [x + 17, y + 8],
-      [x + 14, y + 25],
-      [x - f * 4, y + 34],
-      [x - 14, y + 25],
-    ],
-    B,
-    M.BODY,
-    0.04,
-    5,
-  );
-  for (const s of [-1, 1])
-    b.tube(
-      [
-        [x + s * 14, y + 18],
-        [x + s * 32, y + 21 + Math.sin(e.t * 5 + s) * 2],
-        [x + s * 46, y + 17],
-      ],
-      [2, 5, 3],
-      B,
-      M.BODY,
-      0.04,
-    );
-  facing(b, x + f * 3, y - 1, e.boss && e.gone_ ? e.gone_ + 1 : 1, 0.78, 0);
-}
-
-// a painted face: n which one
 function facing(b, x, y, n, s, r) {
-  const c = Math.cos(r) * s,
-    d = Math.sin(r) * s,
-    at = (u, v) => [x + u * c - v * d, y + u * d + v * c],
-    C = [FACE, [0.86, 0.2, 0.14, 1], [0.14, 0.3, 0.42, 1], [0.9, 0.72, 0.3, 1], [0.4, 0.22, 0.52, 1]][n % 5],
-    K = n % 5 ? FACE : [0.86, 0.2, 0.14, 1];
-  b.shape([at(-13, 12), at(13, 12), at(15, 0), at(8, -15), at(-8, -15), at(-15, 0)], C, M.PAPER, 0.16, 4);
-  for (const e of [-1, 1]) b.shape([at(e * 3, 3), at(e * 11, 7), at(e * 10, 1)], [0.03, 0.02, 0.03, 1], M.BODY, 0, 1);
-  b.tube([at(0, 12), at(0, -4)], [2.4, 1.2], K, M.BODY, 0.1, 0);
-  b.tube([at(-5, -9), at(5, -9)], [1.4, 1.4], K, M.BODY, 0.1);
+  cutout(b, 'mirror', 'mask.' + (n % 4), x, y, 31 * s, 39 * s, { angle: r });
 }

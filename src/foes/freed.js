@@ -1,6 +1,7 @@
 // Those who hung on strings and do not any more. They are not killed: they come down, sit there for a moment, and try the ground with one foot.
 // A foe leaves himself here (leave), and from then on nobody can fight him.
 import { clamp, damp, rnd } from '../util.js';
+import { feathered } from '../drawings/wings.js';
 import { Figure } from '../figure.js';
 import { Rule } from '../rules/rule.js';
 
@@ -18,12 +19,23 @@ export class Freed extends Rule {
     const { x, y, f, vx } = who,
       rig = new Figure(who.cast, who.as || who.kind, { lamp: 0, hip: 78, first: 'hurt', scale: who.rig.S });
     rig.tint = who.rig.tint;
-    this.list.push({ x, y, f, vx: clamp(vx * 0.3, -160, 160), vy: Math.min(0, who.vy || 0), rig, t: 0, prop, n: 0 });
+    this.list.push({
+      dancer: who.kind === 'xian',
+      x,
+      y,
+      f,
+      vx: clamp(vx * 0.3, -160, 160),
+      vy: Math.min(0, who.vy || 0),
+      rig,
+      t: 0,
+      prop,
+      n: 0,
+    });
   }
 
   // somebody out of the sky: the wind has him before the ground does
   drop({ x, y, f, as }) {
-    const rig = new Figure('foes', as, { lamp: 0, hip: 78, first: 'hurt', scale: 0.9 });
+    const rig = feathered(as, 0.9);
     rig.tint = [0.94, 0.98, 1.1, 1];
     this.list.push({ x, y, f, vx: 0, vy: -500, rig, t: rnd(0.6), n: 0, soft: 1 });
   }
@@ -50,12 +62,14 @@ export class Freed extends Rule {
       q.t += dt;
       let fr = 'hurt',
         m = q.soft && !q.down ? { r: Math.sin(q.t * 2) * 0.2 } : { r: 0.12, sy: 0.84 };
+      if (q.down && q.dancer) fr = 'rest';
+      if (q.down && q.soft) fr = 'sit';
       if (q.down && q.t > SITS) {
         // one foot, and then the other: it does not give way
         const u = (q.t - SITS) % 1.5,
           s = u < 0.3 ? Math.sin((u / 0.3) * Math.PI) : 0;
-        fr = 'sleep';
-        m = { y: s * 11, r: 0.05 };
+        fr = q.soft || q.dancer ? 'sit' : 'hurt';
+        m = { y: s * 2, r: 0.025 * s };
         if (u >= 0.3 && q.n < Math.floor((q.t - SITS) / 1.5) + 1) {
           q.n++;
           if (q.n < 4 && Math.abs(q.x - g.player.x) < 600) {
