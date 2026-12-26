@@ -201,6 +201,33 @@ test('过身：红的，从她身上穿到背后；K 迎着过去不挨，站着
   bot.set(0, 0);
 });
 
+test('过身：红光一亮他的朝向就定了；K 早按晚按都不挨，已经到他背后的人他不会转过来再刺', () => {
+  for (const wait of [0.02, 0.06, 0.1, 0.14, 0.18, 0.22, 0.26, 0.3])
+    for (const off of [120, -200, 260, -300]) {
+      const b = only('paper', 'guo', { off });
+      b.named = false; // 只看这一下，不接后面那一剑
+      let used = 0,
+        f = 0;
+      go(
+        3,
+        () => {
+          const q = lights[used];
+          if (q) f = f || b.f;
+          if (!q || now - q.t < wait) return bot.set(0, 0);
+          used++;
+          bot.set(Math.sign(b.x - p.x), 0);
+          p.press('dash');
+        },
+        () => {
+          if (lights.length && now - lights[0].t < 0.4) assert.equal(b.f, f || b.f, `亮光以后转了身 ${wait} ${off}`);
+          return lights.length && now - lights[0].t > 0.8;
+        },
+      );
+      assert.equal(hits(), 0, `${wait} ${off}`);
+    }
+  bot.set(0, 0);
+});
+
 test('过身的红光要是被归鞘盖住，他等她收完，再亮一次才来', () => {
   only('paper', 'guo');
   go(3, null, () => lights.length > 0);

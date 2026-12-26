@@ -425,6 +425,7 @@ export class Hui extends Self {
     yield Math.max(0.02, T - L);
     for (let i = 0; i < 2; i++) {
       this.inked = !!this.g.seq;
+      if (i) this.f = sign(this.g.player.x - this.x || 1); // she may have gone through him meanwhile
       this.flashTip(red, L);
       yield L;
       if (!this.inked) return;
@@ -964,8 +965,7 @@ export class Hui extends Self {
       [2, 'draw', { x: -12, r: 0.04 }, { x: -28, r: 0.09 }],
     ]);
     yield* this.lead(B.wind, true);
-    this.f = sign(p.x - this.x || 1);
-    const f = this.f,
+    const f = this.f, // as he stood when the light came: whoever is behind him by now is through already
       x0 = this.x,
       x1 = clamp(x0 + f * clamp(Math.abs(p.x - x0) + B.past, 320, B.far), this.lock[0] + 60, this.lock[1] - 60);
     this.rig.play('h', [
@@ -982,10 +982,10 @@ export class Hui extends Self {
       this.x = lerp(x0, x1, E.out(clamp(t / B.t)));
       this.vx = 0;
       if (t < B.t + 0.03) this.snapG = 1;
-      const a = Math.min(was, this.x) - 34,
-        b = Math.max(was, this.x) + 34;
+      const near = (p.x - was) * f,
+        far = (p.x - this.x) * f;
       was = this.x;
-      if (t < B.t && !done && p.x > a && p.x < b && p.y < 140) done = p.hurt(B.d, f, this, true);
+      if (t < B.t && !done && near > 0 && far < 34 && p.y < 140) done = p.hurt(B.d, f, this, true);
     };
     yield B.t + 0.14;
     this.tick = null;
