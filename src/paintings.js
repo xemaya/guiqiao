@@ -9,7 +9,8 @@ import CAST from './cast.json' with { type: 'json' };
 
 export const paintingUrl = (n) => 'assets/art/' + n + '.webp';
 const ARRIVAL = ['opening/wing', 'opening/receive', 'opening/grip'];
-const CONTACTS = ['close/farewell', 'haoliang/sword'];
+// 完整预览由 more() 统一加载濠梁素材。分章游玩只在需要取刀的房间单独取剑。
+const CONTACTS = ['close/farewell'];
 const PORTRAIT = 'opening/portrait';
 export const PAINTINGS = [
   PORTRAIT,

@@ -347,7 +347,9 @@ window.auto = (
     // Keep old hands for comparison. The pace of reading a fight varies with skill.
     // The chapter's own controls handle the pillar and the last half inch.
     if (!legacy && currentBoss && !currentBoss.over && !currentBoss.parting && currentBoss.st !== 'intro') {
-      reader ??= bot.tactics.hand({ key: currentBoss.k || id, every: Math.max(1, Math.round(10 - skill * 5)) });
+      // 关中首领以字符串命名。章主也可能用数值 k 记录招式速度（如七窍魔）。
+      const key = typeof currentBoss.k === 'string' ? currentBoss.k : id;
+      reader ??= bot.tactics.hand({ key, every: Math.max(1, Math.round(10 - skill * 5)) });
       reader.step(f);
     } else if (reader) {
       reader = null;
