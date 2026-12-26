@@ -27,7 +27,7 @@ const EXTRA = {
   ze: ['cast_delta', 'cast_barge', 'insert_tassel', 'marsh_bank', 'marsh_shoal'],
   jing: ['cast_mirror', 'cast_boss', 'cast_carve', 'cast_delta', 'insert_bond'],
   kun: ['cast_sky', 'cast_kite', 'insert_tassel', 'haoliang/sword'],
-  qiao: ['cast_bronze', 'close/farewell', 'haoliang/sword'],
+  qiao: ['cast_bronze', 'close/farewell', 'haoliang/sword', 'opening/grip'],
   paper: [
     'cast_last',
     'cast_boss',

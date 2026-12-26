@@ -33,8 +33,11 @@ const N = {
   yun: { wind: 0.9, d: 13, again: 1.5, stay: 3.4 },
   pass: { home: [1.05, 1.05, 1.05], click: 19 },
   broke: 110, // what it takes out of him to lose a picture
-  tell: 2, // so many times a picture may go by before the way it once was undone is said again
-  mercy: 3, // and then it runs off the paper by itself
+  // A picture may go by for nothing so often. A list: the first time she stands before him, the second, and so on
+  tell: [2, 1, 1], // and the way it once was undone is said again, as soon as it comes up
+  ease: [3, 2, 1], // and he takes his time over it
+  slower: 1.3,
+  mercy: [8, 6, 4, 3], // and it runs off the paper by itself
   // ---- with an empty hand
   lan: { wind: 1.0, d: 6, reach: 150 },
   zhua: { wind: 1.1, d: 6, reach: 170 },
@@ -44,7 +47,7 @@ const N = {
   bind: 1.5, // the crossed blades wait for her so long, in real time
   named: 3, // how long he stands there without his name
   guard: { n: 3, through: 0.4, open: 4.6, worth: 1.5 },
-  slant: 0.3,
+  slant: 0.5, // straight at him is not across: his roads lie flatter than that, his strings stand upright
   reach: 44,
   stall: 0.3,
   red: 0,
@@ -76,6 +79,8 @@ const BARE = {
   spin: 'turn',
   veil: 'empty',
 };
+// the same numbers, with his blade as slow to go home as the rest of it
+const LATE = { ...N, pass: { ...N.pass, home: N.pass.home.map((v) => v * N.slower) } };
 const SCENES = ['tai', 'deng', 'yun'],
   BY = { tai: ['yu', 'sha'], deng: ['sha', 'cheng'], yun: ['cheng', 'yu'] }, // what goes by before it
   TELL = {
@@ -228,12 +233,23 @@ export class Hui extends Self {
     if (this.hp < lo + 1) this.hp = lo - 0.01;
   }
 
-  // worn out he may be; his name and his pictures are something else
+  // worn out he may be; his name and his pictures are something else. While he stands in one he does not reel: it has to be undone the way it once was
   stagger(t = 2.3) {
-    const k = this.scene;
-    if (k) this.missed(k);
-    if (k && this.broken.has(k)) return; // it was the last time he could show it
+    if (this.scene) {
+      this.poise = Math.min(this.poise, this.need * 0.9);
+      return;
+    }
     super.stagger(t);
+  }
+
+  // the number for one who has lost to him so often
+  given(L) {
+    return L[Math.min(this.g.tries || 0, L.length - 1)];
+  }
+
+  // how long he takes over this picture
+  slow_(k) {
+    return this.fails[k] >= this.given(N.ease) ? N.slower : 1;
   }
 
   recover() {}
@@ -536,7 +552,9 @@ export class Hui extends Self {
     return r;
   }
 
+  // his pictures are undone by going through (K). What the last cut of a chain leaves in the air is no way through anything
   crossed(s) {
+    if (s.free && !s.gap) return;
     super.crossed(s);
     const S = this.strings;
     if (!S || this.over) return;
@@ -580,11 +598,9 @@ export class Hui extends Self {
   missed(k) {
     const g = this.g;
     this.scene = null;
+    if (g.hintNow === TELL[k]) g.hintNow = null;
     if (this.broken.has(k) || this.over) return;
-    if (++this.fails[k] >= N.mercy) return this.lost(k);
-    if (this.fails[k] < N.tell || this.quiet) return;
-    const h = (g.hintNow = TELL[k]);
-    g.after(5.5, () => g.hintNow === h && (g.hintNow = null));
+    if (++this.fails[k] >= this.given(N.mercy)) this.lost(k);
   }
 
   lost(k) {
@@ -626,6 +642,7 @@ export class Hui extends Self {
 
   *shows(k) {
     const page = this.page;
+    if (this.fails[k] >= this.given(N.tell) && !this.quiet) this.g.hintNow = TELL[k];
     if (!page) return;
     this.rig.play('v', [
       [0.24, 'veil', { sy: 0.96 }, {}],
@@ -640,7 +657,9 @@ export class Hui extends Self {
 
   *tai() {
     yield* this.shows('tai');
-    yield* sleeves(this, N.tai);
+    const k = this.slow_('tai'),
+      W = N.tai.wind;
+    yield* sleeves(this, { ...N.tai, wind: { first: W.first * k, then: W.then * k } });
   }
 
   // 万盏莲灯: three red roads from lamp to lamp, and then his blade goes home on them
@@ -649,9 +668,11 @@ export class Hui extends Self {
       p = g.player,
       B = N.deng;
     yield* this.shows('deng');
-    const [l, r] = this.lock,
+    const k = this.slow_('deng'),
+      wind = B.wind * k,
+      [l, r] = this.lock,
       x0 = clamp(p.x, l + 380, r - 380),
-      A = (this.aims = { t: 0, T: B.wind, x: x0, L: [] }),
+      A = (this.aims = { t: 0, T: wind, x: x0, L: [] }),
       put = (x) =>
         (A.L = [
           [
@@ -672,9 +693,9 @@ export class Hui extends Self {
     this.rig.play('w', [[2, 'draw', { x: 0 }, { x: -10 }]]);
     this.tick = (dt) => {
       A.t += dt;
-      if (A.t < B.wind - 0.4) put((A.x = damp(A.x, clamp(p.x, l + 380, r - 380), 8, dt)));
+      if (A.t < wind - 0.4) put((A.x = damp(A.x, clamp(p.x, l + 380, r - 380), 8, dt)));
     };
-    yield* this.lead(B.wind, true);
+    yield* this.lead(wind, true);
     this.tick = null;
     const L = A.L;
     this.aims = null;
@@ -687,6 +708,7 @@ export class Hui extends Self {
     for (const [a, b] of L) this.roads.push({ a, b, t: 0, sd: rnd(9) });
     g.sfx('seam', 3);
     yield 0.12;
+    this.N = k > 1 ? LATE : N;
     yield* this.shut(3, 1);
   }
 
@@ -696,7 +718,8 @@ export class Hui extends Self {
       p = g.player,
       B = N.yun;
     yield* this.shows('yun');
-    const x = clamp(p.x, this.lock[0] + 260, this.lock[1] - 260),
+    const k = this.slow_('yun'),
+      x = clamp(p.x, this.lock[0] + 260, this.lock[1] - 260),
       S = (this.strings = {
         t: 0,
         hum: 0,
@@ -711,7 +734,7 @@ export class Hui extends Self {
     for (let i = 0; i < 2; i++) {
       this.rig.play('w', [[2, 'wind', { x: 0 }, { x: -12 }]]);
       S.lit = 1;
-      yield* this.lead(i ? B.again : B.wind, true);
+      yield* this.lead((i ? B.again : B.wind) * k, true);
       S.lit = 0;
       S.hum = 1;
       this.rig.play('h', [[0.5, 'spin', { sx: 1.1 }, {}]]);

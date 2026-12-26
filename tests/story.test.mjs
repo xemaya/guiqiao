@@ -48,6 +48,29 @@ for (const d of PLACES) {
       x = w.at;
     }
   });
+  // 告示画在 0.84 远的一层，封场的符纸在眼前：两样隔多远要看镜头在哪。各种窗口、镜头能到的每一处都量，字边离线不到 40 就算贴上
+  test(`${d.id}: 封场的符纸不劈告示，窗口宽窄都一样`, () => {
+    const L = d.level(),
+      shut = [...(L.groups || []), ...(L.mids || []), L.boss].filter((q) => q && q.lock);
+    L.writing.forEach((w, i) => {
+      const t = d.words.writing[i];
+      if (!t) return;
+      const half = t.split('|').length * 0.61 * (w.size || 74);
+      for (const { lock } of shut) {
+        if (lock[1] < w.at) continue; // 那一场打完了，字才写出来
+        for (const wide of [4 / 3, 16 / 10, 16 / 9, 21 / 9]) {
+          const hw = 376 * Math.max(1, 1.5 / wide) * wide,
+            mid = (lock[0] + lock[1]) / 2,
+            from = Math.min(mid, lock[0] - 120 + hw),
+            to = Math.max(mid, lock[1] + 120 - hw);
+          for (let c = from; c <= to; c += 20)
+            for (const l of lock)
+              if (Math.abs(l - c) < hw)
+                assert.ok(Math.abs((w.x - c) * 0.84 - (l - c)) - half >= 40, `${t} x${w.x} 贴着 ${l}`);
+        }
+      }
+    });
+  });
   if (d.words.talk)
     test(`${d.id}: 对白只有她和对面的人，一列不超过十二字`, () => {
       const B = d.words.talk;
@@ -95,7 +118,17 @@ for (const d of PLACES.filter((d) => spoken(d).length))
 test('序幕、七章和庭院的字都在台本里，一个不改', () => {
   const bare = (s) => s.replace(/[^\p{Script=Han}]/gu, ''),
     book = bare(readFileSync(new URL('../docs/剧情/台本.md', import.meta.url), 'utf8').replace(/（[^）]*）/g, ''));
-  for (const d of [BEFORE, dreamOf('four'), dreamOf('ding'), dreamOf('ze'), dreamOf('jing'), dreamOf('kun'), dreamOf('qiao'), dreamOf('paper'), REST]) {
+  for (const d of [
+    BEFORE,
+    dreamOf('four'),
+    dreamOf('ding'),
+    dreamOf('ze'),
+    dreamOf('jing'),
+    dreamOf('kun'),
+    dreamOf('qiao'),
+    dreamOf('paper'),
+    REST,
+  ]) {
     const w = d.words,
       t = w.talk || {},
       all = [

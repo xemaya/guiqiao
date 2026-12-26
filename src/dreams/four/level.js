@@ -158,7 +158,7 @@ export default function level() {
     ],
     writing: [
       { at: 560, x: 960 },
-      { at: 5780, x: 6120, pale: 1 },
+      { at: 5520, x: 5860, pale: 1 },
       { at: 11150, x: 11560 },
       { at: 15960, x: 16420, pale: 1 },
     ],

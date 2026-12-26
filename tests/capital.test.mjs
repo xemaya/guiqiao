@@ -166,20 +166,130 @@ test('七窍魔：砍身子不掉格子；答过的钉才有金缝，穿过去�
   assert.ok(seen.size > 2 && !seen.has('huan'), [...seen].join());
 });
 
-test('七窍魔：金缝三秒就收；同一招白看两遍，第三遍它自己把钉顶出来', () => {
+test('七窍魔：金缝三秒就收；同一招没答上来，先说怎么答，再放慢，最后它自己把钉顶出来', () => {
   const b = meet({ move: { qiao: 'zhao' } });
   g.god = true;
   p.hurt = () => null;
-  let lit = 0;
-  const t = go(40, null, () => b.lit && (lit = b.lit.m));
-  assert.ok(t && lit === 'zhao');
-  assert.ok(b.lit.miss >= 2, `${b.lit.miss}`);
+  const said = new Set(),
+    slow = new Set();
+  assert.ok(
+    go(
+      60,
+      () => {
+        const q = b.nails[4];
+        if (b.move && g.hintNow === q.ask) said.add(q.miss);
+        if (b.move && b.k > 1) slow.add(q.miss);
+      },
+      () => b.lit,
+    ),
+  );
+  assert.equal(b.lit.m, 'zhao');
+  assert.equal(Math.min(...said), 2);
+  assert.equal(Math.min(...slow), 3);
+  assert.equal(b.lit.miss, 5, '头一回遇上，白送得太早');
   assert.ok(
     go(3.6, null, () => !b.lit),
     '金缝一直亮着',
   );
   assert.equal(b.marks_, 0);
   delete p.hurt;
+});
+
+test('七窍魔：金缝亮着，砍是砍不出来的，也不罚；提示换成顺着穿', () => {
+  const b = meet();
+  g.god = true;
+  b.halt();
+  b.move = 'huan';
+  b.yes(b.nails[0]);
+  for (let i = 0; i < 12; i++) b.onHit({ heavy: i % 2 === 0 });
+  b.onCut(5, [], false, 0, []);
+  assert.equal(b.marks_, 0);
+  assert.ok(b.lit && !b.gush && b.sore === 0);
+  assert.equal(g.hintNow.big, '敲不出来');
+  thread(b);
+  assert.equal(b.marks_, 1);
+  assert.equal(g.hintNow, null);
+});
+
+test('七窍魔：砍几下，离刀最近的那个窍提前出招；它的光亮出来以前一直砍，剩下的一起喷，这一招不算白看', () => {
+  const b = meet();
+  g.god = true;
+  b.next(9); // 离下一招还早
+  const q = b.nails[5];
+  p.reset(q.gap.x + 60, 0);
+  p.f = -1;
+  for (let i = 0; i < 3; i++) b.onHit({ heavy: false });
+  assert.ok(go(0.6, null, () => b.move));
+  assert.equal(b.move, 'shi', '醒的不是最近的那个');
+  for (let i = 0; i < 9; i++) b.onHit({ heavy: false });
+  go(0.05);
+  assert.ok(b.gush && !b.move);
+  assert.equal(g.hintNow.big, '别砍它');
+  assert.ok(go(4, null, () => !b.gush && b.move));
+  assert.equal(q.miss, 0);
+  // 归一次鞘，身上几道痕都只算一次
+  b.next(9);
+  b.sore = 0;
+  b.onCut(6, [], false, 0, []);
+  assert.equal(b.sore, 2);
+});
+
+test('七窍魔：引它喷，自己没让开，不算；红线还跟着人走的时候穿，也不算', () => {
+  let b = meet({ move: { qiao: 'xi' } });
+  g.god = false;
+  let was = p.hp;
+  p.hp = 100;
+  assert.ok(
+    go(
+      9,
+      () => (p.x = b.nails[2].gap.x),
+      () => p.hp < 100,
+    ),
+    '没有喷到人',
+  );
+  go(0.5);
+  assert.equal(b.lit, null, '拿身子挡着也算答对了');
+  b = meet({ move: { qiao: 'shi' } });
+  g.god = true;
+  const across = () => {
+    const L = b.look_,
+      m = [(L.x0 + L.x1) / 2, (L.y0 + L.y1) / 2];
+    b.crossed({ a: [m[0], m[1] - 120], b: [m[0], m[1] + 120], hits: new Set() });
+  };
+  assert.ok(go(6, null, () => b.look_));
+  go(0.2);
+  across();
+  assert.ok(!b.look_.cut);
+  go(0.5);
+  across();
+  assert.ok(b.look_.cut);
+  assert.ok(go(1, null, () => b.lit));
+});
+
+// 不动脑的手：走过去，只按这几个键
+const mash = (b, keys, T) => {
+  g.god = false;
+  let i = 0,
+    f = 0;
+  return go(
+    T,
+    () => {
+      bot.set(Math.abs(b.x - p.x) > 110 ? Math.sign(b.x - p.x) : 0, 0);
+      if (p.ctl && !g.seq && f++ % 7 === 0) p.press(keys[i++ % keys.length]);
+    },
+    () => p.dead || b.parting || b.over || (b.phase && b.phase > 2),
+  );
+};
+
+test('七窍魔：头一回遇上，乱按过不去', () => {
+  for (const keys of [['atk'], ['atk', 'atk', 'atk', 'sheath'], ['dash', 'sheath'], ['atk', 'dash', 'sheath', 'atk']]) {
+    const b = meet();
+    mash(b, keys, 150);
+    assert.ok(!b.parting && b.marks_ < 7, keys.join());
+    assert.ok(p.dead || b.marks_ < 6, `${keys.join()} ${b.marks_}`);
+  }
+  bot.set(0, 0);
+  g.god = true;
 });
 
 test('七窍魔：七个记号齐了就停手，等多久都行；收一次刀，七根一起松', () => {
@@ -230,15 +340,22 @@ test('崖口：隐几先生把话说完就散了；不回庭院，直接往下�
   assert.equal(g.level.id, next);
 });
 
-test('死了重来：穿到第三根、第五根以后，从那里接着', () => {
+test('死了重来：穿过三根留两根，穿过五根留四根，留的就是她穿过的那几根', () => {
   const b = meet();
-  const K = b.constructor;
-  K.got = 5;
+  const K = b.constructor,
+    again = () => new K(g, { x: b.x, lock: [b.stage[0], b.stage[1]] });
   g.tries = 1;
-  const again = new K(g, { x: b.x, lock: [b.stage[0], b.stage[1]] });
-  assert.equal(again.marks_, 4);
-  K.got = 1;
-  assert.equal(new K(g, { x: b.x, lock: [b.stage[0], b.stage[1]] }).marks_, 0);
+  K.got = ['xiao', 'lang', 'shi', 'huan', 'bi'];
+  assert.deepEqual(
+    again()
+      .nails.filter((q) => q.done)
+      .map((q) => q.m)
+      .sort(),
+    ['huan', 'lang', 'shi', 'xiao'],
+  );
+  K.got = ['xiao'];
+  assert.equal(again().marks_, 0);
   g.tries = 0;
-  assert.equal(new K(g, { x: b.x, lock: [b.stage[0], b.stage[1]] }).marks_, 0);
+  K.got = ['xiao', 'lang', 'shi'];
+  assert.equal(again().marks_, 0);
 });

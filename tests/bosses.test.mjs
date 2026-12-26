@@ -24,10 +24,12 @@ const run = promisify(execFile),
 const [plain, tired] = await Promise.all([play('two,chopL,read'), play('chop', ['--tries', '3'])]);
 await rm(dir, { recursive: true });
 
+// 这两个头一回遇上，死循环过不去：七窍魔的钉要答对了才亮、亮了要穿过去；惠施的三幕要一幕一幕照旧法破。细处在 capital、paper 两份测试里
+const MIND = ['qiao', 'paper'];
 for (const { id } of ORDER.filter((d) => d.boss)) {
   const of = (who) => plain.filter((r) => r.id === id && r.who === who),
     time = (L) => mid(L.map((r) => r.t));
-  const special = id === 'qiao' || id === 'paper';
+  const special = MIND.includes(id);
   test(`${id} 的首领：十次针对性试打均能通过，打掉真守以后才有输出窗口`, () => {
     const read = of('read');
     assert.equal(read.length, 10);
@@ -45,6 +47,7 @@ for (const { id } of ORDER.filter((d) => d.boss)) {
         assert(!r.nan);
         if (r.over && !special) assert.ok(r.breaches > 0, JSON.stringify(r));
       }
+      if (special) assert(!sample.some((r) => r.over && r.t < t * 2), `${who} 绕过了专属反制`);
       // Time-to-win is unbounded for a loss, not its short time-to-death.
       assert.ok(t < mid(sample.map((r) => (r.over ? r.t : Infinity))) * 0.9, `${who} 与针对打法无差距`);
     }
@@ -54,6 +57,7 @@ for (const { id } of ORDER.filter((d) => d.boss)) {
     assert.equal(round.length, 10);
     for (const r of round) {
       assert.ok(!r.nan && Number.isFinite(r.left), JSON.stringify(r));
+      if (special) assert.ok(r.over && !r.dead, JSON.stringify(r));
       if (!special && r.over) assert.ok(r.breaches > 0, JSON.stringify(r));
     }
     if (['ding', 'ze', 'jing'].includes(id))

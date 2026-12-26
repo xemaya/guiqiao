@@ -215,9 +215,9 @@ export default function level() {
     ],
     writing: [
       { at: -500, x: 60 },
-      { at: RIBS - 760, x: RIBS - 420, pale: 1 },
-      { at: 14740, x: 15110, pale: 1 },
-      { at: END - 1300, x: END - 990, pale: 1 },
+      { at: RIBS - 700, x: RIBS - 380, pale: 1 },
+      { at: 14600, x: 14940, pale: 1 },
+      { at: END - 990, x: END - 640, pale: 1 },
     ],
     slips: [
       [1500, 316],

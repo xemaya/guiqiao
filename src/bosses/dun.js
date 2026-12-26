@@ -1,6 +1,8 @@
 // 七窍魔, 浑沌: an old god under the ground who never had a face and never missed one. Somebody meant well and chiselled seven holes in him; somebody else drove a bronze nail into each, and the whole dream lives on his breath. He is not wicked. It hurts.
 // What he asks: nothing new. Each hole has one thing it does, and each of them is something she has met before. Answer it, and there is gold in the nail for three seconds: go through along it (K). The mark stays, and that hole is quiet from then on.
-// With seven marks he stops, and waits for one sheath. There is no hurry any more. A blade on his body does him nothing, neither way.
+// A blade on his body gets nobody anywhere: it only hurts him more. A few cuts, and the hole nearest to them wakes at once, before its turn: so she can choose, and need not wait for him.
+// Whoever goes on and on gets all the open holes at the same time, and what he was just about to do is off.
+// With seven marks he stops, and waits for one sheath. There is no hurry any more.
 import { chance, clamp, damp, E, hash, hyp, lerp, PI, rnd, segDist, sign, TAU } from '../util.js';
 import { Batch, M, STRIDE } from '../batch.js';
 import { cutout } from '../drawings/cutout.js';
@@ -19,32 +21,46 @@ const N = {
   h: 300,
   rest: 1.3, // between two of his moves; for every two nails she has been through 0.2 less
   less: 0.2,
-  mercy: 2, // so often the same hole for nothing, and from then on it pushes the nail out by itself
-  knocks: 3, // cuts on the head of a nail that shines: that will do as well. Anywhere else on him they count for half; a seam through him for one and a half
-  shine: 3, // so long the gold is there
+  // The same hole for nothing, how often. A list: the first time she stands before him, the second, and from then on
+  say: [2, 1, 1], // and it is said what the chapter it comes from said about it
+  ease: [3, 2, 1], // and it takes its time
+  slower: 1.3,
+  mercy: [5, 4, 2], // and it pushes the nail out by itself. The gold she still has to go through
+  sore: { wake: 3, all: [10, 14, 20, 30], sheath: 2, calm: 0.8, cool: 1.6 }, // cuts on his body (a heavy one is two, a sheath `sheath`): so many wake a hole, so many wake them all (he bears more from one who has lost to him). calm: so long after the last one it begins to pass off, so much a second
+  knocks: [0, 0, 0, 3], // so many cuts on the head of a nail that shines will do as well: not before she has lost to him three times
+  gush: { wind: 0.85, d: 13, reach: 470, top: 330, v: 1500, rest: 1.0 },
+  shine: [3, 3.6, 4.2], // so long the gold is there
   len: 128,
-  from: [4, 2], // who has got so far begins there the next time
+  from: [4, 2], // who has got so far keeps so many the next time
   drift: 46,
   huan: { wind: 1.0, d: 13, v: 560, near: 360, far: 620 },
   bi: { wind: 0.8, d: 15, reach: 190, stuck: 4.6 },
   shell: { n: 3 },
-  xi: { wind: 1.5, then: 0.6, d: 16, pull: 330, w: 92, nose: 150 },
+  xi: { wind: 1.5, then: 0.6, d: 16, pull: 330, w: 92, nose: 150 }, // whoever stands in it to the end has kept it off the nail herself
   lang: { wind: 0.9, then: 0.65, d: 13, v: 1050 },
   zhao: { wind: 0.7, d: 14, reach: 120 },
-  shi: { wind: 1.0, d: 17, w: 40, slant: 0.3 },
+  shi: { wind: 1.0, d: 17, w: 40, slant: 0.3, still: 0.56 }, // still: from this part of the wind on it does not follow her any more. Before that there is nothing to cut
   xiao: { wind: 1.0, d: 14, wide: 130, lift: 780, top: 350 },
 };
 // where each nail sits, from the middle of him; m: what that hole does; ask: after two failures, what the chapter it comes from said about it
 const HOLES = [
   { k: '左耳', m: 'huan', x: -300, y: 178, ask: { k: [['音环到身前', ''], ['J'], '打回去'], big: '等它走到，再出刀' } },
   { k: '右耳', m: 'bi', x: 300, y: 178, ask: { k: [['J'], '轻三下', ['S', 'J'], '按住，压满'], big: '刀痕挂不住玉' } },
-  { k: '左鼻', m: 'xi', x: -52, y: 138, ask: { k: [['红光', ''], '站到钉子前头，引它喷'], big: '引它过来' } },
+  { k: '左鼻', m: 'xi', x: -52, y: 138, ask: { k: [['红光', ''], '站到钉子前头，引它喷，再让开'], big: '引它过来' } },
   { k: '右鼻', m: 'lang', x: 52, y: 138, ask: { k: [['K', 'K'], '迎着两道浪'], big: '穿过去，再穿回来' } },
   { k: '左目', m: 'zhao', x: -138, y: 172, ask: { k: [['J'], '格开，再照着水里的钉子穿'], big: '看水里' } },
-  { k: '右目', m: 'shi', x: 138, y: 214, ask: { k: [['S'], '或', ['W'], '加左右，再按', ['K']], big: '斜着穿过红线' } },
+  {
+    k: '右目',
+    m: 'shi',
+    x: 138,
+    y: 214,
+    ask: { k: ['等红线停住，', ['S'], '或', ['W'], '加左右，再按', ['K']], big: '斜着穿过红线' },
+  },
   { k: '口', m: 'xiao', x: 0, y: 72, up: 402, ask: { k: [['W'], '站进风里，上去了再', ['K']], big: '借它这口气' } },
 ];
 const TELL = { k: [['J'], '先答它这一招，再', ['K'], '顺着钉上的金缝'], big: '它疼' },
+  ALONG = { k: [['K'], '顺着钉上的金缝穿'], big: '敲不出来' },
+  ENOUGH = { k: ['看哪个窍亮，先答那一窍'], big: '别砍它' },
   HOME = { k: [['L'], '归鞘'] },
   RED = [1, 0.13, 0.05, 1],
   PALE = [1, 0.93, 0.78, 1],
@@ -66,7 +82,7 @@ export class Dun extends Keeper {
     },
   };
 
-  static got = 0; // how far she had come when she lost
+  static got = []; // the holes she had been through when she lost, in her order
 
   constructor(g, o) {
     super(g, { name: N.name, hp: 7, need: 1e9, w: N.w, h: N.h, ...o }, { n: 1, through: 0, open: 3, worth: 1 });
@@ -102,10 +118,12 @@ export class Dun extends Keeper {
     this.jet = null;
     this.look_ = null;
     this.draught = 0;
-    if (!g.tries) Dun.got = 0;
-    const have = N.from.find((n) => Dun.got >= n) || 0;
-    for (let i = 0; i < have; i++) this.nails[i].done = true;
-    if (have > 1) this.shell = 0;
+    this.sore = this.soreT = 0;
+    this.gush = null;
+    if (!g.tries) Dun.got = [];
+    Dun.got.length = Math.min(Dun.got.length, N.from.find((n) => Dun.got.length >= n) || 0);
+    for (const q of this.nails) q.done = Dun.got.includes(q.m);
+    if (this.nails[1].done) this.shell = 0;
     this.place();
     this.run(this.enter());
   }
@@ -120,6 +138,11 @@ export class Dun extends Keeper {
 
   get lit() {
     return this.nails.find((q) => q.lit > 0 && !q.done) || null;
+  }
+
+  // the number for one who has lost to him so often
+  given(L) {
+    return L[Math.min(this.g.tries || 0, L.length - 1)];
   }
 
   get gap() {
@@ -140,20 +163,43 @@ export class Dun extends Keeper {
     g.sfx(a.heavy ? 'hitBig' : 'hit');
     this.pain = Math.max(this.pain, a.heavy ? 0.5 : 0.25);
     g.fx.ink(p.x + p.f * 70, p.cy + rnd(-20, 30), 5, 260);
-    // whoever cannot find the line can still knock it out
-    const q = this.lit;
-    if (q)
-      this.knock(
-        q,
-        (a.heavy ? 2 : 1) * (Math.abs(q.gap.x - p.x - p.f * 60) < 170 && Math.abs(q.gap.y - p.cy) < 190 ? 1 : 0.5),
-      );
+    if (this.lit) this.clang(this.lit, a.heavy ? 2 : 1);
+    else this.hurts(a.heavy ? 2 : 1, p.x + p.f * 70, p.cy);
     return true;
   }
 
-  knock(q, k) {
-    q.knock = (q.knock || 0) + k;
-    this.g.fx.spark(...this.spot(q), rnd(TAU), 6, GOLD, 600, 0.3);
-    if (q.knock >= N.knocks) this.score(q);
+  // a nail is not to be had with a blade
+  clang(q, k) {
+    const g = this.g,
+      n = this.given(N.knocks);
+    if (n && (q.knock = (q.knock || 0) + k) >= n) return this.score(q);
+    g.sfx('clang');
+    g.fx.spark(...this.spot(q), rnd(TAU), 6, GOLD, 600, 0.3);
+    if (!g.hintNow || g.hintNow === TELL || g.hintNow === q.ask) g.hintNow = ALONG;
+  }
+
+  // so much of it he bears
+  get bears() {
+    return this.given(N.sore.all);
+  }
+
+  // it hurts him, k more, there
+  hurts(k, x, y) {
+    const B = N.sore;
+    if (this.st !== 'fight' || this.over || this.parting || this.gush || (this.arm && this.arm.stuck)) return;
+    this.sore += k;
+    this.soreT = B.calm;
+    // once its light has been shown, what he does is done to the end, and the answer to it counts
+    if (this.sore >= this.bears) return void (this.shown_ || this.run(this.spouts()));
+    if (this.move || this.woken || this.sore < B.wake) return;
+    const q = this.nails
+      .filter((v) => !v.done)
+      .sort((u, v) => hyp(u.gap.x - x, (u.gap.y - y) * 0.5) - hyp(v.gap.x - x, (v.gap.y - y) * 0.5))[0];
+    if (!q) return;
+    this.next(0.35);
+    this.woken = q;
+    this.swell = q.i;
+    this.g.sfx('whale');
   }
 
   finish() {
@@ -175,7 +221,9 @@ export class Dun extends Keeper {
         b = Math.atan2(L.y1 - L.y0, L.x1 - L.x0),
         mid = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2],
         near = [s.a, s.b, mid].some((c) => segDist(c[0], c[1], L.x0, L.y0, L.x1, L.y1) < 62);
-      if (near && turn(a, b) > N.shi.slant) this.sever(mid);
+      if (!near || turn(a, b) <= N.shi.slant) return;
+      if (L.t < L.T * N.shi.still) this.g.sfx('snag');
+      else this.sever(mid);
     }
   }
 
@@ -183,7 +231,8 @@ export class Dun extends Keeper {
     if (this.parting) return super.onCut(n, lines, ins, gold, L);
     this.marks.length = 0;
     this.pain = 0.4;
-    if (this.lit) this.knock(this.lit, n * 1.5);
+    if (this.lit) this.clang(this.lit, n);
+    else this.hurts(N.sore.sheath, this.g.player.x, this.g.player.cy);
     return false;
   }
 
@@ -208,14 +257,14 @@ export class Dun extends Keeper {
       [x, y] = this.spot(q);
     q.done = true;
     q.lit = 0;
-    Dun.got = Math.max(Dun.got, this.marks_);
+    if (!Dun.got.includes(q.m)) Dun.got.push(q.m);
     this.pain = 1;
     g.sfx('perfect');
     g.sfx('qing', Math.min(5, this.marks_ - 1));
     g.fx.ring(x, y, 150, GOLD, 2, 0.45);
     g.fx.spark(x, y, 0, 12, GOLD, 900, 0.4);
     g.fx.spark(x, y, PI, 12, GOLD, 900, 0.4);
-    if (g.hintNow === TELL || g.hintNow === q.ask) g.hintNow = null;
+    if ([TELL, ALONG, q.ask].includes(g.hintNow)) g.hintNow = null;
     if (this.marks_ === 7) {
       // the seam she has just left is the first of the last
       this.halt();
@@ -227,8 +276,9 @@ export class Dun extends Keeper {
   won(q) {
     const g = this.g;
     if (q.done) return;
-    q.lit = N.shine;
-    this.draught = q.m === 'xiao' ? N.shine : this.draught;
+    q.lit = this.given(N.shine);
+    this.sore = 0;
+    this.draught = q.m === 'xiao' ? q.lit : this.draught;
     q.miss = 0;
     const [x, y] = this.spot(q);
     g.sfx('open');
@@ -276,6 +326,8 @@ export class Dun extends Keeper {
   next(w) {
     this.halt();
     this.st = 'fight';
+    this.move = null;
+    this.shown_ = false;
     this.run(this.think(w));
   }
 
@@ -292,28 +344,38 @@ export class Dun extends Keeper {
     }
     const q = this.force
       ? this.nails.find((v) => v.m === this.force)
-      : left.find((v) => v.i > (this.was ?? -1)) || left[0];
-    this.force = null;
-    this.was = q.i;
+      : (this.woken && !this.woken.done && this.woken) || left.find((v) => v.i > (this.was ?? -1)) || left[0];
+    if (q !== this.woken) this.was = q.i; // one that was woken has had its turn, the others keep theirs
+    this.force = this.woken = null;
+    this.now = q;
+    this.shown_ = false;
+    this.swell = -1;
     this.answered = false;
+    this.k = q.miss >= this.given(N.ease) ? N.slower : 1;
     if (!this.told && !g.tries) g.hintNow = TELL;
-    else if (q.miss >= 2) g.hintNow = q.ask;
+    else if (q.miss >= this.given(N.say)) g.hintNow = q.ask;
     this.told = 1;
     this.move = q.m;
     yield* this[q.m](q);
     this.move = null;
-    if (!this.answered && q.miss >= N.mercy - Math.min(1, g.tries || 0)) {
+    if (!this.answered && q.miss >= this.given(N.mercy)) {
+      const n = q.miss;
       this.yes(q);
-      g.hintNow = TELL;
-      q.miss = N.mercy;
+      g.hintNow = ALONG;
+      q.miss = n;
     }
     if (this.answered) while (q.lit > 0) yield 0.03;
+    this.shown_ = false;
+    if (!this.answered && this.sore >= this.bears) {
+      yield* this.spouts();
+      return;
+    }
     if (!q.done) {
       q.miss++;
       // she knew what it wanted and was late: at once again. But not for ever
       if (this.answered && (q.late = (q.late || 0) + 1) % 3) this.was = q.i - 1;
     }
-    if (g.hintNow === TELL || g.hintNow === q.ask) g.hintNow = null;
+    if ([TELL, ALONG, q.ask].includes(g.hintNow)) g.hintNow = null;
     this.next(p.dead ? 1 : Math.max(0.5, N.rest - N.less * Math.floor(this.marks_ / 2)));
   }
 
@@ -329,6 +391,67 @@ export class Dun extends Keeper {
     };
   }
 
+  // too much: whatever is still open lets go at once
+  *spouts() {
+    const g = this.g,
+      p = g.player,
+      B = N.gush,
+      q = this.now;
+    this.halt_();
+    this.move = null;
+    this.woken = null;
+    this.swell = -1;
+    if (q && !q.done && g.tries) q.miss++; // the first time it does not count: she has not seen it yet. The others have their turn meanwhile
+    if (!g.hintNow || g.hintNow === TELL || (q && g.hintNow === q.ask)) g.hintNow = ENOUGH;
+    const G = (this.gush = { t: 0, k: 0 });
+    this.pain = 1;
+    g.sfx('whale');
+    this.tick = (dt) => {
+      G.t += dt;
+      this.pain = Math.max(this.pain, 0.8);
+    };
+    yield B.wind - 0.34;
+    g.combat.signal(this, true, 0.34, () => [this.x, 210]);
+    g.sfx('glint');
+    for (const v of this.nails) if (!v.done) g.fx.glint(...this.spot(v), RED, 1.4);
+    yield 0.34;
+    g.sfx('splash');
+    g.sfx('roar');
+    g.shake(13);
+    g.fx.ring(this.x, 60, B.reach, RED, 1.6, 0.4, 0.12);
+    let met = 0;
+    this.tick = (dt) => {
+      G.k += dt;
+      const r = Math.min(B.reach, 170 + G.k * B.v);
+      if (G.k < 0.3 && !met && Math.abs(p.x - this.x) < r && p.y < B.top) {
+        met = this.bite(this.x, B.d);
+        if (met === 'hit') p.vx = sign(p.x - this.x || -1) * 760;
+      }
+      for (const v of this.nails)
+        if (!v.done && G.k < 0.34)
+          g.fx.add({
+            x: v.gap.x,
+            y: v.gap.y,
+            vx: (v.gap.x - this.x) * 2.4 + rnd(-260, 260),
+            vy: rnd(-120, 420),
+            g: 1100,
+            drag: 0.8,
+            life: rnd(0.4, 0.8),
+            size: rnd(7, 17),
+            c: [0.08, 0.09, 0.13, 0.9],
+            m: M.INK,
+            u: rnd(9),
+          });
+    };
+    yield 0.5;
+    this.gush = null;
+    this.sore = 0;
+    this.tick = null;
+    yield 0.4;
+    g.after(3.5, () => g.hintNow === ENOUGH && (g.hintNow = null));
+    this.next(B.rest);
+  }
+
   yes(q) {
     if (this.answered) return;
     this.answered = true;
@@ -340,6 +463,7 @@ export class Dun extends Keeper {
     const g = this.g;
     yield Math.max(0.02, T - 0.34);
     const at = () => this.spot(q);
+    this.shown_ = true;
     g.combat.signal(this, red, 0.34, at);
     g.sfx('glint');
     g.fx.glint(...at(), red ? RED : PALE, 1.8);
@@ -353,7 +477,7 @@ export class Dun extends Keeper {
       B = N.huan;
     g.sfx('whale');
     this.swell = q.i;
-    yield B.wind;
+    yield B.wind * this.k;
     this.swell = -1;
     const dir = sign(p.x - this.x || -1),
       [a, b] = this.stage;
@@ -363,12 +487,13 @@ export class Dun extends Keeper {
       way = -dir;
       x = p.x - way * B.near;
     }
-    this.hum = new Ring(this, x, 0, way, B.v, B.d);
+    this.hum = new Ring(this, x, 0, way, B.v / this.k, B.d);
     this.hum.onParry = function () {
       this.back = true; // here anybody may send it home
       this.t = 0;
     };
     g.haz.push(this.hum);
+    this.shown_ = true; // it brings its own
     g.sfx('beng');
     g.fx.ring(x, 60, 150, PALE, 1.6, 0.4);
     const h = this.hum;
@@ -398,7 +523,8 @@ export class Dun extends Keeper {
     };
     const point = () => [A.x, A.y];
     this.warnWhite(0.34, point);
-    yield Math.max(0.02, B.wind - 0.34);
+    yield Math.max(0.02, B.wind * this.k - 0.34);
+    this.shown_ = true;
     g.combat.signal(this, false, 0.34, point);
     g.sfx('glint');
     g.fx.glint(A.x, A.y, PALE, 1.8);
@@ -473,17 +599,16 @@ export class Dun extends Keeper {
       J = (this.jet = { x: p.x, k: 0, t: 0, nx, ny });
     this.tick = (dt) => {
       J.t += dt;
-      if (J.t < B.then - 0.36) J.x = damp(J.x, p.x, 14, dt);
+      if (J.t < B.then * this.k - 0.36) J.x = damp(J.x, p.x, 14, dt);
     };
-    yield* this.flash(q, B.then, true);
+    yield* this.flash(q, B.then * this.k, true);
     g.sfx('splash');
     g.sfx('roar');
     g.shake(12);
-    if (Math.abs(J.x - nx) < B.nose) this.yes(q);
     let met = 0;
     this.tick = (dt) => {
       J.k += dt;
-      if (J.k < 0.24 && !met && Math.abs(p.x - J.x) < B.w && p.y < ny + 30) if (this.bite(J.x, B.d)) met = 1;
+      if (J.k < 0.24 && !met && Math.abs(p.x - J.x) < B.w && p.y < ny + 30) met = this.bite(J.x, B.d);
       for (let i = 0; i < 3; i++)
         g.fx.add({
           x: J.x + rnd(-50, 50),
@@ -499,7 +624,9 @@ export class Dun extends Keeper {
           u: rnd(9),
         });
     };
-    yield 0.42;
+    yield 0.26;
+    if (Math.abs(J.x - nx) < B.nose && met !== 'hit') this.yes(q);
+    yield 0.16;
     this.jet = null;
     this.tick = null;
   }
@@ -516,6 +643,7 @@ export class Dun extends Keeper {
       B = N.lang,
       [a, b] = this.stage;
     this.crests = 0;
+    this.shown_ = true; // and so do these
     const hp = p.hp;
     const s = p.x < (a + b) / 2 ? 1 : -1;
     for (const [i, dir] of [
@@ -524,10 +652,15 @@ export class Dun extends Keeper {
     ]) {
       const x = dir > 0 ? Math.max(a + 40, p.x - 900) : Math.min(b - 40, p.x + 900);
       g.haz.push(
-        new Surge(this, x, 0, dir, { dmg: B.d, v: B.v, wait: i ? B.then : B.wind, tint: [0.12, 0.13, 0.19, 1] }),
+        new Surge(this, x, 0, dir, {
+          dmg: B.d,
+          v: B.v,
+          wait: (i ? B.then : B.wind) * this.k,
+          tint: [0.12, 0.13, 0.19, 1],
+        }),
       );
       this.swell = 2 + i;
-      const w = (i ? B.then : B.wind) + Math.abs(x - p.x) / B.v + 0.16;
+      const w = (i ? B.then : B.wind) * this.k + Math.abs(x - p.x) / B.v + 0.16;
       yield w;
     }
     this.swell = -1;
@@ -549,12 +682,13 @@ export class Dun extends Keeper {
     this.turned = false;
     this.tick = (dt) => {
       C.t += dt;
-      if (C.t < B.wind - 0.3) C.x = damp(C.x, p.x, 12, dt);
+      if (C.t < B.wind * this.k - 0.3) C.x = damp(C.x, p.x, 12, dt);
       C.k = damp(C.k, 0.45, 6, dt);
     };
     const point = () => [C.x, 150];
     this.warnWhite(0.34, point);
-    yield Math.max(0.02, B.wind - 0.34);
+    yield Math.max(0.02, B.wind * this.k - 0.34);
+    this.shown_ = true;
     g.combat.signal(this, false, 0.34, point);
     g.sfx('glint');
     g.fx.glint(C.x, 150, PALE, 1.8);
@@ -580,12 +714,12 @@ export class Dun extends Keeper {
     const g = this.g,
       p = g.player,
       B = N.shi,
-      L = (this.look_ = { t: 0, T: B.wind, x0: 0, y0: 0, x1: p.x, y1: p.cy, k: 0 });
+      L = (this.look_ = { t: 0, T: B.wind * this.k, x0: 0, y0: 0, x1: p.x, y1: p.cy, k: 0 });
     g.sfx('qing', 0);
     this.tick = (dt) => {
       L.t += dt;
       [L.x0, L.y0] = this.spot(q);
-      if (L.t > B.wind * 0.56 || L.cut) return;
+      if (L.t > L.T * B.still || L.cut) return;
       // to her heart, and on into the ground
       const dx = p.x - L.x0,
         dy = Math.min(-60, p.cy - L.y0),
@@ -593,8 +727,9 @@ export class Dun extends Keeper {
       L.x1 = damp(L.x1, L.x0 + dx * k, 16, dt);
       L.y1 = damp(L.y1, L.y0 + dy * k, 16, dt);
     };
-    yield Math.max(0.02, B.wind - 0.34);
+    yield Math.max(0.02, L.T - 0.34);
     if (!L.cut) {
+      this.shown_ = true;
       g.combat.signal(this, true, 0.34, () => [lerp(L.x0, L.x1, 0.7), lerp(L.y0, L.y1, 0.7)]);
       g.sfx('glint');
       g.fx.glint(L.x0, L.y0, RED, 1.8);
@@ -639,10 +774,10 @@ export class Dun extends Keeper {
     const g = this.g,
       p = g.player,
       B = N.xiao;
-    this.draught = B.wind + 0.7;
+    this.draught = B.wind * this.k + 0.7;
     g.sfx('wind');
     this.tick = (dt) => (this.rise = damp(this.rise, 1, 5, dt));
-    yield* this.flash(q, B.wind, true);
+    yield* this.flash(q, B.wind * this.k, true);
     g.sfx('whale');
     g.sfx('roar');
     g.shake(14);
@@ -696,7 +831,9 @@ export class Dun extends Keeper {
   }
 
   halt_() {
-    this.arm = this.jet = this.look_ = this.claw = this.howl = null;
+    this.arm = this.jet = this.look_ = this.claw = this.howl = this.gush = null;
+    this.sniff = 0;
+    for (const e of this.g.foes) if (e.of === this) e.gone = true;
     this.draught = 0;
     for (const h of this.g.haz) h.gone = 1;
     this.g.haz = [];
@@ -770,7 +907,8 @@ export class Dun extends Keeper {
     this.maxHp = 7;
     this.hp = Math.max(this.over || this.parting || this.loose ? 0.001 : 1, 7 - this.marks_);
     this.breath += dt * lerp(1.5, 0.8, this.calm) * (1 + this.pain);
-    this.pain = damp(this.pain, 0, 1.6, dt);
+    this.pain = damp(this.pain, 0.5 * clamp(this.sore / this.bears), 1.6, dt);
+    if ((this.soreT -= dt) < 0 && !this.gush) this.sore = Math.max(0, this.sore - N.sore.cool * dt);
     this.drive(dt);
     this.place();
     for (const q of this.nails) {
@@ -919,6 +1057,7 @@ export class Dun extends Keeper {
         });
       }
     }
+    if (this.gush && !q.done && !this.gush.k) b.glow(x, y, 100, RED, 0.3 + 0.5 * clamp(this.gush.t / N.gush.wind));
     if (q.i === this.swell) b.glow(x, y, 90, q.i > 1 ? RED : PALE, 0.35 + 0.2 * Math.sin(this.t * 14));
     // The fifth nail itself is visible only in the reflected pass.
     if (q.i === 4 && !q.done && !this.loose) return;
@@ -1084,6 +1223,10 @@ export class Dun extends Keeper {
         b.glow(J.x, 30, 160 * a, RED, 0.5 * a);
       }
     }
+    if (this.gush && !this.gush.k) {
+      const k = clamp(this.gush.t / N.gush.wind);
+      b.quad(this.x, 6, N.gush.reach * 2, 40, 0, [RED[0], RED[1], RED[2], 0.25 + 0.6 * k], M.RING, 1.5, 0.4);
+    }
     const L = this.look_;
     if (L) {
       const k = clamp(L.t / L.T);
@@ -1091,9 +1234,20 @@ export class Dun extends Keeper {
         L.cut += 1 / 60;
         const a = clamp(1 - L.cut * 3);
         b.seam(L.x0, L.y0, lerp(L.x0, L.cx, a), lerp(L.y0, L.cy, a), 5 * a, [RED[0], RED[1], RED[2], a], M.SEAM, 1);
-      } else if (!L.k)
-        b.seam(L.x0, L.y0, L.x1, L.y1, 2 + k * 5, [RED[0], RED[1], RED[2], 0.3 + 0.7 * k], M.SEAM, 0.4 + k * 0.6);
-      else {
+      } else if (!L.k) {
+        // thin as long as it follows her; it stands still, and there is something to cut
+        const on = k > N.shi.still;
+        b.seam(
+          L.x0,
+          L.y0,
+          L.x1,
+          L.y1,
+          on ? 4 + k * 4 : 2,
+          [RED[0], RED[1], RED[2], on ? 1 : 0.4],
+          M.SEAM,
+          on ? 1 : 0.4,
+        );
+      } else {
         const a = clamp(1 - L.k * 3);
         b.seam(L.x0, L.y0, L.x1, L.y1, 40 * a, [0.02, 0.01, 0.01, a], M.INK, 0);
         b.seam(L.x0, L.y0, L.x1, L.y1, 16 * a, [1, 0.18, 0.08, a], M.SEAM, 1.5);

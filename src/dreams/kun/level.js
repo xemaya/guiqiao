@@ -170,8 +170,8 @@ export default function level() {
     writing: [
       { at: -520, x: -180, pale: 1 },
       { at: 3080, x: 3420, pale: 1 },
-      { at: 7560, x: 7740, pale: 1 },
-      { at: AXLE + 40, x: AXLE + 270, pale: 1 },
+      { at: 6640, x: 6960, pale: 1 },
+      { at: AXLE - 240, x: AXLE, pale: 1, top: 480, size: 58 },
     ],
     slips: [
       [640, 92],
