@@ -348,7 +348,7 @@
       }
       #strip {
         display: grid;
-        grid-template-columns: repeat(var(--count), 1fr);
+        grid-template-columns: repeat(var(--count), minmax(0, 1fr));
         gap: clamp(7px, 1vw, 14px);
       }
       #strip button {
@@ -715,6 +715,18 @@
           min-height: 47px;
         }
       }
+      @media (min-width: 841px) and (max-width: 1180px), (orientation: landscape) and (max-height: 540px) {
+        #strip[data-long] span {
+          font-size: 12px;
+          letter-spacing: 0;
+          padding: 0 3px 5px;
+        }
+      }
+      @media (orientation: landscape) and (max-width: 840px) and (max-height: 540px) {
+        #strip[data-long] {
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+        }
+      }
       @media (prefers-reduced-motion: reduce) {
         * {
           transition: none !important;
@@ -843,11 +855,15 @@
           sub: '琉璃画舫',
           shots: [
             ['z1', '河床', '白沙裂开，画舫还在天上。'],
+            ['z10', '星沫鲛人', '泡壁泛白时，等它靠近，再打回去。'],
             ['z8', '断链', '穿过两枚吊环之间的空隙，留住刀痕，等浮木顶起闸门。'],
-            ['z10', '星沫鲛人', '追身的泡沫来得很慢。等它靠近，再打回去。'],
+            ['z12', '三叠浪', '一道浪迎面卷来。穿过它，身后还有一道。'],
             ['z11', '监河侯', '飞诏从椅背后散开。每次弹回一张，座前便填上一格。'],
             ['z6', '相濡', '两位老人挨在一起，嘴边的一点泡沫在来回传。'],
             ['z7', '鲋鱼王', '从沙里探出来的鲋鱼，鳞片的裂口都用金漆补过。'],
+            ['z13', '幻海', '它等得太久，先给自己造了一片海。'],
+            ['z14', '雨至', '第三滴雨落下，沙上渐渐映出了金鳞。'],
+            ['z15', '鼓盆', '水里的人敲了三下。过了一会儿，鞘也响了。'],
           ],
         },
         {
@@ -967,6 +983,7 @@
         el('spoiler').lastElementChild.textContent = showEnds ? '收起结局' : '展开两条结局';
         strip.replaceChildren();
         const list = all();
+        strip.toggleAttribute('data-long', list.length > 8);
         strip.style.setProperty('--count', list.length);
         list.forEach(([k, label], i) => {
           const b = button(label, () => view(i)),
