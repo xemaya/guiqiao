@@ -1,5 +1,5 @@
 // The way through the game: title, into a dream, out of it, the next one, the last page. Nothing here knows how anybody fights.
-import { HAN } from './util.js';
+import { Title } from './opening/menu.js';
 import { flasks } from './ease.js';
 import { strips } from './talk.js';
 import { OPENING, woke, letter } from './story.js';
@@ -57,24 +57,14 @@ export class Flow {
 
   title() {
     const g = this.g,
-      { game, book, anySlip } = g.save,
-      e = g.ui.title;
+      book = g.book;
     g.mode = 'title';
     g.ui.tell(null);
     g.talk.clear();
     if (!book.seen.xu && !OPENING.old) g.film.ready('xu');
     g.ui.show(false);
     g.player.ctl = false;
-    // 章: one of the seven of the new story. The two that still tell the old one stay 梦
-    const dreams = ORDER.map((d, i) =>
-      i && placeOf(game.reach) >= i ? button(i, `第${HAN[i + 1]}${d.chapter ? '章' : '梦'} ${d.name}`) : '',
-    ).join('');
-    const rest = `${anySlip || book.seen.xu ? '<i style="flex-basis:100%"></i>' : ''}${anySlip ? button('slips', '旧信') : ''}${book.seen.xu && !OPENING.old ? button('xu', '序') : ''}`;
-    const keys =
-      '<p style="opacity:.8"><kbd>A</kbd><kbd>D</kbd> 走　<kbd>W</kbd> 跳　<kbd>J</kbd> 斩与格　<kbd>K</kbd> 耗气穿行　<kbd>L</kbd> 归鞘　<kbd>H</kbd> 喝药</p>';
-    e.style.opacity = 1;
-    e.innerHTML = `<section><h1>间蝶<em>归鞘</em></h1><div class="menu">${game.id ? button('go', '续梦') : ''}${button('new', '入梦')}${game.learnt ? button('learn', '学步') : ''}${dreams}${LAST.half && book.end ? button('half', '桥头') : ''}${rest}</div>${keys}</section>`;
-    g.menu.open([...e.querySelectorAll('button')], (a) => this.begin(a));
+    g.ui.titleScreen = new Title(this);
     g.snd.music('title');
   }
 
@@ -136,6 +126,7 @@ export class Flow {
       this.rack();
       return;
     }
+    g.ui.titleScreen?.depart();
     g.sfx('sheath');
     const target = this.destination(a);
     if (a !== 'xu') this.warm(target);
@@ -190,18 +181,20 @@ export class Flow {
       g.load(pick.id, pro ? { x: pick.level().opens, y: 0 } : null, pro);
       g.save.game = { ...(a === 'learn' ? old : {}), reach: old.reach, learnt: old.learnt };
     }
+    g.ui.titleScreen = null;
     g.ui.title.style.opacity = 0;
+    g.ui.title.classList.remove('inkTitle', 'depart');
     g.ui.title.innerHTML = '';
     g.mode = 'play';
     p.ctl = true;
     if (pro) {
-      g.pro = new (g.dream.opening || Dawn)(g);
       g.v.paper = 1;
+      g.pro = new (g.dream.opening || Dawn)(g);
       p.hide = true;
       p.ctl = false;
       g.ui.show(false);
       g.snd.music(null);
-      g.ui.fade(0, 1500);
+      g.ui.fade(0, g.pro.fadeIn ?? 1500);
       return;
     }
     g.ui.fade(0, 1200);
@@ -256,10 +249,19 @@ export class Flow {
     g.ui.title.style.opacity = 0;
     s.classList.add('on');
     s.innerHTML = `<section><h2>旧信</h2><div class="rack">${SLIPS.map((q) => `<div>${one(q)}</div>`).join('')}</div><div class="menu" style="display:grid;justify-items:center">${button('t', '放回去')}</div></section>`;
-    g.menu.open([...s.querySelectorAll('button')], () => {
-      s.classList.remove('on');
-      this.title();
-    });
+    g.menu.open(
+      [...s.querySelectorAll('button')],
+      () => {
+        s.classList.remove('on');
+        this.title();
+      },
+      {
+        back: () => {
+          s.classList.remove('on');
+          this.title();
+        },
+      },
+    );
   }
 
   // ---- inside a dream

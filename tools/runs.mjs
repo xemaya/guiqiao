@@ -345,6 +345,7 @@ RUNS.起落 = async (G) => {
   await go(1);
   pick('t');
   await go(0.5);
+  pick('chapters');
   pick('2');
   await go(4);
   log.push(['第三梦', ...at(), p.maxWings]);

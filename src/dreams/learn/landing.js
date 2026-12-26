@@ -1,59 +1,111 @@
-// 落碑, 取刀. The white page clears; a few blue butterflies come down on the broken stele, go over to the sword in the bank, and are a woman with a mask.
-// She pushes the blade home: half an inch is missing. The player pushes: it is still missing. Not a word is said.
-// The game never stands still for it: the first push is her own, the second comes by itself soon if nobody presses, and whoever wants to walk walks.
-// It stands where pages.js has Dawn, and leaves the game as that one does.
-import { clamp, lerp, smooth, damp } from '../../util.js';
-import { CYAN } from '../../player.js';
-import { STELE, SWORD } from './place.js';
-
-const N = 6,
-  CLEAR = [0.5, 3.2], // the page goes
-  COME = [0.9, 3.3], // they arrive
-  OVER = [4.5, 5.7], // from the stele to the sword
-  FIRST = 0.8, // she tries by herself
-  ASK = 0.6, // after that the key is shown
-  AGAIN = 3, // and she does not wait longer than this
-  TELL = { k: [['L'], '归鞘'] },
-  TRY = [
-    [0.07, 'sh1', {}, { r: 0.015 }],
-    [0.17, 'sh2', { sx: 1.02, sy: 0.97 }, {}],
-    [0.05, 'sh2', { x: 2 }, { x: -3 }], // it does not go in
-    [0.16, 'sh1', { x: -3, r: -0.02 }, {}],
-    [60, 'sh1', {}, {}],
-  ];
-const perch = (i) => [STELE - 34 + ((i * 29) % 74), 58 + ((i * 41) % 62)],
-  hash = (i) => (((Math.sin(i * 91.7) * 43758.5) % 1) + 1) % 1;
+// 濠梁 · 落碑取刀. Six wings, a body, then two attempts. Timings
+// belong to world updates, so pausing or rendering twice never strikes twice.
+import { clamp, lerp, smooth, hash, PI } from '../../util.js';
+import { M } from '../../batch.js';
+import { wing } from '../../opening/wings.js';
+import { drawArrival } from '../../opening/arrival.js';
+import { CONTACT, closeBlade } from '../../opening/half-inch.js';
+import { STELE, SWORD, WATER } from './place.js';
+const BORN = 1.97,
+  GRAB = 0.66,
+  FIRST = 1.33,
+  ASK = 0.42,
+  AGAIN = 2.36,
+  AFTER = 0.95;
+const TELL = { k: [['L'], '归鞘'] },
+  PAD = { k: [['Y'], '归鞘'] };
+const LIGHT = [0.45, 0.93, 1, 1],
+  GOLD = [1, 0.74, 0.33, 1];
+const roost = [
+  [-17, 93],
+  [-6, 103],
+  [11, 110],
+  [22, 100],
+  [-31, 84],
+  [19, 80],
+];
 
 export class Landing {
   constructor(g) {
     this.g = g;
-    this.t = 0;
+    this.fadeIn = 310;
+    this.t = this.age = 0;
     this.st = 'white';
-    this.n = 0; // how often she has tried
-    this.k = 0; // light on the mouth of the sheath
-    this.scn = g.scn.state || {};
+    this.n = 0;
+    this.scn = g.scn.state;
     this.scn.swordTaken = false;
-    g.cam.look = [SWORD + 60, 1];
-    g.cam.tz = 1.6;
-    g.cam.zoom = 1.6;
-    g.cam.bx = undefined;
+    this.reduced = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    this.scn.foreground = false;
+    g.v.paper = 0;
+    g.ui.el.classList.add('atBlade');
+    g.player.x = SWORD - 70;
+    this.view();
+    const cam = g.cam;
+    cam.bx = undefined;
+    cam.by = cam.y = cam.look[2] + 116;
+    cam.zoom = cam.tz;
+    cam.x = cam.look[0];
+    g.sfx('drip');
+  }
+
+  get shaped() {
+    return this.st !== 'white';
+  }
+  get sinceBirth() {
+    return this.age - BORN;
+  }
+
+  get close() {
+    if (!this.shaped) return 0;
+    if (this.st === 'last') return 1 - smooth(0.54, 0.78, this.t);
+    return smooth(0.945, 1.15, this.sinceBirth);
+  }
+
+  view() {
+    const { g, age } = this,
+      cam = g.cam;
+    const climb = smooth(0, 1.55, age),
+      near = smooth(1.34, 2.95, age),
+      leave = this.st === 'last' ? smooth(0.28, AFTER, this.t) : 0;
+    const z = this.reduced ? 1.78 : 1.94 + 0.25 * climb + 0.5 * near;
+    const ratio = clamp(g.r.halfH / 376, 1, 1.53);
+    cam.tz = lerp(z * ratio, 1.36, leave);
+    cam.look = [lerp(STELE + 44, SWORD - 15, near) + leave * 58, 1, lerp(lerp(-61, -27, climb), -12, leave)];
   }
 
   step(dt) {
-    const g = this.g,
-      t = (this.t += dt);
-    this.k = damp(this.k, 0, 5, dt);
-    if (this.st === 'white') {
-      g.v.paper = 1 - smooth(...CLEAR, t);
-      if (t > OVER[1]) this.born();
-    } else if (this.st === 'sword') {
-      if (!this.n) {
-        if (t > FIRST) this.push();
-      } else {
-        g.hintNow = t > ASK ? TELL : null;
-        if (t > AGAIN) this.push();
+    const { g } = this;
+    this.t += dt;
+    this.age += dt;
+    // A direction held through the menu fade is still a valid first step.
+    if (this.age > 0.12 && g.input.x) return this.out();
+    if (!this.shaped) {
+      if (!this.perched && this.age >= 1.13) {
+        this.perched = true;
+        g.sfx('wing', 1);
       }
-    } else if (this.st === 'last' && t > 0.95) this.out();
+      if (this.age >= BORN) this.born();
+    } else {
+      if (!this.lifted && this.sinceBirth >= GRAB) {
+        this.lifted = true;
+        g.sfx('silk');
+      }
+      if (!this.n && this.t >= FIRST) this.push();
+      if (this.n) {
+        if (!this.struck && this.t >= CONTACT) {
+          this.struck = true;
+          g.sfx('wood');
+          if (!this.reduced) g.shake(this.n === 1 ? 1.5 : 2.3);
+        }
+        if (this.st === 'last') {
+          if (this.t >= AFTER) return this.out();
+        } else {
+          g.hintNow = this.t >= ASK ? (g.input.device === 'pad' ? PAD : TELL) : null;
+          if (this.t >= AGAIN || (this.requested && this.t >= 0.54)) this.push();
+        }
+      }
+    }
+    this.view();
   }
 
   born() {
@@ -65,97 +117,122 @@ export class Landing {
     p.hide = false;
     p.f = 1;
     p.rig.fresh = true;
-    this.pose([[60, 'sh1', {}, {}]]);
     p.mp = p.maxMp;
-    g.v.paper = 0;
-    g.v.flash = 0.35;
-    g.sfx('wing', 3);
-    g.sfx('shing');
-    for (let i = 0; i < 10; i++)
-      g.fx.fly(p.x + (hash(i) - 0.5) * 50, p.y + 40 + hash(i + 5) * 80, { c: CYAN, life: 0.8 + hash(i + 9) });
-    g.fx.burst(p.x, p.y + 80, 150, CYAN, 0.3, 0.3);
-  }
-
-  pose(q) {
-    const p = this.g.player;
-    p.to('flourish');
-    p.rig.play('fl', q);
-    p.atk = { t0: 99, t1: 0, next: 99, end: 99 };
+    g.sfx('wing', 2);
+    g.ripple?.(p.x);
+    if (!this.reduced) g.v.flash = 0.12;
   }
 
   push() {
-    const g = this.g;
     this.n++;
+    this.struck = false;
     this.t = 0;
-    this.k = 1;
-    this.pose(TRY);
-    g.sfx('sheathSoft');
-    g.after(0.24, () => g.sfx('wood'));
-    g.after(0.24, () => g.shake(1.5));
-    g.hintNow = null;
+    this.g.sfx('sheathSoft');
+    this.g.hintNow = null;
+    this.g.ui.tell(null);
     if (this.n > 1) this.st = 'last';
   }
 
-  // -> true: the key was meant for this
   key(k) {
-    const up = this.st !== 'white';
-    if (k === 'ok' || (up && ['l', 'r', 'jump', 'dash'].includes(k))) {
-      this.scn.swordTaken = true;
+    if (k === 'ok' || k === 'l' || k === 'r' || k === 'jump' || k === 'dash') {
       this.out();
-    } else if (this.st === 'sword' && ['sheath', 'atk'].includes(k) && (!this.n || this.t > 0.3)) this.push();
+      if (k === 'jump' || k === 'dash') this.g.player.press(k);
+    } else if (this.st !== 'last' && (k === 'sheath' || k === 'atk')) {
+      if (this.n && this.t >= 0.3) this.push();
+      else {
+        this.requested = true;
+        // Let the first key draw the butterflies in sooner, without skipping
+        // the meaning of either stop or accepting a third attempt.
+        if (!this.shaped) this.age = Math.max(this.age, 1.22);
+      }
+    }
     return true;
   }
 
   out() {
     const g = this.g,
       p = g.player;
+    if (g.pro !== this) return;
+    this.scn.swordTaken = true;
+    this.scn.foreground = true;
     g.pro = null;
     g.v.paper = 0;
     g.cam.look = null;
     g.cam.tz = 1;
     g.hintNow = null;
+    g.ui.tell(null);
+    g.ui.el.classList.remove('atBlade');
     p.hide = false;
     p.ctl = true;
     p.atk = null;
+    p.rig.stop();
     p.to('idle');
     g.ui.show(true);
     g.flow.announce();
     g.snd.music(g.dream.music);
-    if (g.lesson) g.lesson.next();
+    g.lesson?.next();
   }
 
+  near(r) {
+    drawArrival(r, this);
+  }
+
+  // Cold light is reflected first. The solid butterfly beneath the player
+  // appears only when the flock has actually taken human shape.
   draw(b) {
-    const g = this.g,
-      t = this.t;
-    if (this.st !== 'white') {
-      // the gold round the mouth of the sheath will not let the blade in
-      const p = g.player;
-      if (this.k > 0.02) b.glow(p.x + p.f * 26, p.y + 62, 60, [1, 0.74, 0.3, 1], 0.8 * this.k);
-      return;
+    const t = this.age,
+      p = this.g.player;
+    if (t < 2.53) {
+      const a = smooth(0.35, 1.35, t) * (1 - smooth(1.53, 2.03, t));
+      if (a > 0) b.glow(STELE, 89, 92, LIGHT, a * 0.35);
+      const r = smooth(1.78, 2.5, t);
+      if (r > 0 && r < 1) {
+        b.glow(p.x, p.y + 76, 119, LIGHT, Math.sin(r * PI) * 0.53);
+        b.quad(p.x, WATER, 28 + 282 * r, 5 + 36 * r, 0, [0.82, 0.98, 1, 1 - r], M.RING, 0.65, 0.19);
+      }
     }
-    for (let i = 0; i < N; i++) {
-      const late = i * 0.13,
-        a = smooth(COME[0] + late, COME[1] + late * 0.6, t),
-        z = smooth(OVER[0] + late * 0.7, OVER[1], t),
-        [px, py] = perch(i),
-        from = [STELE - 560 + i * 60, 330 + ((i * 67) % 120)];
-      let x = lerp(from[0], px, a) + Math.sin(a * 9 + i * 2) * 46 * (1 - a),
-        y = lerp(from[1], py, a) + Math.sin(a * 13 + i) * 30 * (1 - a);
-      x = lerp(x, SWORD + (hash(i) - 0.5) * 20, z);
-      y = lerp(y, 70 + (hash(i + 3) - 0.5) * 70, z) + Math.sin(z * Math.PI) * (50 + i * 9);
-      const still = a > 0.98 && z < 0.02,
-        beat = still ? 0.6 + Math.sin(t * 1.6 + i) * 0.5 : t * 11 + i * 1.7;
-      if (a > 0.01)
-        g.fx.butterfly(
-          b,
-          x,
-          y,
-          9.5 + (i % 3) * 1.6,
-          beat,
-          Math.sin(i * 3 + t * (still ? 0 : 2)) * 0.4,
-          CYAN,
-          clamp(a * 3),
-        );
+    if (this.shaped && this.n === 0) {
+      const a = smooth(0.48, 0.7, this.t);
+      b.glow(SWORD, 119, 32, GOLD, 0.26 + 0.47 * a);
     }
+  }
+
+  // World anchoring keeps all six paths on the same stele at any zoom.
+  over(r) {
+    const { g, age: t } = this;
+    if (t < 2.72)
+      for (let i = 0; i < roost.length; i++) {
+        const [dx, dy] = roost[i];
+        const late = i * 0.084,
+          arrive = smooth(0.04 + late, 1.14 + late * 0.61, t);
+        const u = smooth(1.47 + late * 0.44, 2.14 + late * 0.51, t);
+        const bend = i % 2 ? -1 : 1,
+          drift = this.reduced ? 0.25 : 1;
+        const x =
+          lerp(
+            lerp(STELE + (i % 3 === 1 ? -206 : 167) + hash(i) * 85, STELE + dx, arrive),
+            g.player.x + (i - 3) * 17,
+            u,
+          ) +
+          (Math.sin(arrive * 5 + i) * 40 * (1 - arrive) + Math.sin(u * PI) * bend * 22) * drift;
+        const y =
+          lerp(lerp(172 + hash(i + 2) * 93, dy, arrive), 45 + hash(i + 5) * 55, u) +
+          (Math.sin(arrive * 6 + i) * 26 * (1 - arrive) + Math.sin(u * PI) * (40 + i * 8)) * drift;
+        const [px, py] = g.cam.project(r, x, y);
+        const perch = arrive > 0.982 && u < 0.02;
+        const scale = (r.H / (2 * r.halfH)) * g.cam.zoom;
+        const size = (19 + (i % 3) * 4 + (i === 0 ? 74 : 18) * (1 - arrive)) * scale;
+        const alpha =
+          (i === 0 ? 1 : smooth(late, late + 0.18, t)) * (1 - smooth(2.02 + late * 0.61, 2.32 + late * 0.73, t));
+        const ang = lerp((i % 3 === 1 ? 1 : -1) * 1.33, bend * 0.34, arrive) + u * 1.65;
+        const phase = (perch ? 2.1 : 10.6) * t + i * 1.57;
+        const bank = bend * (0.4 + 0.16 * Math.sin(t * 2 + i));
+        if (!this.shaped) {
+          const m = g.cam.project(r, x, 2 * WATER - y);
+          wing(r, px, 1 - m[1], size, phase, PI - ang, bank, 0.36 * alpha, 0.1, perch);
+        }
+        wing(r, px, 1 - py, size, phase, ang, bank, alpha, 0.018 + u * 0.24, perch);
+      }
+    closeBlade(r, this);
   }
 }

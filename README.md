@@ -8,6 +8,8 @@
 
 ## 玩
 
+首次打开选「入梦」，有进度可选「续梦」。看[新版开场](docs/入梦开场.md)可用[独立试玩](http://localhost:5240/at?learn)。标题的「招式」显示键盘与手柄按键，「设置」切换声音和画面，已解锁的章节在「选章」里。
+
 ```bash
 npm install
 npm run serve      # http://localhost:5240

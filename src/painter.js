@@ -1,5 +1,6 @@
 // One picture: everybody and everything of the play plane laid down in order. What is behind and in front of it is scenery.js, how it is lit is render.js.
 import { clamp, lerp, damp, hash, inHull, PI } from './util.js';
+import { front } from './opening/front.js';
 import { cutout } from './drawings/cutout.js';
 import { drawCloseUp } from './drawings/insert.js';
 import { M, STRIDE } from './batch.js';
@@ -12,6 +13,7 @@ export class Painter {
   }
 
   draw(real) {
+    if (front(this.g)) return;
     const g = this.g,
       r = g.r,
       p = g.player,
@@ -53,7 +55,7 @@ export class Painter {
       if (g.lesson) g.lesson.draw(b);
       if (g.scn.grip) g.scn.grip.take(b);
       else if (g.scn.seated) cutout(b, 'sky', 'rest.sword', p.x + 1, p.y + 57, 127, 124 + Math.sin(t * 1.7));
-      else p.draw(b);
+      else if (!g.pro?.near) p.draw(b);
       if (!p.dead && g.mode === 'play' && !g.pro && !g.scn.seated && !g.scn.grip) p.drawWings(b, t, real);
     }
     if (g.pro) g.pro.draw(b);
@@ -81,6 +83,7 @@ export class Painter {
       },
       near: (q) => {
         g.scn.near(q, env);
+        g.pro?.near?.(q);
         g.combat.ultimate?.view.back(q, env);
       },
       fore: (q) => {
@@ -89,6 +92,7 @@ export class Painter {
       },
       fx: this.lens(real),
     });
+    g.pro?.over?.(r);
     g.combat.ultimate?.view.over(r, env);
   }
 

@@ -1,0 +1,571 @@
+/* Title lettering, vermilion name seal, and one dry-brush selection.
+   Leave the right half of the painting open, including the sword mouth. */
+#ui .title.inkTitle {
+  --charcoal: #211e20;
+  --verm: #a23221;
+  --pen: MSZ, 'Kaiti SC', 'STKaiti', serif;
+  --song: 'Songti SC', 'STSong', 'Noto Serif SC', serif;
+  --cx: 23%;
+  --calligraphy: min(34vw, 60vh);
+  --row: clamp(40px, 7.45vh, 108px);
+  --size: clamp(22px, 3.6vh, 52px);
+  --width: min(32vw, 46vh);
+  display: block;
+  padding: 0;
+  transition: opacity 0.23s;
+  color: var(--charcoal);
+  text-align: center;
+  isolation: isolate;
+}
+#ui .inkTitle .titleLeaf {
+  position: absolute;
+  top: 45%;
+  left: var(--cx);
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  z-index: 1;
+}
+#ui .inkTitle .many {
+  --row: clamp(31px, 5.9vh, 91px);
+  --size: clamp(18px, 3.02vh, 41px);
+  --calligraphy: min(29vw, 50vh);
+}
+#ui .inkTitle h1 {
+  position: relative;
+  width: var(--calligraphy);
+  height: calc(var(--calligraphy) * 0.5);
+  margin: 0 0 5.3vh;
+  padding: 0;
+  line-height: 1;
+  text-shadow: none;
+  transform: rotate(-4deg);
+}
+#ui .inkTitle h1 img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: inkDevelop 0.68s cubic-bezier(0.12, 0.57, 0.16, 1) both;
+}
+#ui .inkTitle h1 i {
+  position: absolute;
+  left: 9%;
+  top: 3%;
+  display: grid;
+  place-items: center;
+  font: normal calc(var(--calligraphy) * 0.051) / 1 var(--pen);
+  background: var(--verm);
+  color: #fff0d9;
+  min-width: 1.34em;
+  min-height: 2.35em;
+  letter-spacing: 0;
+  padding: 0.1em;
+  transform: rotate(-1deg);
+  box-shadow:
+    inset 0 0 0 0.045em #9d3724,
+    inset 0 0 0 0.087em #ecc797;
+  border-radius: 9% 3% 8% 4%;
+  animation: sealDown 0.45s 0.39s backwards;
+}
+#ui .inkTitle .many h1 {
+  margin-bottom: 3.5vh;
+}
+#ui .inkTitle .many {
+  --width: min(30vw, 45vh);
+}
+#ui .inkTitle .many button span {
+  transition: none;
+}
+#ui .inkList {
+  display: grid;
+  justify-items: stretch;
+  align-items: center;
+  position: relative;
+  animation: unroll 0.38s ease-out 0.22s backwards;
+}
+#ui .inkTitle button {
+  box-sizing: border-box;
+  display: flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  height: var(--row);
+  gap: 0.5em;
+  font: 400 var(--size) / 1 var(--pen);
+  color: var(--charcoal);
+  text-shadow: 0 1px 8px #fbf1e4;
+  padding: 0 0.85em;
+  min-width: var(--width);
+  white-space: nowrap;
+  opacity: 1;
+  background: none;
+  letter-spacing: 0.37em;
+  isolation: isolate;
+  transition: color 0.2s;
+}
+#ui .inkTitle button span {
+  padding-left: 0.37em;
+  transition: transform 0.25s;
+}
+#ui .inkTitle button.sel span {
+  transform: scale(1.09);
+}
+#ui .inkTitle button small {
+  font: 600 0.56em/1.2 var(--song);
+  letter-spacing: 0.13em;
+  border-left: 1px solid #9173539a;
+  padding-left: 1em;
+}
+#ui .inkTitle button:before {
+  content: '';
+  position: absolute;
+  inset: -26% -1% -9%;
+  background: linear-gradient(100deg, #374442 1%, #141a1c 33%, #242425 73%, #4e483d);
+  --inkmask:
+    url(assets/art/blade_ink.webp) center top / 100% 300% no-repeat,
+    radial-gradient(ellipse 46% 38% at 50% 55%, #000 46%, #000b 64%, transparent);
+  -webkit-mask: var(--inkmask);
+  mask: var(--inkmask);
+  opacity: 0;
+  z-index: -1;
+  transform: scaleX(0.74) rotate(2deg);
+  transition:
+    opacity 0.17s,
+    transform 0.25s cubic-bezier(0.21, 0.67, 0.21, 1);
+}
+#ui .inkTitle button:after {
+  content: '';
+  position: absolute;
+  left: 10%;
+  top: 51%;
+  width: 1.24em;
+  height: 1.24em;
+  margin-top: -0.67em;
+  background: url(assets/art/opening/wing.webp) center/contain no-repeat;
+  opacity: 0;
+  filter: drop-shadow(0 0 5px #b8ffef88);
+}
+#ui .inkTitle button.sel {
+  color: #fff0cf;
+  text-shadow:
+    0 0 3px #191c1b,
+    0 1px 4px #141311;
+}
+#ui .inkTitle button.sel:before {
+  opacity: 1;
+  transform: scaleX(1) rotate(1deg);
+}
+#ui .inkTitle button.sel:after {
+  opacity: 1;
+  animation: perched 2.8s ease-in-out infinite;
+}
+#ui .inkTitle button.sel small {
+  color: #e4d7b7;
+  border-color: #ecdebb99;
+}
+#ui .inkTitle button:focus-visible {
+  outline: 1px solid #976036a6;
+  outline-offset: -3px;
+}
+#ui .inkTitle .guideKeys {
+  position: absolute;
+  bottom: 4.5vh;
+  left: var(--cx);
+  transform: translateX(-50%);
+  font:
+    500 clamp(12px, 1.65vh, 23px) / 1.5 'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
+  letter-spacing: 0.09em;
+  color: #fff9ed;
+  text-shadow: 0 1px 5px #180800e0;
+  white-space: nowrap;
+}
+#ui .inkTitle .guideKeys kbd {
+  margin: 0 3px 0 0;
+  padding: 0.12em 0.38em;
+  border-radius: 3px;
+  font:
+    500 0.94em/1.22 Georgia,
+    'PingFang SC',
+    serif;
+  color: #fff6e8;
+  border: 1px solid #f1e7d08c;
+  box-shadow: none;
+  text-shadow: none;
+  background: #28262bb5;
+  min-width: 1.55em;
+}
+#ui .inkTitle .pad,
+#ui .inkTitle.usesPad .kb {
+  display: none;
+}
+#ui .inkTitle.usesPad .pad {
+  display: inline;
+}
+#ui .inkTitle:after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 19%;
+  background: linear-gradient(0deg, #261d2090, transparent);
+  z-index: -1;
+}
+#ui .inkTitle.returned:before,
+#ui .inkTitle.leafOpen:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #fbf4e6ed 0%, #f9f3e5c4 29%, #fbf2de00 52%);
+  z-index: -2;
+}
+#ui .inkTitle.returned {
+  --cx: 19.5%;
+  --calligraphy: min(30vw, 48vh);
+}
+#ui .inkTitle.returned .many {
+  --calligraphy: min(27vw, 47vh);
+}
+#ui .inkTitle .subLeaf {
+  animation: unfold 0.28s ease-out;
+  --size: clamp(19px, 3.02vh, 46px);
+  --row: clamp(31px, 6.45vh, 88px);
+}
+#ui .inkTitle h2 {
+  font: 400 clamp(34px, 6.8vh, 87px) / 1.3 var(--pen);
+  letter-spacing: 0.28em;
+  padding-left: 0.28em;
+  margin: 0 0 4vh;
+  color: var(--charcoal);
+}
+#ui .inkTitle h2:after {
+  content: '';
+  display: block;
+  margin: 1.2vh auto 0;
+  width: 35%;
+  height: 2px;
+  background: var(--verm);
+  transform: translateX(-0.14em);
+}
+#ui .inkTitle .subLeaf .inkList {
+  animation: none;
+}
+#ui .inkTitle [data-a='back'] {
+  margin-top: 2.1vh;
+}
+#ui .inkTitle .commandList {
+  margin-bottom: 1.5vh;
+  min-width: min(38vw, 53vh);
+  font-size: clamp(14px, 2.1vh, 26px);
+}
+#ui .commandList div {
+  display: grid;
+  grid-template-columns: 19% 29% 1fr;
+  align-items: center;
+  min-height: 5.45vh;
+  border-bottom: 1px solid #76645935;
+}
+#ui .commandList b {
+  font:
+    600 0.92em/1.3 Georgia,
+    'Songti SC',
+    serif;
+  color: #8f3022;
+}
+#ui .commandList span {
+  padding-left: 1em;
+  text-align: left;
+  font-weight: 600;
+}
+#ui .commandList small {
+  font-size: 0.9em;
+  color: #615344;
+}
+#ui .title.inkTitle.depart {
+  pointer-events: none;
+  opacity: 0 !important;
+  transition-duration: 0.43s;
+}
+#ui .inkTitle.depart button {
+  pointer-events: none;
+}
+#ui .titleLeaf {
+  transform-origin: 50% 50%;
+}
+#ui .depart .titleLeaf {
+  scale: 1.025;
+  transition: scale 0.48s;
+}
+#ui .grind {
+  position: absolute;
+  top: 48%;
+  font:
+    24px MSZ,
+    serif;
+  letter-spacing: 0.4em;
+  color: #dcd5c3;
+}
+#ui .grind i {
+  position: absolute;
+  width: 180px;
+  height: 1px;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #4e534e;
+}
+#ui .grind i:after {
+  content: '';
+  display: block;
+  height: 1px;
+  background: #a6daca;
+  transform: scaleX(var(--progress, 0));
+  transform-origin: left;
+  transition: transform 0.14s;
+}
+@keyframes inkDevelop {
+  from {
+    opacity: 0.15;
+    clip-path: inset(0 80% 0 -1%);
+    filter: blur(5px);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0);
+    filter: none;
+  }
+}
+@keyframes sealDown {
+  from {
+    opacity: 0.1;
+    scale: 1.28;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes unroll {
+  from {
+    opacity: 0.1;
+    translate: 0 0.45em;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes unfold {
+  from {
+    opacity: 0.17;
+    translate: -1em 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes perched {
+  0%,
+  100% {
+    transform: translateY(3%) rotate(-29deg) scaleX(0.9);
+  }
+  42% {
+    transform: translateY(-10%) rotate(-13deg) scaleX(0.62);
+  }
+  49% {
+    transform: translateY(-6%) rotate(-17deg) scaleX(1);
+  }
+  56% {
+    transform: translateY(-10%) rotate(-15deg) scaleX(0.73);
+  }
+}
+@media (max-aspect-ratio: 1119/1000) {
+  #ui .title.inkTitle,
+  #ui .inkTitle.returned {
+    --cx: 50%;
+    --row: clamp(34px, 5.9svh, 65px);
+    --size: clamp(21px, 3.16svh, 35px);
+    --width: min(78vw, 39vh);
+    --calligraphy: min(56vw, 31vh);
+  }
+  #ui .inkTitle .titleLeaf {
+    top: 71%;
+  }
+  #ui .inkTitle .many {
+    --row: clamp(28px, 5svh, 54px);
+    --size: clamp(17px, 2.52svh, 32px);
+    --calligraphy: min(42vw, 25vh);
+  }
+  #ui .inkTitle .many h1,
+  #ui .inkTitle h1 {
+    margin: 0 0 1.2vh;
+  }
+  #ui .inkTitle .titleLeaf.subLeaf {
+    top: 51%;
+    --row: 7.1vh;
+  }
+  #ui .inkTitle .commandList {
+    width: min(78vw, 56vh);
+    font-size: clamp(13px, 3.4vw, 21px);
+  }
+  #ui .inkTitle .guideKeys {
+    bottom: 2.7vh;
+    color: #2c3936;
+    text-shadow: none;
+  }
+  #ui .inkTitle:after {
+    display: none;
+  }
+  #ui .inkTitle.returned:before {
+    background: linear-gradient(transparent 24%, #f8efded6 53%, #f7efdf 100%);
+  }
+  #ui .inkTitle.leafOpen:before {
+    background: #fcf4e6df;
+  }
+  #ui .inkTitle .guideKeys kbd {
+    background: #faf5ec;
+    color: #352e26;
+    border-color: #57413266;
+  }
+}
+@media (min-aspect-ratio: 1120/1000) and (max-height: 555px) {
+  #ui .title.inkTitle {
+    --row: 8.2vh;
+    --size: 4.3vh;
+  }
+  #ui .inkTitle .many,
+  #ui .inkTitle .subLeaf {
+    --row: 6.9vh;
+    --size: 3.7vh;
+  }
+  #ui .inkTitle .many h1,
+  #ui .inkTitle h1 {
+    margin-bottom: 2.6vh;
+  }
+  #ui .inkTitle .commandList {
+    font-size: 3.5vh;
+  }
+  #ui .inkTitle .guideKeys {
+    bottom: 2.7vh;
+    font-size: 3.1vh;
+  }
+}
+/* The inscription stays in the sky while the player can already move. */
+#ui.pale .card.bankTitle {
+  inset: 11vh 13vw auto auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 2.2vh;
+  flex-direction: row-reverse;
+  transition: opacity 0.53s;
+}
+#ui .bankTitle section {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.15vh;
+  flex-direction: row-reverse;
+}
+#ui .bankTitle section div {
+  font:
+    normal clamp(29px, 6.75vh, 88px) / 1.09 MSZ,
+    'Kaiti SC',
+    serif;
+  writing-mode: vertical-rl;
+  padding: 0;
+  letter-spacing: 0.12em;
+}
+#ui .bankTitle section p {
+  margin: 0.55em 0 0;
+  padding: 0.14em 0.13em 0.09em;
+  color: #fff7e6;
+  background: #a53526;
+  border: 1px solid #e6bea2;
+  outline: 1px solid #a53526;
+  letter-spacing: 0;
+  line-height: 1.09;
+  transform: rotate(-3deg);
+  text-shadow: none !important;
+}
+#ui .bankTitle blockquote {
+  position: static;
+  text-align: left;
+  font-size: clamp(15px, 2.58vh, 36px);
+  margin-top: 3vh;
+  line-height: 1.52;
+  letter-spacing: 0.2em;
+  opacity: 0.87;
+}
+#ui.atBlade .hint {
+  bottom: 16.5vh;
+  color: #fff6de;
+  text-shadow: 0 1px 7px #0c191ac2;
+  transition:
+    opacity 0.18s,
+    transform 0.24s;
+}
+#ui.atBlade .hint.on {
+  pointer-events: auto;
+  cursor: pointer;
+}
+#ui.atBlade .hint .row {
+  font:
+    clamp(20px, 3.7vh, 52px) / 1.3 MSZ,
+    'Kaiti SC',
+    serif;
+  letter-spacing: 0.24em;
+  gap: 0.5em;
+}
+#ui.atBlade .hint .row:before,
+#ui.atBlade .hint .row:after {
+  content: '';
+  width: clamp(37px, 7.5vw, 142px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #ffe4ad);
+}
+#ui.atBlade .hint .row:after {
+  transform: scaleX(-1);
+}
+#ui.atBlade .hint i {
+  margin: 0 -0.18em 0 0;
+}
+#ui.atBlade .hint kbd {
+  padding: 0;
+  min-width: 1.68em;
+  font:
+    normal 0.78em/1.65 Georgia,
+    serif;
+  letter-spacing: 0;
+  background: #0e1a1fc9;
+  color: #fff4d1;
+  border: 1px solid #e4c280;
+  border-radius: 4px;
+  box-shadow: 0 1px 3px #060b0b4d;
+  animation: beckon 1.34s ease-in-out infinite;
+}
+@keyframes beckon {
+  50% {
+    background: #694527bb;
+    box-shadow: 0 0 15px #fbe0a539;
+  }
+}
+@media (max-aspect-ratio: 1119/1000) {
+  #ui.pale .card.bankTitle {
+    right: 10vw;
+    top: 12vh;
+  }
+  #ui .bankTitle section div {
+    font-size: clamp(26px, 4.6vh, 50px);
+  }
+  #ui .bankTitle blockquote {
+    font-size: clamp(14px, 2.15vh, 28px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ui .inkTitle *,
+  #ui .inkTitle button:after,
+  #ui .inkTitle button:before {
+    animation: none !important;
+    transition: none !important;
+  }
+}

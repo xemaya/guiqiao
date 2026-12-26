@@ -38,9 +38,11 @@ export class Sound {
 
   // seconds from now to where the music would next put a note: `div` of them to a beat, not sooner than `least`
   next(div = 4, least = 0) {
-    const q = this.cue,
-      t0 = q && q.runs.filter((t) => t <= this.now).pop();
-    if (t0 === undefined || !q.bpm) return least;
+    // There is no score running when the butterflies land at the stele.
+    const q = this.cue;
+    if (!q?.bpm) return least;
+    const t0 = q.runs.filter((t) => t <= this.now).pop();
+    if (t0 === undefined) return least;
     const step = 60 / q.bpm / div,
       past = (this.now + least - t0 - q.beat) % step;
     return least + ((step - past) % step);
@@ -237,6 +239,12 @@ export class Sound {
   }
 
   // ---- moving
+  // A brush touching the menu. Keep the full latch sound for the blade.
+  _browse() {
+    this.n({ f: 2100, f1: 940, sw: 0.08, a: 0.012, d: 0.068, v: 0.075, q: 1.4, wet: 0.21 });
+    this.o({ f: 415, f1: 230, d: 0.048, v: 0.055, wet: 0.15 });
+  }
+
   _step() {
     this.n({ f: rnd(700, 1100), q: 1.2, a: 0.002, d: 0.045, v: 0.05 });
     this.o({ f: 120, f1: 70, d: 0.05, v: 0.09 });

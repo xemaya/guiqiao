@@ -86,7 +86,10 @@ export class Game {
     this.talk = new Talk(this);
     this.film = new Film(this);
     this.menu = new Menu(this);
-    this.input = new Input((k, w) => this.key(k, w));
+    this.input = new Input(
+      (k, w) => this.key(k, w),
+      () => !!this.menu.btns,
+    );
     this.player = new Player(this);
     this.combat = new Combat(this);
     this.cam = new Camera();
@@ -113,19 +116,14 @@ export class Game {
   }
 
   async boot() {
-    const say = (s) => {
-      this.ui.title.innerHTML = `<p>研墨…${s}</p>`;
-    };
-    say('');
+    this.ui.title.innerHTML = '<div class="grind" role="status"><i></i>研墨</div>';
+    const bar = this.ui.title.querySelector('.grind');
+    const say = (p) => bar.style.setProperty('--progress', String(p));
     const font = document.fonts ? document.fonts.load('40px MSZ', '间蝶归鞘断').catch(() => {}) : null;
     this.chapterArt = new ChapterArt(this.r);
     const end = this.save.book.end;
     try {
-      await Promise.all([
-        this.r.load(end ? LAST : FIRST, paintingUrl, (p) => say(' ' + Math.round(p * 100))),
-        end && ORDER.at(-1).art?.(this.r),
-        font,
-      ]);
+      await Promise.all([this.r.load(end ? LAST : FIRST, paintingUrl, say), end && ORDER.at(-1).art?.(this.r), font]);
     } catch (e) {
       console.warn('标题画卷', e);
       this.ui.title.innerHTML = '<section><p>画卷未能载入</p><div class="menu"><button>重试</button></div></section>';
@@ -159,6 +157,8 @@ export class Game {
     this.combat.load(D);
     this.level = lv;
     this.ui.pops.innerHTML = '';
+    this.ui.el.classList.remove('atBlade');
+    this.ui.card.classList.remove('on');
     this.talk.clear();
     this.film.strike();
     this.words.load(D, lv);
@@ -198,6 +198,7 @@ export class Game {
     this.snd.unlock();
     if (k === 'mute') {
       this.snd.toggle();
+      this.ui.titleScreen?.sync();
       if (this.snd.muted) this.combat.audio.stop();
       return;
     }

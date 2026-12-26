@@ -6,13 +6,17 @@ import ART from './art.json' with { type: 'json' };
 import CAST from './cast.json' with { type: 'json' };
 
 export const paintingUrl = (n) => 'assets/art/' + n + '.webp';
+const ARRIVAL = ['opening/wing', 'opening/receive', 'opening/grip'];
+const PORTRAIT = 'opening/portrait';
 export const PAINTINGS = [
+  PORTRAIT,
+  ...ARRIVAL,
   ...Object.keys(ART).filter((n) => !n.startsWith('room_')),
   ...Object.keys(CAST).map((n) => 'cast_' + n),
 ];
 const CORE = ['cast_hero', 'cast_foes', 'cast_people'];
 const EXTRA = {
-  learn: ['cast_ford'],
+  learn: ['cast_ford', ...ARRIVAL],
   yard: ['cast_carve', 'desk'],
   four: ['cast_boss', 'cast_ding'],
   ding: ['cast_ding', 'cast_valley', 'cast_carve'],
@@ -32,7 +36,7 @@ const EXTRA = {
     'insert_palm',
   ],
 };
-function scenery(d, title = false) {
+function scenery(d) {
   const lv = d.level(),
     names = new Set();
   for (const g of lv.plats) {
@@ -41,10 +45,9 @@ function scenery(d, title = false) {
     if (g.skin) names.add(g.skin);
   }
   for (const o of [...lv.props, ...lv.frames, ...lv.beasts]) {
-    if (title && o.x - lv.start[0] > 4400) continue;
     names.add(o.n);
   }
-  for (const l of title ? d.look.lights.slice(0, 2) : d.look.lights) {
+  for (const l of d.look.lights) {
     if (l.far) names.add(l.far);
     if (l.mid && !d.look.clouds) names.add(l.mid);
   }
@@ -58,9 +61,8 @@ const roads = new Map(
   ]),
 );
 export const paintingsFor = (d) => roads.get(d.id) || PAINTINGS;
-// The title camera stays at the beginning of spring. A finished game instead
-// shows the empty bank at dawn or the old stage behind the bridge.
-export const FIRST = [...CORE, ...scenery(ORDER[0], true)];
+// The new title is a portrait, the two returning titles are real locations.
+export const FIRST = [...CORE, PORTRAIT, 'opening/wing'];
 export const LAST = [...CORE, 'tree_spring', 'tree_autumn', 'stage'];
 
 // Loading is done before entering the room. Keep the menu so returning to

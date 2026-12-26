@@ -28,7 +28,9 @@ const MAP = {
 };
 
 export class Input {
-  constructor(on) {
+  constructor(on, menu = () => false) {
+    this.menu = menu;
+    this.device = 'keys';
     this.h = {};
     this.on = on;
     this.pad = {};
@@ -41,6 +43,7 @@ export class Input {
       if (!k || e.metaKey || e.ctrlKey) return;
       e.preventDefault();
       if (e.repeat) return;
+      this.device = 'keys';
       this.h[k] = true;
       this.fire(k);
     });
@@ -55,7 +58,7 @@ export class Input {
   }
 
   fire(k) {
-    if (k === 'u' || k === 'jump') this.on('jump', k);
+    if (k === 'u') this.on('jump', k);
     this.on(k);
   }
 
@@ -78,6 +81,21 @@ export class Input {
       if (b(13)) y = -1;
       j = j || b(0);
       hit = hit || b(2);
+      const dir =
+        b(12) || ay > 0.58
+          ? 'u'
+          : b(13) || ay < -0.58
+            ? 'd'
+            : b(14) || ax < -0.58
+              ? 'l'
+              : b(15) || ax > 0.58
+                ? 'r'
+                : '';
+      if (dir && dir !== this.dir && this.menu()) {
+        this.device = 'pad';
+        this.on(dir, 'pad');
+      }
+      this.dir = dir;
       const now = {
         jump: b(0),
         atk: b(2),
@@ -86,12 +104,18 @@ export class Input {
         ult: b(11),
         drink: b(4) || b(6),
         pause: b(9),
-        ok: b(0),
       };
       for (const k in now) {
-        if (now[k] && !this.pad[k]) this.on(k, 'pad');
+        if (now[k] && !this.pad[k]) {
+          this.device = 'pad';
+          this.on(k, 'pad');
+        }
         this.pad[k] = now[k];
       }
+    } else if (this.dir || this.device === 'pad') {
+      this.pad = {};
+      this.dir = '';
+      this.device = 'keys';
     }
     this.x = x;
     this.y = y;

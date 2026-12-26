@@ -1,12 +1,13 @@
 // Keep the play plane clear. The white stroke is health, each celadon interval is one K.
 import { TUNE, isBroken } from './combat/tuning.js';
 import CSS from './ui.css';
+import OPENING from './opening/style.css';
 export class UI {
   constructor(g) {
     this.g = g;
     this.el = document.getElementById('ui');
     const st = document.createElement('style');
-    st.textContent = CSS;
+    st.textContent = CSS + OPENING;
     document.head.append(st);
     this.el.innerHTML = `<div class="hp"><svg viewBox="0 0 330 26" preserveAspectRatio="none"><path d="M3 15 C60 7 180 20 327 11" stroke="#05060a" stroke-opacity=".55" stroke-width="13" fill="none" stroke-linecap="round"/><path class="lag" d="M3 15 C60 7 180 20 327 11" stroke="#e8573a" stroke-width="7" fill="none" pathLength="100"/><path class="now" d="M3 15 C60 7 180 20 327 11" stroke="#f6f1e4" stroke-width="7.5" fill="none" pathLength="100"/></svg>
       <div class="qiTrack"><div class="qiNow"></div><div class="qiTicks"></div></div>
@@ -41,6 +42,9 @@ export class UI {
     this.prs = q('.press');
     this.napE = q('.nap');
     this.fin = q('.fin');
+    this.hint.addEventListener('click', () => {
+      if (g.mode === 'play' && g.pro?.shaped && g.pro.n === 1) g.key('sheath');
+    });
     this.lagV = 1;
     this.pl = [];
   }
@@ -232,6 +236,7 @@ export class UI {
 
   // its name, where that is, and a line of 庄子 beside it: | begins the next column
   chapter(a, b, ms = 3200, verse = '') {
+    this.card.classList.toggle('bankTitle', this.g.level?.id === 'learn' && a === this.g.dream.name);
     this.card.querySelector('div').textContent = a;
     this.card.querySelector('p').textContent = b || '';
     this.card.querySelector('blockquote').innerHTML = verse
