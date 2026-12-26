@@ -1,9 +1,10 @@
 // 惠施: chancellor of 梁, who has quarrelled with 子休 all his life. The night the city fell he took hold of the blade and would not let it close. One hand has never let go of it since; he fights with the other.
 // 破名: he goes by another man's name. The first white blade of his that she turns takes it off him; if she never turns one, they come to cross blades in the end all the same.
+// Whatever she knows he can take, and he gives it back: without the name he goes through her and turns round (过身), his sword comes in behind his own writing and behind his own wave, and whoever keeps hacking at his guard finds him gone from there.
 // 盛景: three old pictures come up on the paper, and he stands in each and does what belonged there. Whatever undid it then undoes it now. After each of them the two talk, and nobody strikes.
 // 执念: the sword is broken and the pictures are gone. He stands before the brook with an empty hand. Nothing he does now can kill, nothing she does can hurt; it only takes time.
 // He is not beaten. He kneels, his hand on the blade, and from there on dreams/paper has it (half.js).
-import { clamp, damp, lerp, PI, pick, rnd, sign, segDist } from '../util.js';
+import { clamp, damp, E, lerp, PI, pick, rnd, sign, segDist } from '../util.js';
 import { Figure } from '../figure.js';
 import { M, STRIDE } from '../batch.js';
 import { ALL } from '../save.js';
@@ -12,6 +13,7 @@ import { Surge } from '../surge.js';
 import { Self } from './self.js';
 import { drawSleeve, sleeves } from './sleeve.js';
 
+const LEAD = 0.34; // as for everybody else (boss.js)
 const N = {
   hp: 6400,
   need: 24,
@@ -19,14 +21,25 @@ const N = {
   slow: [1, 1, 1],
   rest: [0.8, 0.7, 0.75],
   moves: [
-    ['zheng', 'tui', 'ming', 'lang'],
-    ['zheng', 'tui', 'ming', 'lang'],
+    ['zheng', 'tui', 'ming', 'lang', 'guo'],
+    ['zheng', 'tui', 'ming', 'lang', 'guo'],
     ['lan', 'zhua'],
   ],
   zheng: { wind: { first: 0.7, then: 0.55 }, d: 13, reach: 260, v: 620 },
   tui: { wind: 0.9, d: 18, reach: 230, v: 760, push: 620 },
   ming: { wind: 0.95, d: 13, gap: 190, w: 50, v: 1500 },
   lang: { wind: 0.95, d: 15, v: 980 },
+  guo: { wind: 0.85, d: 13, near: 300, past: 230, far: 640, t: 0.17 }, // past: so far behind her he stops
+  // ---- his feet. A list: the first time she stands before him, the second, and so on
+  then: [1, 1, 0.5, 0], // how often the one thing leads to the next, once he goes by his own name
+  turned: { d: 13, reach: 260, v: 620, wind: 0.62 }, // the blow that comes after
+  gives: { blows: [3, 3, 5, 1e9], keep: 0.9, far: 330, t: 0.22 }, // so many blows on his guard, none of them longer than `keep` after the last, and he is no longer there
+  stand: [
+    [170, 220],
+    [330, 420],
+  ], // by turns: well within her reach, and out of it
+  spare: 3, // for whoever has lost to him so often he no longer goes through her
+  away: 330, // how far from her he stands in a picture. Her other side
   // ---- the three pictures. stay: how long the strings hang there
   tai: { wind: { first: 0.7, then: 0.6 }, d: 12, reach: 760 },
   deng: { wind: 1.0, d: 13 },
@@ -147,6 +160,7 @@ export class Hui extends Self {
       tui: ['推山', '白'],
       ming: ['铭文', '地'],
       lang: ['山水浪', '红'],
+      guo: ['过身', '红'],
       tai: ['戏台 · 连袖', '白', 2],
       deng: ['莲灯 · 红路', '红', 2],
       yun: ['云霞 · 拨弦', '红', 2],
@@ -170,6 +184,9 @@ export class Hui extends Self {
     this.hand = { x: o.x - 40, y: 88 };
     this.met_ = 0;
     this.metT = 0;
+    this.blows = this.blowT = 0; // on his guard, one after the other
+    this.gait = 0;
+    this.used = { tui: 1 }; // the push can wait: first the ones that make her move
     this.fr = 'kneel';
     this.f = -1;
     this.x = o.x;
@@ -335,25 +352,98 @@ export class Hui extends Self {
     this.rig.stop();
     this.fr = null;
     if (this.toSay) yield* this.speak();
-    const want = bare ? 130 : rnd(230, 340);
+    const want = bare ? 130 : rnd(...N.stand[(this.gait ^= 1)]);
     this.tick = (dt) => {
       const dx = p.x - this.x,
         d = Math.abs(dx);
       this.f = sign(dx || 1);
-      const v = d > want + 40 ? this.f : d < want - 70 && !bare ? -this.f * 0.6 : 0;
+      const v = d > want + 40 ? this.f : d < want - 50 && !bare ? -this.f : 0;
       this.vx = damp(this.vx, v * (bare ? 420 : 330), 7, dt);
     };
-    yield w;
+    let left = null;
+    for (let t = 0; t < w; t += 0.03) {
+      yield 0.03;
+      if (bare || this.blows < this.given(N.gives.blows) || this.force) continue;
+      yield* this.gives();
+      left = this.named ? this.least(['zheng', 'guo', 'lang', 'ming']) : 'zheng';
+      break;
+    }
     this.tick = null;
     if (p.dead) return void this.next(1);
-    const m = this.force || this.choose();
+    const m = this.force || (this.due_ || this.owes_ ? null : left) || this.choose();
     this.force = null;
     this.last2 = this.last;
     this.last = m;
     this.scene = SCENES.includes(m) ? m : null;
+    this.used[m] = (this.used[m] || 0) + 1;
     yield* this[m](1);
     if (this.scene) this.missed(m);
     this.next(this.by(N.rest));
+  }
+
+  // he does not stand there to be cut at. Back, if there is paper behind him; if not, past her
+  *gives() {
+    const g = this.g,
+      p = g.player,
+      B = N.gives,
+      [l, r] = this.lock,
+      d = -sign(p.x - this.x || 1),
+      room = d > 0 ? r - this.x : this.x - l;
+    this.blows = 0;
+    g.sfx('wipe');
+    g.fx.ink(this.x, this.y + 70, 7, 260);
+    yield* this.goes(room > B.far + 40 ? this.x + d * B.far : p.x - d * B.far * 0.75, B.t);
+    yield 0.12;
+  }
+
+  // on his feet from here to there, sword down; there is nothing in it that hurts
+  *goes(x, sec) {
+    const g = this.g,
+      p = g.player,
+      x0 = this.x,
+      x1 = clamp(x, this.lock[0] + 60, this.lock[1] - 60);
+    let t = 0;
+    this.vx = 0;
+    this.rig.play('v', [[sec + 0.2, 'veil', { sy: 0.94, sx: 1.05 }, { sy: 0.98 }]]);
+    this.tick = (dt) => {
+      t += dt;
+      this.x = lerp(x0, x1, E.io(clamp(t / sec)));
+      this.vx = 0;
+      this.f = sign(p.x - this.x || 1);
+      if ((this.gt = (this.gt || 0) - dt) <= 0 && t < sec) {
+        this.gt = 0.03;
+        this.snapG = 1;
+      }
+    };
+    yield sec;
+    this.tick = null;
+    this.rig.stop();
+  }
+
+  // Whoever sheathes over a light of his has not seen it: the ink covers everything. So it comes once more before he does; only once, or she could keep him standing there
+  *lead(T, red, L = LEAD) {
+    yield Math.max(0.02, T - L);
+    for (let i = 0; i < 2; i++) {
+      this.inked = !!this.g.seq;
+      if (i) this.f = sign(this.g.player.x - this.x || 1); // she may have gone through him meanwhile
+      this.flashTip(red, L);
+      yield L;
+      if (!this.inked) return;
+      while (!i && this.g.seq) yield 0.02;
+      if (!i) yield 0.16;
+    }
+  }
+
+  // one thing leads to the next: for whoever has taken the name off him, and less so for one he has beaten
+  get goesOn() {
+    return this.named && rnd() < this.given(N.then);
+  }
+
+  // the blow that comes after something else: he walks up, and it has its light like any other
+  *turned() {
+    yield* this.close(230);
+    yield* this.blow(N.turned.wind, 'strike', N.turned);
+    yield 0.3;
   }
 
   choose() {
@@ -363,8 +453,8 @@ export class Hui extends Self {
       this.begun = 1;
       return 'zheng';
     }
-    if (this.phase === 1 && !this.named && this.hp <= N.turn[0] * this.maxHp) return 'jia';
-    if (this.phase === 2 && this.broken.size < 3 && !SCENES.includes(this.last)) {
+    if (this.owes_) return 'jia';
+    if (this.due_) {
       for (let i = 0; i < 3; i++) {
         const k = SCENES[(this.next_ + i) % 3];
         if (this.broken.has(k)) continue;
@@ -374,7 +464,24 @@ export class Hui extends Self {
     }
     // as long as he goes by the other name his sword is what he shows most
     if (!this.named && this.last !== 'zheng' && rnd() < 0.5) return 'zheng';
-    return pick(L.filter((m) => m !== this.last));
+    return this.least(L);
+  }
+
+  // what she has seen least of
+  least(L) {
+    const set = L.filter((m) => m !== this.last && (m !== 'guo' || (this.g.tries || 0) < N.spare)),
+      n = Math.min(...set.map((m) => this.used[m] || 0));
+    return pick(set.filter((m) => (this.used[m] || 0) === n));
+  }
+
+  // is it time for one of the pictures
+  get due_() {
+    return this.phase === 2 && this.broken.size < 3 && !SCENES.includes(this.last);
+  }
+
+  // she has never turned a blade of his, and has cut him so far all the same
+  get owes_() {
+    return this.phase === 1 && !this.named && this.hp <= N.turn[0] * this.maxHp;
   }
 
   // ---- 对谈: nobody strikes, and what was once said on the bridge comes down on the paper
@@ -531,7 +638,13 @@ export class Hui extends Self {
   }
 
   onHit(a) {
-    if (this.phase < 3) return super.onHit(a);
+    if (this.phase < 3) {
+      if (this.st === 'fight') {
+        this.blows += a.heavy ? 2 : 1;
+        this.blowT = N.gives.keep;
+      }
+      return super.onHit(a);
+    }
     this.ink(a.dir);
     this.worn();
     return true;
@@ -650,6 +763,14 @@ export class Hui extends Self {
       [3, 'veil', {}, {}],
     ]);
     this.vx = 0;
+    // he goes into the picture on the side she is not looking at
+    const p = this.g.player,
+      d = sign(p.x - this.x || 1),
+      [l, r] = this.lock,
+      room = d > 0 ? r - p.x : p.x - l;
+    this.blows = 0;
+    yield* this.goes(p.x + (room > N.away + 60 ? d : -d) * N.away, 0.42);
+    this.rig.play('v', [[3, 'veil', { sy: 0.98 }, {}]]);
     if (!this.quiet) yield* page.pass(BY[k], this.fails[k] ? 0.2 : 0.5);
     page.show(k);
     yield 0.45;
@@ -813,9 +934,65 @@ export class Hui extends Self {
     this.vx = 0;
     this.rig.play('w', [[3, 'veil', { sy: 0.97 }, {}]]);
     g.sfx('brush', 4);
-    [-1, 0, 1, 2].forEach((i, n) => g.haz.push(new Law(this, p.x + s * i * N.ming.gap, LAWS[n])));
-    yield N.ming.wind + 0.45;
-    yield 0.3;
+    const x = p.x;
+    [-1, 0, 1, 2].forEach((i, n) => g.haz.push(new Law(this, x + s * i * N.ming.gap, LAWS[n])));
+    if (!this.goesOn) {
+      yield N.ming.wind + 0.45;
+      yield 0.3;
+      return;
+    }
+    // while they still hang there he walks round to the side with fewer of them
+    this.tick = (dt) => {
+      const to = clamp(x - s * 330, this.lock[0] + 60, this.lock[1] - 60) - this.x;
+      this.vx = damp(this.vx, clamp(to * 5, -430, 430), 8, dt);
+      this.f = sign(p.x - this.x || 1);
+    };
+    yield N.ming.wind + 0.3;
+    this.tick = null;
+    yield* this.turned();
+  }
+
+  // 过身: her own way through, given back. Red: against it, or out of it. Then he is behind her
+  *guo() {
+    const g = this.g,
+      p = g.player,
+      B = N.guo;
+    yield* this.close(B.near);
+    this.f = sign(p.x - this.x || 1);
+    this.vx = 0;
+    this.rig.play('w', [
+      [0.24, 'draw', { sy: 0.97 }, { x: -12, r: 0.04 }],
+      [2, 'draw', { x: -12, r: 0.04 }, { x: -28, r: 0.09 }],
+    ]);
+    yield* this.lead(B.wind, true);
+    const f = this.f, // as he stood when the light came: whoever is behind him by now is through already
+      x0 = this.x,
+      x1 = clamp(x0 + f * clamp(Math.abs(p.x - x0) + B.past, 320, B.far), this.lock[0] + 60, this.lock[1] - 60);
+    this.rig.play('h', [
+      [0.08, 'thrust', { sx: 1.24, sy: 0.92, x: 26 }, { x: 10 }],
+      [0.5, 'thrust', { x: 10 }, {}],
+    ]);
+    g.sfx('dash', 2);
+    g.shake(5, f * 6);
+    let t = 0,
+      was = x0,
+      done = 0;
+    this.tick = (dt) => {
+      t += dt;
+      this.x = lerp(x0, x1, E.out(clamp(t / B.t)));
+      this.vx = 0;
+      if (t < B.t + 0.03) this.snapG = 1;
+      const near = (p.x - was) * f,
+        far = (p.x - this.x) * f;
+      was = this.x;
+      if (t < B.t && !done && near > 0 && far < 34 && p.y < 140) done = p.hurt(B.d, f, this, true);
+    };
+    yield B.t + 0.14;
+    this.tick = null;
+    g.fx.ink(x0, 60, 6, 240);
+    this.f = sign(p.x - this.x || 1);
+    if (this.goesOn) yield* this.turned();
+    else yield 0.45;
   }
 
   *lang() {
@@ -838,7 +1015,10 @@ export class Hui extends Self {
     else yield N.lang.wind;
     this.rig.play('h', [[0.6, 'slam', { sx: 1.1, x: 14 }, {}]]);
     g.sfx('whale');
-    yield 0.8;
+    if (!this.goesOn) return void (yield 0.8);
+    // right behind it he comes himself
+    yield 0.34;
+    yield* this.turned();
   }
 
   // ---- with nothing in it
@@ -922,6 +1102,8 @@ export class Hui extends Self {
   update(dt) {
     this.rig.names = this.phase === 3 || this.broke_ || this.sleeve ? BARE : ARMED;
     super.update(dt);
+    if ((this.blowT -= dt) < 0) this.blows = 0;
+    if (this.g.seq) this.inked = true;
     if (this.phase === 3 && !this.over && this.t - this.age3 > N.last) this.finish();
     // the hand that never lets go
     const h = this.hand,
