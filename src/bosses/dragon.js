@@ -75,7 +75,7 @@ class Seg extends Foe {
   }
 
   onCut(n, lines, ins, gold) {
-    this.d.hurtBy(20 + 8 * n + gold * 20 + this.spend() * 16);
+    this.d.hurtBy((20 + 8 * n + gold * 20 + this.spend() * 16) * this.g.combat.cutScale);
     this.d.poise += 0.5;
     if (this.gone) return true;
     this.snap(lines, sign(this.x - this.g.player.x), true);
@@ -192,6 +192,7 @@ class Seg extends Foe {
 export class Dragon extends Boss {
   constructor(g, o) {
     super(g, { name: '纸鸢', hp: N.hp, w: 62, h: 96, need: N.need, ...o });
+    this.turns = N.turn;
     this.noShadow = true;
     this.zoom = 0.82;
     this.mid = (o.lock[0] + o.lock[1]) / 2;
@@ -557,7 +558,8 @@ export class Dragon extends Boss {
     yield 0.35;
   }
 
-  glintJaw(red) {
+  glintJaw(red, lead) {
+    this.g.combat.signal(this, red, lead, () => this.mouth());
     const q = this.mouth();
     this.g.sfx('glint');
     this.g.fx.glint(q[0], q[1], red ? VER : PALE, 1.8);
@@ -753,6 +755,7 @@ export class Dragon extends Boss {
     }
     if (this.phase === 2 && !this.told3 && this.hp < this.maxHp * N.turn[1] && !this.over) {
       this.told3 = 1;
+      this.turns = []; // The last scripted HP gate has already fired.
       this.bark(this.script.p3);
     }
     if (this.cutT !== undefined) this.cutT += dt;

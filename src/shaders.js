@@ -54,16 +54,23 @@ SH.blit = [
 ];
 SH.water = [
   FULL,
-  `in vec2 vUv;out vec4 o;uniform sampler2D uTex;uniform float uWL,uT,uRip,uSunX;uniform vec4 uDeep,uKey;${VIEW}${NOISE}
+  `in vec2 vUv;out vec4 o;uniform sampler2D uTex;uniform float uWL,uT,uRip,uSunX;uniform vec3 uWake;uniform vec4 uDeep,uKey;${VIEW}${NOISE}
 void main(){vec2 w=unproject(vUv*2.-1.);float d=uWL-w.y;if(d<0.)discard;
  float persp=1./(1.+d*.012);vec2 q=vec2(w.x*.012*persp+uT*.05,d*.055*persp-uT*.12);
  float n1=vn(q*vec2(2.,3.))-.5,n2=vn(q*vec2(5.,9.)+uT*.35)-.5;float amp=uRip*(3.+d*.16);
  vec2 m=vec2(w.x+(n1+n2*.6)*amp*2.2,uWL+d*1.02+(n1*.7+n2)*amp*1.6);
+ float wake=0.;
+ if(uWake.z>0.){
+   float ring=length(vec2(w.x-uWake.x,(d-4.)*4.1))-uWake.y+n1*7.;
+   float wave=sin(ring*.116)*exp(-abs(ring)*.016)*uWake.z;
+   m.y+=wave*(26.+d*.13);
+   wake=smoothstep(.06,.67,abs(wave))*(.4+n2*.43);
+ }
  vec2 s=project(m)*.5+.5;s.y=min(s.y,.995);vec3 c=texture(uTex,s).rgb*.55+texture(uTex,s+vec2(.004,.004)).rgb*.45;
  float fr=exp(-d*.0042);c=mix(uDeep.rgb,c*uDeep.a,.28+.6*fr);
  float gl=smoothstep(.72,.98,vn(vec2(w.x*.03+uT*.3,d*.22-uT*.7))*.6+vn(vec2(w.x*.011-uT*.2,d*.5))*.45);
  float sx=exp(-pow((w.x-uSunX)*.0035,2.));c+=uKey.rgb*gl*(.18+.95*sx)*uKey.a*(.35+fr);
- float line=smoothstep(3.5,0.,abs(d-1.5+n2*3.));c+=uKey.rgb*line*.35;o=vec4(c,0.);}`,
+ float line=smoothstep(3.5,0.,abs(d-1.5+n2*3.));c+=uKey.rgb*line*.35+vec3(.64,.9,1.)*wake;o=vec4(c,0.);}`,
 ];
 SH.batch = [
   `layout(location=0)in vec4 aP;layout(location=1)in vec2 aU;layout(location=2)in vec4 aC;layout(location=3)in vec2 aM;

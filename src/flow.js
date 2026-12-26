@@ -1,6 +1,5 @@
 // The way through the game: title, into a dream, out of it, the next one, the last page. Nothing here knows how anybody fights.
 import { HAN } from './util.js';
-import { T } from './player.js';
 import { flasks } from './ease.js';
 import { strips } from './talk.js';
 import { OPENING, woke } from './story.js';
@@ -50,7 +49,7 @@ export class Flow {
     ).join('');
     const rest = `${anySlip || book.seen.xu ? '<i style="flex-basis:100%"></i>' : ''}${anySlip ? button('slips', '旧简') : ''}${book.seen.xu ? button('xu', '序') : ''}`;
     const keys =
-      '<p style="opacity:.8"><kbd>A</kbd><kbd>D</kbd> 走　<kbd>W</kbd> 跳　<kbd>J</kbd> 斩与格　<kbd>K</kbd> 穿　<kbd>L</kbd> 归鞘　<kbd>H</kbd> 喝药</p>';
+      '<p style="opacity:.8"><kbd>A</kbd><kbd>D</kbd> 走　<kbd>W</kbd> 跳　<kbd>J</kbd> 斩与格　<kbd>K</kbd> 耗气穿行　<kbd>L</kbd> 归鞘　<kbd>H</kbd> 喝药</p>';
     e.style.opacity = 1;
     e.innerHTML = `<section><h1>间蝶<em>归鞘</em></h1><div class="menu">${game.id ? button('go', '续梦') : ''}${button('new', '入梦')}${game.learnt ? button('learn', '学步') : ''}${dreams}${rest}</div>${keys}</section>`;
     g.menu.open([...e.querySelectorAll('button')], (a) => this.begin(a));
@@ -101,7 +100,7 @@ export class Flow {
       pro = a === 'new' && !g.fast;
     g.stat = {};
     this.sum = back ? old.sum : null;
-    p.maxWings = (back ? old.wings : +a ? T.wings + +a : 0) || T.wings; // one more butterfly for every dream before this one
+    g.combat.restore(back || a === 'learn' || +a ? old.combat : null);
     if (back) {
       g.load(old.id, { x: old.x, y: old.y || 0 });
       Object.assign(g.stat, old.stat);
@@ -173,13 +172,27 @@ export class Flow {
     const g = this.g,
       s = g.ui.stat;
     g.mode = 'pause';
+    g.combat.queued = 0;
+    g.combat.audio.pause();
     g.snd.duck(true);
     s.classList.add('on');
-    s.innerHTML = `<section><h2>歇</h2><div class="menu" style="margin-top:5vh;display:grid;gap:.8em;justify-items:center">${button('r', '继续')}${g.lesson ? button('s', '跳过学步') : button('c', '回到上一处白纸')}${button('t', '回到开头')}</div></section>`;
+    const p = g.player,
+      combat = g.combat;
+    const guide = [
+      '生命 ' + Math.ceil(p.hp) + ' / ' + p.maxHp + '　气 ' + Math.floor(p.mp) + ' / ' + p.maxMp,
+      'K 穿行耗一格　迎红退气　白光按 J 格挡回气',
+      'J 四连破刃　L 归鞘断痕',
+      combat.hasHeavy ? '地面 ↓ + J 蓄力重击　破刃后蓄满追击' : '',
+      combat.hasButterfly ? 'U 化蝶　按一次连穿三次，自动归鞘　手柄按下右摇杆发动' : '',
+    ]
+      .filter(Boolean)
+      .join('<br>');
+    s.innerHTML = `<section><h2>歇</h2><p class="combatGuide">${guide}</p><div class="menu" style="margin-top:5vh;display:grid;gap:.8em;justify-items:center">${button('r', '继续')}${g.lesson ? button('s', '跳过学步') : button('c', '回到上一处白纸')}${button('t', '回到开头')}</div></section>`;
     g.menu.open([...s.querySelectorAll('button')], (a) => {
       s.classList.remove('on');
       g.snd.duck(false);
       g.mode = 'play';
+      if (a === 'r') g.combat.audio.resume();
       if (a === 'c') this.wake();
       if (a === 's') this.learnt();
       if (a === 't') this.home();
@@ -195,6 +208,7 @@ export class Flow {
       x: g.check.x,
       y: g.check.y,
       wings: g.player.maxWings,
+      combat: { ...g.combat.record },
       reach: placeOf(id) > placeOf(far) ? id : far,
       learnt: 1,
       sum: this.sum,
@@ -229,8 +243,7 @@ export class Flow {
   leave() {
     const g = this.g,
       p = g.player,
-      d = this.next,
-      w = p.maxWings;
+      d = this.next;
     p.ctl = false;
     if (d === AFTER) {
       this.ending();
@@ -243,7 +256,6 @@ export class Flow {
       this.show(d, () => {
         g.mode = 'play';
         g.load(d.id);
-        p.maxWings = p.wings = w;
         this.store();
         p.ctl = true;
         g.ui.show(true);
@@ -268,7 +280,13 @@ export class Flow {
     g.book.last = { kills: this.sum.kills, best: this.sum.best };
     g.book.runs++;
     g.save.keep();
-    g.save.put({ reach: ORDER[ORDER.length - 1].id, learnt: 1, sum: this.sum, done: 1 });
+    g.save.put({
+      reach: ORDER[ORDER.length - 1].id,
+      learnt: 1,
+      sum: this.sum,
+      done: 1,
+      combat: { ...g.combat.record },
+    });
     this.reel(AFTER);
     this.dark(1500);
     g.ui.show(false);

@@ -109,6 +109,7 @@ export class Soldier extends Foe {
       asleep = !this.awake;
     let d = 24 * n + (inHull ? 30 : 0) + gold * 16 + 15 * this.spend();
     if (asleep) d = this.heavy ? 100 * n : 999;
+    else d = Math.round(d * g.combat.cutScale);
     this.hp -= d;
     this.marks.length = 0;
     this.rig.flash = 0.1;

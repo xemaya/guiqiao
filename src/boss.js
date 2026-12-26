@@ -3,6 +3,8 @@
 import { PI, rnd, sign } from './util.js';
 import { STRIDE } from './batch.js';
 import { Foe } from './foes/foe.js';
+import { bladeCut, bladeHit, pressure } from './combat/blade.js';
+import { TUNE, isBroken } from './combat/tuning.js';
 
 export const WARN = (red, k) => (red ? [1, 0.13, 0.05, 0.25 + 0.6 * k] : [1, 0.86, 0.58, 0.25 + 0.6 * k]);
 const VER = [1, 0.12, 0.05, 1],
@@ -23,6 +25,7 @@ export class Boss extends Foe {
     this.awake = true;
     this.maxHp = this.hp;
     this.poise = 0;
+    this.payoff = false;
     this.need = o.need || 6;
     this.wait = 0;
     this.co = null;
@@ -112,7 +115,7 @@ export class Boss extends Foe {
   onHit(a) {
     const g = this.g;
     if (this.over) return false;
-    this.hurtBy(a.dmg);
+    bladeHit(this, a);
     this.crack(a.heavy ? 2 : 1);
     this.rig && ((this.rig.flash = 0.05), this.rig.squash && this.rig.squash(0.9));
     g.sfx(a.heavy ? 'hitBig' : 'hit');
@@ -121,12 +124,11 @@ export class Boss extends Foe {
     return true;
   }
 
-  onCut(n, lines, ins, gold) {
+  onCut(n, lines, ins, gold, seams) {
     if (this.over) return false;
     this.marks.length = 0;
     const c = this.spend();
-    this.poise += n + (ins ? 1.5 : 0) + gold + c * 0.3;
-    this.hurtBy(22 * n + (ins ? 26 : 0) + gold * 22 + c * 22);
+    bladeCut(this, n, ins, gold, c, seams);
     if (this.rig) this.rig.flash = 0.1;
     const g = this.g;
     for (const [x, y, a] of lines) {
@@ -145,15 +147,14 @@ export class Boss extends Foe {
       620,
       0.4,
     );
-    if (!this.over && this.poise >= this.need) this.stagger();
     return this.over;
   }
 
   // her blade met mine: a clean one throws me off for a moment
   onParry(p, fine) {
     if (this.over || this.st === 'stun') return;
-    this.poise += fine ? 1.6 : 0.8;
-    this.hurtBy(fine ? 18 : 9);
+    this.poise += (this.need * (fine ? TUNE.blade.precise : TUNE.blade.foil)) / 100;
+    this.hurtBy(fine ? 52 : 9);
     this.met = fine ? 2 : 1;
     this.rig && this.rig.squash && this.rig.squash(1.4);
     if (this.over) return;
@@ -168,7 +169,22 @@ export class Boss extends Foe {
     }
   }
 
+  // The ultimate is a separate source. It cannot finish a boss, skip a phase
+  // or operate an environmental target. Special bosses can reject it here.
+  onButterfly(power) {
+    if (this.over || this.parting || this.hidden || this.st === 'intro' || this.hp <= 1) return false;
+    const broken = isBroken(this),
+      rule = TUNE.ultimate;
+    const floor = Math.max(1, (this.turns?.[this.phase - 1] || 0) * this.maxHp + 1);
+    const dmg = Math.max(0, Math.min(this.hp - floor, this.maxHp * (broken ? rule.broken : rule.guarded) * power));
+    if (dmg > 0) this.hurtBy(dmg / (this.st === 'stun' ? 1.35 : 1));
+    if (!broken) pressure(this, rule.pressure * power);
+    return true;
+  }
+
   stagger(t = 2.3) {
+    this.payoff = true;
+    this.breakTime = t;
     this.poise = 0;
     this.halt();
     this.stunT = t;
@@ -195,11 +211,12 @@ export class Boss extends Foe {
   // the rule of every flash: it comes LEAD before the blow, so the hand that answers the light is on time
   *lead(T, red, L = LEAD) {
     yield Math.max(0.02, T - L);
-    this.glintJaw ? this.glintJaw(red) : this.flashTip(red);
+    this.glintJaw ? this.glintJaw(red, L) : this.flashTip(red, L);
     yield L;
   }
 
-  flashTip(red) {
+  flashTip(red, lead = LEAD) {
+    this.g.combat.signal(this, red, lead);
     const t = this.rig.j.tip;
     this.g.sfx('glint');
     this.g.fx.glint(t[0], t[1], red ? VER : PALE, 1.5);

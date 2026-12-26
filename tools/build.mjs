@@ -22,7 +22,7 @@ if (at < 0) {
   await mkdir(path.join(root, 'dist'), { recursive: true });
   await esbuild.build({ ...opt, minify: true, outfile: path.join(root, 'dist/game.js') });
   await cp(path.join(root, 'index.html'), path.join(root, 'dist/index.html'));
-  for (const d of ['art', 'font', 'music', 'film'])
+  for (const d of ['art', 'font', 'music', 'film', 'sfx'])
     await cp(path.join(root, 'assets', d), path.join(root, 'dist/assets', d), {
       recursive: true,
       filter: (f) => !f.endsWith('.ttf'),
@@ -38,6 +38,7 @@ if (at < 0) {
       '.woff2': 'font/woff2',
       '.json': 'application/json',
       '.mp3': 'audio/mpeg',
+      '.wav': 'audio/wav',
       '.m4a': 'audio/mp4',
       '.jpg': 'image/jpeg',
       '.mp4': 'video/mp4',

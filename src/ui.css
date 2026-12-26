@@ -1,3 +1,21 @@
+#ui.metamorphosis .hp,
+#ui.metamorphosis .yao,
+#ui.metamorphosis .combo,
+#ui.metamorphosis .hint,
+#ui.metamorphosis .boss,
+#ui.metamorphosis .pops,
+#ui.metamorphosis .card {
+  opacity: 0 !important;
+  transition-duration: 0.095s;
+}
+#ui .combatGuide {
+  font:
+    clamp(12px, 2vh, 17px) / 1.8 'PingFang SC',
+    sans-serif;
+  letter-spacing: 0.04em;
+  color: #ebeadc;
+  margin-top: 1.1em;
+}
 #ui .hp {
   position: absolute;
   left: 4vw;
@@ -14,11 +32,133 @@
   height: 100%;
   overflow: visible;
 }
+#ui .qiTrack,
+#ui .bladeTrack {
+  position: absolute;
+  height: 5px;
+  inset: 29px 0 auto 0;
+  background: #03181ac2;
+  box-shadow:
+    0 0 0 1px #eeedd84d,
+    0 1px 4px #0005;
+  border-radius: 3px;
+}
+#ui .qiNow,
+#ui .qiTicks,
+#ui .bladeValue {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  border-radius: 3px;
+}
+#ui .qiNow {
+  background: linear-gradient(to right, #54b4ae, #adf9ee);
+}
+#ui .dry .qiNow {
+  background: #a2aaa3;
+}
+#ui .qiTicks {
+  background-image: linear-gradient(to right, transparent calc(100% - 2px), #081f26 0);
+}
+#ui .qiLabel {
+  position: absolute;
+  right: calc(100% + 6px);
+  top: 31px;
+  color: #d6faf2;
+  font:
+    17px/0 MSZ,
+    'Kaiti SC',
+    serif;
+  text-shadow:
+    0 1px 4px #001519,
+    0 0 2px #001519;
+}
+#ui .transform {
+  display: none;
+  place-items: center;
+  position: absolute;
+  left: calc(100% + 16px);
+  top: 0;
+  width: 43px;
+  height: 43px;
+  border-radius: 50%;
+  background: #061820bb;
+  color: #f5ead1;
+  font:
+    22px MSZ,
+    'Kaiti SC',
+    serif;
+}
+#ui .chargeRing {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(#ffdf91 var(--full, 0deg), #fff6de42 0);
+  mask: radial-gradient(farthest-side, transparent 83%, black 85%);
+}
+#ui .transform small {
+  position: absolute;
+  bottom: -6px;
+  right: -3px;
+  color: #f6edcf;
+  border: 1px solid #f6edcf99;
+  background: #132327;
+  border-radius: 3px;
+  font: 11px/15px monospace;
+  padding: 0 3px;
+}
+#ui .transform.ready {
+  color: #ffe09d;
+  box-shadow: 0 0 16px #f4b852a8;
+}
+#ui .boss .bladeTrack {
+  top: calc(100% + 5px);
+  height: 4px;
+}
+#ui .bladeValue {
+  background: #f1bc68;
+}
+#ui .broken .bladeValue {
+  background: #fff1b5;
+  box-shadow: 0 0 8px #fff2a5;
+}
+#ui .bladeTrack span {
+  position: absolute;
+  left: calc(100% + 12px);
+  bottom: -5px;
+  color: #fff0ae;
+  font:
+    15px 'Kaiti SC',
+    serif;
+  white-space: nowrap;
+  text-shadow:
+    0 0 6px #130806,
+    0 1px 2px black;
+}
+@media (max-width: 700px) {
+  #ui .hp {
+    left: 7vw;
+    width: 35vw;
+  }
+  #ui .qiLabel {
+    font-size: 14px;
+  }
+  #ui .transform {
+    width: 36px;
+    height: 36px;
+    font-size: 18px;
+    left: calc(100% + 10px);
+  }
+  #ui .bladeTrack span {
+    font-size: 12px;
+    left: calc(100% + 6px);
+  }
+}
 #ui .yao {
   position: absolute;
   transform-origin: 0 50%;
   left: 4vw;
-  top: calc(4.2vh + 34px);
+  top: calc(4.2vh + 46px);
   display: flex;
   gap: 5px;
   align-items: center;

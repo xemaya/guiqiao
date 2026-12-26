@@ -40,6 +40,7 @@ export class Thing {
       B = this.box,
       [x, y, len] = chord(this.x + this.gap[0], this.y + this.gap[1], a, B[0], B[1], B[2], B[3]);
     this.q = gapOf(this, x, y, a, len);
+    this.q.freeQi = !this.temp; // Structural traversals must always be reachable.
     if (this.k === 'floor') {
       this.plat = { x0: B[0], x1: B[2], y: B[3], h: this.h, thin: true, hide: true, t: 'bone' };
       g.level.plats.push(this.plat);
@@ -511,6 +512,30 @@ export class Stones extends Rule {
       if (r !== null) return { x: r, by: q };
     }
     return null;
+  }
+
+  // Only stones raised during combat. Permanent puzzle stones still require their gold joint.
+  onChargedStrike(p, attack, x, y) {
+    if (attack.pushedStone) return;
+    let nearest = null;
+    for (const stone of this.list) {
+      if (!stone.wall || !stone.temp || attack.hits.has(stone) || stone.up < 0.99) continue;
+      const [left, bottom, right, top] = stone.box;
+      if (
+        x + attack.box[2] < left ||
+        x - attack.box[2] > right ||
+        y + attack.box[3] < bottom ||
+        y - attack.box[3] > top
+      )
+        continue;
+      if (!nearest || Math.abs(stone.x - p.x) < Math.abs(nearest.x - p.x)) nearest = stone;
+    }
+    if (!nearest) return;
+    attack.pushedStone = true;
+    attack.hits.add(nearest);
+    nearest.part(p.f);
+    this.g.stop(0.08);
+    this.g.shake(11);
   }
 
   gaps(list) {

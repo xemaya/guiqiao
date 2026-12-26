@@ -29,6 +29,7 @@ export class Scenery {
       A = this.looks[i],
       B = this.looks[j],
       m = (k) => (Array.isArray(A[k]) ? mix(A[k], B[k], t) : lerp(A[k], B[k], t));
+    const mist = m('mist');
     this.A = A;
     this.B = B;
     this.t = t;
@@ -53,7 +54,7 @@ export class Scenery {
       gain: m('gain'),
       rayC: m('ray'),
       rk: m('rk'),
-      mist: m('mist'),
+      mist: [...mist.slice(0, 3), mist.at(-1)], // older palettes add opacity after RGBA
       star: m('star'),
       vig: t > 0.5 ? B.vig : A.vig,
       ink: lerp(A.ink || 0, B.ink || 0, t),

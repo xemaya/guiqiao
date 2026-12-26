@@ -6,12 +6,13 @@ import { AU } from './player.js';
 import { EASE } from './ease.js';
 
 export class Sheath {
-  constructor(g) {
+  constructor(g, manual = false) {
     const p = g.player,
       S = p.seams,
       H = p.hull(),
       hits = [];
     this.g = g;
+    this.manual = manual;
     p.to('sheath');
     p.rig.play('sheath', MOVES.sheath);
     p.rig.hot = 1.5;
@@ -43,7 +44,10 @@ export class Sheath {
     this.done = false;
     this.click = (this.big ? 0.19 : 0.12) + this.n * this.gap;
     this.hold = this.big ? 0.13 : 0.05;
+    g.combat.sheathe(this);
     p.seams = [];
+    p.combo = p.airN = p.comboT = 0;
+    p.syncWings();
     p.nHull = false;
     g.sfx('sheath', { click: this.click, n: this.n, first: 0.05, gap: this.gap });
     g.slow = 0;
@@ -73,6 +77,7 @@ export class Sheath {
   }
 
   cut() {
+    if (this.done) return;
     const g = this.g,
       p = g.player,
       big = this.big;
@@ -109,6 +114,7 @@ export class Sheath {
       const w = g.foes.find((f) => !f.gone && !f.lamp && !f.awake && !f.boss && Math.abs(f.x - p.x) < 560);
       if (w) g.alarm(w);
     }
+    g.combat.atClick(this);
     g.teach('sheath', { kills, hull: !!this.H });
     g.stat.best = Math.max(g.stat.best, kills);
     if (this.H && this.hits.length) g.stat.hulls++;

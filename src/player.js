@@ -5,6 +5,8 @@ import { MOVES, runFrame, FLIP } from './moves.js';
 import { Batch, STRIDE } from './batch.js';
 import { bottle, CELADON } from './vial.js';
 import { EASE } from './ease.js';
+import { TUNE, isChargedStrike } from './combat/tuning.js';
+import { breathe, keepSeam, ordinary, spendDash, supporting } from './combat/qi.js';
 
 export const T = {
   run: 570,
@@ -26,15 +28,14 @@ export const T = {
   aim: 0.55,
   aimR: 480,
   seamLife: 9,
-  wings: 3,
-  regen: 1.3,
+  wings: TUNE.trailSlots,
   hang: 0.42, // seconds the fall waits after a dash
   airHang: 0.2, // and after an air cut
   glide: 175, // fastest fall while the jump key is held
   reach: 270, // an air cut flies to a foe this near
-  parry: 0.2, // a cut this young turns a white blade
-  fine: 0.42, // and it counts as clean if no other cut was thrown this shortly before
-  after: 0.1, // a red blade that lands this soon after the dash still counts as passed through
+  parry: TUNE.guardWindow, // a cut this young turns a white blade
+  fine: TUNE.guardRest, // and it counts as clean if no other cut was thrown this shortly before
+  after: TUNE.follow, // a red blade that lands this soon after the dash still counts as passed through
   perfect: 0.3, // seconds of slowed world after passing through a live blade
   // 入间
   along: 0.86, // how true the direction has to be
@@ -162,7 +163,8 @@ export class Player {
     this.g = g;
     this.rig = new Figure('hero');
     this.own = new Batch(4200);
-    this.maxHp = 100;
+    this.maxHp = TUNE.health;
+    this.maxMp = TUNE.qi;
     this.maxWings = T.wings;
     this.flaskMax = EASE.flask;
     this.seamLife = T.seamLife;
@@ -181,8 +183,17 @@ export class Player {
       t: 0,
       hp: this.maxHp,
       wings: this.maxWings,
-      wingT: 0,
-      hitN: 0,
+      mp: this.maxMp,
+      breathDelay: 0,
+      qiWarning: 0,
+      redPaid: false,
+      goldDash: false,
+      dashCost: 0,
+      recentLine: null,
+      holdT: 0,
+      holdLock: false,
+      freshAttack: 0,
+      path: null,
       jumps: 1,
       coy: 0,
       combo: 0,
@@ -238,6 +249,7 @@ export class Player {
 
   press(k) {
     this.buf[k] = k === 'drink' ? 0.45 : T.buffer;
+    if (k === 'atk') this.freshAttack = T.buffer;
   }
 
   took(k) {
@@ -252,6 +264,8 @@ export class Player {
     // dt: world seconds
     const g = this.g;
     this.t += dt;
+    this.freshAttack -= dt;
+    breathe(this, dt);
     for (const k in this.buf) this.buf[k] -= dt;
     this.inv -= dt;
     this.comboT -= dt;
@@ -290,17 +304,17 @@ export class Player {
     }
     let ax = this.ctl ? inp.x : 0;
     const ay = this.ctl ? inp.y : 0;
-    // butterflies come back on their own, quicker on the ground
-    if (this.wings + this.seams.filter((s) => !s.free).length < this.maxWings) {
-      this.wingT += dt * (this.ground ? 1 : 0.35);
-      if (this.wingT > T.regen) {
-        this.wingT = 0;
-        this.gain(1);
+    // Supporting lines do not block expiry of newer, ordinary lines.
+    for (let i = this.seams.length - 1; i >= 0; i--) {
+      const s = this.seams[i];
+      if (supporting(s)) {
+        s.t = 0;
+        continue;
       }
+      s.t += dt;
+      if (this.st !== 'sheath' && s.t > this.seamLife) this.release(this.seams.splice(i, 1)[0]);
     }
-    for (const s of this.seams) s.t += dt;
-    if (this.st !== 'sheath')
-      while (this.seams.length && this.seams[0].t > this.seamLife) this.release(this.seams.shift());
+    this.syncWings();
     if (this.st === 'sheath') {
       this.vx = damp(this.vx, 0, 14, dt);
       this.vy = damp(this.vy, 0, 14, dt);
@@ -324,7 +338,8 @@ export class Player {
       }
     }
     this.holdT = inp.atk && this.ctl ? (this.holdT || 0) + dt : 0;
-    if (this.holdT > 0.2 && this.buf.atk <= 0) this.buf.atk = 0.02; // holding J keeps cutting
+    if (!inp.atk) this.holdLock = false;
+    if (this.holdT > 0.2 && !this.holdLock && this.buf.atk <= 0) this.buf.atk = 0.02; // holding J keeps cutting
     // ---- choices, in order of urgency: dash and sheath cancel anything
     if (this.took('dash')) {
       if (this.startDash(ax, ay)) {
@@ -334,11 +349,22 @@ export class Player {
     }
     if (this.took('sheath') && this.ctl) {
       if (this.seams.length) {
-        g.sheath();
+        g.sheath(true);
         this.pose(dt, ax);
         return;
       } else if (!this.atk) {
         this.emptySheath();
+      }
+    }
+    if (this.atk?.charging) {
+      this.vx = damp(this.vx, 0, 20, dt);
+      if (!this.ctl || !this.ground) this.to(this.ground ? 'idle' : 'air');
+      else if (this.t >= TUNE.chargeFull || (this.t >= TUNE.chargeMin && !inp.atk)) this.heavy();
+      else {
+        this.rig.hot = 0.3 + (1.2 * this.t) / TUNE.chargeFull;
+        this.physics(dt, 0);
+        this.pose(dt, 0);
+        return;
       }
     }
     if (this.buf.jump > 0) {
@@ -359,7 +385,9 @@ export class Player {
     // ---- running attack
     if (this.atk) {
       const a = this.atk;
-      if (this.st === 'plunge') {
+      if (a.charging) {
+        this.vx = damp(this.vx, 0, 20, dt);
+      } else if (this.st === 'plunge') {
         this.vx = damp(this.vx, 0, 10, dt);
         if (this.t > 0.11) this.vy = -1900;
       } else if (a.sip) {
@@ -452,13 +480,19 @@ export class Player {
     }
   }
 
-  gain(n) {
-    const b = this.wings;
-    this.wings = Math.min(this.maxWings - 0, this.wings + n);
-    if (this.wings > b) {
-      this.g.sfx('wing', this.wings);
-      this.wingPop = 1;
-    }
+  // Four butterflies indicate available ordinary trail slots, never a second dash gate.
+  syncWings() {
+    const used = this.seams.filter(ordinary).length + (this.dashing && !this.path && !this.goldDash ? 1 : 0);
+    this.wings = Math.max(0, this.maxWings - used);
+  }
+
+  gain() {
+    // Compatibility for returning butterflies, lamps and pickups. Never manufacture MP.
+    this.syncWings();
+  }
+
+  get canDash() {
+    return this.mp + 1e-6 >= TUNE.dash;
   }
 
   release(s) {
@@ -476,7 +510,7 @@ export class Player {
     this.rig.play('fl', MOVES.soft);
     this.atk = { t0: 9, t1: 0, next: 0.14, end: 0.45 };
     this.g.sfx('sheathSoft');
-    this.wingT += 0.5;
+    this.syncWings();
   }
 
   // ---- 药: half a second, on the ground or in the air; anything may cut it short, what is drunk is drunk
@@ -527,7 +561,7 @@ export class Player {
   }
 
   startDash(ax, ay) {
-    if (!this.ctl) return false;
+    if (!this.ctl || this.dead || this.hide || this.dashing || this.g.seq || this.g.combat.ultimate) return false;
     let dx = Math.abs(ax) > 0.35 ? Math.sign(ax) : 0,
       dy = Math.abs(ay) > 0.35 ? Math.sign(ay) : 0;
     if (!dx && !dy) dx = this.f;
@@ -540,11 +574,7 @@ export class Player {
     dx /= l;
     dy /= l;
     const w = this.thread(dx, dy);
-    if (!w && this.wings <= 0) {
-      this.g.sfx('empty');
-      this.g.ui.shake();
-      return false;
-    }
+    if (!spendDash(this, w?.q)) return false;
     this.path = null;
     // bend a little toward whoever is in that direction, and always come out the far side
     let best = null,
@@ -577,10 +607,10 @@ export class Player {
       dy = w.n;
       L = l0 + w.L * 2 + T.past;
       if (w.n < -0.5) this.drop = 0.35;
-    } else this.wings--;
-    this.wingT = 0;
+    }
     if (dx) this.f = sign(dx);
     this.to('dash');
+    this.syncWings();
     this.d = [dx, dy];
     this.dl = L;
     this.dgone = 0;
@@ -657,6 +687,7 @@ export class Player {
         segBox(ox, oy, this.x, this.cy, e.x - e.w - 20, e.y - 14, e.x + e.w + 20, e.y + e.h + 14)
       ) {
         this.passed.add(e);
+        this.g.combat.crossed(this, e);
         e.onPass(this, Math.atan2(this.d[1], this.d[0]));
       }
     if (this.dgone >= this.dl - 0.5) this.endDash();
@@ -699,9 +730,7 @@ export class Player {
         : { a: this.da, b: [this.x, this.cy], t: 0, sd: rnd(9), gold: this.goldDash, hits: this.passed, ph: rnd(6) };
     this.path = null;
     this.goldDash = false;
-    if (hyp(s.b[0] - s.a[0], s.b[1] - s.a[1]) > 40) this.seams.push(s);
-    else this.gain(1);
-    if (this.seams.length > 9) this.seams.shift();
+    if (hyp(s.b[0] - s.a[0], s.b[1] - s.a[1]) > 40 && keepSeam(this, s)) this.recentLine = s;
     const d = this.d;
     this.vx = d[0] * T.dashOut;
     this.vy = d[1] > 0.2 ? d[1] * 380 : this.ground ? 0 : 40;
@@ -712,7 +741,8 @@ export class Player {
     this.to(this.ground ? 'idle' : 'air');
     this.flip = 1;
     this.inv = Math.max(this.inv, 0.07);
-    this.g.onSeam(this);
+    this.syncWings();
+    if (this.recentLine) this.g.onSeam(this);
   }
 
   // 界: two seams are enough. The corners are the ends of the seams, and she is the last corner herself, so moving opens or closes it.
@@ -741,9 +771,40 @@ export class Player {
   // the last cut of a chain leaves a seam of its own; it costs no butterfly
   freeSeam(x0, y0, x1, y1, hits) {
     const s = { a: [x0, y0], b: [x1, y1], t: 0, sd: rnd(9), hits: new Set(hits), ph: rnd(6), free: 1 };
-    this.seams.push(s);
-    if (this.seams.length > 9) this.seams.shift();
-    this.g.onSeam(this);
+    if (keepSeam(this, s)) this.g.onSeam(this);
+    this.syncWings();
+  }
+
+  // S + a fresh J winds up. Holding J through a chain never fabricates a heavy.
+  beginCharge() {
+    this.buf.atk = this.freshAttack = this.combo = this.comboT = 0;
+    this.holdLock = true;
+    this.to('charge');
+    this.atk = { charging: true, t0: 9, t1: 9, next: 9, end: 9 };
+    this.rig.play('charge', MOVES.charge);
+  }
+
+  heavy() {
+    const charged = this.t >= TUNE.chargeFull;
+    this.to('atk');
+    this.atk = {
+      ...HIT.a4,
+      n: 'charged',
+      committed: true,
+      charged,
+      hits: new Set(),
+      dmg: charged ? TUNE.charged : TUNE.heavy,
+      step: charged ? 710 : 450,
+      t0: 0.1,
+      t1: 0.21,
+      next: 0.36,
+      end: 0.49,
+      stop: charged ? 0.115 : 0.065,
+    };
+    this.lastCut = 0;
+    this.fine = false;
+    this.rig.play('heavy', MOVES.a4);
+    this.g.sfx('swing', 2);
   }
 
   // ---- 斩
@@ -752,6 +813,12 @@ export class Player {
     if (!this.ctl) return;
     let n;
     if (ax) this.f = sign(ax);
+    const fresh = this.freshAttack > 0;
+    if (this.ground && ay < -0.5 && fresh && this.g.combat.hasHeavy) {
+      this.beginCharge();
+      return;
+    }
+    this.freshAttack = 0;
     if (!this.ground) {
       if (ay < -0.5) {
         this.buf.atk = 0;
@@ -781,7 +848,7 @@ export class Player {
     this.to('atk');
     this.atk = { ...a, n, hits: new Set() };
     this.comboT = a.end + 0.34;
-    this.fine = this.lastCut > T.fine;
+    this.fine = fresh && this.lastCut > T.fine;
     this.lastCut = 0;
     this.rig.play(n, MOVES[n]);
     if (a.air) {
@@ -855,6 +922,7 @@ export class Player {
   hitScan(a) {
     const bx = this.x + this.f * a.box[0],
       by = this.y + a.box[1];
+    if (isChargedStrike(a)) for (const rule of this.g.rules) rule.onChargedStrike?.(this, a, bx, by);
     for (const e of this.g.targets()) {
       if (a.hits.has(e)) continue;
       if (Math.abs(e.x - bx) < a.box[2] + e.w && Math.abs(e.cy - by) < a.box[3] + e.h / 2) {
@@ -875,6 +943,9 @@ export class Player {
     if (
       e.onHit({
         dmg: a.dmg,
+        move: a.n,
+        committed: !!a.committed,
+        charged: !!a.charged,
         push: (a.push || 0) * dir,
         lift: a.lift || 0,
         launch: a.launch || a.heavy,
@@ -886,12 +957,8 @@ export class Player {
       return;
     g.stop(a.stop * (e.boss ? 0.8 : 1));
     g.shake(a.heavy ? 8 : 3, dir * 5);
-    this.hitN++;
+    g.combat.landed(a);
     for (const s of this.seams) s.t = Math.min(s.t, 1.2);
-    if (this.hitN >= 3) {
-      this.hitN = 0;
-      this.gain(1);
-    }
     if (!this.ground) {
       this.airAtk = Math.min(3, this.airAtk + 1);
       this.jumps = Math.max(this.jumps, 1);
@@ -933,17 +1000,13 @@ export class Player {
       });
     }
     if (src && src.onParry) src.onParry(this, fine);
+    g.combat.guard(src, fine);
     g.teach && g.teach('parry', fine);
   }
 
-  hurt(dmg, dir, src, red) {
+  hurt(dmg, dir, src, red, deflectable = false) {
     if (this.st === 'dash' || this.outT > 0 || this.perfectT > 0) {
-      if (this.perfectT <= 0) {
-        this.perfectT = 0.35;
-        this.goldDash = true;
-        this.gain(1);
-        this.g.perfect(this, src);
-      }
+      if (red && !deflectable && src && this.d && this.d[0] * dir < -0.25) this.g.combat.perfect(this, src);
       return 'pass';
     }
     // 格: a cut thrown in time turns a white blade. Red ones do not care.
@@ -951,15 +1014,18 @@ export class Player {
       !red &&
       this.atk &&
       this.atk.hits &&
+      !this.atk.committed &&
       this.t < T.parry &&
       !this.safe &&
       (Math.sign(-dir) === this.f || this.atk.both || !this.ground)
     ) {
-      this.parried(dir, src, this.fine);
+      this.parried(dir, src, this.fine && this.t <= TUNE.preciseWindow);
       return 'foil';
     }
     if (this.safe || this.g.god) return null;
     if (this.g.lesson && this.g.lesson.hold(src, red)) return null;
+    this.g.combat.counter = null;
+    this.g.combat.tells.delete(src);
     this.hp -= dmg;
     const g = this.g;
     g.stat.hurt += dmg;
@@ -976,6 +1042,7 @@ export class Player {
       g.fx.petals((s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2, 5, CYAN, 200, 0.7);
       this.release(s);
     }
+    this.syncWings();
     g.stop(0.09);
     g.shake(15, dir * 14);
     g.flashHurt();
@@ -1095,10 +1162,11 @@ export class Player {
     g.fx.ring(this.x, this.y + 6, 190, [0.7, 0.95, 1, 1], 1.6, 0.36, 0.25);
     g.fx.dust(this.x - 30, this.y, 8, -1);
     g.fx.dust(this.x + 30, this.y, 8, 1);
+    const strike = { n: 'slam', dmg: 18, push: 230, lift: 620, launch: 1, stop: 0.06, heavy: 1 };
     for (const e of g.targets())
       if (Math.abs(e.x - this.x) < 150 + e.w && Math.abs(e.y - this.y) < 90) {
         const d = sign(e.x - this.x);
-        this.landed(e, { dmg: 18, push: 230, lift: 620, launch: 1, stop: 0.06, heavy: 1 }, d);
+        this.landed(e, strike, d);
       }
   }
 
@@ -1206,7 +1274,7 @@ export class Player {
   }
 
   drawWings(b, t, real) {
-    // unspent butterflies circle her; they are the only gauge
+    // The empty slots circle her. The qi brush stroke says when another dash is ready.
     for (let i = 0; i < this.maxWings; i++) {
       const on = i < this.wings,
         a = t * 1.5 + (i * TAU) / this.maxWings,

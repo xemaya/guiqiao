@@ -2,7 +2,6 @@
 import { clamp, damp, rnd } from './util.js';
 import { FOES } from './foes/index.js';
 import { Bottle } from './yao.js';
-import { CYAN } from './player.js';
 import { EASE, bossLife, flasks } from './ease.js';
 
 const DRINK = { k: [['H'], '喝药'] };
@@ -143,6 +142,8 @@ export class Stage {
     }
     b.hp *= bossLife(g.tries);
     b.maxHp = b.hp;
+    p.mp = p.maxMp;
+    p.breathDelay = 0;
     p.flaskMax = flasks(g.tries);
     p.flask = p.flaskMax; // the same dream wears thinner every time you wake from it
     g.foes.push(b);
@@ -194,22 +195,12 @@ export class Stage {
     g.ui.tell(h);
   }
 
-  // he is beaten: one more butterfly for her. how: 'walk' = she walks out herself; otherwise she is taken along after a while
+  // A boss kill is not a pillar. Only a manual crossing and click grants growth. how: 'walk' = she walks out herself; otherwise she is taken along after a while
   cleared(how) {
-    const g = this.g,
-      p = g.player,
-      b = g.bossFoe;
+    const g = this.g;
     g.arena = null;
     g.ui.bossBar(null);
     g.snd.music('calm');
-    const given = () => {
-      p.maxWings++;
-      p.gain(1);
-      g.sfx('perfect');
-      g.fx.ring(p.x, p.cy, 150, CYAN, 2, 0.6);
-      g.ui.pop(0.5, 0.3, '又添一蝶', { size: 8, color: '#f6f1e4', life: 1800, ls: '.3em', glow: '0 0 20px #000a' });
-    };
-    g.after(1.1, () => g.fx.fly(b.x, b.cy, { to: () => [p.x, p.cy], life: 6, size: 22, done: given }));
     if (how === 'walk' && !g.fast) g.exit = { t: 0, x: g.level.x1 - 150 };
     else g.after(how ? 5.2 : 4.4, () => g.flow.leave());
   }

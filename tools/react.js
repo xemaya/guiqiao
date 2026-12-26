@@ -20,8 +20,13 @@ window.react = (times, only) => {
     g.fx.mute = 0;
   };
   const soldier = (k, mv, d) => () => {
-    bot.play(9999);
-    g.foes = g.foes.filter((e) => e.lamp);
+    const special = ['chop', 'hook', 'ward'].includes(k);
+    bot.set(0, 0);
+    if (special) bot.play(1100, 'ding');
+    else bot.play(9999);
+    // Keep the strike test isolated from the road, its stones and neighboring enemies.
+    g.rules = [];
+    g.foes = [];
     g.groups = [];
     g.bossFoe = null;
     const e = g.spawn({ k, x: p.x + d, y: 0, f: -1 }, true);
@@ -31,6 +36,7 @@ window.react = (times, only) => {
     e[mv]();
   };
   const boss = (id, mv, d) => () => {
+    bot.set(0, 0);
     const b = bot.boss(id);
     b.halt();
     b.onBreak && b.onBreak();

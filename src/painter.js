@@ -17,14 +17,16 @@ export class Painter {
       k = r.back,
       t = g.t,
       cam = g.cam,
+      ult = g.combat.ultimate,
       env = (g.env = g.scn.env(cam.x)),
       hw = r.halfW / cam.zoom + 60,
       seen = (e, more) => Math.abs(e.x - cam.x) < hw + more;
     r.clear();
     r.cam = cam;
     g.scn.edge(k, env, cam, hw, [p, ...g.foes.filter((e) => !e.lamp && !e.vanish)], t);
-    g.fx.ambient(g.mode === 'pause' ? 0 : real * (g.seq ? 0.05 : g.ts || 1), env, cam, hw, r.halfH / cam.zoom + 60);
-    if (g.arena)
+    if (!ult)
+      g.fx.ambient(g.mode === 'pause' ? 0 : real * (g.seq ? 0.05 : g.ts || 1), env, cam, hw, r.halfH / cam.zoom + 60);
+    if (g.arena && !ult)
       for (const [x, d] of [
         [g.arena.lock[0], 1],
         [g.arena.lock[1], -1],
@@ -36,30 +38,35 @@ export class Painter {
     for (const e of g.foes) if (e.lamp && seen(e, 80)) e.draw(b);
     for (const e of g.foes)
       if (!e.lamp && seen(e, 200)) {
+        const start = b.n;
         e.draw(b);
-        if (!e.noShadow && !e.vanish) this.shadow(k, e.x, e.y, 12 + e.w * 1.1);
+        ult?.view.recoil(b, e, start);
+        if (!e.noShadow && !e.vanish && (!ult || g.v.ink < 0.5)) this.shadow(k, e.x, e.y, 12 + e.w * 1.1);
       }
     // she
     const end = g.mode === 'end',
       her = !end && !p.hide;
-    if (her && !g.thin) this.shadow(k, p.x, p.y, 34);
+    if (her && !g.thin && !g.combat.ultimate) this.shadow(k, p.x, p.y, 34);
     if (end) g.end.draw(b);
-    else g.fx.drawGhosts(b);
-    if (her) {
+    else if (!ult) g.fx.drawGhosts(b);
+    if (her && !g.combat.ultimate) {
       if (g.lesson) g.lesson.draw(b);
       p.draw(b);
       if (!p.dead && g.mode === 'play' && !g.pro) p.drawWings(b, t, real);
     }
     if (g.pro) g.pro.draw(b);
     // what is laid over them
-    for (const R of g.rules) R.overlay(b, cam.x, hw);
-    for (const e of g.foes) if (!e.gone && e.overlay) e.overlay(b);
-    this.seams(b, t);
-    this.marked(b, t);
-    g.blows.draw(b);
-    for (const h of g.haz) h.draw(b, g);
-    g.fx.draw(b);
-    g.fx.drawAmbient(b, env);
+    if (!ult) {
+      for (const R of g.rules) R.overlay(b, cam.x, hw);
+      for (const e of g.foes) if (!e.gone && e.overlay) e.overlay(b);
+      this.seams(b, t);
+      this.marked(b, t);
+      g.blows.draw(b);
+      for (const h of g.haz) h.draw(b, g);
+      g.fx.draw(b);
+      g.fx.drawAmbient(b, env);
+    }
+    if (g.mode === 'play' || g.combat.ultimate) g.combat.draw(b);
     this.reflect(r.mirror, env, t);
     if (g.seq) g.seq.draw(r.over);
     r.frame({
@@ -70,10 +77,14 @@ export class Painter {
         g.scn.back(q, env);
         g.words.draw(q, env);
       },
-      near: (q) => g.scn.near(q, env),
+      near: (q) => {
+        g.scn.near(q, env);
+        g.combat.ultimate?.view.back(q, env);
+      },
       fore: (q) => g.scn.fore(q, env),
       fx: this.lens(real),
     });
+    g.combat.ultimate?.view.over(r, env);
   }
 
   // what the whole picture goes through at the end
@@ -96,7 +107,8 @@ export class Painter {
       vig: g.env.vig,
       hull: H,
       hullA: this.ringA,
-      focus: g.cam.project(g.r, p.x, p.cy),
+      focus: g.combat.ultimate ? g.cam.project(g.r, ...g.combat.ultimate.centre) : g.cam.project(g.r, p.x, p.cy),
+      wake: g.combat.ultimate?.wake,
     };
   }
 
@@ -113,7 +125,7 @@ export class Painter {
     const g = this.g,
       p = g.player;
     m.reset();
-    if (g.mode === 'end' || p.hide) return;
+    if (g.mode === 'end' || p.hide || g.combat.ultimate) return;
     const s = 64 + p.rig.open * 14,
       y = p.y + 92;
     m.quad(
