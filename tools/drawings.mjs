@@ -1,14 +1,18 @@
 // Optional: pack the original transparent sheets. No sharp dependency in the game or its tests.
 import { createRequire } from 'node:module';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 const sharp = createRequire(import.meta.url)('sharp');
 const root = fileURLToPath(new URL('../', import.meta.url));
-const dir = resolve(process.argv[2] || 'assets/raw/drawings');
+const args = process.argv.slice(2);
+const detailed = args.includes('--hd');
+const dir = resolve(args.find((a) => a !== '--hd') || 'assets/raw/drawings');
+const target = resolve(root, detailed ? 'assets/detail' : 'assets/art');
+if (detailed) await mkdir(target, { recursive: true });
 const raw = (name) => resolve(dir, name + '.png');
-const output = (name) => resolve(root, 'assets/art', name + '.webp');
+const output = (name) => resolve(target, name + '.webp');
 const castPath = resolve(root, 'src/cast.json');
 const webp = { quality: 94, alphaQuality: 100, smartSubsample: true, effort: 6 };
 
@@ -128,6 +132,8 @@ ox('fore', [691, 453, 1071, 966], [0.943, 0.893], [959, 578]);
 ox('neck', [787, 0, 1251, 451], [0.913, 0.826], [830, 277]);
 ox('spine', [46, 984, 1203, 1201], [0.704, 0.636], [628, 1111]);
 
+// Only frames with source paintings close to twice the original texel density.
+const closeups = /^(?:yin\.sit[01]|qin\.(?:sit|play)|zhu\.(?:stand|fly|sit)|(?:jian|core)\.thrust)$/;
 async function frame(f) {
   const [x, y, x2, y2] = f.box,
     L = x2 - x,
@@ -137,10 +143,14 @@ async function frame(f) {
     for (let j = 0; j < H; j++) for (let i = 0; i < L; i++) if (f.exclude(x + i, y + j)) a[(i + j * L) * 4 + 3] = 0;
   const w = Math.round(L * f.pitch[0]),
     h = Math.round(H * f.pitch[1]);
+  const density = detailed && closeups.test(f.id) ? 2 : 1;
   const pixels = await sharp(a, { raw: { width: L, height: H, channels: 4 } })
-    .resize(w, h, { fit: 'fill' })
+    .resize(w * density, h * density, { fit: 'fill' })
     .raw()
     .toBuffer();
+  // For the second layout reuse the shipping mesh. The optional manifest stores
+  // texture rectangles only. Anchors are scaled from the same original frame.
+  if (detailed) return { id: f.id, w: w * density, h: h * density, pixels, meta: {} };
   const at = (v) => v && [Math.round(((v[0] - x) * w) / L), Math.round(((v[1] - y) * h) / H)];
   const o = at(f.o),
     tip = at(f.t),
@@ -168,7 +178,7 @@ async function frame(f) {
 async function pack(group, items, aliases, W) {
   const data = [];
   for (const f of items) data.push(await frame(f));
-  const pad = 14,
+  const pad = detailed ? 20 : 14,
     frames = {},
     parts = [];
   // Fill earlier shelves first. This matters for narrow vertical poses and small shards.
@@ -192,7 +202,7 @@ async function pack(group, items, aliases, W) {
     frames[id] = frames[key];
   }
   const H = Math.ceil(bottom / 4) * 4;
-  assert(H <= 2560);
+  assert(H <= (detailed ? 4096 : 2560));
   await sharp({ create: { width: W, height: H, channels: 4, background: '#00000000' } })
     .composite(parts)
     .webp(webp)
@@ -200,8 +210,8 @@ async function pack(group, items, aliases, W) {
   console.log(group, W, H, items.length, 'sprites', Object.keys(frames).length, 'keys');
   return { size: [W, H], frames };
 }
-const cast = JSON.parse(await readFile(castPath, 'utf8'));
-cast.people = await pack('people', people, { 'yin.sit': 'yin.sit0' }, 1536);
+const cast = detailed ? {} : JSON.parse(await readFile(castPath, 'utf8'));
+cast.people = await pack('people', people, { 'yin.sit': 'yin.sit0' }, detailed ? 2048 : 1536);
 cast.valley = await pack(
   'valley',
   valley,
@@ -213,10 +223,14 @@ cast.valley = await pack(
   },
   2304,
 );
-for (const [sheet, key] of [
-  ['dusk', 'far_court'],
-  ['terrace', 'court_floor'],
-  ['hollow', 'tree_hollow'],
-])
-  await sharp(raw(sheet)).webp(webp).toFile(output(key));
-await writeFile(castPath, JSON.stringify(cast));
+if (detailed) {
+  await writeFile(resolve(target, 'layout.json'), JSON.stringify(cast));
+} else {
+  for (const [sheet, key] of [
+    ['dusk', 'far_court'],
+    ['terrace', 'court_floor'],
+    ['hollow', 'tree_hollow'],
+  ])
+    await sharp(raw(sheet)).webp(webp).toFile(output(key));
+  await writeFile(castPath, JSON.stringify(cast));
+}
