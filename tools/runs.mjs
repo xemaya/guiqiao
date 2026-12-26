@@ -95,12 +95,16 @@ RUNS.流程 = (G) => {
       hold(0, 0);
     }
     // some of them have to be beaten once for every phase
-    go(12, () => !b.over && b.st === 'fight' && (b.nails ? b.finish() : b.hurtBy(1e6)));
+    go(12, () => !b.over && b.st === 'fight' && (b.nails || b.settle ? b.finish() : b.hurtBy(1e6)));
     let t = 0;
-    while (g.level.id === from && g.mode !== 'end' && t++ < 60)
+    const half = g.rules.find((r) => r.halfway);
+    while (g.level.id === from && g.mode !== 'end' && t++ < 130)
       go(1, (i) => {
         if (i % 30 === 0) g.talk.press('atk');
-        if (b.parting && p.ctl) {
+        if (half) {
+          hold(0, 0);
+          if (half.on && p.ctl && i % 30 === 10) g.key('sheath');
+        } else if (b.parting && p.ctl) {
           if (p.seams.length && i % 20 === 10) p.press('sheath');
           else if (i % 20 === 0) {
             hold(Math.sign((b.road || b).x - p.x) || 1, 0); // the line may be a long way from him
@@ -125,8 +129,31 @@ RUNS.流程 = (G) => {
     hold(0, 0);
     log.push([REST.id, id, !!g.save.told(`${REST.id}.${id}`), g.level.id, g.mode, t]);
   }
-  go(36, (i) => hold(i % 120 < 80 ? 1 : 0, i % 90 < 50 ? 1 : 0));
-  log.push([g.mode, g.level.id, g.end && !!g.end.done, g.ui.stat.innerHTML.includes('再入梦')]);
+  hold(0, 0);
+  go(12);
+  log.push([g.mode, g.level.id, g.save.book.end, g.ui.stat.innerHTML.includes('起来吧')]);
+  // and once more from where he kneels, for the other one
+  const pick = (a) => g.menu.btns.find((q) => q.dataset.a === a).onclick();
+  pick('t');
+  go(2);
+  log.push(['标题', g.mode, g.level.id]);
+  g.menu.close();
+  g.flow.start('half');
+  let n = 0;
+  while (g.mode !== 'end' && n++ < 130)
+    go(1, (i) => {
+      const H = g.rules.find((r) => r.halfway),
+        d = H && H.on ? g.bossFoe.x + 318 - g.player.x : 0;
+      hold(Math.abs(d) > 20 ? Math.sign(d) : 0, 0);
+      if (H && H.on && g.player.ctl && Math.abs(d) <= 20 && i % 30 === 10) {
+        g.player.f = 1;
+        g.key('dash');
+      }
+      if (i % 30 === 0) g.talk.press('atk');
+    });
+  hold(0, 0);
+  go(12);
+  log.push([g.mode, g.level.id, g.save.book.end, g.ui.stat.innerHTML.includes('再入梦')]);
   return { log };
 };
 

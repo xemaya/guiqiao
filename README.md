@@ -45,7 +45,7 @@ node tools/combat/build.mjs --butterfly  # 离线试打 .shots/butterfly.html，
 
 ## 做到哪了
 
-故事换成了七章的新稿（[docs/剧情](docs/剧情/README.md)），一章一章搭。前四章能从头走到尾，后两重梦还是旧版的地图和旧台词。
+故事换成了七章的新稿（[docs/剧情](docs/剧情/README.md)），一章一章搭。七章和两个结局都能从头走到尾；第二章起是灰盒，画多半是借的。
 
 | | 场景 | 守在路上的 | 首领 | 状态 |
 |---|---|---|---|---|
@@ -56,7 +56,7 @@ node tools/combat/build.mjs --butterfly  # 离线试打 .shots/butterfly.html，
 | 四 罔两城 | 水上的长街，桥在倒影里，满街铜镜合上来 | 水月判官弄影 | 影主：借前三位的相，然后照你刚走过的痕再走一遍 | 灰盒，画是借的 |
 | 五 扶摇海 | 浮岛、上升的风、人搭的桥，人人背后一根丝 | 鲁侯 | 纸鸢：先断它的线，再化蝶把满天的线一起割断 | 灰盒，画是借的 |
 | 六 七窍京 | 雪停在半空的皇城，青铜门后头的地脉 | 双剑飞光、沉岳 | 七窍魔：答对它这一窍，再顺着钉子穿过去，七根 | 灰盒，画是借的 |
-| 旧 庄周 | 白纸水墨，刀光是墨 | | 另一只蝶：你的刀痕能截断他的 | 旧版 |
+| 七 齐物纸 | 一张白纸，一道裂口，尽头是濠梁旧桥 | | 惠施：先格掉他借来的名字，再破三幕旧景；最后半寸按 K 按 L，各是一个结局 | 灰盒，画是借的 |
 
 **灰盒**：路、机关、敌人、台词都接上了，画先借现成的，等试玩以后再换。
 
@@ -85,7 +85,7 @@ node tools/combat/build.mjs --butterfly  # 离线试打 .shots/butterfly.html，
 **固定的，不认识任何一个梦或首领的名字**
 
 - 她：`player.js`，手感参数在开头的 `T` 和 `HIT`；`moves.js` 她的招式；`sheath.js` 归鞘的时间线；`gap.js` 能穿过去的金线；`slips.js` 旧简；`yao.js` `vial.js` 药瓶
-- 流程：`game.js` 每一步和进梦；`flow.js` 标题、出梦、死亡、暂停；`stage.js` 敌人何时醒、擂台何时关；`pages.js` 开头的白纸和尾页；`save.js` 存档（记梦的名字，不记第几个）
+- 流程：`game.js` 每一步和进梦；`flow.js` 标题、出梦、死亡、暂停；`stage.js` 敌人何时醒、擂台何时关；`pages.js` 开头的白纸；`save.js` 存档（记梦的名字，不记第几个）
 - 难度：`ease.js`，药瓶几只、回多少血、输一次首领少几成血
 - 打：`blows.js` `hazards.js` 飞来的和落下的；`pool.js` 地上的金池；`heavy.js` 哪一下算重击
 - 画：`painter.js` 每一帧按什么次序画；`figure.js` 整张画的姿势怎么动起来；`slice.js` 真切；`render.js` `shaders.js` `gl.js` `batch.js` 材质、水面、水墨世界；`scenery.js` `look.js` 景与天色；`fx.js` `rubble.js` `camera.js`；`pace.js` 机器慢时少画一点像素，没用就还原，缓过来就升回去
@@ -119,7 +119,7 @@ node tools/combat/build.mjs --butterfly  # 离线试打 .shots/butterfly.html，
 ## 工具
 
 - `npm test` 关卡自检（脚下有地、擂台、路不断、药瓶放得稳），故事文字自检（字幕时间、庄子原文、不说破哪边醒着），存档自检，敌人和首领自检（各自的打法管用、乱打不管用）
-  以及真打一遍：四个梦各由三种水平的自动玩家走到底，再从标题走到尾页；最后在一份拷贝里插进一个空的第五梦走一遍。不开窗口，约半分钟
+  以及真打一遍：七章各由三种水平的自动玩家走到底，再从标题走到两个结局；最后在一份拷贝里插进一个空的梦走一遍。不开窗口，约一分钟
 - `npm run compare` 整理代码前先 `-- --save` 存一次，改完再跑：逐项比较动作、画面（送给显卡的每个数）、界面、声音、着色器有没有变；`tools/headless.mjs` 是那个没有窗口的游戏
 - `tools/bot.js` `tools/auto.js` `tools/film.js` 贴进页面用的无声自动玩家与逐帧截图，例如 `auto('kun', { skill: 0.5 })`；`tools/walk.js` `tools/fight.js` 按步骤走一段、单看某一招；`tools/tally.js` 统计伤害从哪来；`tools/react.js` 量每一招从闪光到命中的时长，并检验「看见闪光就按」能不能接住
 - `node tools/bouts.mjs four,paper --who two,read --n 20` 不开窗口，让几种打法各打首领许多遍，比用时和受击；`node tools/moves.mjs` 量每个敌人每一招从闪光到命中隔多久、什么颜色；`tools/pose.js` `tools/bout.js` 贴进试招场的页面，给小兵或首领的某一招拍照。这几样和试招场走同一个入口 `tools/try/ring.js`

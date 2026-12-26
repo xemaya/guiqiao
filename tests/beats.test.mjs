@@ -2,12 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { boot } from '../tools/headless.mjs';
-import { ORDER, BEFORE, AFTER, REST, dreamOf } from '../src/dreams/index.js';
+import { ORDER, BEFORE, REST, dreamOf } from '../src/dreams/index.js';
 
 const G = await boot(),
   { g, bot, store } = G,
   p = g.player,
-  all = [BEFORE, ...ORDER, AFTER, REST];
+  all = [BEFORE, ...ORDER, REST];
 const go = (sec, each, stop) => {
   for (let i = 0; i < sec * 60; i++) {
     if (g.mode === 'film' && g.film.vid) {

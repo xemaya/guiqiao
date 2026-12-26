@@ -16,7 +16,7 @@ window.bot = (() => {
       g.held = false;
       while (
         g.mode === 'boot' ||
-        !['cast_boss', 'cast_kite', 'cast_ding', 'far_void', 'room_wake'].every((n) => g.r.tex[n])
+        !['cast_boss', 'cast_kite', 'cast_ding', 'far_void'].every((n) => g.r.tex[n])
       )
         await new Promise((r) => setTimeout(r, 100));
       g.held = true;

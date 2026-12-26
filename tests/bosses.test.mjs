@@ -31,7 +31,8 @@ for (const { id } of ORDER.filter((d) => d.boss)) {
     for (const r of plain.filter((q) => q.id === id)) assert.ok(r.over && !r.dead && !r.nan, JSON.stringify(r));
     const t = time(of('read'));
     // 伶人现在演四相，一相一换，文档里给他 40–70 秒
-    assert.ok(t < (['four', 'ze', 'jing'].includes(id) ? 62 : 50), `读懂了还要 ${t} 秒`);
+    // 惠施三相，每破一幕台上换一回，要说几句
+    assert.ok(t < (id === 'paper' ? 85 : ['four', 'ze', 'jing'].includes(id) ? 62 : 50), `读懂了还要 ${t} 秒`);
     assert.ok(mid(of('read').map((r) => r.opens)) >= 1, '一次也没破开过他');
     for (const who of ['two', 'chopL']) assert.ok(t < time(of(who)) * 0.9, `${who} ${time(of(who))} 秒，读懂 ${t} 秒`);
   });
@@ -99,30 +100,29 @@ test('纸鸢：断了线就掉下来，过一阵换一节再系上', () => {
   assert.ok(!b.open && b.left === 1 && b.knot.on !== on);
 });
 
-test('另一只：斜穿他的红路，他归的是空鞘，真的站着挨打', () => {
+test('惠施：第二幕斜穿他的红路，他归的是空鞘，这一幕就破了；顺着路穿不算', () => {
   const b = face('paper');
-  b.force = 'pass';
+  b.quiet = true;
+  b.named = true;
+  b.toSay = null;
+  b.phase = 2;
+  b.halt();
+  b.st = 'fight';
+  b.torn = 0;
+  b.roads = [{ a: [0, 90], b: [400, 90], t: 0, sd: 1 }];
+  b.crossed({ a: [-50, 95], b: [450, 85] });
+  assert.equal(b.roads.length, 1);
+  b.roads = [];
+  b.force = 'deng';
   b.next(0.05);
-  for (let i = 0; i < 400 && !(b.home && b.home.t > 0.1); i++) g.update(1 / 60);
+  for (let i = 0; i < 600 && !(b.home && b.home.t > 0.1); i++) g.update(1 / 60);
   assert.ok(b.home, '没有等到他归鞘');
   for (const r of b.roads.slice()) {
     const m = [(r.a[0] + r.b[0]) / 2, (r.a[1] + r.b[1]) / 2];
     b.crossed({ a: [m[0], m[1] - 200], b: [m[0] + 10, m[1] + 200] });
   }
-  go(0.3);
-  assert.ok(b.open, b.st);
   go(1.5);
-  assert.ok(b.open, '空鞘之后马上又出招了');
-});
-
-test('另一只：顺着他的路穿，断不了他的路', () => {
-  const b = face('paper');
-  b.torn = 0;
-  b.roads = [{ a: [0, 90], b: [400, 90], t: 0, sd: 1 }];
-  b.crossed({ a: [-50, 95], b: [450, 85] });
-  assert.equal(b.roads.length, 1);
-  b.crossed({ a: [200, 0], b: [260, 300] });
-  assert.equal(b.roads.length, 0);
+  assert.ok(b.broken.has('deng'), [...b.broken].join());
 });
 
 test('断柱：伶人守第一根，庖丁守第二根；亲手断了，归鞘永远重半成，重打不再给', () => {

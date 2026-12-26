@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { playAll } from '../tools/compare.mjs';
 import { RUNS } from '../tools/runs.mjs';
-import { ORDER, AFTER, REST } from '../src/dreams/index.js';
+import { ORDER, REST } from '../src/dreams/index.js';
 
 const all = await playAll();
 for (const { name, result } of all)
@@ -21,7 +21,7 @@ for (const { name, result } of all)
       assert.ok(/通关/.test(log), log);
       return;
     }
-    const line = [...ORDER, AFTER].map((d) => d.id);
+    const line = [...ORDER.map((d) => d.id), 'paper'];
     for (const [i, id] of ORDER.map((d) => d.id).entries()) {
       const to = line[i + 1],
         by = REST.words.said[id]
@@ -36,6 +36,8 @@ for (const { name, result } of all)
           `${a} 没有走到 ${b} ${log}`,
         );
     }
-    assert.deepEqual(result.log.at(-1), ['end', 'room', true, true], `没有走到尾页 ${log}`);
+    // both endings, one after the other, the second from 桥头
+    assert.deepEqual(result.log.at(-3), ['end', 'paper', 'l', true], `第一个结局 ${log}`);
+    assert.deepEqual(result.log.at(-1), ['end', 'paper', 'k', true], `第二个结局 ${log}`);
   });
 test('每一遍都跑了', () => assert.equal(all.length, Object.keys(RUNS).length));

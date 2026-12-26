@@ -31,11 +31,6 @@ export class Camera {
     let tx = p.x + p.f * 90 + p.vx * 0.2,
       ty = CAM_Y + Math.max(0, p.y - 60) * 0.7 + (lv.low ? Math.min(0, p.y) * 0.72 : 0),
       z = 1;
-    if (g.mode === 'end') {
-      this.bx = 0;
-      tx = 0;
-      ty = CAM_Y;
-    }
     if (bf && !bf.gone && bf.zoom) {
       z = bf.zoom;
       ty += 40;

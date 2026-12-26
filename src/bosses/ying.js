@@ -2,7 +2,7 @@
 // First 借相: ink that takes the shape of those who kept the pillars before it, one after the other. What undid them undoes it too; nobody says so.
 // Then 墨蝶: it is her. Everything of 另一只 (self.js), only that his red roads are her own last three, walked once more. Across half of them before his blade is home (S or W and a side, K; L), and the scabbard is empty.
 // The water shows nothing where it stands: it is a shadow already.
-import { chance, clamp, damp, E, hash, lerp, PI, pick, rnd, sign, TAU } from '../util.js';
+import { chance, clamp, damp, hash, lerp, PI, pick, rnd, sign, TAU } from '../util.js';
 import { Figure } from '../figure.js';
 import { M, STRIDE } from '../batch.js';
 import { gapOf, joint } from '../gap.js';
@@ -10,7 +10,7 @@ import { floorMark } from './ge.js';
 import { blot } from './blot.js';
 import { Pillar } from './pillar.js';
 import { Self } from './self.js';
-import { silk } from './actor.js';
+import { drawSleeve, sleeves } from './sleeve.js';
 
 const N = {
   hp: 5000,
@@ -340,36 +340,7 @@ export class Ying extends Self {
   // ---- 伶人
   *xiu() {
     yield* this.turnTo('ling');
-    const g = this.g,
-      p = g.player,
-      B = N.xiu;
-    for (let i = 0; i < 2; i++) {
-      this.f = sign(p.x - this.x || 1);
-      this.vx = 0;
-      this.rig.play('w', [
-        [0.26, 'wind', { x: 0 }, { x: -12, r: 0.05 }],
-        [0.6, 'wind', { x: -12, r: 0.05 }, { x: -22, r: 0.1 }],
-      ]);
-      yield* this.lead(i ? B.wind.then : B.wind.first, false);
-      this.rig.play('h', [
-        [0.1, 'strike', { sx: 1.16, x: 26 }, { x: 10 }],
-        [0.5, 'strike', { x: 10 }, {}],
-      ]);
-      g.sfx('silk');
-      g.sfx('swing', 2 + i);
-      const S = (this.sleeve = { t: 0, f: this.f, y: this.y + 112 });
-      let done = 0;
-      this.tick = (dt) => {
-        S.t += dt;
-        const L = B.reach * E.out(clamp(S.t / 0.09));
-        if (S.t < 0.15 && !done && this.strike([this.x + (S.f * L) / 2, S.y, L / 2, 34], B.d, false)) done = 1;
-        if (S.t > 0.42) this.sleeve = null;
-      };
-      yield i ? 0.42 : 0.12;
-    }
-    this.tick = null;
-    this.sleeve = null;
-    yield 0.25;
+    yield* sleeves(this, N.xiu);
   }
 
   // up, and down again where the ring is
@@ -798,20 +769,7 @@ export class Ying extends Self {
     const n1 = o.n;
     // the puddle it stands in
     o.quad(x, y + 3, 90 + this.w * 1.6, 15, 0, INK, M.DISC, 0);
-    if (this.sleeve) {
-      const S = this.sleeve,
-        L = N.xiu.reach * (S.t < 0.09 ? E.out(S.t / 0.09) : 1 - E.in(clamp((S.t - 0.2) / 0.22)));
-      if (L > 60)
-        silk(
-          o,
-          Array.from({ length: 12 }, (_, i) => [
-            x + S.f * (30 + (L * i) / 11),
-            S.y + Math.sin(i * 0.9 - S.t * 26) * 9 * (i / 11),
-            1,
-          ]),
-          { tint: [0.2, 0.21, 0.32, 1] },
-        );
-    }
+    drawSleeve(o, this, [0.2, 0.21, 0.32, 1]);
     const n = o.n * STRIDE;
     if (this.snapG) {
       this.snapG = 0;

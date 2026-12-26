@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { ORDER, BEFORE, AFTER, REST, dreamOf } from '../src/dreams/index.js';
+import { ORDER, BEFORE, REST, dreamOf } from '../src/dreams/index.js';
 import { OPENING, woke } from '../src/story.js';
 import { cn } from '../src/util.js';
 
@@ -11,7 +11,7 @@ const src = readdirSync(root, { recursive: true })
   .filter((f) => f.endsWith('.js'))
   .map((f) => readFileSync(new URL(f, root), 'utf8').replace(/\/\/.*$/gm, ''))
   .join('\n');
-const PLACES = [BEFORE, ...ORDER, AFTER, REST];
+const PLACES = [BEFORE, ...ORDER, REST];
 
 test('游戏不替玩家问出口，也不说哪边醒着', () => {
   for (const w of ['不知周之梦', '周之梦为', '胡蝶与', '胡蝶之梦', '现实', '物化']) assert.ok(!src.includes(w), w);
@@ -19,9 +19,12 @@ test('游戏不替玩家问出口，也不说哪边醒着', () => {
 
 test('庄子原文一字不差', () => {
   const T =
-    '北冥有鱼，其名为鲲。鲲之大，不知其几千里也；化而为鸟，其名为鹏。鹏之背，不知其几千里也；怒而飞，其翼若垂天之云。……鹏之徙于南冥也，水击三千里，抟扶摇而上者九万里……风之积也不厚，则其负大翼也无力。……朝菌不知晦朔，蟪蛄不知春秋。楚之南有冥灵者，以五百岁为春，五百岁为秋；上古有大椿者，以八千岁为春，八千岁为秋。……方其梦也，不知其梦也。彼节者有间，而刀刃者无厚；以无厚入有间，恢恢乎其于游刃必有余地矣。泉涸，鱼相与处于陆，相呴以湿，相濡以沫，不如相忘于江湖。罔两问景曰：曩子行，今子止；曩子坐，今子起；何其无特操与？日凿一窍，七日而浑沌死。';
+    '北冥有鱼，其名为鲲。鲲之大，不知其几千里也；化而为鸟，其名为鹏。鹏之背，不知其几千里也；怒而飞，其翼若垂天之云。……鹏之徙于南冥也，水击三千里，抟扶摇而上者九万里……风之积也不厚，则其负大翼也无力。……朝菌不知晦朔，蟪蛄不知春秋。楚之南有冥灵者，以五百岁为春，五百岁为秋；上古有大椿者，以八千岁为春，八千岁为秋。……方其梦也，不知其梦也。彼节者有间，而刀刃者无厚；以无厚入有间，恢恢乎其于游刃必有余地矣。泉涸，鱼相与处于陆，相呴以湿，相濡以沫，不如相忘于江湖。罔两问景曰：曩子行，今子止；曩子坐，今子起；何其无特操与？日凿一窍，七日而浑沌死。庄子曰：儵鱼出游从容，是鱼之乐也。惠子曰：子非鱼，安知鱼之乐？庄子曰：子非我，安知我不知鱼之乐？惠子曰：我非子，固不知子矣。子固非鱼也，子之不知鱼之乐，全矣！庄子曰：请循其本。指穷于为薪，火传也，不知其尽也。自夫子之死也，吾无以为质矣，吾无与言之矣。';
   for (const [, , s, place] of OPENING.caps) if (place === 'side') assert.ok(T.includes(s), s);
   for (const { id, verse } of PLACES) if (verse) assert.ok(T.includes(verse.replaceAll('|', '')), `${id} ${verse}`);
+  const { quotes, after } = dreamOf('paper').words;
+  for (const s of [...Object.values(quotes).flatMap((q) => Object.values(q)), after.k[0], after.l[0]])
+    assert.ok(T.includes(s.replaceAll('|', '')), s);
 });
 
 test('字幕不重叠，来得及读', () => {
@@ -89,10 +92,10 @@ for (const d of PLACES.filter((d) => spoken(d).length))
     }
   });
 
-test('序幕、前六章和庭院的字都在台本里，一个不改', () => {
+test('序幕、七章和庭院的字都在台本里，一个不改', () => {
   const bare = (s) => s.replace(/[^\p{Script=Han}]/gu, ''),
     book = bare(readFileSync(new URL('../docs/剧情/台本.md', import.meta.url), 'utf8').replace(/（[^）]*）/g, ''));
-  for (const d of [BEFORE, dreamOf('four'), dreamOf('ding'), dreamOf('ze'), dreamOf('jing'), dreamOf('kun'), dreamOf('qiao'), REST]) {
+  for (const d of [BEFORE, dreamOf('four'), dreamOf('ding'), dreamOf('ze'), dreamOf('jing'), dreamOf('kun'), dreamOf('qiao'), dreamOf('paper'), REST]) {
     const w = d.words,
       t = w.talk || {},
       all = [
@@ -104,12 +107,8 @@ test('序幕、前六章和庭院的字都在台本里，一个不改', () => {
   }
 });
 
-test('自己写的那枚旧简，走完才有字；数目写成汉字', () => {
-  const ninth = dreamOf('paper').words.slips[2];
-  assert.equal(ninth(null), '');
-  assert.ok(ninth({ kills: 137, best: 9 }).includes('一百三十七'));
+test('数目写成汉字', () => {
   assert.equal(cn(110), '一百一十');
   assert.equal(cn(105), '一百零五');
-  assert.ok(Object.keys(dreamOf('paper').words.scribe).length > 10);
   assert.equal(woke(0), '一次也没有');
 });

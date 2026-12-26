@@ -1,6 +1,5 @@
-// Three moments when the ordinary rules stand still: how she comes into the first dream, how she wakes from one, and the last page.
-import { clamp, damp, hyp, rnd, wob } from './util.js';
-import { CAM_Y } from './render.js';
+// Two moments when the ordinary rules stand still: how she comes into the first dream, and how she wakes from one.
+import { clamp } from './util.js';
 import { M } from './batch.js';
 
 // a white page, a drop of ink, and she stands up out of it. The colours come as she walks
@@ -123,77 +122,5 @@ export class Nap {
 
   hurry() {
     if (this.t > 1.2) this.t = 99;
-  }
-}
-
-// the last page: morning, a man at a window, and the keys move the butterfly. Nothing is explained here
-const PERCH = [
-  [-36, -34],
-  [0, 236],
-  [285, -26],
-  [-270, 6],
-];
-
-export class LastPage {
-  constructor(g) {
-    this.g = g;
-    Object.assign(this, {
-      x: PERCH[0][0],
-      y: PERCH[0][1],
-      vx: 0,
-      vy: 0,
-      t: 0,
-      sit: 2,
-      ph: 0,
-      idle: 0,
-      bird: 2,
-      out: null,
-      done: 0,
-    });
-  }
-
-  step(dt) {
-    const g = this.g,
-      I = g.input;
-    this.t += dt;
-    this.ph += dt * (this.sit > 0.1 ? 1.6 : 13);
-    const [ax, ay] = this.out || [I.x, I.y || (I.jump ? 1 : 0)];
-    if ((this.bird -= dt) < 0) {
-      this.bird = rnd(3, 7);
-      g.sfx('bird');
-    }
-    if (ax || ay) {
-      this.idle = 0;
-      if (this.sit > 0) {
-        this.sit = 0;
-        this.vy = 130;
-        g.sfx('flap');
-      }
-    } else this.idle += dt;
-    if (this.idle > 16 && !this.out) this.out = [0.8, 0.7]; // nobody at the keys: it finds the window by itself
-    const land = PERCH.find(([x, y]) => hyp(this.x - x, this.y - y) < 30);
-    if (land && !ax && !ay && this.t > 1) {
-      this.sit += dt;
-      this.x = damp(this.x, land[0], 4, dt);
-      this.y = damp(this.y, land[1], 4, dt);
-      this.vx = this.vy = 0;
-    } else if (this.sit <= 0) {
-      this.vx = damp(this.vx, ax * 240 + wob(this.t * 2.1, 1) * 46, 3, dt);
-      this.vy = damp(this.vy, ay * 205 + wob(this.t * 2.7, 5) * 60, 3, dt);
-      this.x += this.vx * dt;
-      this.y = Math.max(-150, this.y + this.vy * dt);
-    }
-    g.ui.tell(this.t > 5 && this.sit > 0 ? { k: [['W', 'A', 'S', 'D']] } : null);
-    if (!this.done && (Math.abs(this.x) > g.r.halfW + 40 || this.y > CAM_Y + g.r.halfH + 40)) {
-      this.done = 1;
-      g.flow.closing();
-    }
-  }
-
-  draw(b) {
-    const a = clamp(this.vx * -0.0022, -0.6, 0.6),
-      w = Math.sin(this.ph) * 1.25;
-    b.quad(this.x + 2, this.y - 2, 88, 88, a, [0.16, 0.1, 0.07, 1], M.FLY, 0, w);
-    b.quad(this.x, this.y, 78, 78, a, [1, 0.97, 0.9, 1], M.FLY, 0.05, w);
   }
 }

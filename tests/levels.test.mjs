@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { ORDER, AFTER, dreamOf } from '../src/dreams/index.js';
+import { ORDER, dreamOf } from '../src/dreams/index.js';
 import { hasKey } from '../src/sound.js';
 import ART from '../src/art.json' with { type: 'json' };
 
@@ -80,7 +80,6 @@ for (const d of ORDER) {
 test('梦的名字不重复，认不出的名字回到第一个梦', () => {
   assert.equal(new Set(ORDER.map((d) => d.id)).size, ORDER.length);
   assert.equal(dreamOf('没有这个梦'), ORDER[0]);
-  assert.equal(AFTER.level().boss, undefined);
 });
 
 const ding = dreamOf('ding').level();

@@ -73,9 +73,9 @@ window.react = (times, only) => {
     '庖丁 族节': boss('ding', 'zu', 220),
     '庖丁 导窾': boss('ding', 'dao', 320),
     '庖丁 桑林': boss('ding', 'sang', 260),
-    '另一只 连斩': boss('paper', 'combo', 200),
-    '另一只 穿': boss('paper', 'pass', 300),
-    '另一只 背后': boss('paper', 'behind', 260),
+    '惠施 争': boss('paper', 'zheng', 200),
+    '惠施 推': boss('paper', 'tui', 200),
+    '惠施 浪': boss('paper', 'lang', 300),
   };
   for (const [name, mk] of Object.entries(cases)) {
     if (only && !name.includes(only)) continue;

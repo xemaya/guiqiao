@@ -1,5 +1,6 @@
 // A player made of rules. Plays silently, without drawing, much faster than real time.
 // usage in the page: eval(bot.js); eval(auto.js); auto('four', { skill: 0.7, max: 400 })
+const B0 = (g) => { const x = g.bossFoe.x; return { mouth: x - 150, tear: x + 318 }; }; // where the two things can be done
 const stones = () => (__g.rules.find((r) => r.list) || { list: [] }).list;
 window.auto = (
   id,
@@ -141,6 +142,25 @@ window.auto = (
         return true;
       }
     }
+    // 惠施: hand against hand, and the silver strings
+    if (B && B.bind) {
+      go = [0, 0];
+      g.key('atk');
+      return 'stay';
+    }
+    if (B && B.strings && !B.over && !B.open) {
+      if (held.some((k) => k.str)) {
+        go = [0, 0];
+        p.press('sheath');
+        return 'stay';
+      }
+      const q = B.strings.L.filter((k) => !k.cut).sort((c, d) => Math.abs(c.b[0] - p.x) - Math.abs(d.b[0] - p.x))[0];
+      if (q && R() < skill) {
+        go = [Math.sign(q.b[0] - p.x) || p.f, 0];
+        if (p.canDash && Math.abs(q.b[0] - p.x) < 230) p.press('dash');
+        return 'stay';
+      }
+    }
     // 七窍魔: the nail that shines
     if (B && B.nails && B.lit && !B.over) {
       const q = B.lit.gap,
@@ -274,6 +294,20 @@ window.auto = (
       p.press('drink');
       lastSip = t;
       sips++;
+    }
+    // 最后的半寸: the careful one gives him the sword back, the others go through the break
+    const H = g.rules.find((r) => r.halfway);
+    if (H && H.on) {
+      const [to, k] = skill > 0.7 ? [B0(g).mouth, 'sheath'] : [B0(g).tear, 'dash'],
+        d = to - p.x;
+      set(p.ctl && Math.abs(d) > 20 ? Math.sign(d) : 0, 0, false);
+      if (p.ctl && Math.abs(d) <= 20 && p.ground && f % 12 === 0) {
+        p.f = 1;
+        g.key(k);
+      }
+      g.update(1 / 60);
+      lastT = lastK = t;
+      continue;
     }
     if (t >= next && !g.seq && p.ctl) {
       next = t + 0.05 + (1 - skill) * 0.16 * R();

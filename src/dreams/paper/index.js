@@ -1,25 +1,31 @@
+import beats from './beats.js';
 import level from './level.js';
 import look from './look.js';
+import title from './title.js';
 import words from './words.js';
-import { Self } from '../../bosses/self.js';
-import { Shade } from '../../foes/shade.js';
-import { Penumbra } from '../../foes/penumbra.js';
-import { Skull } from '../../foes/skull.js';
-import { Scribe } from './scribe.js';
+import { Page } from './page.js';
+import { BESIDE } from './place.js';
+import { loadHaoliang } from '../haoliang/scene.js';
+import { Hui } from '../../bosses/hui.js';
 
 export default {
   id: 'paper',
-  name: '庄周',
-  sub: '',
+  chapter: 7,
+  name: '齐物纸',
+  sub: '濠梁旧桥',
+  beats,
   level,
   look,
   words,
-  boss: Self,
-  foes: { shade: Shade, penumbra: Penumbra, skull: Skull },
-  hand: Scribe,
-  music: 'paper',
+  boss: Hui,
+  // it can be come back to: from the title, once it is over
+  title,
+  half: { x: BESIDE, told: ['kneels', 'named'] },
+  uses: [Page],
+  art: loadHaoliang,
+  // on the way there is nothing to be heard but her steps
+  music: null,
   cues: {
-    paper: { src: 'paper', v: 0.6, key: 'Am', bpm: 132.01, beat: 0.076 },
-    self: { src: 'paper', v: 0.7, key: 'Am', bpm: 132.01, beat: 0.076 },
+    hui: { src: 'paper', v: 0.66, key: 'Am', bpm: 132.01, beat: 0.076 },
   },
 };

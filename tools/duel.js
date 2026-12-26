@@ -438,7 +438,7 @@ const KNOW = {
                 if (off(p.x + s * d) && Math.abs(p.x + s * d - b.mid) < 700) return (a.set(s, 0), a.soon(), true);
           return true;
         }
-        return KNOW.paper(a, b, n);
+        return KNOW.self(a, b, n);
       }
       if (b.spot && Math.abs(p.x - b.spot.x) < b.spot.r + 50) {
         if (b.spot.t > b.spot.T - 0.5) a.set(Math.sign(p.x - b.spot.x) || -b.f, 0);
@@ -725,8 +725,31 @@ const KNOW = {
       if (p.ground && dy > 60 && Math.abs(dx) < 380) a.jump();
       return true;
     },
-    // 另一只: let him draw, then go across it, up or down, before his blade is home
+    // 惠施: turn his sword once and his name is gone. Then every picture the way it once was undone: J for the sleeves, across the red roads, through the strings and home
     paper(a, b, n) {
+      const { p, g } = a;
+      if (b.bind) return (g.key('atk'), true);
+      if (b.open || b.st === 'stun') return n ? burst(a, n) : false;
+      if (through(a)) return true;
+      const law = g.haz.filter((h) => h.ch && !h.down).sort((u, v) => Math.abs(u.x - p.x) - Math.abs(v.x - p.x))[0];
+      if (law) {
+        const d = p.x - law.x;
+        a.set(Math.abs(d) < 82 ? Math.sign(d) || 1 : 0, 0);
+        a.soon();
+        return true;
+      }
+      if (b.strings) {
+        if (p.seams.some((s) => s.str)) return (p.press('sheath'), true);
+        const q = b.strings.L.filter((s) => !s.cut).sort((u, v) => Math.abs(u.b[0] - p.x) - Math.abs(v.b[0] - p.x))[0];
+        if (q && p.canDash && Math.abs(q.b[0] - p.x) < 260) (a.set(Math.sign(q.b[0] - p.x) || 1, 0), p.press('dash'));
+        else if (q) a.set(Math.sign(q.b[0] - p.x), 0);
+        return true;
+      }
+      if (b.aims) return true;
+      return KNOW.self(a, b, n);
+    },
+    // 另一只: let him draw, then go across it, up or down, before his blade is home
+    self(a, b, n) {
       const { p } = a;
       if (b.open || b.st === 'stun') return n ? burst(a, n) : false;
       if (b.roads.length && (b.home || (b.roads.length > 1 && !b.aim)) && p.canDash) {

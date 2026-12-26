@@ -16,6 +16,7 @@
 //   hand      somebody who writes while she walks (words.js of the engine)
 //   art       (r) => a promise: paintings that are not in the common atlas; nobody goes in before they are there
 //   opening   how she comes into the world when a new night begins here (pages.js has the one for everybody)
+//   title     (g, how) => the picture behind the menu, once the last of them has been dreamt to its end; half: what has been told when one comes back to its last half inch
 //   beats     who speaks to her on the way, and what happens there that is not a fight (beats.js, and beats.js of the engine)
 import four from './four/index.js';
 import ding from './ding/index.js';
@@ -25,15 +26,13 @@ import kun from './kun/index.js';
 import paper from './paper/index.js';
 import qiao from './qiao/index.js';
 import learn from './learn/index.js';
-import room from './room/index.js';
 import yard from './yard/index.js';
 
 export const ORDER = [four, ding, ze, jing, kun, qiao, paper];
 export const BEFORE = learn; // the road where one learns to walk
-export const AFTER = room; // the last page
 export const REST = yard; // 大椿庭院. She comes by after every dream it has something to say about: words.said, by the name of that dream
 
-const byId = Object.fromEntries([...ORDER, BEFORE, AFTER, REST].map((d) => [d.id, d]));
+const byId = Object.fromEntries([...ORDER, BEFORE, REST].map((d) => [d.id, d]));
 // the paintings some dreams bring along
 export const ART = [
   ...new Set(

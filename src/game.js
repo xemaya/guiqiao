@@ -35,7 +35,7 @@ import { Pace } from './pace.js';
 import { Flow } from './flow.js';
 import { Nap } from './pages.js';
 import { ORDER, ART, dreamOf, placeOf, lostBefore } from './dreams/index.js';
-import { PAINTINGS, FIRST, paintingUrl } from './paintings.js';
+import { PAINTINGS, FIRST, LAST, paintingUrl } from './paintings.js';
 
 const STEP = 1 / 120,
   GOLDEN = '0 0 24px #ffb84d, 0 0 4px #7a4300';
@@ -118,7 +118,9 @@ export class Game {
     };
     say('');
     const font = document.fonts ? document.fonts.load('40px MSZ', '间蝶归鞘断').catch(() => {}) : null;
-    await this.r.load(FIRST, paintingUrl, (p) => say(` ${Math.round(p * 100)}`));
+    await this.r.load(this.save.book.end ? [...new Set([...FIRST, ...LAST])] : FIRST, paintingUrl, (p) =>
+      say(` ${Math.round(p * 100)}`),
+    );
     await font;
     this.flow.home();
     this.loop(performance.now());
@@ -594,7 +596,6 @@ export class Game {
     if (this.lesson) ts *= this.lesson.scale();
     this.ts = damp(this.ts === undefined ? 1 : this.ts, ts, ts < 1 ? 60 : 9, real);
     let dt = real * this.ts;
-    if (this.mode === 'end') this.end.step(real);
     if (this.seq) {
       this.seq.step(real);
       dt = real * (this.seq && !this.seq.done ? 0.03 : 0.12);

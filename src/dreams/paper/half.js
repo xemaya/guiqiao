@@ -1,0 +1,63 @@
+// 最后的半寸. He kneels with his hand on the blade; half an inch of it is still out. Behind him the line is being pulled apart.
+// There is no word, no hint and no clock here. L beside his hand sends the blade home. K in front of the break, towards it, puts her own seam across.
+// Anywhere else L is not heard, and K only carries her along: nobody shall choose by accident.
+import { Rule } from '../../rules/rule.js';
+import { BREAK, MOUTH } from './place.js';
+
+export const HERE = MOUTH - 62, // where she stands for the one
+  THERE = BREAK - 112; // and for the other
+const BY = 84, // so near to his hand
+  BEFORE = [24, 210]; // so far from the break, on either side of it
+
+export class Half extends Rule {
+  constructor(g, level) {
+    super(g, level);
+    this.halfway = true;
+    this.on = false;
+  }
+
+  begin(him) {
+    this.him = him;
+    this.on = true;
+    this.free = false; // all the keys of the fight have to be let go of once
+  }
+
+  step() {
+    if (!this.on) return;
+    const { g } = this,
+      p = g.player,
+      I = g.input;
+    if (!this.free && !Object.values(I.h || {}).some(Boolean) && !Object.values(I.pad || {}).some(Boolean))
+      this.free = true;
+    // nothing of the fight is left on her: no seam, no wound, no breath to count
+    if (p.seams.length) p.seams.length = 0;
+    p.hp = p.maxHp;
+    p.mp = p.maxMp;
+    g.hintNow = null;
+  }
+
+  // what a key would mean where she stands: 'k', 'l' or null
+  means(k) {
+    const p = this.g.player,
+      d = BREAK - p.x;
+    if (!p.ground) return null;
+    if (k === 'sheath') return Math.abs(p.x - HERE) < BY ? 'l' : null;
+    if (k !== 'dash' || Math.abs(d) > BEFORE[1]) return null;
+    return Math.abs(d) < BEFORE[0] || Math.sign(d) === p.f ? 'k' : null;
+  }
+
+  // -> true: she does not get it
+  key(k) {
+    if (!this.on) return false;
+    if (!this.free) return ['atk', 'dash', 'sheath', 'ult', 'drink'].includes(k);
+    const p = this.g.player,
+      w = this.means(k);
+    if (w) {
+      this.on = false;
+      this.g.beat('end:' + w, this.him);
+      return true;
+    }
+    if (k === 'atk' && this.him && Math.abs(p.x - this.him.x) < 170) this.g.after(0.08, () => this.him.ink());
+    return k === 'sheath' || k === 'ult' || k === 'drink';
+  }
+}

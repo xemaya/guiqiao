@@ -21,6 +21,7 @@ const CHAPTER = {
     jing: '第四章 · 罔两城',
     kun: '第五章 · 扶摇海',
     qiao: '第六章 · 七窍京',
+    paper: '第七章 · 齐物纸',
   },
   dreams = [BEFORE, ...ORDER],
   own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);

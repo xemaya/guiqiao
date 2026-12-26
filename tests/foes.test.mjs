@@ -8,14 +8,13 @@ import { ORDER, dreamOf } from '../src/dreams/index.js';
 const G = await boot({ also: RING }),
   { g, bot } = G;
 g.render = () => {};
-const AT = { four: 11300, ding: 17470, ze: 5600, jing: 9000, kun: 17800, qiao: 10000, paper: 3000 },
+const AT = { four: 11300, ding: 17470, ze: 5600, jing: 9000, kun: 17800, qiao: 10000 },
   HOME = {
     ding: ['chop', 'hook', 'ward', 'jian', 'lu'],
     ze: ['han', 'jiao', 'nu', 'shi', 'zui'],
     jing: ['ti', 'ci', 'deng'],
     kun: ['dove', 'gale', 'xian', 'zhong'],
     qiao: ['ji', 'she', 'wei', 'gong'],
-    paper: ['shade', 'penumbra', 'skull'],
   };
 const fights = (id) =>
     dreamOf(id)
@@ -87,7 +86,7 @@ test('相邻两处的敌人不是同一拨', () => {
 });
 
 test('新兵头一回露面都是单独一个', () => {
-  for (const id of ['jing', 'kun', 'qiao', 'paper']) {
+  for (const id of ['jing', 'kun', 'qiao']) {
     const seen = new Set();
     for (const w of fights(id)) {
       const fresh = [...new Set(w.map((f) => f.k))].filter((k) => HOME[id].includes(k) && !seen.has(k));
@@ -98,8 +97,7 @@ test('新兵头一回露面都是单独一个', () => {
         continue;
       }
       assert.equal(fresh.length, 1, `${id} 一处冒出 ${fresh}`);
-      // 罔两要有人可描，不能真的一个人站着
-      if (fresh[0] !== 'penumbra') assert.equal(w.length, 1, `${id} ${fresh[0]}`);
+      assert.equal(w.length, 1, `${id} ${fresh[0]}`);
       seen.add(fresh[0]);
     }
     assert.equal(seen.size, HOME[id].length);
@@ -110,74 +108,34 @@ test('两痕一收：枪兵照样断，新兵一个都不断', () => {
   const { p, L } = meet('four', [['spear', 230]]);
   twoAndHome(p, L[0]);
   assert.ok(L[0].gone, '枪兵还活着');
-  for (const id of ['kun', 'paper'])
-    for (const k of HOME[id].filter((q) => q !== 'penumbra')) {
-      const { p, L } = meet(id, [[k, 230]], { ring: 2400 }); // 墙要远：御风撞上墙就是对的打法了
-      twoAndHome(p, L[0]);
-      assert.ok(!L[0].gone, `${k} 被两痕一收打掉了`);
-    }
+  for (const k of HOME.kun) {
+    const { p, L } = meet('kun', [[k, 230]], { ring: 2400 }); // 墙要远：御风撞上墙就是对的打法了
+    twoAndHome(p, L[0]);
+    assert.ok(!L[0].gone, `${k} 被两痕一收打掉了`);
+  }
 });
 
 test('睡着的都是一刀的事', () => {
-  for (const id of ['kun', 'paper'])
-    // 钟官一百年没敢停手，从来不睡
-    for (const k of HOME[id].filter((q) => q !== 'zhong')) {
-      bot.play(null, id);
-      const p = g.player,
-        X = AT[id];
-      for (const q of g.groups) q.st = 'done';
-      p.reset(X, 0);
-      g.god = true;
-      const e = g.stage.spawn({ k, x: X + 200, y: 0, f: 1 });
-      key('dash', 1);
-      p.press('sheath');
-      go(1.2);
-      assert.ok(e.gone, `${k} 睡着还没断`);
-    }
+  // 钟官一百年没敢停手，从来不睡
+  for (const k of HOME.kun.filter((q) => q !== 'zhong')) {
+    bot.play(null, 'kun');
+    const p = g.player,
+      X = AT.kun;
+    for (const q of g.groups) q.st = 'done';
+    p.reset(X, 0);
+    g.god = true;
+    const e = g.stage.spawn({ k, x: X + 200, y: 0, f: 1 });
+    key('dash', 1);
+    p.press('sheath');
+    go(1.2);
+    assert.ok(e.gone, `${k} 睡着还没断`);
+  }
 });
 
 test('御风：吹到墙上就断得了', () => {
   const { p, L } = meet('kun', [['gale', 230]], { ring: 420 });
   twoAndHome(p, L[0]);
   assert.ok(L[0].gone);
-});
-
-test('景：她站住不动，它也只好站住，这时候一刀就断', () => {
-  const { p, L } = meet('paper', [['shade', 200]], { wait: 0.9 });
-  const e = L[0];
-  for (let i = 0; i < 40 && !e.fixed; i++) go(0.05);
-  assert.ok(e.fixed > 0, '站了两秒它还没停');
-  key('dash', Math.sign(e.x - p.x));
-  p.press('sheath');
-  go(1.2);
-  assert.ok(e.gone);
-});
-
-test('髑髅：散了架才断得了', () => {
-  const { p, L } = meet('paper', [['skull', 200]]);
-  const e = L[0];
-  e.collapse(1);
-  go(0.2);
-  key('dash', Math.sign(e.x - p.x));
-  p.press('sheath');
-  go(1.2);
-  assert.ok(e.gone);
-});
-
-test('罔两：它在，断了的人会站起来；它没了，就不会', () => {
-  for (const alive of [true, false]) {
-    const { L } = meet('paper', [
-      ['penumbra', 460],
-      ['spear', 260],
-    ]);
-    if (!alive) L[0].kill([[L[0].x, L[0].cy, 0.3]], 1, 0.5, true);
-    L[1].kill([[L[1].x, L[1].cy, 0.3]], 1, 0.5, true);
-    go(2.4);
-    assert.equal(
-      g.foes.some((e) => e.kind === 'spear' && !e.gone),
-      alive,
-    );
-  }
 });
 
 test('学鸠：追着穿它就飞高，格开它扑下来那一下它就落地', () => {
@@ -203,9 +161,6 @@ test('答白光、躲红光的手，三十秒内收拾得了任何一种新兵',
     ['kun', ['gale']],
     ['kun', ['xian']],
     ['kun', ['zhong']],
-    ['paper', ['shade']],
-    ['paper', ['skull']],
-    ['paper', ['penumbra', 'spear', 'spear']],
   ])
     for (const r of bouts(id, 'light', {
       at: AT[id],

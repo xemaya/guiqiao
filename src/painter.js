@@ -26,7 +26,7 @@ export class Painter {
     g.scn.edge(k, env, cam, hw, [p, ...g.foes.filter((e) => !e.lamp && !e.vanish)], t);
     if (!ult)
       g.fx.ambient(g.mode === 'pause' ? 0 : real * (g.seq ? 0.05 : g.ts || 1), env, cam, hw, r.halfH / cam.zoom + 60);
-    if (g.arena && !ult)
+    if (g.arena && !g.arena.bare && !ult)
       for (const [x, d] of [
         [g.arena.lock[0], 1],
         [g.arena.lock[1], -1],
@@ -44,11 +44,9 @@ export class Painter {
         if (!e.noShadow && !e.vanish && (!ult || g.v.ink < 0.5)) this.shadow(k, e.x, e.y, 12 + e.w * 1.1);
       }
     // she
-    const end = g.mode === 'end',
-      her = !end && !p.hide;
+    const her = !p.hide;
     if (her && !g.thin && !g.combat.ultimate) this.shadow(k, p.x, p.y, 34);
-    if (end) g.end.draw(b);
-    else if (!ult) g.fx.drawGhosts(b);
+    if (!ult) g.fx.drawGhosts(b);
     if (her && !g.combat.ultimate) {
       if (g.lesson) g.lesson.draw(b);
       p.draw(b);
@@ -126,7 +124,7 @@ export class Painter {
     const g = this.g,
       p = g.player;
     m.reset();
-    if (g.mode === 'end' || p.hide || g.combat.ultimate) return;
+    if (p.hide || g.combat.ultimate) return;
     const s = 64 + p.rig.open * 14,
       y = p.y + 92;
     m.quad(

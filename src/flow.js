@@ -4,11 +4,12 @@ import { flasks } from './ease.js';
 import { strips } from './talk.js';
 import { OPENING, woke, letter } from './story.js';
 import { ALL } from './save.js';
-import { ORDER, BEFORE, AFTER, REST, placeOf, nextOf, dreamOf } from './dreams/index.js';
-import { Dawn, LastPage } from './pages.js';
+import { ORDER, BEFORE, REST, placeOf, nextOf, dreamOf } from './dreams/index.js';
+import { Dawn } from './pages.js';
 
 const WHITE = '#f8f3e8',
   BLACK = '#05070b';
+const LAST = ORDER[ORDER.length - 1];
 const SLIPS = [BEFORE, ...ORDER].flatMap((d) => (d.words.slips || []).map((text, i) => ({ d: d.id, i, text }))); // the order they are met in
 const slipText = (q, save) => letter(typeof q.text === 'function' ? q.text(save.book.last) : q.text, save.named);
 const button = (a, s) => `<button data-a="${a}">${s}</button>`;
@@ -19,6 +20,7 @@ export class Flow {
     this.g = g;
     this.sum = null;
     this.from = null; // while she is in the courtyard: the dream she has come out of
+    this.loose = false; // she has only come back to the last half inch: nothing of it goes into the save of tonight
   }
   dark(ms) {
     this.g.ui.veil.style.background = BLACK;
@@ -33,10 +35,13 @@ export class Flow {
     if (id === REST.id) g.book.seen[id] = 1;
   }
 
-  // ---- the title. It stands in the first dream
+  // ---- the title. It stands in the first dream; after an ending in the last one, the way she has left it
   home() {
-    this.g.load(ORDER[0].id);
+    const g = this.g,
+      how = LAST.title && g.book.end;
+    g.load(how ? LAST.id : ORDER[0].id);
     this.title();
+    if (how) LAST.title(g, how);
   }
 
   title() {
@@ -57,12 +62,12 @@ export class Flow {
     const keys =
       '<p style="opacity:.8"><kbd>A</kbd><kbd>D</kbd> 走　<kbd>W</kbd> 跳　<kbd>J</kbd> 斩与格　<kbd>K</kbd> 耗气穿行　<kbd>L</kbd> 归鞘　<kbd>H</kbd> 喝药</p>';
     e.style.opacity = 1;
-    e.innerHTML = `<section><h1>间蝶<em>归鞘</em></h1><div class="menu">${game.id ? button('go', '续梦') : ''}${button('new', '入梦')}${game.learnt ? button('learn', '学步') : ''}${dreams}${rest}</div>${keys}</section>`;
+    e.innerHTML = `<section><h1>间蝶<em>归鞘</em></h1><div class="menu">${game.id ? button('go', '续梦') : ''}${button('new', '入梦')}${game.learnt ? button('learn', '学步') : ''}${dreams}${LAST.half && book.end ? button('half', '桥头') : ''}${rest}</div>${keys}</section>`;
     g.menu.open([...e.querySelectorAll('button')], (a) => this.begin(a));
     g.snd.music('title');
   }
 
-  // a: go on, new, learn, xu (the opening again), slips, or the place of a dream in the line
+  // a: go on, new, learn, xu (the opening again), slips, half (the last half inch again), or the place of a dream in the line
   begin(a) {
     const g = this.g;
     g.snd.unlock();
@@ -106,12 +111,22 @@ export class Flow {
       pick = +a ? ORDER[+a] : a === 'learn' || !g.book.seen[BEFORE.id] ? BEFORE : ORDER[0],
       pro = a === 'new' && !g.fast;
     g.stat = {};
+    this.loose = a === 'half';
     this.sum = back ? old.sum : null;
     this.from = back ? old.from : null;
     g.combat.restore(back || a === 'learn' || +a ? old.combat : null);
     if (back) {
       g.load(old.id, { x: old.x, y: old.y || 0 });
       Object.assign(g.stat, old.stat);
+    } else if (this.loose) {
+      this.kept = old;
+      this.sum = g.book.sum || null;
+      g.save.game = {
+        ...old,
+        id: undefined,
+        told: Object.fromEntries(LAST.half.told.map((k) => [`${LAST.id}.${k}`, ALL])),
+      };
+      g.load(LAST.id, { x: LAST.half.x, y: 0 });
     } else {
       g.load(pick.id, pro ? { x: pick.level().opens, y: 0 } : null, pro);
       g.save.game = { ...(a === 'learn' ? old : {}), reach: old.reach, learnt: old.learnt };
@@ -130,8 +145,9 @@ export class Flow {
       g.ui.fade(0, 1500);
       return;
     }
-    g.ui.show(true);
     g.ui.fade(0, 1200);
+    if (this.loose) return;
+    g.ui.show(true);
     if (!back) this.announce();
     g.snd.music(g.dream.music);
   }
@@ -218,6 +234,7 @@ export class Flow {
     const g = this.g,
       id = g.dream.id,
       far = g.save.game.reach;
+    if (this.loose) return;
     g.save.put({
       id,
       x: g.check.x,
@@ -246,7 +263,7 @@ export class Flow {
   // ---- from one dream to the next, through the film that leads there; not every dream has one
   get next() {
     const d = this.g.dream;
-    return nextOf(d === REST ? dreamOf(this.from) : d) || AFTER;
+    return nextOf(d === REST ? dreamOf(this.from) : d);
   }
 
   // has the courtyard something to say about this dream that it has not said tonight?
@@ -255,7 +272,7 @@ export class Flow {
   }
 
   reel(d = this.next) {
-    if (d.words.film && !d.words.film.old) this.g.film.ready(d.id);
+    if (d && d.words.film && !d.words.film.old) this.g.film.ready(d.id);
   }
 
   show(d, then) {
@@ -270,7 +287,7 @@ export class Flow {
       rest = this.rests(from),
       d = this.next;
     p.ctl = false;
-    if (!rest && d === AFTER) {
+    if (!rest && !d) {
       this.ending();
       return;
     }
@@ -305,47 +322,38 @@ export class Flow {
     S.best = Math.max(S.best || 0, s.best || 0);
   }
 
-  // ---- the last page
-  ending() {
-    const g = this.g;
-    this.count(g.stat);
-    g.stat.deaths = 0;
-    g.book.last = { kills: this.sum.kills, best: this.sum.best };
-    g.book.runs++;
-    g.save.keep();
-    g.save.put({
-      reach: ORDER[ORDER.length - 1].id,
-      learnt: 1,
-      sum: this.sum,
-      done: 1,
-      combat: { ...g.combat.record },
-    });
-    this.reel(AFTER);
-    this.dark(1500);
+  // ---- it is over. how: which of the two it was, if the last dream has two
+  ending(how) {
+    const g = this.g,
+      { book, save } = g;
+    if (!this.loose) this.count(g.stat);
+    g.stat = { deaths: 0 };
+    g.player.ctl = false;
+    g.mode = 'end';
     g.ui.show(false);
+    g.snd.duck(false);
     g.snd.music(null);
-    g.after(1.8, () =>
-      this.show(AFTER, () => {
-        g.load(AFTER.id);
-        g.player.ctl = false;
-        g.mode = 'end';
-        g.snd.duck(false);
-        g.end = new LastPage(g);
-        g.ui.fade(0, 2400);
-      }),
-    );
+    const S = (book.sum = this.sum || {});
+    book.last = { kills: S.kills, best: S.best };
+    if (how) book.end = how;
+    if (!this.loose) {
+      book.runs++;
+      save.put({ reach: LAST.id, learnt: 1, sum: S, done: 1, combat: { ...g.combat.record } });
+    } else save.put(this.kept);
+    save.keep();
+    this.closing();
   }
 
   closing() {
     const g = this.g;
     g.ui.tell(null);
     g.ui.veil.style.background = WHITE;
-    g.ui.fade(1, 2200);
-    g.after(2.9, () => {
+    g.ui.fade(1, 2600);
+    g.after(3.3, () => {
       g.snd.music('calm');
       g.ui.last('间蝶');
     });
-    g.after(8.6, () => this.results());
+    g.after(9, () => this.results());
   }
 
   results() {
@@ -367,10 +375,11 @@ export class Flow {
     ];
     g.ui.last(null);
     s.classList.add('on', 'white');
-    s.innerHTML = `<section><dl>${rows.map(row).join('')}</dl><div class="menu" style="display:grid;justify-items:center">${button('t', '再入梦')}</div></section>`;
+    s.innerHTML = `<section><dl>${rows.map(row).join('')}</dl><div class="menu" style="display:grid;justify-items:center">${button('t', (LAST.words.again || {})[g.book.end] || '再入梦')}</div></section>`;
     g.menu.open([...s.querySelectorAll('button')], () => {
       s.classList.remove('on', 'white');
       this.sum = null;
+      this.loose = false;
       this.home();
       g.ui.fade(0, 1400);
     });

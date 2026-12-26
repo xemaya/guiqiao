@@ -1,0 +1,488 @@
+// 薪尽火传 and 物化归鞘: what comes of it, whichever she chose. Both are played by the people themselves, on the same page.
+import { E, lerp, rnd, sign } from '../../util.js';
+import { Batch } from '../../batch.js';
+import { Figure } from '../../figure.js';
+import { CYAN } from '../../player.js';
+import { shatter, centre } from '../../slice.js';
+import { lapel } from '../../people/wick.js';
+import { HERE } from './half.js';
+import { Again, bowl, fish, Gourd, Kept, kite, left, ling, Lone, Rain, seat } from './things.js';
+import { BANK, BREAK, FAR, SEAT, WATER } from './place.js';
+
+const TICK = 0.008;
+
+// a figure falls to pieces of ink, and is gone. draw(batch): how it is drawn
+export function falls(g, draw, x, y, blue = 0) {
+  const o = new Batch(9000);
+  draw(o);
+  const L = [
+    [x, y + 40, 0.4],
+    [x, y, -0.6],
+    [x, y + 14, 1.3],
+    [x, y + 60, -0.2],
+  ];
+  for (const q of shatter(o.copy(0, o.n), L, 8)) {
+    const [ox, oy] = centre(q.v);
+    g.fx.shed(q.v, {
+      ox,
+      oy,
+      half: 8,
+      wait: 0,
+      hold: 0.5,
+      slide: [q.sx * 18, q.sy * 14],
+      vx: q.sx * 50 + rnd(-20, 20),
+      vy: q.sy * 40 + rnd(40, 130),
+      vr: rnd(-0.7, 0.7),
+      g: 380,
+      life: rnd(1.8, 2.6),
+      fc: [0.05, 0.05, 0.07, 1],
+    });
+  }
+  g.fx.ink(x, y, 20, 240);
+  for (let i = 0; i < blue; i++)
+    g.fx.fly(x + rnd(-30, 30), y + rnd(-60, 60), {
+      c: CYAN,
+      vx: rnd(60, 360),
+      vy: rnd(80, 380),
+      life: rnd(3, 5.4),
+      size: rnd(11, 19),
+    });
+}
+
+export class Ends {
+  // S: the beats; page, wick, zhu: what is there already
+  constructor(S, o) {
+    Object.assign(this, { S, g: S.g, p: S.g.player, words: S.g.dream.words, ...o });
+    this.again = S.put(new Again(this.g, SEAT));
+    this.lone = S.put(new Lone(this.g));
+  }
+
+  // ---- what both of them need
+  // she walks there; nobody else moves her
+  *goes(x, v = 250) {
+    const p = this.p;
+    for (let n = 0; Math.abs(p.x - x) > 7 && n < 900; n++) {
+      const d = x - p.x;
+      p.f = sign(d);
+      p.vx = sign(d) * Math.min(v, Math.abs(d) * 5 + 50);
+      yield TICK;
+    }
+    p.vx = 0;
+  }
+
+  // she keeps this pose until free()
+  pose(q) {
+    const p = this.p;
+    p.to('flourish');
+    p.rig.play('fl', q);
+    p.atk = { t0: 99, t1: 0, next: 99, end: 99 };
+  }
+
+  free() {
+    const p = this.p;
+    p.atk = null;
+    p.rig.stop();
+    p.to('idle');
+  }
+
+  *tell(L, who) {
+    const g = this.g;
+    if (this.S.mute) return;
+    g.talk.start(L, who);
+    while (g.talk.on) yield 0.03;
+    g.ui.show(false);
+    yield 0.2;
+  }
+
+  // the picture goes from a to b in T seconds. each(u): what goes with it
+  *pan(a, b, T, up = 0, each) {
+    const g = this.g;
+    for (let t = 0; t < T; t += TICK) {
+      const u = E.io(t / T);
+      g.cam.look = [lerp(a, b, u), 1, up];
+      if (each) each(t / T, u);
+      yield TICK;
+    }
+    g.cam.look = [b, 1, up];
+  }
+
+  *writes(how, x) {
+    const g = this.g,
+      [a, b] = this.words.after[how];
+    if (this.S.mute) return;
+    const w = [g.words.write(a, x, { p: 1, size: 50, top: 478, pace: 0.22, col: [0.01, 0.01, 0.015] })];
+    yield 3.6;
+    // side by side they would push one another off the paper
+    const q = g.words.write(b, x - 5000, {
+      p: 1,
+      size: 27,
+      top: 330,
+      pace: 0.09,
+      quiet: true,
+      col: [0.01, 0.01, 0.015],
+    });
+    q.x = x - 250;
+    w.push(q);
+    yield 4.4;
+    for (const v of w) v.out = 1;
+    yield 0.5;
+  }
+
+  begin() {
+    const { g, p, page } = this;
+    p.ctl = false;
+    p.vx = 0;
+    p.inv = 99;
+    g.hintNow = null;
+    g.ui.show(false);
+    g.arena = null;
+    page.shake = 0.2;
+  }
+
+  // ---- K. Her own seam lies across the break, and somebody has to hold it
+  *stays(him) {
+    const { g, p, page, wick, zhu, S } = this;
+    this.begin();
+    if (S.mute) return;
+    // through
+    const d = sign(BREAK - p.x || 1),
+      x0 = p.x,
+      x1 = BREAK + d * 210;
+    p.f = d;
+    g.sfx('dash');
+    this.pose([[9, 'dash', { sx: 1.24, sy: 0.86 }, {}]]);
+    for (let t = 0; t < 0.16; t += TICK) {
+      p.x = lerp(x0, x1, t / 0.16);
+      yield TICK;
+    }
+    this.free();
+    g.sfx('seam', 4);
+    page.mark = page.seam();
+    g.fx.spark(BREAK, 90, 0, 14, CYAN, 800, 3);
+    g.stop(0.1);
+    yield 0.3;
+    g.sfx('snag');
+    page.torn = 0.5;
+    page.shake = 0.5;
+    p.f = -d;
+    yield 1.1;
+    // he lets go, and looks at his hands
+    him.free = 1;
+    page.mouth.to = 0;
+    him.fr = 'last';
+    g.cam.look = [SEAT + 60, 0.9];
+    yield 1.6;
+    him.f = 1;
+    yield 0.5;
+    yield* this.tell(this.words.said.alone, him);
+    yield 0.5;
+    him.leaves();
+    g.sfx('wipe');
+    falls(g, (o) => him.rig.draw(o), him.x, him.y + 90);
+    yield 1.5;
+    // and she sits down where he has sat
+    yield* this.goes(SEAT + 20, 230);
+    p.f = -1;
+    p.vx = 0;
+    this.sits();
+    g.sfx('breath');
+    yield 1.4;
+    page.shake = 0;
+    // over there it begins again
+    this.again.x = SEAT - 380;
+    this.again.to = 1;
+    page.show('tai');
+    page.hush = 1;
+    const L = [-590, -380, -170].map((dx, i) =>
+      S.put(
+        new Kept(g, SEAT + dx, {
+          cast: 'foes',
+          n: 'fan.dance',
+          s: 0.86,
+          f: 1,
+          sy: 0.55,
+          to: 1,
+          tint: [0.62, 0.56, 0.58, 1],
+        }),
+      ),
+    );
+    yield* this.pan(SEAT, SEAT - 380, 2.2, 30);
+    yield 1.6;
+    g.sfx('silk');
+    for (let t = 0; t < 1.6; t += TICK) {
+      for (const [i, q] of L.entries()) q.sy = lerp(0.55, 1, Math.min(1, Math.max(0, t * 1.3 - i * 0.16)));
+      yield TICK;
+    }
+    yield 1.6;
+    const rain = S.put(new Rain(g, SEAT - 1180, 118)),
+      fu = S.put(new Kept(g, SEAT - 1310, { sketch: fish }));
+    rain.to = fu.to = 1;
+    yield* this.pan(SEAT - 380, SEAT - 1200, 2, 20);
+    yield 0.9;
+    rain.stop = 1;
+    g.sfx('drip');
+    yield 1.6;
+    // what is left of the lamp goes a long way
+    const from = lapel(p),
+      to = FAR + 520;
+    yield* this.pan(SEAT - 1200, SEAT + 60, 1.7, 0);
+    for (const q of [...L, fu, rain, this.again]) q.to = 0;
+    g.sfx('lamp');
+    wick.at = from.slice();
+    yield* this.pan(SEAT + 60, FAR - 420, 3.6, 10, (u) => {
+      const v = u * u * (3 - 2 * u);
+      wick.at = [lerp(from[0], to - 260, v), lerp(from[1], 118, v) + Math.sin(u * 3.14) * 150 + Math.sin(u * 17) * 10];
+    });
+    yield 0.8;
+    g.sfx('lamp');
+    g.fx.ring(wick.at[0], wick.at[1], 170, [1, 0.62, 0.24, 1], 0.7, 0.9);
+    zhu.pale = 0;
+    zhu.dist = 0;
+    zhu.come(wick.at[0], 0, true);
+    zhu.alpha = 0.05;
+    wick.to = 0;
+    yield 1.3;
+    // and comes running back
+    let x = zhu.x;
+    const beside = SEAT + 190;
+    zhu.runs = 1;
+    let said = 0;
+    for (let t = 0; t < 8 && x > beside + 4; t += TICK) {
+      x = Math.max(beside, x - Math.min(620, 90 + (x - beside) * 1.5) * TICK);
+      zhu.come(x, Math.abs(Math.sin(t * 9)) * 9);
+      zhu.x = x;
+      g.cam.look = [Math.max(SEAT + 60, x - 200), 1, 0];
+      if (!said && t > 0.7) {
+        said = 1;
+        g.talk.road('zhu', this.words.said.comes[0][1]);
+      }
+      yield TICK;
+    }
+    zhu.runs = 0;
+    zhu.come(beside, 0);
+    yield 0.7;
+    g.talk.hush();
+    yield 1.5; // she sees the seam, and the hand
+    yield* this.tell(this.words.said.sees, zhu);
+    yield 0.9;
+    yield* this.writes('k', SEAT + 110);
+    zhu.sits = true;
+    zhu.come(SEAT + 116, 0);
+    yield 2.2;
+    // out of her sleeve
+    const b = this.lone,
+      SIT = [BANK - 12, 128];
+    b.on = 1;
+    g.sfx('wing', 1);
+    page.scene.shore = 1;
+    page.show('tai');
+    const A = [p.x - 40, 74];
+    let lx = A[0];
+    for (let t = 0; t < 9; t += TICK) {
+      const u = t / 9,
+        v = u * u * (3 - 2 * u);
+      b.x = lerp(A[0], SIT[0], v);
+      b.y = lerp(A[1], SIT[1], v) + Math.sin(u * Math.PI) * 170 + Math.sin(t * 2.3) * 22 * (1 - u);
+      lx = b.x;
+      g.cam.look = [lx, 1, 20];
+      yield TICK;
+    }
+    b.still = 1;
+    yield 1.5;
+    // a woman with a mask the colour of the moon, who remembers nothing
+    const her = S.put(new Other(g, BANK + 74));
+    g.sfx('wing', 3);
+    for (let i = 0; i < 12; i++) g.fx.fly(her.x + rnd(-30, 30), rnd(30, 150), { c: CYAN, life: rnd(0.6, 1.4) });
+    b.on = 0;
+    her.on = 1;
+    yield 3.4;
+  }
+
+  // she sits, and does not let go
+  sits() {
+    this.pose([
+      [0.3, 'land', { sy: 0.94 }, {}],
+      [600, 'down', {}, {}],
+    ]);
+    const { page } = this;
+    page.hold(this.p.x - 60, 46);
+  }
+
+  // ---- L. The blade goes home, by her hand and his leave
+  *goesHome(him) {
+    const { g, p, page, wick, S } = this;
+    this.begin();
+    if (S.mute) return;
+    yield* this.goes(HERE, 160);
+    p.f = 1;
+    this.pose([
+      [0.4, 'sh1', {}, { x: 4 }],
+      [600, 'sh1', { x: 4 }, { x: 4 }],
+    ]);
+    g.cam.look = [SEAT - 60, 0.9];
+    g.cam.tz = 1.16;
+    yield 0.9;
+    g.sfx('sheathSoft');
+    for (let t = 0; t < 3.4; t += TICK) {
+      page.mouth.out = lerp(17, 4, t / 3.4);
+      page.shake = 0.8 * (1 - t / 3.4);
+      if (t > 1.4 && !him.looks) {
+        him.looks = 1;
+        him.fr = 'bow'; // he looks up at her
+        him.mod = { r: 0.05 };
+      }
+      yield TICK;
+    }
+    yield 0.4;
+    yield* this.tell(this.words.said.back, him);
+    him.free = 1;
+    yield 0.5;
+    this.pose([[600, 'sh2', { sy: 0.97 }, {}]]);
+    page.mouth.out = 0;
+    page.torn = 0;
+    page.pull = 0;
+    page.shake = 0;
+    page.crack.cut = 1;
+    g.sfx('click', 3);
+    g.v.flash = 0.5;
+    g.cam.tz = 1;
+    page.show(null);
+    yield 1.5;
+    // one after the other, and nobody cries out
+    const at = (i) => SEAT - 620 - i * 330,
+      K = (i, o) => S.put(new Kept(g, at(i), o)),
+      grey = [0.66, 0.65, 0.68, 1],
+      place = K(0.32, { sketch: seat }),
+      L = [
+        K(0, { cast: 'boss', n: 'actor.kneel', s: 0.9, f: -1, tint: [0.72, 0.6, 0.62, 1] }),
+        K(1, { cast: 'valley', n: 'jian.stand', s: 0.86, tint: grey }),
+        K(2, { cast: 'ding', n: 'cook.wipe', s: 0.86, tint: grey }),
+        K(3.3, { sketch: fish }),
+        K(4.4, { sketch: kite }),
+        K(5.3, { cast: 'people', n: 'qin.play', s: 1, f: -1, tint: grey }),
+        K(6.4, { sketch: left }),
+        K(7.3, { sketch: ling, y: 20 }),
+        K(8.1, { sketch: bowl }),
+        K(9, { cast: 'boss', n: 'self.stand', s: 0.94, tint: [0.24, 0.24, 0.3, 1] }),
+      ];
+    for (const q of [place, ...L]) q.to = 1;
+    yield* this.pan(SEAT - 60, at(0), 2.2, 10);
+    yield 1;
+    place.fly = 1; // somebody has come to sit beside him
+    g.sfx('wing', 1);
+    yield 1.7;
+    place.out = 1;
+    L[0].go();
+    let x = at(0);
+    for (const [i, q] of L.entries()) {
+      if (!i) continue;
+      const to = q.x;
+      yield* this.pan(x, to, i > 5 ? 0.75 : 0.95, 10);
+      x = to;
+      if (i === 2) q.n = 'cook.home';
+      if (i === 5) g.sfx('qin', { k: 3, v: 1 });
+      if (i === 7) for (let t = 0; t < 0.6; t += TICK) ((q.spin = t * 10.5), yield TICK);
+      if (i === 8) {
+        q.turned = 1;
+        g.sfx('wood');
+      }
+      if (i === 9) q.f = -q.f;
+      yield i > 5 ? 0.35 : 0.55;
+      q.go(i === 6 ? 5 : 8);
+    }
+    yield 0.8;
+    yield* this.pan(x, SEAT - 40, 2.6, 0);
+    him.fr = 'kneel';
+    him.mod = null;
+    yield 0.9;
+    him.leaves();
+    falls(g, (o) => him.rig.draw(o), him.x, him.y + 80, 0);
+    for (let i = 0; i < 9; i++)
+      g.fx.fly(him.x + rnd(-30, 30), rnd(40, 140), {
+        c: [0.3, 0.26, 0.42, 1],
+        e: 0.1,
+        vy: rnd(90, 300),
+        life: rnd(2, 3.6),
+      });
+    yield 1.2;
+    wick.to = 0;
+    yield 1.2;
+    this.free();
+    page.mouth.to = 0;
+    yield* this.writes('l', SEAT + 190);
+    yield* this.morning(p);
+  }
+
+  // the paper goes, and it is only a brook
+  *morning(p) {
+    const { g, page, S } = this,
+      gourd = S.put(new Gourd(g, SEAT + 1050, SEAT - 1500, WATER + 6));
+    g.sfx('drip');
+    for (let t = 0; t < 5; t += TICK) {
+      page.scene.dawn = t / 5;
+      if (t > 1.6) gourd.v = 210;
+      if (t > 3 && !this.bird) {
+        this.bird = 1;
+        g.sfx('bird');
+      }
+      yield TICK;
+    }
+    page.scene.dawn = 1;
+    g.sfx('splash');
+    g.cam.look = [SEAT - 60, 1, 0];
+    yield 3.4;
+    // where she used to feel for it there is only a little warm wind
+    this.pose([
+      [0.25, 'sip0', {}, {}],
+      [1.5, 'sip0', {}, {}],
+    ]);
+    yield 1.5;
+    this.free();
+    yield* this.goes(SEAT + 60, 130);
+    p.f = 1;
+    g.cam.look = [SEAT + 200, 1, 10];
+    g.sfx('bird');
+    yield 3;
+    yield* this.tell(this.words.said.dawn, { x: p.x + 300, w: 30 });
+    yield 0.7;
+    this.pose([[600, 'sh2', {}, {}]]);
+    yield 0.5;
+    for (const [w, v] of [
+      [0, 0],
+      [0.34, 0],
+      [0.62, 1],
+    ]) {
+      yield w;
+      g.sfx('wood');
+      if (v) g.sfx('pot');
+      p.rig.squash(v ? 1.6 : 0.8);
+    }
+    yield 1.4;
+    const o = new Batch(9000);
+    p.rig.draw(o);
+    p.hide = true;
+    g.sfx('flap');
+    g.sfx('wing', 3);
+    falls(g, (b) => b.put(o.copy(0, o.n), 0, 0, 0, 0, 0, null), p.x, p.y + 80, 26);
+    yield 3.6;
+  }
+}
+
+// whoever has come out of it at the other end
+export class Other {
+  constructor(g, x) {
+    Object.assign(this, { g, x, y: 0, t: 0, on: 0 });
+    this.rig = new Figure('hero');
+    this.rig.update(0.001, x, 0, -1, 'idle');
+  }
+
+  update(dt) {
+    if (!this.on) return;
+    this.t += dt;
+    this.rig.update(dt, this.x, 0, -1, this.t > 1.1 ? 'sip0' : 'idle', this.t > 1.1 ? { r: 0.03 } : null, 6);
+  }
+
+  draw(b) {
+    if (this.on) this.rig.draw(b, Math.min(1, this.t * 2.4));
+  }
+}

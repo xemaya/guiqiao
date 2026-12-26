@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ORDER, BEFORE, AFTER, REST } from '../src/dreams/index.js';
+import { ORDER, BEFORE, REST } from '../src/dreams/index.js';
 import { OPENING, TO } from '../src/story.js';
 
 const has = new Set(readFileSync(new URL('../assets/font/mashan.txt', import.meta.url), 'utf8'));
@@ -10,7 +10,7 @@ const strings = (v) =>
   typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(strings) : [];
 
 for (const [name, v] of [
-  ...[BEFORE, ...ORDER, AFTER, REST].map((d) => [d.id, [d.name, d.sub, d.verse, d.words]]),
+  ...[BEFORE, ...ORDER, REST].map((d) => [d.id, [d.name, d.sub, d.verse, d.words]]),
   ['开场', [OPENING, TO]],
 ])
   test(`${name}: 不掉字`, () => {

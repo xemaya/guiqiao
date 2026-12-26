@@ -148,7 +148,7 @@ test('网址写得出来，也读得回去；乱写的不会坏', () => {
     '?who=chan:2,wu&dist=450&god=1&show=1',
     '?who=four&move=four.rain&phase=4&speed=0.25&keep=1',
     '?who=ding,chop:3&phase=2&calm=1&mute=1',
-    '?who=shade&on=four&move=shade.road',
+    '?who=ti&on=four&move=ti.road',
   ])
     assert.equal(ring.format(ring.parse(q)), ring.format(ring.parse(ring.format(ring.parse(q)))), q);
   assert.deepEqual(ring.parse('?who=four&move=four.rain').phase, 4); // he only knows it in his last age

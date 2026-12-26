@@ -27,7 +27,7 @@ function stamp(r, name, width, height, paint) {
   r.tex[name] = r.upload(canvas);
 }
 
-const tint = {
+export const tint = {
   bank: [.72, .77, .81, 1], plumes: [.94, .97, 1, 1],
   willow: [.74, .79, .86, 1], chun: [.81, .86, .9, 1],
   bridge: [.78, .81, .87, 1],
