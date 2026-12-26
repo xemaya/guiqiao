@@ -114,7 +114,7 @@ test('学格 · 起势不催按，真正能挡时 J 亮，第一刀停在枪杆�
   g.load('learn', { x: 6015, y: 0 });
   g.player.ctl = true;
   const L = g.lesson;
-  Object.assign(L, { i: 4, on_: false, done: false, n: 0, frozen: null });
+  assert.equal(L.i, 4);
   const go = (until, frames = 450) => {
     for (let f = 0; f < frames; f++) {
       g.update(1 / 60);
@@ -144,4 +144,26 @@ test('学格 · 起势不催按，真正能挡时 J 亮，第一刀停在枪杆�
   g.key('atk');
   assert.ok(go(() => L.n === 2 && L.done));
   assert.equal(g.player.hp, g.player.maxHp);
+});
+
+test('从序幕指定位置续梦，不会被之前的教学墙拖回第二课', () => {
+  g.fast = g.god = false;
+  g.mode = 'play';
+  g.pro = null;
+  for (const [x, i] of [
+    [153, 0],
+    [1630, 1],
+    [2800, 2],
+    [4080, 3],
+    [5550, 4],
+    [6015, 4],
+    [7070, 5],
+    [10140, 6],
+  ]) {
+    g.load('learn', { x, y: 0 });
+    g.player.ctl = true;
+    for (let f = 0; f < 24; f++) g.update(1 / 60);
+    assert.equal(g.lesson.i, i);
+    assert(Math.abs(g.player.x - x) < 8, '起点漂移 ' + x + ' → ' + g.player.x);
+  }
 });

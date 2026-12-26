@@ -209,7 +209,12 @@ export class Learn {
     this.k = 0;
     this.frozen = null;
     this.end = g.level.end;
-    if (!hold) this.next();
+    if (!hold) {
+      this.next();
+      // A checkpoint inside a later lesson must not erect a wall behind her
+      // and pull her back to its far end. The opening still owns lesson one.
+      while (this.L && g.player.x > (this.L.lock?.[1] ?? LESSONS[this.i + 1]?.at ?? Infinity)) this.next();
+    }
   }
 
   get L() {
