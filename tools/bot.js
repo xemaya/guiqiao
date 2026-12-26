@@ -270,8 +270,10 @@ window.bot.tactics = (() => {
       if (c.w && !c.from) {
         const q = c.sides.map((k) => k.gap).sort((u, v) => Math.abs(u.x - p.x) - Math.abs(v.x - p.x))[0],
           s = Math.sign(q.x - p.x) || 1,
-          w = p.canDash && p.thread(s, 0);
-        if (w && w.q === q) (a.set(s, 0), a.press('dash'));
+          v = Math.abs(q.a) > 0.55 ? Math.sign(q.a) * s : 0,
+          length = v ? Math.SQRT2 : 1,
+          w = p.canDash && p.thread(s / length, v / length);
+        if (w && w.q === q) (a.set(s, v), a.press('dash'));
         else a.set(Math.abs(q.x - p.x) < 60 ? -s : s, 0);
         return true;
       }
@@ -283,6 +285,10 @@ window.bot.tactics = (() => {
         B = b.big,
         both = p.seams.some((s) => s.hits.has(b) && s.hits.has(B));
       if (b.open) return n ? burst(a, n) : false;
+      if (b.knotted) {
+        if (n) glance(a, n);
+        return true; // let a sword come first, then go through both
+      }
       if (both) return (a.press('sheath'), true);
       if (n && glance(a, n)) return true;
       if (b.st === 'stun') return n ? burst(a, n) : false;

@@ -1,5 +1,6 @@
 // 守阙双剑: two swords that kept the hall door so long that they came to life. They thought it a pity, somebody without eyes or ears, and chiselled him a hole a day, seven days long. 飞光 is still pleased with it.
 // One rope round both their waists. What it asks: do not stare at one of them. Get them into one line, one road through both (K along the rope), and sheathe: they run into each other, and stand there.
+// Counter white or pass through red to pull their last knot tight, then cross them again.
 // Their lights never come closer together than SPACE; nobody ever has to turn the one and go through the other at the same moment.
 import { clamp, damp, E, lerp, PI, segBox, sign } from '../util.js';
 import { Figure } from '../figure.js';
@@ -67,6 +68,11 @@ const BIG = {
   tint: [0.87, 0.93, 1, 1],
 };
 const TELL = { k: [['K'], '顺着红绳穿', ['L'], '归鞘'], big: '一刀两个' },
+  KNOT = {
+    k: [['白光', ''], ['J'], '单按格开，或迎着', ['红光', ''], ['K'], '穿过'],
+    big: '最后一扣，先让他们扯紧绳子',
+  },
+  DRAWN = { k: [['K'], '一道痕穿过两人，再按', ['L']], big: '绳紧了' },
   RED = [1, 0.12, 0.05, 1],
   PALE = [1, 0.93, 0.78, 1],
   CORD = [0.86, 0.09, 0.05, 1],
@@ -92,6 +98,7 @@ export class Shuang extends Mid {
     this.big = new Big(g, { x: o.x + 190, y: o.y || 0, of: this });
     g.foes.push(this.big);
     if (g.beats) g.beats.who.chen = this.big; // the slow one has a voice of his own
+    this.drawn = false;
     this.taut = 0; // the rope, when it is the line to go along
   }
 
@@ -343,6 +350,46 @@ export class Shuang extends Mid {
   }
 
   // ---- what is done to them
+  // The third knot needs a counter. Once the cord turns gold the player
+  // owns the opening until the next successful crossing, on either side.
+  get knotted() {
+    return this.left === 1 && !this.drawn && !this.open && !this.over;
+  }
+
+  cordHint(h) {
+    const g = this.g;
+    if (!g.hintNow || [KNOT, DRAWN, TELL].includes(g.hintNow)) g.hintNow = h;
+    this.G.tell = h;
+    this.G.answer = h === KNOT ? '格白或迎红' : h === DRAWN ? '穿双剑归鞘' : N.guard.answer;
+  }
+
+  drawTight() {
+    if (!this.knotted) return;
+    this.drawn = true;
+    this.loose = 0;
+    this.cordHint(DRAWN);
+    const m = (this.x + this.big.x) / 2;
+    this.g.fx.spark(m, this.y + 92, 0, 11, GOLD, 560, 1.5);
+    this.g.sfx('shing');
+  }
+
+  onParry(p, fine) {
+    const fresh = fine || p.fine || this.g.tries >= 2;
+    super.onParry(p, fine);
+    if (fresh) this.drawTight();
+  }
+
+  onFoiled() {
+    this.drawTight();
+  }
+
+  recover() {
+    super.recover();
+    this.drawn = false;
+    this.G.answer = N.guard.answer;
+    this.G.tell = TELL;
+  }
+
   // one road through both of them, and the blade home
   both(L = []) {
     // Crossing is recorded while K is travelling. One of them stepping
@@ -354,6 +401,10 @@ export class Shuang extends Mid {
     const g = this.g,
       s = g.seq || g.t;
     if (this.met_ === s || this.over || this.open || this.loose > 0) return;
+    if (this.knotted) {
+      this.cordHint(KNOT);
+      return;
+    }
     this.met_ = s;
     const m = (this.x + this.big.x) / 2;
     g.sfx('clang');
@@ -368,6 +419,7 @@ export class Shuang extends Mid {
     this.hurtBy(60);
     this.whole = false;
     if (this.over || this.wear(1)) return;
+    if (this.knotted) this.cordHint(KNOT);
     // not the last one: they are only thrown together
     this.halt();
     this.onBreak();
@@ -448,6 +500,7 @@ export class Shuang extends Mid {
   finish() {
     if (this.over) return;
     super.finish();
+    if (this.g.hintNow === KNOT || this.g.hintNow === DRAWN) this.g.hintNow = null;
     this.snapped = 0.001;
     this.g.sfx('snip');
   }
@@ -491,7 +544,8 @@ export class Shuang extends Mid {
     const B = this.big,
       a = [this.x, this.y + 78],
       z = [B.x, B.y + 100],
-      k = clamp(this.taut),
+      golden = this.drawn && this.left === 1,
+      k = golden ? 1 : clamp(this.taut) * (this.knotted ? 0.12 : 1),
       sag = (1 - k) * clamp(1 - Math.abs(z[0] - a[0]) / N.rope) * 66 + 6,
       P = [];
     for (let i = 0; i <= 10; i++) {
@@ -515,7 +569,7 @@ export class Shuang extends Mid {
       b.tube(
         L,
         L.map(() => 2.2 + k),
-        CORD,
+        golden ? GOLD : CORD,
         M.GLOW,
         0.35 + k * 0.9,
       );
@@ -524,7 +578,19 @@ export class Shuang extends Mid {
       draw(P.slice(0, P.length / 2));
       draw(P.slice(P.length / 2));
     } else draw(P);
-    if (k > 0.1 && !this.snapped) b.seam(a[0], a[1], z[0], z[1], 9 * k, [1, 0.3, 0.12, 0.5 * k], M.SEAM, 0.8, 1, 3);
+    if (k > 0.1 && !this.snapped)
+      b.seam(
+        a[0],
+        a[1],
+        z[0],
+        z[1],
+        9 * k,
+        golden ? [1, 0.79, 0.32, 0.58] : [1, 0.3, 0.12, 0.5 * k],
+        M.SEAM,
+        0.8,
+        1,
+        3,
+      );
   }
 }
 
@@ -588,6 +654,10 @@ class Big extends Foe {
 
   onParry(p, fine) {
     this.of.onParry(p, fine);
+  }
+
+  onFoiled() {
+    this.of.drawTight();
   }
 
   onPass(p, a) {

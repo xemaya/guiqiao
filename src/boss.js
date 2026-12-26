@@ -127,7 +127,12 @@ export class Boss extends Foe {
 
   hurtBy(d) {
     if (this.over) return;
-    this.hp -= d * (this.st === 'stun' ? 1.35 : 1);
+    // Floor the combined loss, after guard and stagger multipliers. Even a
+    // fully banked strike cannot finish the next act before it starts.
+    const boundary = this.G?.school && this.turns?.[this.phase - 1];
+    const floor = boundary ? Math.min(this.hp, boundary * this.maxHp - 0.5) : 0;
+    this.hp = Math.max(floor, this.hp - d * (this.st === 'stun' ? 1.35 : 1));
+    if (floor && this.hp === floor && this.open) this.stunT = Math.min(0.4, this.stunT);
     if (this.hp <= 0) {
       this.hp = 0;
       this.finish();

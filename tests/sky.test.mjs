@@ -278,7 +278,15 @@ test('鲁侯：顺着栏杆里的金线穿，断三圈，笼顶砸下来；散�
     );
     const q = C.sides[1].gap;
     p.reset(q.x - 180, 0);
-    key('dash', 1, 0.3);
+    if (n === 2) {
+      assert.ok(!p.thread(1, 0), '最后一道金缝应该抬起');
+      assert.ok(g.hintNow?.big.includes('往上飞'));
+      assert.equal(p.thread(Math.SQRT1_2, Math.SQRT1_2)?.q, q);
+      bot.set(1, 1);
+      p.press('dash');
+      go(0.3);
+      bot.set(0, 0);
+    } else key('dash', 1, 0.3);
     assert.ok(
       p.seams.some((s) => s.gap && s.gap.src === C),
       `第 ${n + 1} 圈没顺着穿`,

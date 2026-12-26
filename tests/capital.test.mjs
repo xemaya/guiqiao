@@ -116,6 +116,17 @@ test('双剑：撞一下绳子就松一阵；撞三下，两个都站不稳', ()
   for (let i = 0; i < 400 && b.st !== 'fight'; i++) g.update(1 / 60);
   assert.ok(b.big && !b.open);
   for (const last of [false, false, true]) {
+    if (last) {
+      assert.ok(b.knotted);
+      b.clash();
+      assert.equal(b.left, 1);
+      assert.ok(!b.open);
+      p.fine = false;
+      b.onParry(p, false);
+      assert.ok(!b.drawn);
+      b.onParry(p, true);
+      assert.ok(b.drawn);
+    }
     b.clash();
     assert.equal(b.st, 'stun');
     assert.equal(b.open, last, '撞三下才算真的站不稳');

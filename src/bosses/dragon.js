@@ -522,19 +522,6 @@ export class Dragon extends Keeper {
     this.wear(n);
   }
 
-  // none of her ages is skipped, however hard she is struck
-  hurtBy(d) {
-    const T = N.turn[this.phase - 1];
-    if (!T || this.over) return super.hurtBy(d);
-    const least = T * this.maxHp;
-    this.hp += 1e5;
-    super.hurtBy(d);
-    this.hp -= 1e5;
-    if (this.hp >= least) return;
-    this.hp = least - 0.5;
-    if (this.st === 'stun') this.stunT = Math.min(this.stunT, 0.4);
-  }
-
   // all the strings there are, at one stroke
   onButterfly(power) {
     const r = super.onButterfly(power);

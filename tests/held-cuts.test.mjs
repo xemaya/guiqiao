@@ -43,6 +43,8 @@ test('同一记归鞘不能既触发第三撞又用另一个身体把全部伤�
   const sweep = { a: [Math.min(b.x, b.big.x) - 100, 75], b: [Math.max(b.x, b.big.x) + 100, 75] };
   assert.equal(b.both([{ ...sweep, hits: new Set([b]) }]), false, '后走进旧刀痕的沉岳没有被 K 穿过');
   b.left = 1;
+  b.big.onFoiled();
+  assert.equal(b.drawn, true, '迎沉岳的红劈也能拉紧最后一扣');
   b.bladeDamage(200);
   const before = b.hp;
   g.seq = { hits: [], S: [line] };
@@ -111,5 +113,27 @@ test('庖丁 · 同一轮第二道缝不会再给平穿，石头砸出的空隙�
     assert(Math.cos(b.gapA) < 0.86);
     b.bare();
     assert(Math.cos(b.gapA) < 0.86);
+  }
+});
+
+test('伶人、庖丁、鲋鱼、影主、纸鸢每一相都有自己的出手机会，溢伤不跳相', () => {
+  for (const key of ['four', 'ding', 'ze', 'jing', 'kun']) {
+    const b = start(key);
+    assert.ok(b.turns?.length, key);
+    b.st = 'stun';
+    b.off = false;
+    b.whole = true;
+    b.stunT = 3;
+    for (let i = 0; i < b.turns.length; i++) {
+      b.phase = i + 1;
+      b.hurtBy(b.maxHp * 3);
+      const stop = b.turns[i] * b.maxHp;
+      assert.ok(!b.over && b.hp < stop && b.hp > stop - 1, key + ' ' + b.phase);
+      assert.equal(b.due(b.turns), b.phase + 1);
+      const hold = b.hp;
+      b.hurtBy(b.maxHp);
+      assert.equal(b.hp, hold, '等下一相开始再继续扣血');
+      assert.ok(b.stunT <= 0.4, '抵达换相点后缩短剩余硬直');
+    }
   }
 });

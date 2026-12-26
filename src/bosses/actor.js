@@ -868,14 +868,6 @@ export class Actor extends Keeper {
     return this.wear(k);
   }
 
-  // each part is played to its end: none of her blows reaches into the next one
-  hurtBy(d) {
-    const t = N.turn[this.phase - 1],
-      least = t ? this.maxHp * (t - 0.004) : 0;
-    super.hurtBy(t ? Math.min(d, Math.max(0, this.hp - least)) : d);
-    this.hp = Math.max(this.hp, least);
-  }
-
   onParry(p, fine) {
     if (this.over || this.st === 'stun') return;
     super.onParry(p, fine);

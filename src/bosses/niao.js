@@ -1,5 +1,6 @@
 // 鲁侯: a sea bird came down outside his city, and he had it brought into the temple, had music played for it and an ox and a sheep killed. On the third day it was dead. He has not understood, and is still keeping birds.
-// What he asks: do not back away to the edge. Every eight seconds the cage grows narrower. In its bars there is a gold line on either side: go along it (K) and sheathe, and that cage falls apart.
+// Every eight seconds the cage grows narrower. Follow either hinge and sheathe.
+// The last pair tilts up like a bird taking flight.
 // Three of them, and the roof comes down on his own head.
 import { chance, clamp, damp, E, hash, hex, lerp, PI, rnd, sign, TAU } from '../util.js';
 import { cutout } from '../drawings/cutout.js';
@@ -52,6 +53,7 @@ const N = {
 };
 const TELL = { k: [['K'], '顺着栏杆上的金缝', ['L'], '归鞘'], big: '笼子在收' },
   FIRST = { ...TELL }, // the same words, but these stay from the first cage on until one has been cut
+  FLIGHT = { k: ['同时按', ['W', 'A/D', 'K'], '斜穿金缝，再按', ['L']], big: '最后一道，往上飞' },
   GILT = hex(0xe8b84c),
   DEEP = hex(0x8a5a1c),
   RED = [1, 0.13, 0.05, 1],
@@ -221,7 +223,11 @@ export class Niao extends Mid {
     yield 0.34;
     this.rig.play('h', [[0.5, 'crush', { sy: 0.92 }, {}]]);
     this.cage.close(B.d);
-    if (!this.taught && (!g.hintNow || g.hintNow === TELL)) g.hintNow = FIRST;
+    if (this.cage.raised) {
+      this.G.tell = FLIGHT;
+      this.G.answer = '斜上穿笼';
+      if (!g.hintNow || g.hintNow === TELL) g.hintNow = FLIGHT;
+    } else if (!this.taught && (!g.hintNow || g.hintNow === TELL)) g.hintNow = FIRST;
     yield 0.5;
   }
 
@@ -229,7 +235,7 @@ export class Niao extends Mid {
   cagecut() {
     const g = this.g;
     this.taught = true;
-    if (g.hintNow === FIRST) g.hintNow = null;
+    if (g.hintNow === FIRST || g.hintNow === FLIGHT || g.hintNow === TELL) g.hintNow = null;
     this.clock = Math.min(this.clock, N.long.soon);
     this.whole = true;
     this.hurtBy(60);
@@ -250,6 +256,8 @@ export class Niao extends Mid {
   recover() {
     super.recover();
     this.shut = 0;
+    this.G.tell = TELL;
+    this.G.answer = N.guard.answer;
     this.clock = N.long.soon;
     if (this.lid) this.g.fx.petals(this.x, this.y + 200, 14, [GILT, DEEP], 420, 0);
     this.lid = null;
@@ -266,6 +274,7 @@ export class Niao extends Mid {
     if (this.over) return;
     super.finish();
     this.cage.off(true);
+    if ([FLIGHT, FIRST, TELL].includes(this.g.hintNow)) this.g.hintNow = null;
     this.lid = null;
   }
 
@@ -407,6 +416,13 @@ class Cage extends Rule {
     this.inside = Math.abs(p.x - (this.w ? this.x : q.x)) < (this.w || 1e9);
     this.x = q.x;
     this.w = q.w;
+    // The last two hinges sit higher. Both slant up and out so she can
+    // leave by either hand. If already outside, the nearer one leads in.
+    this.raised = this.boss?.left === 1;
+    for (const side of this.sides) {
+      const fromOutside = !this.inside && Math.sign(p.x - this.x) === side.s;
+      side.gap.a = this.raised ? 0.72 * side.s * (fromOutside ? -1 : 1) : 0;
+    }
     if (!this.from && this.inside) p.x = clamp(p.x, q.x - q.w + 40, q.x + q.w - 40);
     g.sfx('clang');
     g.sfx('slam');
@@ -499,7 +515,7 @@ class Cage extends Rule {
     if (this.w && this.inside && !p.path && F) p.x = clamp(p.x, this.bar(-1) + 34, this.bar(1) - 34);
     for (const q of this.sides) {
       q.gap.x = this.bar(q.s);
-      q.gap.y = this.y + 92;
+      q.gap.y = this.y + (this.raised ? 160 : 92);
     }
   }
 
