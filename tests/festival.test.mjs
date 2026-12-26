@@ -106,3 +106,42 @@ test('专属动作每一拍都有身体，跨图集的缠袖、丑角和背鼓�
     assert.deepEqual([...seen].sort(), [...expected].sort(), who + '.' + move);
   }
 });
+
+test('学格 · 起势不催按，真正能挡时 J 亮，第一刀停在枪杆上，第二刀要自己接', () => {
+  g.fast = g.god = false;
+  g.mode = 'play';
+  g.pro = null;
+  g.load('learn', { x: 6015, y: 0 });
+  g.player.ctl = true;
+  const L = g.lesson;
+  Object.assign(L, { i: 4, on_: false, done: false, n: 0, frozen: null });
+  const go = (until, frames = 450) => {
+    for (let f = 0; f < frames; f++) {
+      g.update(1 / 60);
+      if (until()) return true;
+    }
+    return false;
+  };
+  const cue = () => g.combat.tells.get(L.master);
+  assert.ok(go(() => cue()?.preparing));
+  assert.equal(g.ui.lk, -1);
+  assert.ok(go(() => cue()?.left < 0.17));
+  assert.equal(g.ui.lk, 0);
+  assert.ok(go(() => L.frozen === 'parry'));
+  assert.equal(g.v.ab, 0);
+  for (const dt of [0, 0.5, 2]) {
+    g.update(dt);
+    b.reset();
+    drawSignals(g.combat, b);
+    assert.equal(b.omens.length, 1);
+    const o = b.omens[0],
+      centre = o.x + o.w / 2;
+    assert.ok(centre > g.player.x + 42 && centre < L.master.x);
+  }
+  g.key('atk');
+  assert.ok(go(() => L.n === 1));
+  assert.ok(go(() => g.ui.lk === 0 && cue()?.left <= 0.16 && !L.frozen));
+  g.key('atk');
+  assert.ok(go(() => L.n === 2 && L.done));
+  assert.equal(g.player.hp, g.player.maxHp);
+});

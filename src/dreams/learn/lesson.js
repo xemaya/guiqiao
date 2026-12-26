@@ -178,8 +178,8 @@ const LESSONS = [
     at: 5540,
     lock: [5470, 6720],
     name: '格',
-    keys: [['J'], '白光一闪就斩'],
-    line: '白光按斩，格挡回气。空心圈里的箭可以斩回去',
+    keys: [['J'], '白锋亮起，银弧收拢时按斩'],
+    line: '面向来刀。格挡回气，空心圈里的箭可以斩回去',
     want: 'parry',
     teacher: ['spear', 6260, 'thrust'],
     need: 2,
@@ -334,7 +334,9 @@ export class Learn {
       p.buf.atk = p.buf.dash = 0;
       if (w === 'pass') p.mp = Math.max(p.mp, TUNE.dash);
       this.g.sfx('glint');
-      this.g.v.ab = 0.2;
+      // This frame can be held for a long time. Keep the weapon itself legible.
+      this.g.v.ab = 0;
+      if (w === 'parry') this.g.ui.lessonKey(0);
       this.g.ui.press(w === 'parry' ? 'J' : 'K');
     }
     return true;
@@ -401,6 +403,11 @@ export class Learn {
         this.backT = 0;
         this.people();
       }
+    }
+    if (L.want === 'parry') {
+      const cue = g.combat.tells.get(this.master);
+      const ready = !!this.frozen || (cue?.melee && !cue.red && !cue.preparing && cue.left <= TUNE.guardWindow);
+      g.ui.lessonKey(ready ? 0 : -1);
     }
     if (L.show) {
       this.shown = damp(this.shown, this.busy > 0 ? 0 : 1, 6, dt);

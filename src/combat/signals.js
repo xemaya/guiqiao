@@ -121,7 +121,18 @@ export function drawSignals(combat, b) {
     p = g.player;
   if (combat.ultimate) return combat.ultimate.draw(b);
   if (g.seq || p.dead || p.hide || !p.ctl) return;
+  // The tutorial holds the first contact. A fully extended spear tip already
+  // covers her face, so keep the pearl between the two of them on the shaft.
+  const teacher = g.lesson?.frozen && g.lesson.master;
+  if (teacher && !teacher.gone) {
+    const [tx, y] = teacher.rig.j.tip;
+    if (g.lesson.frozen === 'parry') {
+      const x = Math.abs(tx - p.x) < 80 ? p.x + (teacher.x - p.x) * 0.51 : tx;
+      whiteSignal(b, x, y, { left: 0, total: 0.34 }, 0.94);
+    } else omen(b, 'red', tx, y, 109, 87, 1, 0.17, teacher.f < 0);
+  }
   for (const [e, m] of combat.tells) {
+    if (e === teacher) continue;
     const at = m.point ? m.point() : e.rig?.j?.tip;
     if (!at || !Number.isFinite(at[0] + at[1])) continue;
     const [x, y] = at,
