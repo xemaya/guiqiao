@@ -13,7 +13,7 @@ export class UI {
       <div class="qiTrack"><div class="qiNow"></div><div class="qiTicks"></div></div>
       <div class="qiLabel">气</div>
       <div class="transform"><div class="chargeRing"></div><div class="transformText">蝶</div><small>U</small></div>
-      </div><div class="yao"></div><div class="keys"></div><div class="combo"><b></b><span>斩</span></div><div class="hint"></div><div class="lesson"></div><div class="press"></div><div class="boss"><b></b><div class="bar"><s></s><u></u></div><div class="bladeTrack"><div class="bladeValue"></div><span></span></div></div><div class="pops"></div><div class="card"><section><div></div><p></p></section><blockquote></blockquote></div><div class="veil"></div><div class="nap"><img alt=""></div><div class="fin"></div><div class="title"></div><div class="stat"></div>`;
+      </div><div class="yao"></div><div class="keys"></div><div class="combo"><b></b><span>斩</span></div><div class="hint"></div><div class="lesson"></div><div class="press"></div><div class="boss"><div class="bossTitle"><i class="wardName"></i><b></b><i class="wardCue"></i></div><div class="bar"><s></s><u></u><i class="banked"></i></div><div class="bladeTrack"><div class="bladeValue"></div><span></span></div></div><div class="pops"></div><div class="card"><section><div></div><p></p></section><blockquote></blockquote></div><div class="veil"></div><div class="nap"><img alt=""></div><div class="fin"></div><div class="title"></div><div class="stat"></div>`;
     const q = (s) => this.el.querySelector(s);
     this.hp = q('.hp');
     this.qi = q('.qiTrack');
@@ -31,6 +31,9 @@ export class UI {
     this.lag = q('.lag');
     this.hint = q('.hint');
     this.boss = q('.boss');
+    this.wardName = q('.wardName');
+    this.wardCue = q('.wardCue');
+    this.banked = q('.banked');
     this.pops = q('.pops');
     this.card = q('.card');
     this.veil = q('.veil');
@@ -88,11 +91,25 @@ export class UI {
     const b = this.g.bossFoe;
     if (b && !b.over && b.need) {
       const down = isBroken(b),
-        ratio = down ? b.stunT / (b.breakTime || 2.3) : b.poise / b.need;
+        rule = b.G?.school ? b.G : null;
+      const ratio = down ? b.stunT / (b.breakTime || 2.3) : rule ? b.left / rule.n : b.poise / b.need;
       this.bladeValue.style.transform = 'scaleX(' + Math.max(0, Math.min(1, ratio)) + ')';
       this.blade.classList.toggle('broken', down);
       const label = down ? (b.payoff && combat.hasHeavy ? '破刃　↓ J' : '破刃') : '';
-      if (this.bladeLabel.textContent !== label) this.bladeLabel.textContent = label;
+      if (this.bladeLabel.textContent !== (rule ? '' : label)) this.bladeLabel.textContent = rule ? '' : label;
+      const part = rule && !down ? rule.n : 1;
+      if (this.split !== part) {
+        this.split = part;
+        this.blade.classList.toggle('divided', part > 1);
+        this.blade.style.setProperty('--section', 100 / part + '%');
+      }
+      const name = rule ? (down ? '破刃' : rule.school + '　' + Math.ceil(b.left) + ' / ' + rule.n) : '';
+      const cue = rule ? (down ? (b.payoff && combat.hasHeavy ? '↓ J　蓄力' : '追击') : rule.answer) : '';
+      if (this.wardName.textContent !== name) this.wardName.textContent = name;
+      if (this.wardCue.textContent !== cue) this.wardCue.textContent = cue;
+      this.boss.classList.toggle('openGuard', !!rule && down);
+      const v = rule ? Math.min(b.hp, b.banked) / b.maxHp : 0;
+      this.banked.style.transform = 'translateX(' + (b.hp / b.maxHp - 1) * 100 + '%) scaleX(' + v + ')';
     }
   }
 

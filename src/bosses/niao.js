@@ -31,7 +31,17 @@ const N = {
       crush: 'kneel',
     },
   },
-  guard: { n: 3, through: 0.4, hand: 0.5, open: 3, worth: 1.7 },
+  guard: {
+    school: '金笼',
+    answer: '穿栏断笼',
+    bank: 0.2,
+    opening: 0.2,
+    n: 3,
+    through: 0.4,
+    hand: 0.5,
+    open: 3,
+    worth: 1.7,
+  },
   rest: 0.6,
   seat: 78, // how high they carry him
   yan: { wind: 0.7, d: 11, v: 640, up: 330, g: 900 },
@@ -136,7 +146,7 @@ export class Niao extends Mid {
     this.rig.flash = 0.06;
     g.sfx('clang');
     this.whole = true;
-    this.hurtBy(this.open ? 24 : 34);
+    this.bladeDamage(this.open ? 24 : 34);
     this.whole = false;
   }
 

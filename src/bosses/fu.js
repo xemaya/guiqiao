@@ -21,7 +21,7 @@ const N = {
   hp: 3900,
   need: 1e9,
   turn: [0.5],
-  guard: { n: 3, through: 0.34, open: 5, worth: 1.3 },
+  guard: { school: '湿泥', answer: '引鱼入泥', bank: 0.13, opening: 0.09, n: 3, through: 0.34, open: 5, worth: 1.3 },
   slit: 150, // home through the line on his belly. Once each time he lies there
   sunk: 3, // so long he is stuck, or chokes; every third time as long as guard.open says
   rest: [0.95, 0.8],
@@ -392,6 +392,7 @@ export class Fu extends Keeper {
     this.shown = 1;
     this.left = Math.max(0, this.left - 1);
     if (g.hintNow === this.G.tell) g.hintNow = null;
+    this.breach();
     this.stagger(this.left ? N.sunk : N.guard.open);
     if (word) g.popAt(this.x, 300, word, { size: 9, color: '#ffe3ae', glow: '0 0 22px #6a3a10', life: 900 });
   }
@@ -562,7 +563,7 @@ export class Fu extends Keeper {
     const g = this.g;
     this.phase = 2;
     this.left = N.guard.n;
-    this.G = { ...this.G, tell: TELL[1] };
+    this.G = { ...this.G, school: '吞江', answer: '吸气返泡', tell: TELL[1] };
     if (g.hintNow === TELL[0]) g.hintNow = null;
     this.veins.over = true;
     this.off = false;
@@ -745,7 +746,7 @@ export class Fu extends Keeper {
       return;
     }
     this.whole = true;
-    this.hurtBy(fine ? 40 : 9);
+    this.bladeDamage(fine ? 40 : 9);
     this.whole = false;
     this.fl = 0.08;
     if (this.over || !fine) return;

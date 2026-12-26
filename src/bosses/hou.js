@@ -23,7 +23,7 @@ const N = {
     lamp: 0,
     names: { sleep: 'stand', side: 'wind', walk0: 'stand', walk1: 'stand', kneel: 'hurt', crush: 'dance' },
   },
-  guard: { n: 3, through: 0.4, open: 3, worth: 1.7 },
+  guard: { school: '诏书', answer: '弹回飞诏', bank: 0.19, opening: 0.17, n: 3, through: 0.4, open: 3, worth: 1.7 },
   rest: 0.62,
   near: 235, // closer than this, and he is off to the other end
   slide: 1350,

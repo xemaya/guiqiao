@@ -29,6 +29,10 @@ const N = {
   lun: { wind: 0.7, d: 15, near: 300 },
   zhen: { wind: 0.9, up: 0.3, d: 18, r: 150, high: 190 },
   guard: {
+    school: '鼓皮',
+    answer: '弹回音环',
+    bank: 0.18,
+    opening: 0.17,
     n: 2,
     through: 0.28,
     hand: 0.4,

@@ -24,7 +24,17 @@ const N = {
     first: 'stand',
     names: { sleep: 'stand', walk0: 'stand', walk1: 'stand', run: 'wind', hurt: 'wind', dash: 'cut', down: 'wind' },
   },
-  guard: { n: 3, through: 0.4, hand: 0.52, open: 3, worth: 1.5 },
+  guard: {
+    school: '连索',
+    answer: '一穿双剑',
+    bank: 0.22,
+    opening: 0.18,
+    n: 3,
+    through: 0.4,
+    hand: 0.52,
+    open: 3,
+    worth: 1.5,
+  },
   rest: [0.7, 0.55], // before half of it is gone, and after
   off: 1.5, // so long a collision takes that was not the last
   slack: 2.4, // and so long after it the rope hangs loose
@@ -575,7 +585,7 @@ class Big extends Foe {
 
   onPass(p, a) {
     super.onPass(p, a);
-    this.of.hurtBy(4);
+    this.of.bladeDamage(4);
     return true;
   }
 

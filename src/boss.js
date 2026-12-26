@@ -104,7 +104,13 @@ export class Boss extends Foe {
 
   onPass(p, a) {
     super.onPass(p, a);
-    this.hurtBy(4);
+    this.bladeDamage(4);
+  }
+
+  // Physical contact with a weapon is separate from a puzzle or scripted
+  // consequence such as a stone falling, two enemies colliding, or a cut seal.
+  bladeDamage(d) {
+    this.hurtBy(d);
   }
 
   hurtBy(d) {
@@ -158,10 +164,11 @@ export class Boss extends Foe {
   onParry(p, fine) {
     if (this.over || this.st === 'stun') return;
     this.poise += (this.need * (fine ? TUNE.blade.precise : TUNE.blade.foil)) / 100;
-    this.hurtBy(fine ? 52 : 9);
+    this.bladeDamage(fine ? 52 : 9);
     this.met = fine ? 2 : 1;
     this.rig && this.rig.squash && this.rig.squash(1.4);
     if (this.over) return;
+    if (this.G?.school) this.poise = Math.min(this.poise, 0.98 * this.need);
     if (this.poise >= this.need) this.stagger();
     else if (fine) {
       this.halt();

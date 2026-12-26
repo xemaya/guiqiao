@@ -68,6 +68,10 @@ const N = {
   // 水袖: silk wound round him, two turns of it. Turning his white silk (J) tears one, so does a seam drawn across a sleeve in flight (K, L),
   // and the blade that finds him among the three takes all of it
   guard: {
+    school: '水袖',
+    answer: '格开白袖',
+    bank: 0.12,
+    opening: 0.075,
     n: 2,
     through: 0.28,
     open: 4.4,
@@ -76,6 +80,14 @@ const N = {
   },
   gives: 0.62, // while he is wrapped, how often he comes with something that can cost him his silk
 };
+
+const ACTS = [
+  null,
+  { answer: '格开白袖', tell: N.guard.tell },
+  { answer: '斜穿长袖', tell: { big: '袖子绷直了', k: [['W'], '加左右，按', ['K'], '斜穿水袖，再按', ['L']] } },
+  { answer: '辨认倒影', tell: { big: '看脚下', k: ['水里有倒影的才是真身'] } },
+  { answer: '格袖或返花', tell: { big: '那两重水袖', k: [['J'], '格白袖，或把花打回去'] } },
+];
 
 const GIVES = ['stab', 'spear', 'bind', 'faces', 'reel'], // what she can take silk off him with
   COLUMN = 521, // from the middle of the stage to the red column on its right
@@ -123,6 +135,7 @@ export class Actor extends Keeper {
   constructor(g, o) {
     super(g, { name: '伶人', hp: N.hp, w: 40, h: 226, need: N.need, ...o }, N.guard);
     this.turns = N.turn;
+    this.costume = 0;
     this.rig = new Figure('boss', 'actor', { scale: 1.1, hip: 100, first: 'veil' });
     this.lash = [];
     this.f = -1;
@@ -482,10 +495,11 @@ export class Actor extends Keeper {
     ]);
     g.sfx('silk');
     const j = this.rig.j.tip,
+      fan = { costume: this.costume },
       a0 = this.f > 0 ? 0.25 : PI - 0.25;
     for (let i = 0; i < n; i++) {
       const a = a0 + (i - (n - 1) / 2) * 0.34;
-      g.haz.push(new Moth(j[0], j[1], a, N.bloom.v, N.bloom.d, this, { petal: 1, wait: i * 0.05, turn: 2.3 }));
+      g.haz.push(new Moth(j[0], j[1], a, N.bloom.v, N.bloom.d, this, { petal: 1, fan, wait: i * 0.05, turn: 2.3 }));
     }
     yield 0.85;
   }
@@ -776,10 +790,10 @@ export class Actor extends Keeper {
 
   onCut(n, lines, ins, gold, L = []) {
     const g = this.g;
-    if (this.lash.length && this.st !== 'stun') {
-      for (const [x, y] of this.lash[0].pts || []) if (chance(0.7)) g.fx.petals(x, y, 1, BLUSH, 200, 0.2);
+    if (!this.over && this.st !== 'stun' && (this.lash.length || L.some((s) => s.silk === this.costume))) {
+      for (const [x, y] of this.lash[0]?.pts || []) if (chance(0.7)) g.fx.petals(x, y, 1, BLUSH, 200, 0.2);
       this.poise += N.cut;
-      if (this.across()) this.tear(1);
+      if (L.some((s) => s.silk === this.costume) || this.across(L)) this.tear(1);
     }
     if (this.faced) this.found();
     return super.onCut(n, lines, ins, gold, L);
@@ -799,12 +813,31 @@ export class Actor extends Keeper {
     this.tear(N.guard.n);
   }
 
-  // one of her seams lies across a sleeve in flight, not along it
-  across() {
-    const S = this.g.seq ? this.g.seq.S : [];
+  // The sleeve itself is a valid target. Remember the contact on the cut,
+  // not on the renderer: the actor can retract the silk before the click.
+  crossed(s) {
+    super.crossed(s);
+    if (this.parting || this.over || this.st !== 'fight' || !this.lash.length || !this.across([s])) return;
+    s.silk = this.costume;
+    s.hits.add(this);
+    this.g.sfx('silk');
+  }
+
+  returnedPetal(q) {
+    // Even the whole fan returned by a single swing only pulls one thread.
+    if (this.over) return;
+    if (!q.fan || q.fan.costume !== this.costume || q.fan.torn || this.open || this.phase !== 4) {
+      this.bladeDamage(14);
+      return;
+    }
+    q.fan.torn = true;
+    this.tear(1);
+  }
+
+  across(S) {
     return this.lash.some((q) => {
-      const P = q.pts;
-      if (!P || q.k < 0.4) return false;
+      if (q.k < 0.24) return false;
+      const P = this.shape(q);
       return S.some(
         (s) =>
           turn(Math.atan2(s.b[1] - s.a[1], s.b[0] - s.a[0]), q.a) > 0.5 &&
@@ -958,6 +991,7 @@ export class Actor extends Keeper {
 
   // new silk; where turning is in his part he comes out of it turning
   wrap() {
+    this.costume++;
     this.recover();
     this.g.sfx('silk');
     if (this.by(N.moves).includes('whirl')) this.force = 'whirl';
@@ -965,6 +999,10 @@ export class Actor extends Keeper {
 
   *turn(ph) {
     const g = this.g;
+    if (g.hintNow === this.G.tell) g.hintNow = null;
+    this.costume++;
+    this.G = { ...N.guard, ...ACTS[ph] };
+    this.hintAfter = 0;
     this.recover();
     g.slow = 0.6;
     g.sfx('gong');

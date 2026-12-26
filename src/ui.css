@@ -731,3 +731,77 @@
     0 0 6px #f3f7f6,
     0 0 18px #f3f7f6;
 }
+
+/* The colour marked on the life bar is what the first cut after the break
+   will take. The narrow strip below counts real layers of the guard. */
+#ui .bossTitle {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: end;
+  gap: 1em;
+}
+#ui .bossTitle i {
+  color: #fff0c1;
+  font:
+    400 clamp(13px, 1.9vh, 20px) / 1.25 'Kaiti SC',
+    KaiTi,
+    serif;
+  font-style: normal;
+  text-shadow:
+    0 1px 2px #14100d,
+    0 0 5px #20140b,
+    0 0 12px #281804,
+    0 0 2px #130900;
+  white-space: nowrap;
+}
+#ui .wardName {
+  text-align: left;
+}
+#ui .wardCue {
+  text-align: right;
+}
+#ui .openGuard .bossTitle i {
+  color: #ccfff9;
+  text-shadow:
+    0 1px 3px black,
+    0 0 6px #052937,
+    0 0 11px #04685f;
+}
+#ui .boss .bar .banked {
+  position: absolute;
+  inset: 0;
+  transform: scaleX(0);
+  transform-origin: right;
+  background: linear-gradient(0deg, #dfa544, #ffefb6);
+  transition: transform 0.14s ease-out;
+}
+#ui .boss .bladeTrack.divided {
+  --section: 100%;
+  mask-image: repeating-linear-gradient(
+    90deg,
+    #000 0 calc(var(--section) - 3px),
+    #0000 calc(var(--section) - 3px) var(--section)
+  );
+}
+#ui .boss .bladeValue {
+  transition: transform 0.18s;
+}
+#ui .boss .broken .bladeValue {
+  background: #a2efe8;
+  transition: none;
+}
+@media (max-width: 700px) {
+  #ui .boss {
+    width: min(76vw, 510px);
+  }
+  #ui .bossTitle {
+    gap: 4px;
+  }
+  #ui .bossTitle i {
+    font-size: clamp(10px, 2.95vw, 14px);
+  }
+  #ui .bossTitle b {
+    font-size: clamp(14px, 3.5vw, 18px);
+    letter-spacing: 0.17em;
+  }
+}

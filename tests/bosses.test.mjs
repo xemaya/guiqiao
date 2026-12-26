@@ -1,4 +1,4 @@
-// 首领自检：四个首领各有各的守。照他怕的去打，比死循环快；死循环慢，但也赢得了；输过几次，他就好打。
+// 七个章末首领。旧版把原地连砍能通关当成验收条件；现在要求专属反制有效，单招不能绕过守。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
@@ -27,17 +27,40 @@ await rm(dir, { recursive: true });
 for (const { id } of ORDER.filter((d) => d.boss)) {
   const of = (who) => plain.filter((r) => r.id === id && r.who === who),
     time = (L) => mid(L.map((r) => r.t));
-  test(`${id} 的首领：谁都赢得了，读懂了的打得更快，也破得开他`, () => {
-    for (const r of plain.filter((q) => q.id === id)) assert.ok(r.over && !r.dead && !r.nan, JSON.stringify(r));
-    const t = time(of('read'));
-    // 伶人现在演四相，一相一换，文档里给他 40–70 秒
-    // 惠施三相，每破一幕台上换一回，要说几句
+  const special = id === 'qiao' || id === 'paper';
+  test(`${id} 的首领：十次针对性试打均能通过，打掉真守以后才有输出窗口`, () => {
+    const read = of('read');
+    assert.equal(read.length, 10);
+    for (const r of read) {
+      assert.ok(r.over && !r.dead && !r.nan, JSON.stringify(r));
+      if (!special) assert.ok(r.breaches > 0, JSON.stringify(r));
+    }
+    const t = time(read);
     assert.ok(t < (id === 'paper' ? 85 : ['four', 'ze', 'jing'].includes(id) ? 62 : 50), `读懂了还要 ${t} 秒`);
-    assert.ok(mid(of('read').map((r) => r.opens)) >= 1, '一次也没破开过他');
-    for (const who of ['two', 'chopL']) assert.ok(t < time(of(who)) * 0.9, `${who} ${time(of(who))} 秒，读懂 ${t} 秒`);
+    assert.ok(mid(read.map((r) => r.opens)) >= 1, '没有一次可见开窗');
+    for (const who of ['two', 'chopL']) {
+      const sample = of(who);
+      assert.equal(sample.length, 10);
+      for (const r of sample) {
+        assert(!r.nan);
+        if (r.over && !special) assert.ok(r.breaches > 0, JSON.stringify(r));
+      }
+      // Time-to-win is unbounded for a loss, not its short time-to-death.
+      assert.ok(t < mid(sample.map((r) => (r.over ? r.t : Infinity))) * 0.9, `${who} 与针对打法无差距`);
+    }
   });
-  test(`${id} 的首领：输过三次，只会砍也赢得了`, () => {
-    for (const r of tired.filter((q) => q.id === id)) assert.ok(r.over && !r.dead, JSON.stringify(r));
+  test(`${id} 的首领：三次败退保留容错和专属解法，不允许磨穿完整护守`, () => {
+    const round = tired.filter((r) => r.id === id);
+    assert.equal(round.length, 10);
+    for (const r of round) {
+      assert.ok(!r.nan && Number.isFinite(r.left), JSON.stringify(r));
+      if (!special && r.over) assert.ok(r.breaches > 0, JSON.stringify(r));
+    }
+    if (['ding', 'ze', 'jing'].includes(id))
+      assert.ok(
+        round.every((r) => !r.over),
+        '不能只靠原地连按 J 跳过关节、水脉或截痕',
+      );
   });
 }
 

@@ -23,7 +23,17 @@ const N = {
   as: 'nong',
   fig: { scale: 0.86, first: 'stand', lamp: 0, names: NAMES },
   tint: VIOLET,
-  guard: { n: 6, through: 0.24, hand: 0.5, open: 3, worth: 1.25 },
+  guard: {
+    school: '皮影',
+    answer: '辨影格刀',
+    bank: 0.18,
+    opening: 0.16,
+    n: 6,
+    through: 0.24,
+    hand: 0.5,
+    open: 3,
+    worth: 1.25,
+  },
   rest: 0.65,
   look: 0.5, // so long they all stand still before the first of them comes: time to look down
   lun: { wind: 0.7, then: 0.55, d: 11, reach: 220, n: [3, 4, 5] }, // n: how many come, in the morning and in the evening

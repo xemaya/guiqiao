@@ -18,7 +18,9 @@ export function placed(lines, target, gold, inside) {
 export function pressure(b, percent) {
   if (b.over || b.gone || b.poise < 0 || b.st === 'intro' || isBroken(b)) return;
   b.poise += ((b.need * percent) / 100) * (b.whole ? 1 : (b.through ?? 1) ** 2); // who has a guard of his own (bosses/guard.js) is to be read, not worn down: `through` once for the blow, once for the wear
-  if (b.poise >= b.need - 1e-6) b.stagger();
+  // A full generic poise bar must never remove a drum skin, string or cage.
+  if (b.G?.school) b.poise = Math.min(0.98 * b.need, b.poise);
+  else if (b.poise >= b.need - 1e-6) b.stagger();
 }
 
 // The reward belongs to one true stagger, never to the brief pause on a white parry.
@@ -33,7 +35,7 @@ export function bladeHit(b, a) {
     g.fx.ring(b.x, b.cy, 220, [1, 0.82, 0.45, 1], 1.7, 0.38);
     g.popAt(b.x, b.cy + 118, '断刃', { size: 7, color: '#fff0be', glow: '0 1px 10px #572607', life: 540 });
   }
-  b.hurtBy(a.dmg);
+  b.bladeDamage(a.dmg);
   if (payoff) {
     b.whole = true; // the same for everybody, however much an open guard is worth
     b.hurtBy(T.breakBonus);
@@ -52,7 +54,7 @@ export function bladeCut(b, n, inside, gold, cracks, seams) {
   const standing = !isBroken(b) && !skilled && !b.G; // his own guard has taken its share already
   // Straight-line spam is weak against guard. Banking cracks is still worthwhile.
   const scale = standing ? T.guardedCut : 1;
-  b.hurtBy(Math.round((base * scale + reward) * g.combat.cutScale));
+  b.bladeDamage(Math.round((base * scale + reward) * g.combat.cutScale));
   pressure(b, skilled ? T.blade.placed : T.blade.light);
   if (skilled && !g.seq?.focusPaid) {
     if (g.seq) g.seq.focusPaid = true;

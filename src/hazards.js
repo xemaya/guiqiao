@@ -154,7 +154,9 @@ export class Moth {
     if (this.back) {
       if (this.from.over || this.from.hidden) return false;
       if (hyp(this.x - this.from.x, this.y - this.from.cy) < 70) {
-        this.from.hurtBy && this.from.hurtBy(14);
+        if(this.petal && this.from.returnedPetal) this.from.returnedPetal(this);
+        else if(this.from.bladeDamage) this.from.bladeDamage(14);
+        else this.from.hurtBy?.(14);
         this.from.rig && (this.from.rig.flash = 0.06);
         this.from.poise += 0.35;
         g.fx.spark(this.x, this.y, rnd(6), 9, [0.6, 0.95, 1, 1], 700, 3);

@@ -46,6 +46,10 @@ const N = {
   // 线: he is held up by one string, tied to one hoop of him; the knot rides `knot` above it. Go up there and through it, and sheathe (or cut at it `fray` times):
   // he comes down, all of him, along the ground. While it holds, his hoops are pulled tight and a seam only dents them
   guard: {
+    school: '线头',
+    answer: '剪断提线',
+    bank: 0.105,
+    opening: 0.075,
     n: 1,
     through: 0.42,
     open: 4.4,
@@ -54,6 +58,10 @@ const N = {
   },
   // 折翼: nine silver strings instead of the one. Three of them, and down she comes
   strings: {
+    school: '银弦',
+    answer: '斜穿三弦',
+    bank: 0.13,
+    opening: 0.13,
     n: 3,
     through: 0.42,
     open: 4.4,
@@ -93,7 +101,7 @@ class Seg extends Foe {
 
   onPass(p, a) {
     super.onPass(p, a);
-    this.d.hurtBy(1.5);
+    this.d.bladeDamage(1.5);
   }
 
   onHit(a) {
@@ -101,7 +109,7 @@ class Seg extends Foe {
     if (this.gone) return false;
     this.fl = 0.08;
     this.hp -= a.dmg;
-    this.d.hurtBy(a.dmg * 0.6);
+    this.d.bladeDamage(a.dmg * 0.6);
     this.crack(a.heavy ? 2 : 1);
     g.sfx(a.heavy ? 'hitBig' : 'hit');
     g.fx.spark(this.x, this.cy, a.dir > 0 ? 0.3 : PI - 0.3, 9);
@@ -111,7 +119,7 @@ class Seg extends Foe {
 
   onCut(n, lines, ins, gold) {
     const D = this.d;
-    D.hurtBy(((D.open ? N.slack : 20) + 8 * n + gold * 20 + this.spend() * 16) * this.g.combat.cutScale);
+    D.bladeDamage(((D.open ? N.slack : 20) + 8 * n + gold * 20 + this.spend() * 16) * this.g.combat.cutScale);
     D.poise += D.open ? 0 : 0.5 * D.through;
     if (this.gone) return true;
     if (!D.open && (this.hp -= N.tight * n) > 0) {
@@ -841,15 +849,12 @@ export class Dragon extends Keeper {
     if (this.over || this.st === 'stun') return;
     this.poise += fine ? 2 : 1;
     this.whole = true;
-    this.hurtBy(fine ? 26 : 12);
+    this.bladeDamage(fine ? 26 : 12);
     this.whole = false;
     this.fl = 0.1;
     this.squeal = 0.5;
     if (this.over) return;
-    if (this.poise >= this.need) {
-      this.expose();
-      return;
-    }
+    this.poise = Math.min(this.poise, this.need * 0.98);
     const f = sign(this.px - p.x || 1);
     this.halt();
     this.onBreak();

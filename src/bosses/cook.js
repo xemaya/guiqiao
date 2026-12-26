@@ -49,6 +49,10 @@ const N = {
   // 有间: he is put together like everything else in the hall. After every blow he settles, and the line between his joints shows, each time at another slant.
   // A dash along it and the sheath take one; so does a stone on his head. Across it her blade finds nothing but bone
   guard: {
+    school: '骨节',
+    answer: '顺隙穿刀',
+    bank: 0.105,
+    opening: 0.085,
     n: 2,
     through: 0.44,
     open: 4,
@@ -506,14 +510,11 @@ export class Cook extends Keeper {
     this.poise += N.crushed.poise;
     this.vis = Math.max(this.vis, 1.6);
     if (this.wear(1)) return;
-    if (this.poise >= this.need) this.expose();
-    else {
-      this.halt();
-      this.onBreak();
-      this.stunT = 1.2;
-      this.st = 'stun';
-      this.off = true;
-    }
+    this.halt();
+    this.onBreak();
+    this.stunT = 1.2;
+    this.st = 'stun';
+    this.off = true;
   }
 
   // on his knees he cannot be brought to his knees

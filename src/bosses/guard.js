@@ -1,9 +1,6 @@
-// 守: what keeps her out. Every boss has something of his own that takes the edge off her blade, and one thing of his own that takes it away.
-// It hangs on him where it can be seen; how it goes is in his file. Here is only what all four share: what gets through it, and what follows when it is gone.
-//   G = N.guard   n: how many times it has to be taken; through: the share of a blow that still gets in;
-//                 (HAND: a plain cut is the least of her blows and gets more of itself in, so that who can only cut is slow but not lost)
-//                 hand: the same for a plain cut of this one, if HAND will not do
-//                 open: how long he stands without it; worth: what a blow is worth then (the 1.35 of every stagger comes on top)
+// A named guard (G.school) is broken by its owner's rule. Striking the
+// guard prepares part of the payoff without removing a layer. The lesson,
+// jade ribs, seven nails and final duel keep their dedicated rules.
 import { damp, clamp, PI } from '../util.js';
 import { M } from '../batch.js';
 import { Boss } from '../boss.js';
@@ -18,6 +15,10 @@ export class Guarded extends Boss {
     this.G = G;
     this.left = this.kept = G.n; // kept: the same, as the eye sees it
     this.shown = 0;
+    this.breachCount = 0;
+    this.banked = 0;
+    this.firstOpeningHit = false;
+    this.hintAfter = 0;
     this.vain = 0; // blows and sheaths spent on it since it was last worn
   }
 
@@ -39,6 +40,34 @@ export class Guarded extends Boss {
         : this.plain
           ? Math.max(this.G.hand || HAND, this.through)
           : this.through;
+  }
+
+  // A cut is retained on the guard. Only the first blow through a real
+  // opening can cash it in. An ordinary parry recoil (off) is still guarded.
+  get bankLimit() {
+    return this.G.school ? this.maxHp * this.G.bank : 0;
+  }
+
+  bladeDamage(d) {
+    if (!this.G.school || this.over) return super.bladeDamage(d);
+    if (!this.open) {
+      const k = this.g.tries || 0;
+      this.banked = Math.min(this.bankLimit, this.banked + d * (0.76 + 0.07 * Math.min(k, 4)));
+      return;
+    }
+    const due = this.banked + (this.firstOpeningHit ? this.maxHp * this.G.opening : 0);
+    this.banked = 0;
+    this.firstOpeningHit = false;
+    // Boss.hurtBy multiplies a stagger by 1.35. Apply the stored value once
+    // through the individual phase ceiling rather than multiplying it too.
+    this.hurtBy(d + due / (1.35 * (this.whole ? 1 : this.share)));
+  }
+
+  breach() {
+    if (!this.G.school) return;
+    this.breachCount++;
+    this.firstOpeningHit = true;
+    this.hintAfter = 0;
   }
 
   hurtBy(d) {
@@ -100,6 +129,7 @@ export class Guarded extends Boss {
     this.vain = 0;
     this.shown = 1;
     this.opened = (this.opened || 0) + 1;
+    this.breach();
     this.stagger(this.G.open);
     if (this.g.hintNow === this.G.tell) this.g.hintNow = null;
   }
@@ -121,14 +151,23 @@ export class Guarded extends Boss {
     this.vain += k;
     this.shown = 1;
     const g = this.g;
-    if (this.vain < 4 || this.opened > 1 || g.hintNow || !this.G.tell) return;
+    if (
+      this.vain < (g.tries ? 2 : 4) ||
+      (this.opened > 1 && !this.G.school) ||
+      g.hintNow ||
+      !this.G.tell ||
+      this.hintAfter > 0
+    )
+      return;
     this.vain = 0;
+    this.hintAfter = 12;
     const h = (g.hintNow = this.G.tell);
     g.after(5, () => g.hintNow === h && (g.hintNow = null));
   }
 
   base(dt) {
     super.base(dt);
+    this.hintAfter = Math.max(0, this.hintAfter - dt);
     this.shown = damp(this.shown, 0.5, 1.2, dt);
     this.kept = damp(this.kept, this.left, 7, dt);
   }
