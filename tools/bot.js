@@ -14,11 +14,8 @@ window.bot = (() => {
   return {
     ready: async () => {
       g.held = false;
-      while (
-        g.mode === 'boot' ||
-        !['cast_boss', 'cast_kite', 'cast_ding', 'far_void'].every((n) => g.r.tex[n])
-      )
-        await new Promise((r) => setTimeout(r, 100));
+      while (g.mode === 'boot') await new Promise((r) => setTimeout(r, 50));
+      await g.paintings();
       g.held = true;
     },
     g,

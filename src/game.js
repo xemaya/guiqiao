@@ -35,7 +35,7 @@ import { Pace } from './pace.js';
 import { Flow } from './flow.js';
 import { Nap } from './pages.js';
 import { ORDER, ART, dreamOf, placeOf, lostBefore } from './dreams/index.js';
-import { PAINTINGS, FIRST, LAST, paintingUrl } from './paintings.js';
+import { PAINTINGS, FIRST, LAST, paintingUrl, ChapterArt } from './paintings.js';
 
 const STEP = 1 / 120,
   GOLDEN = '0 0 24px #ffb84d, 0 0 4px #7a4300';
@@ -118,27 +118,33 @@ export class Game {
     };
     say('');
     const font = document.fonts ? document.fonts.load('40px MSZ', '间蝶归鞘断').catch(() => {}) : null;
-    await this.r.load(this.save.book.end ? [...new Set([...FIRST, ...LAST])] : FIRST, paintingUrl, (p) =>
-      say(` ${Math.round(p * 100)}`),
-    );
-    await font;
+    this.chapterArt = new ChapterArt(this.r);
+    const end = this.save.book.end;
+    try {
+      await Promise.all([
+        this.r.load(end ? LAST : FIRST, paintingUrl, (p) => say(' ' + Math.round(p * 100))),
+        end && ORDER.at(-1).art?.(this.r),
+        font,
+      ]);
+    } catch (e) {
+      console.warn('标题画卷', e);
+      this.ui.title.innerHTML = '<section><p>画卷未能载入</p><div class="menu"><button>重试</button></div></section>';
+      this.menu.open([...this.ui.title.querySelectorAll('button')], () => this.boot());
+      return;
+    }
     this.flow.home();
     this.loop(performance.now());
-    this.r.load(PAINTINGS, paintingUrl);
-    this.more().catch(() => {}); // asked for again before anybody goes in
   }
 
   more() {
     return Promise.all(ART.map((f) => f(this.r)));
   }
 
-  // the rest of them, if they are not here yet
+  // The practice room and frame-by-frame tools can jump between any
+  // two chapters without a transition. They explicitly request every atlas.
   async paintings() {
-    const more = this.more().catch((e) => console.error(e)); // without them the road is there all the same
-    if (PAINTINGS.every((n) => this.r.tex[n])) return more;
-    this.ui.title.innerHTML = '<p>研墨…</p>';
-    this.ui.title.style.opacity = 1;
-    await Promise.all([this.r.load(PAINTINGS, paintingUrl), more]);
+    await Promise.all([this.r.load(PAINTINGS, paintingUrl), this.more()]);
+    this.chapterArt.full = true;
   }
 
   // ---- into a dream. at: { x, y } or its beginning; hold: the first lesson waits until she has appeared

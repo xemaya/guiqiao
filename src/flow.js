@@ -50,6 +50,7 @@ export class Flow {
     const g = this.g,
       how = LAST.title && g.book.end;
     g.load(how ? LAST.id : ORDER[0].id);
+    g.chapterArt?.keep(null, how);
     this.title();
     if (how) LAST.title(g, how);
   }
@@ -77,6 +78,56 @@ export class Flow {
     g.snd.music('title');
   }
 
+  destination(a) {
+    const g = this.g;
+    if (a === 'go' && g.save.game.id) return dreamOf(g.save.game.id);
+    if (a === 'half') return LAST;
+    if (+a) return ORDER[+a];
+    return a === 'learn' || !g.book.seen[BEFORE.id] ? BEFORE : ORDER[0];
+  }
+
+  // Begin decoding under the fade. The live game waits under cover if
+  // necessary. A replay or a test that already has the art stays synchronous.
+  warm(d) {
+    if (d) this.g.chapterArt?.prepare(d).catch(() => {}); // retry at the door
+  }
+
+  withArt(d, go) {
+    const g = this.g,
+      art = g.chapterArt;
+    const start = () => {
+      art?.keep(d, g.book.end);
+      go();
+    };
+    if (!art || art.has(d)) return start();
+    const old = g.mode;
+    g.mode = 'pause';
+    art.prepare(d).then(
+      () => {
+        g.mode = old;
+        start();
+      },
+      (error) => {
+        console.warn('画卷', d.id, error);
+        const panel = g.ui.stat;
+        g.ui.fade(0, 180);
+        panel.classList.add('on');
+        panel.innerHTML =
+          '<section><h2>画卷未能载入</h2><div class="menu">' +
+          button('again', '重试') +
+          button('title', '回到开头') +
+          '</div></section>';
+        g.menu.open([...panel.querySelectorAll('button')], (a) => {
+          panel.classList.remove('on');
+          if (a === 'title') return this.home();
+          g.mode = old;
+          this.dark(180);
+          this.withArt(d, go);
+        });
+      },
+    );
+  }
+
   // a: go on, new, learn, xu (the opening again), slips, half (the last half inch again), or the place of a dream in the line
   begin(a) {
     const g = this.g;
@@ -86,11 +137,10 @@ export class Flow {
       return;
     }
     g.sfx('sheath');
+    const target = this.destination(a);
+    if (a !== 'xu') this.warm(target);
     const film = !OPENING.old && (a === 'xu' || (a === 'new' && !g.book.seen.xu && !g.fast)),
-      enter = async () => {
-        await g.paintings();
-        this.start(a);
-      };
+      enter = () => this.withArt(target, () => this.start(a));
     g.ui.veil.style.background = film || a !== 'new' ? BLACK : WHITE;
     g.ui.fade(1, 500);
     setTimeout(
@@ -117,8 +167,7 @@ export class Flow {
       p = g.player,
       old = g.save.game,
       back = a === 'go' && old.id,
-      // the first road once, for the story it tells; after that only when she asks for the lessons
-      pick = +a ? ORDER[+a] : a === 'learn' || !g.book.seen[BEFORE.id] ? BEFORE : ORDER[0],
+      pick = this.destination(a),
       pro = a === 'new' && !g.fast;
     g.stat = {};
     this.loose = a === 'half';
@@ -168,17 +217,22 @@ export class Flow {
     g.book.seen[BEFORE.id] = 1;
     g.save.keep();
     g.player.ctl = false;
+    const road = this.rests(BEFORE) ? REST : ORDER[0];
+    this.warm(road);
     this.dark(1100);
     g.after(1.2, () => {
-      if (this.rests(BEFORE)) {
+      if (road === REST) {
         this.from = BEFORE.id;
         this.land(REST);
         return;
       }
-      g.load(ORDER[0].id);
-      g.player.ctl = true;
-      g.ui.fade(0, 1400);
-      this.announce();
+      this.withArt(road, () => {
+        g.mode = 'play';
+        g.load(road.id);
+        g.player.ctl = true;
+        g.ui.fade(0, 1400);
+        this.announce();
+      });
     });
   }
 
@@ -302,6 +356,7 @@ export class Flow {
       return;
     }
     this.reel(d);
+    this.warm(rest ? REST : d);
     this.dark(1300);
     g.after(1.5, () => {
       if (from !== REST) this.count(g.stat);
@@ -314,16 +369,18 @@ export class Flow {
 
   // at the beginning of the next place
   land(d) {
-    const g = this.g,
-      p = g.player;
-    g.mode = 'play';
-    g.load(d.id);
-    this.store();
-    p.ctl = true;
-    g.ui.show(true);
-    g.ui.fade(0, 1900);
-    this.announce();
-    g.snd.music(g.dream.music);
+    this.withArt(d, () => {
+      const g = this.g,
+        p = g.player;
+      g.mode = 'play';
+      g.load(d.id);
+      this.store();
+      p.ctl = true;
+      g.ui.show(true);
+      g.ui.fade(0, 1900);
+      this.announce();
+      g.snd.music(g.dream.music);
+    });
   }
 
   count(s) {

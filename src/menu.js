@@ -10,11 +10,15 @@ export class Menu {
     this.btns = btns;
     this.sel = 0;
     btns.forEach((b, i) => {
+      // A fade leaves old DOM buttons on screen briefly. Ignore late mouse
+      // events and repeated clicks once this row has closed or been replaced.
       b.onmouseenter = () => {
+        if (this.btns !== btns) return;
         this.sel = i;
         this.mark();
       };
       b.onclick = () => {
+        if (this.btns !== btns) return;
         this.g.snd.unlock();
         this.btns = null;
         act(b.dataset.a);

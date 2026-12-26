@@ -35,6 +35,9 @@ export class Renderer {
     });
     this.empty = gl.createVertexArray();
     this.tex = {};
+    this.pending = new Map();
+    this.waiting = [];
+    this.decoding = 0;
     this.seats = {};
     this.quality = 1;
     this.detail = profile;
@@ -46,19 +49,44 @@ export class Renderer {
     let done = 0;
     await Promise.all(
       names.map(async (n) => {
-        if (this.tex[n]) {
-          onProgress && onProgress(++done / names.length);
-          return;
+        if (!this.tex[n]) {
+          // The court and bank share paintings and may be requested together.
+          if (!this.pending.has(n)) {
+            const task = this.readPainting(n, url).finally(() => this.pending.delete(n));
+            this.pending.set(n, task);
+          }
+          await this.pending.get(n);
         }
-        const img = await createImageBitmap(await (await fetch(url(n))).blob(), {
-          premultiplyAlpha: 'premultiply',
-          colorSpaceConversion: 'none',
-          imageOrientation: 'flipY',
-        }).catch(() => null);
-        if (img) this.tex[n] = this.upload(img);
-        onProgress && onProgress(++done / names.length);
+        onProgress?.(++done / names.length);
       }),
     );
+  }
+
+  async readPainting(n, url) {
+    // Bound the number of full-size decoded sheets, including concurrent calls.
+    if (this.decoding >= 6) await new Promise((resolve) => this.waiting.push(resolve));
+    else this.decoding++;
+    let img;
+    try {
+      const res = await fetch(url(n));
+      if (!res.ok) throw new Error(n + ' HTTP ' + res.status);
+      img = await createImageBitmap(await res.blob(), {
+        premultiplyAlpha: 'premultiply',
+        colorSpaceConversion: 'none',
+        imageOrientation: 'flipY',
+      });
+      this.tex[n] = this.upload(img);
+    } finally {
+      img?.close?.();
+      if (this.waiting.length) this.waiting.shift()();
+      else this.decoding--;
+    }
+  }
+
+  release(n) {
+    if (!this.tex[n]) return;
+    this.gl.deleteTexture(this.tex[n].tex);
+    delete this.tex[n];
   }
 
   upload(img) {
