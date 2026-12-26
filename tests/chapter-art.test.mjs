@@ -41,8 +41,8 @@ test('按章取画 · 选章、庭院、借相与六章旧人有各自的图，�
     learn: ['cast_ford', 'ground_wood'],
     four: ['cast_boss', 'cast_festival'],
     ding: ['cast_ding', 'cast_carve', 'cast_valley', 'ground_jade'],
-    ze: ['cast_barge', 'cast_delta', 'close/touch', 'insert_tassel', 'ground_dock', 'ground_barge'],
-    jing: ['cast_mirror', 'cast_boss', 'cast_carve', 'cast_delta', 'close/touch', 'insert_bond'],
+    ze: ['cast_barge', 'cast_delta', 'close/touch', 'ground_dock', 'ground_barge'],
+    jing: ['cast_mirror', 'cast_boss', 'cast_carve', 'cast_delta', 'close/touch'],
     kun: ['cast_sky', 'cast_kite', 'sky_island', 'haoliang/sword', 'insert_tassel'],
     qiao: ['cast_bronze', 'ground_snow', 'close/farewell', 'haoliang/sword'],
     paper: [
@@ -63,6 +63,10 @@ test('按章取画 · 选章、庭院、借相与六章旧人有各自的图，�
   })) {
     for (const n of expected) assert.ok(paintingsFor(dreamOf(id)).includes(n), id + ' ' + n);
   }
+  for (const d of [BEFORE, ...ORDER]) assert(paintingsFor(d).includes('close/wards'));
+  assert(!paintingsFor(REST).includes('close/wards'));
+  assert(!paintingsFor(dreamOf('ze')).includes('insert_tassel'));
+  assert(!paintingsFor(dreamOf('jing')).includes('insert_bond'));
   art.keep(null, true);
   assert.deepEqual(new Set(Object.keys(r.tex)), new Set(LAST));
   assert(!art.has(dreamOf('paper')));

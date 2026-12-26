@@ -1,7 +1,7 @@
 // An exploration lantern may pay back one actual crossing. Never a combat resource.
 import { grant, inCombat } from '../combat/qi.js';
 import { damp, rnd } from '../util.js';
-import { M } from '../batch.js';
+import { cutout } from '../drawings/cutout.js';
 import { Foe } from './foe.js';
 
 export class Lamp extends Foe {
@@ -57,34 +57,19 @@ export class Lamp extends Foe {
       x = this.x,
       y = this.cy;
     if (k < 0.03) return;
-    const w = 23 * k,
-      h = 30 * k,
-      sw = Math.sin(this.t * 1.1 + this.ph) * 0.08,
-      c = Math.cos(sw),
-      s = Math.sin(sw),
-      at = (u, v) => [x + u * c - v * s, y + u * s + v * c];
-    b.glow(x, y - 8 * k, 105 * k, [1, 0.5, 0.15, 1], 0.5);
-    b.shape(
-      [
-        at(-w * 0.72, -h),
-        at(w * 0.72, -h),
-        at(w, -h * 0.1),
-        at(w * 0.95, h * 0.55),
-        at(w * 0.6, h * 0.95),
-        at(0, h * 1.08),
-        at(-w * 0.6, h * 0.95),
-        at(-w * 0.95, h * 0.55),
-        at(-w, -h * 0.1),
-      ],
-      [1, 0.46, 0.14, 1],
-      M.PAPER,
-      0.75 + Math.sin(this.t * 9) * 0.05,
-      9 * k,
-      x,
-      y,
-    );
-    b.quad(x, y - h * 0.8, 20 * k, 26 * k, 0, [1, 0.7, 0.25, 1], M.FLAME, 2.2, this.ph);
-    b.tube([at(-w * 0.72, -h), at(w * 0.72, -h)], [1.6, 1.6], [0.2, 0.06, 0.02, 1]);
+    const lit = this.aim,
+      angle = Math.sin(this.t * 1.1 + this.ph) * 0.08;
+    // The same silk lantern as the bridge, with the paper intact when
+    // combat suspends its crossing. The tiny wick, not the whole shade, glows.
+    cutout(b, 'people', lit ? 'lamp.on' : 'lamp.off', x, y - 1.4 * k, 43 * k, 78 * k, {
+      angle,
+      alpha: lit ? 1 : 0.63,
+      tint: lit ? [1.28, 1.16, 0.91, 1] : [0.68, 0.75, 0.79, 1],
+    });
+    if (lit) {
+      b.glow(x, y + 3 * k, 62 * k, [1, 0.49, 0.17, 1], 0.42);
+      b.glow(x, y + 3 * k, (17 + 1.5 * Math.sin(this.t * 7 + this.ph)) * k, [1, 0.76, 0.35, 1], 0.71);
+    }
   }
 
   overlay() {}

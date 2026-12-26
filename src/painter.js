@@ -31,12 +31,6 @@ export class Painter {
     g.scn.edge(k, env, cam, hw, [p, ...g.foes.filter((e) => !e.lamp && !e.vanish)], t);
     if (!ult)
       g.fx.ambient(g.mode === 'pause' ? 0 : real * (g.seq ? 0.05 : g.ts || 1), env, cam, hw, r.halfH / cam.zoom + 60);
-    if (g.arena && !g.arena.bare && !ult)
-      for (const [x, d] of [
-        [g.arena.lock[0], 1],
-        [g.arena.lock[1], -1],
-      ])
-        this.barrier(b, x, Math.min(1, g.arena.t * 2), t);
     // the others
     if (g.bossFoe && g.bossFoe.behind) g.bossFoe.behind(k, b);
     for (const R of g.rules) R.draw(b, cam.x, hw);
@@ -86,13 +80,14 @@ export class Painter {
       },
       near: (q) => {
         g.scn.near(q, env);
+        if (g.arena && !g.arena.bare && !ult) this.barrier(q, g.arena, t);
         for (const rule of g.rules) rule.waterLayer?.(q);
         g.pro?.near?.(q);
         g.combat.ultimate?.view.back(q, env);
       },
       fore: (q) => {
         g.scn.fore(q, env);
-        paintOmens(q,b);
+        paintOmens(q, b);
         drawCloseUp(g, q);
       },
       fx: this.lens(real),
@@ -243,16 +238,21 @@ export class Painter {
         );
   }
 
-  // a wall of paper charms shuts an arena
-  barrier(b, x, k, t) {
-    for (let i = 0; i < 9; i++) {
-      const y = i * 64 + 20,
-        s = Math.sin(t * 1.7 + i) * 5,
-        red = [0.6, 0.02, 0.02, k];
-      b.quad(x + s, y, 23 * k, 44 * k, Math.sin(t * 1.3 + i * 2) * 0.14, [0.8, 0.56, 0.2, 0.95 * k], M.PAPER, 0.12);
-      b.quad(x + s, y, 3 * k, 30 * k, 0.1, red, M.GLOW, 0.2);
-      b.quad(x + s, y + 6, 13 * k, 2.6 * k, 0.1, red, M.GLOW, 0.2);
+  // The cords hang behind the fighters, never over a stroke or an actor.
+  barrier(r, arena, t) {
+    const k = clamp(arena.t * 2);
+    if (!k) return;
+    for (let i = 0; i < 2; i++) {
+      const x = arena.lock[i],
+        a = t * 1.65 + i * 2.3,
+        y = 4 + Math.sin(a) * 2 + (1 - k) ** 2 * 92;
+      r.sprite('close/wards', x - 26 + Math.sin(a * 0.6) * 1.4, y, 52, 624, 1, {
+        uv: [i * 0.5, 0, (i + 1) * 0.5, 1],
+        alpha: 0.86 * k,
+        sway: 1.15,
+        seed: i * 3.2,
+        tint: [1, 0.95, 0.84, 1],
+      });
     }
-    b.seam(x, -10, x, 640, 9, [1, 0.3, 0.08, 0.3 * k], M.SEAM, 0, 1, 4);
   }
 }
