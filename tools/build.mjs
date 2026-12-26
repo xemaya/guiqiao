@@ -28,11 +28,20 @@ if (at < 0) {
   await mkdir(path.join(root, 'dist'), { recursive: true });
   await esbuild.build({ ...opt, minify: true, outfile: path.join(root, 'dist/game.js') });
   await cp(path.join(root, 'index.html'), path.join(root, 'dist/index.html'));
-  for (const d of ['art', 'font', 'music', 'film', 'live', 'sfx'])
+  for (const d of ['art', 'font', 'music', 'live', 'sfx'])
     await cp(path.join(root, 'assets', d), path.join(root, 'dist/assets', d), {
       recursive: true,
       filter: (f) => !f.endsWith('.ttf') && path.basename(f) !== 'before' && !replacement(f),
     });
+  // Mirror Flow.reel: retired drafts stay in the art archive. The lantern
+  // performance and contact scenes use live layers, not the old MP4s.
+  const { OPENING } = await import('../src/story.js');
+  const { BEFORE, REST, ORDER } = await import('../src/dreams/index.js');
+  const films = [BEFORE, REST, ...ORDER].filter((d) => d.words.film && !d.words.film.old).map((d) => d.id);
+  if (!OPENING.old) films.push('xu');
+  if (films.length) await mkdir(path.join(root, 'dist/assets/film'), { recursive: true });
+  for (const id of films)
+    await cp(path.join(root, 'assets/film', id + '.mp4'), path.join(root, 'dist/assets/film', id + '.mp4'));
   if (hd)
     await cp(path.join(root, 'assets/detail'), path.join(root, 'dist/assets/art'), {
       recursive: true,

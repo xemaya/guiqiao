@@ -80,7 +80,9 @@ for (const id of ['four', 'ding'])
     const was = g.stage.cleared;
     g.stage.cleared = () => done++;
     try {
-      if (b.G && b.phase !== undefined) b.phase = id === 'four' ? 4 : b.phase;
+      // Begin at the final blow. Earlier acts now stop at their own health
+      // threshold, including the cook. This test exercises the pillar after it.
+      if (b.turns?.length) b.phase = b.turns.length + 1;
       b.hp = 1;
       b.hurtBy(1e6);
       until(() => b.parting && p.ctl, 30);
