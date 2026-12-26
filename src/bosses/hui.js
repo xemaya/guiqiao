@@ -422,15 +422,17 @@ export class Hui extends Self {
 
   // Whoever sheathes over a light of his has not seen it: the ink covers everything. So it comes once more before he does; only once, or she could keep him standing there
   *lead(T, red, L = LEAD) {
+    const cue = this.preFlash; // what white() has just announced: a blade she can turn
     yield Math.max(0.02, T - L);
     for (let i = 0; i < 2; i++) {
       this.inked = !!this.g.seq;
       if (i) this.f = sign(this.g.player.x - this.x || 1); // she may have gone through him meanwhile
       this.flashTip(red, L);
       yield L;
-      if (!this.inked) return;
-      while (!i && this.g.seq) yield 0.02;
-      if (!i) yield 0.16;
+      if (!this.inked || i) return;
+      while (this.g.seq) yield 0.02;
+      this.preFlash = cue; // announced again as well, or it would be drawn as a thrown thing's
+      yield 0.16;
     }
   }
 
