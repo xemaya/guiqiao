@@ -47,6 +47,19 @@ export default function level() {
     ['qiao_hall', 12670, 1240],
   ])
     props.push({ n, x, p: 0.955, w, flip, y: -10, fog: 0.22, base: 0.26, sway: 0, tint: COLD });
+  for (const [x, w, flip] of [
+    [-774, 260, 0],
+    [216, 205, 1],
+    [2896, 141, 1],
+    [4001, 222, 1],
+    [4160, 152, 0],
+    [7700, 135, 0],
+    [8503, 213, 1],
+    [10867, 154, 1],
+    [13345, 180, 0],
+    [14450, 254, 1],
+  ])
+    props.push({ n: 'bank_snow', x, w, flip, p: 1, y: -5, base: 0.2, fog: 0.1, sway: 0, tint: COLD });
   props.sort((a, b) => a.p - b.p);
   const lv = new Level({
     mid: 8200,

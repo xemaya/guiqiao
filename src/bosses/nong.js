@@ -1,7 +1,8 @@
 // 水月判官 · 弄影: he used to play shadow puppets, "two gentlemen quarrelling", so well that he went on changing faces and has lost his own.
 // What he asks: do not take the nearest. Seven of him stand on the water, and in the water six are painted hide on bamboo sticks and one is a man.
 // Turn the man's blade (J) and two of the six tear; turn a puppet's and only it does. None left, and he has nobody to hide among.
-import { clamp, damp, hex, lerp, PI, rnd, sign } from '../util.js';
+import { clamp, damp, lerp, PI, rnd, sign } from '../util.js';
+import { puppet } from '../drawings/puppet.js';
 import { cutout } from '../drawings/cutout.js';
 import { Figure } from '../figure.js';
 import { M, STRIDE } from '../batch.js';
@@ -34,8 +35,6 @@ const N = {
 const TELL = { k: [['J'], '格开他'], big: '水里只有一个是人' },
   HIDE = [0.92, 0.5, 0.22, 0.82],
   HIDE2 = [0.5, 0.26, 0.66, 0.82],
-  PIN = [1, 0.88, 0.55, 1],
-  STICK = hex(0xc9a463),
   FACE = [0.96, 0.92, 0.84, 1];
 
 export class Nong extends Mid {
@@ -385,7 +384,8 @@ export class Nong extends Mid {
       m.d.set(this.own.d.subarray(0, this.own.n * STRIDE), m.n * STRIDE);
       m.n += this.own.n;
     }
-    m.disc(x, y, 9, [1, 0.9, 0.78, 1], M.BODY, 0.3, 14);
+    if (this.bald) facing(m, x, y, 6, 0.71, 0);
+    else m.disc(x, y, 9, [1, 0.9, 0.78, 1], M.BODY, 0.3, 14);
   }
 
   back(o) {
@@ -393,7 +393,7 @@ export class Nong extends Mid {
   }
 
   overlay(b) {
-    if (this.gone_ && !this.bald) facing(b, ...this.rig.j.head, this.gone_, 0.68, 0);
+    if (this.gone_) facing(b, ...this.rig.j.head, this.gone_ + 1, 0.71, 0);
     super.overlay(b);
     const Q = this.line;
     if (!Q) return;
@@ -517,28 +517,10 @@ class Paper extends Foe {
 
   // in the water: painted hide, pinned at the joints, and the light goes through it
   mirror(m, t) {
-    const { x, y, f } = this,
-      w = Math.sin(t * 2.3 + this.sway) * 0.12 + this.wob * Math.sin(t * 30) * 0.3,
-      up = this.rig.move === 'w' ? 0.9 : this.rig.move === 'h' ? -0.6 : 0.15,
-      at = (u, v) => [x + u * f + (v - 90) * w * 0.3, y + v];
-    const pins = [
-      [3, 154],
-      [-12, 123],
-      [22, 114],
-      [59, 132],
-      [-50, 60],
-      [12, 19],
-    ];
-    m.glow(x, y + 90, 110, [1, 0.62, 0.3, 1], 0.25);
-    for (const [u, v] of pins) {
-      const anchor = at(u, v);
-      m.tube([anchor, [anchor[0] + u * f * 0.63, anchor[1] + 210]], [1.45, 0.75], STICK, M.BODY, 0.24);
-    }
-    cutout(m, 'mirror', 'shadow.skin', x + f * up * 5, y + 92, 134 * f, 181, { angle: -w * 0.3, alpha: 0.95, e: 0.18 });
-    for (const [u, v] of pins.slice(1, 3)) m.disc(...at(u, v), 2.3, PIN, M.GLOW, 0.7, 8);
+    puppet(m, this, t);
   }
 }
-
+const faces = ['0', '0', '1', '2', 'cloth', 'prime', 'none'];
 function facing(b, x, y, n, s, r) {
-  cutout(b, 'mirror', 'mask.' + (n % 4), x, y, 31 * s, 39 * s, { angle: r });
+  cutout(b, 'mirror', 'mask.' + faces[n], x, y, 31 * s, 39 * s, { angle: r });
 }

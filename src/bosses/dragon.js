@@ -1,6 +1,7 @@
 // 纸鸢: a kite as long as a street, and in its belly the one who built it. Its body is one painted strip on a line of hoops; a road along it cuts every hoop at once.
 // What she asks: leave the body alone and cut what holds it up. For two of its ages that is one string; in the third the whole sky hangs full of them.
 import { clamp, lerp, damp, hyp, PI, E, rnd, sign, chance, pick, wrap } from '../util.js';
+import { cutout } from '../drawings/cutout.js';
 import { Batch, M, STRIDE } from '../batch.js';
 import { Figure, stamp, ribbon, frameOf } from '../figure.js';
 import { Foe } from '../foes/foe.js';
@@ -176,6 +177,16 @@ class Seg extends Foe {
       this.limb(o, c, D.ang, up, an, 0.19 * this.k, tn, e);
     }
     ribbon(o, 'kite', 'body', P, { k: K, kx: SP / HOOP, u0: this.u, up: -up, tint: tn, e });
+    // Just visible through a single backlit panel, between the hoops.
+    if (this.i === 1 && !this.tail && this.k > 0.1) {
+      const size = this.k * 55;
+      o.glow(c[0], c[1], size * 0.89, [1, 0.66, 0.32, 1], 0.34);
+      cutout(o, 'sky', 'kite.inner', c[0], c[1], size * 0.9 * up, size, {
+        angle: this.a + (up < 0 ? PI : 0),
+        alpha: 0.78,
+        tint: [0.42, 0.31, 0.26, 1],
+      });
+    }
     if (this.tail) {
       const T = frameOf('kite', 'tail'),
         a = Math.atan2(Z[1] - c[1], Z[0] - c[0]),
@@ -924,6 +935,10 @@ export class Dragon extends Keeper {
     this.axle = new Pillar(x, 24, 1500, { w: 118, art: ['sky', 'court.axle'], tint: [1, 0.96, 0.87, 1] });
     this.her = new Figure('sky', 'kite', { lamp: 0, hip: 78, first: 'glide', scale: 0.94 });
     this.her.clean = true;
+    this.hangingSince = this.t;
+    // The skein pays out from the rim on the player's side, so that a
+    // person in front of the pale column never looks impaled by it.
+    this.offset = sign(p.x - x || 1) * 128;
     Object.assign(this, { bare: 1, x, y: 300, w: 22, h: 156, f: sign(p.x - x || 1), vx: 0, vy: 0, hang: 1 });
     this.y0 = 300;
     yield 0.8;
@@ -986,6 +1001,7 @@ export class Dragon extends Keeper {
       if (this.y0) return;
       g.sfx('land');
       g.fx.dust(this.x, 0, 8, 0);
+      this.touched = this.t;
       this.her.squash(-4);
     };
     yield 1;
@@ -1044,13 +1060,22 @@ export class Dragon extends Keeper {
     const p = this.g.player,
       sw = this.hang ? Math.sin(this.t * 1.5) : 0;
     this.y = this.y0;
+    if (this.axle.down) this.offset = damp(this.offset, 0, 1.15, dt);
     if (!this.parting) this.f = sign(p.x - this.x || 1);
     this.her.update(
       dt,
-      this.x + sw * 9,
+      this.x + this.offset + sw * 9,
       this.y,
       this.f,
-      this.hang ? 'glide' : this.y > 0 ? 'hurt' : 'sleep',
+      this.hang
+        ? this.t - this.hangingSince < 1
+          ? 'glide'
+          : 'look'
+        : this.y > 0
+          ? 'hurt'
+          : this.t - this.touched < 0.39
+            ? 'land'
+            : 'sleep',
       { r: sw * 0.08 },
       8,
     );
@@ -1080,6 +1105,12 @@ export class Dragon extends Keeper {
         this.next(0.2);
       }
     } else this.drive(dt);
+    // The last drive of fall_ can change from kite to person. Stop before
+    // place() writes the old dragon head position over the new anchor.
+    if (this.bare) {
+      this.her.update(0, this.x + this.offset, this.y, this.f, 'glide');
+      return;
+    }
     if (this.phase === 1 && this.hp < this.maxHp * N.turn[0] && this.st === 'fight' && !this.over) {
       this.phase = 2;
       this.halt();
@@ -1240,20 +1271,30 @@ export class Dragon extends Keeper {
     o.reset();
     if (this.bare) {
       this.axle.draw(b);
-      // up to where it was made fast, and that is not there any more
-      if (this.hang)
+      if (this.hang) {
+        const X = this.her.j.hip[0] - this.f * 12,
+          shoulder = this.y + 120;
+        if (!this.axle.down) {
+          const joint = [this.x + this.offset * 0.91, 513],
+            start = [this.axle.x + this.offset * 0.19, 538];
+          b.tube([start, joint], [5, 3], [0.4, 0.21, 0.075, this.axle.k], M.BODY, 0.03);
+          b.tube([start, joint], [1.9, 1], [1, 0.82, 0.44, this.axle.k], M.GLOW, 0.31);
+          b.quad(...joint, 17, 17, 0, [1, 0.83, 0.49, this.axle.k], M.RING, 0.6, 0.36);
+        }
+        const hook = this.x + this.offset * 0.91;
         b.tube(
           [
-            [this.x + 4, this.y + 118],
-            [this.x + 2, this.y + 700],
-            [this.x, 1500],
+            [X, shoulder],
+            [hook, 513],
+            [this.x + this.offset, 1500],
           ],
-          [1.2, 1.1, 1],
-          [0.92, 0.96, 1, 0.8],
+          [1.28, 1.12, 1],
+          [0.92, 0.96, 1, 0.88],
           M.GLOW,
           0.7,
           0,
         );
+      }
       this.her.draw(o);
       this.paint(b);
       return;

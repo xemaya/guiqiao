@@ -50,6 +50,16 @@ export default function level() {
       sway: 0,
       tint: [0.8, 0.78, 0.77, 1],
     });
+  for (const [x, w, flip] of [
+    [-1060, 283, 0],
+    [1240, 196, 1],
+    [3432, 113, 0],
+    [5470, 240, 1],
+    [6540, 167, 0],
+    [8650, 176, 1],
+    [13496, 186, 1],
+  ])
+    props.push({ n: 'bank_sand', x, w, flip, p: 0.988, y: -4, base: 0.2, fog: 0.16, sway: 0.1 });
   props.sort((a, b) => a.p - b.p);
   return new Level({
     mid: END / 2,

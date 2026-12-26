@@ -327,6 +327,10 @@ test('纸鸢散场：断柱，牵着的人一个个放下来；回头等她，�
       200,
       (i) => {
         if (!b.over && b.st === 'fight' && i % 60 === 0) b.hurtBy(1e6);
+        if (b.bare && b.hang) {
+          assert.equal(b.x, b.axle.x, '龙头退场后，纸鸢本人仍在母轴上');
+          assert.ok(Math.abs(b.her.x - b.axle.x - b.offset) <= 9.1, '丝的下端跟着人');
+        }
         if (!b.parting || !p.ctl) return bot.set(0, 0);
         const held = p.seams.some((s) => s.gap);
         bot.set(held ? 0 : Math.sign(b.road.x - p.x) || 1, 0);

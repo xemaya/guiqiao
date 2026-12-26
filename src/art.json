@@ -1,5 +1,11 @@
 {
 "arch":[1522,1011],
+"bank_bud":[793,139],
+"bank_maple":[674,174],
+"bank_reed":[705,220],
+"bank_sand":[724,214],
+"bank_sang":[743,273],
+"bank_snow":[826,199],
 "blade_ink":[1774,887],
 "break_ink":[704,704],
 "cloud_a":[2172,407],

@@ -74,6 +74,13 @@ export class Bed extends Rule {
       if (Math.abs(X - x) > hw + 300) continue;
       this.hang(b, X, o.y + 14, o.w, o.p, o.x);
     }
+    if (Math.abs(x - 8955) < hw + 230) {
+      for (const sign of [-1, 1]) {
+        const foot = 8955 + sign * 118;
+        cutout(b, 'delta', 'lock.timber', foot, 65, 35, 208, { angle: -sign * 0.1 });
+        cutout(b, 'delta', 'lock.timber', foot - sign * 32, 117, 20, 112, { angle: sign * 0.76 });
+      }
+    }
     const T = this.table;
     if (Math.abs((T.a + T.b) / 2 - x) < hw + 700) this.board(b, T);
   }

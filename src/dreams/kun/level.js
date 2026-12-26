@@ -52,6 +52,17 @@ export default function level() {
       base: 0.2,
       sway: 0,
     });
+  for (const [x, top, w, flip] of [
+    [-898, 0, 308, 0],
+    [836, 0, 241, 1],
+    [1248, 40, 133, 0],
+    [5060, 60, 234, 1],
+    [6834, 60, 129, 0],
+    [9635, 250, 204, 1],
+    [10596, 0, 155, 0],
+    [13840, 0, 157, 1],
+  ])
+    props.push({ n: 'bank_maple', x, w, flip, p: 1, y: top - 4, base: 0.23, fog: 0.05, sway: 0.12 });
   props.sort((a, b) => a.p - b.p);
   return new Level({
     water: -99999,
@@ -79,7 +90,7 @@ export default function level() {
       I(2260, 2640, 130),
       I(2960, 5220, 60),
       I(5440, 6560, 60),
-      PL(5820, 6160, 262, { t: 'reef', bare: true }),
+      PL(5820, 6160, 262, { t: 'reef', bare: true, skin: 'sky_island' }),
       I(6780, 7520, 60),
       // up there the bells hang
       I(7570, 9320, 420),
@@ -90,7 +101,7 @@ export default function level() {
       { x0: 11490, x1: 11780, y: 0, t: 'wood', h: 16, hide: true, thin: true, float: true },
       I(11780, 13920),
       // a gallery to look down from, on eight strings in a row
-      PL(12470, 12730, 205, { t: 'reef', bare: true }),
+      PL(12470, 12730, 205, { t: 'reef', bare: true, skin: 'sky_island' }),
       I(14080, 15900),
       { x0: 16050, x1: EDGE, y: 0, t: 'kun', bare: true, h: 128, tint: [0.62, 0.7, 0.82, 1] },
       I(AXLE, END + 1300, 0),

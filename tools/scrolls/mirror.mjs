@@ -21,6 +21,27 @@ export const mirror = {
   ],
   actors: [
     [
+      'jing-joints',
+      [
+        [
+          ['skin.cap', 48, [0.664, 0.938]],
+          ['skin.coat', 104, [0.5, 0.035]],
+          ['skin.brush', 62, [0.064, 0.209]],
+        ],
+        [
+          ['skin.sleeve', 63, [0.085, 0.207]],
+          ['skin.leg', 61, [0.42, 0.099]],
+          ['skin.bend', 61, [0.263, 0.094]],
+        ],
+        [
+          ['mask.cloth', 46],
+          ['mask.prime', 46],
+          ['mask.none', 46],
+        ],
+      ],
+      { y: [0, 410, 789] },
+    ],
+    [
       'jing-guards',
       [
         [
@@ -110,12 +131,7 @@ export const mirror = {
           ['mask.2', 46],
           ['mask.3', 46],
         ],
-        [
-          ['shadow.skin', 190],
-          ['bridge.board', 16],
-          ['bridge.rail', 87],
-          ['mirror.hand', 74],
-        ],
+        [null, ['bridge.board', 16], ['bridge.rail', 87], ['mirror.hand', 74]],
       ],
       {
         x: [

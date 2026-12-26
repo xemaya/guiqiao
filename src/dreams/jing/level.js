@@ -43,6 +43,28 @@ export default function level() {
     ['jing_stage', 13430, 840, {}],
   ])
     props.push({ n, x, p: 0.96, w, y: -10, fog: 0.16, base: 0.28, sway: 0, tint: [0.72, 0.78, 0.94, 1], ...o });
+  for (const [x, w, flip] of [
+    [-636, 175, 0],
+    [500, 234, 1],
+    [3840, 121, 0],
+    [5900, 157, 1],
+    [7530, 190, 0],
+    [10810, 226, 0],
+    [15830, 113, 1],
+    [17500, 198, 0],
+  ])
+    props.push({
+      n: 'bank_bud',
+      x,
+      w,
+      flip,
+      p: 0.968,
+      y: WATER - 3,
+      fog: 0.18,
+      base: 0.22,
+      sway: 0.11,
+      tint: [0.65, 0.84, 0.88, 1],
+    });
   props.sort((a, b) => a.p - b.p);
   return new Level({
     mid: END / 2,

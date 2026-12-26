@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { puppet } from '../src/drawings/puppet.js';
 import { FX } from '../src/fx.js';
 import { Batch, M, STRIDE } from '../src/batch.js';
 import { PAINTINGS, FIRST } from '../src/paintings.js';
-import { frameOf, SHEETS, Figure } from '../src/figure.js';
+import { frameOf, SHEETS, Figure, PAINT } from '../src/figure.js';
 import { readFileSync } from 'node:fs';
 import { dreamOf } from '../src/dreams/index.js';
 import ART from '../src/art.json' with { type: 'json' };
@@ -63,6 +64,35 @@ test('远景、独立陈设、悬岛和落脚材质均可加载', () => {
     }
   }
   for (const key of ['silt', 'snow', 'reef', 'mirror', 'barge', 'dock', 'jade']) assert.ok(ART['ground_' + key]);
+});
+
+test('弄影 · 水下六个关节绕钉转动，左右镜像不漂移', () => {
+  const pose = (f, move) => {
+    const b = new Batch(5400);
+    puppet(b, { x: 0, y: 0, f, sway: 0.6, wob: 0.2, rig: { move } }, 1.24);
+    assert.ok(b.n > 180 && b.n < b.max);
+    const v = b.d.slice(0, b.n * STRIDE);
+    assert.ok(v.every(Number.isFinite));
+    return v;
+  };
+  const a = pose(1, 'w'),
+    z = pose(-1, 'w');
+  assert.equal(a.length, z.length);
+  let painted = 0;
+  for (let i = 0; i < a.length; i += STRIDE) {
+    // Rods and glows are rebuilt in world space. Compare the six painted
+    // pieces via their stable atlas vertices, in their authored order.
+    if (a[i + 10] !== PAINT.mirror) continue;
+    painted++;
+    assert.ok(Math.abs(a[i] + z[i]) < 0.001);
+    assert.ok(Math.abs(a[i + 1] - z[i + 1]) < 0.001);
+  }
+  const expected = ['cap', 'coat', 'brush', 'sleeve', 'leg', 'bend'].reduce(
+    (n, k) => n + frameOf('mirror', 'skin.' + k).cells.length * 6,
+    0,
+  );
+  assert.equal(painted, expected);
+  assert.notDeepEqual(a, pose(1, 'h'));
 });
 
 test('半寸 · 握刃和抬头时指尖都在鞘口，断剑后的接触点仍是空手', () => {

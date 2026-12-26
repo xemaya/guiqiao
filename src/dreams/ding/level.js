@@ -10,9 +10,9 @@ export default function level() {
       x0,
       x1,
       y,
-      t: x0 >= 3000 ? 'jade' : 'bone',
-      bare: x0 >= 3000,
-      flush: x0 >= 3000,
+      t: 'jade',
+      bare: true,
+      flush: true,
       h: 104,
       ...o,
     }),
@@ -56,6 +56,30 @@ export default function level() {
     sway: 0,
     tint: [0.84, 0.89, 0.92, 1],
   });
+  // Low, uneven banks keep the runner and the incisions in the stone clear.
+  for (const [x, w, n, flip] of [
+    [-1058, 404, 'sang', 0],
+    [-198, 188, 'reed', 1],
+    [102, 105, 'reed', 0],
+    [901, 245, 'sang', 1],
+    [1610, 136, 'reed', 0],
+    [2688, 195, 'reed', 1],
+    [3632, 131, 'reed', 0],
+    [10168, 160, 'reed', 0],
+    [10779, 208, 'sang', 1],
+  ])
+    props.push({
+      n: 'bank_' + n,
+      x,
+      w,
+      flip,
+      p: 0.986,
+      y: -5,
+      base: 0.19,
+      sway: n === 'reed' ? 0.26 : 0.05,
+      fog: 0.12,
+      tint: [0.88, 0.97, 0.88, 1],
+    });
   props.sort((a, b) => a.p - b.p);
   W(860, [0, 86, 0]);
   W(1960, [0, 146, 24], { w: 176, flip: 1 });
