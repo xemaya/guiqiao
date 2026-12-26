@@ -1,10 +1,25 @@
 // A player made of rules. Plays silently, without drawing, much faster than real time.
 // usage in the page: eval(bot.js); eval(auto.js); auto('four', { skill: 0.7, max: 400 })
-const B0 = (g) => { const x = g.bossFoe.x; return { mouth: x - 150, tear: x + 318 }; }; // where the two things can be done
+// legacy: keep the old general-purpose combat routine for comparison.
+const B0 = (g) => {
+  const x = g.bossFoe.x;
+  return { mouth: x - 150, tear: x + 318 };
+}; // where the two things can be done
 const stones = () => (__g.rules.find((r) => r.list) || { list: [] }).list;
 window.auto = (
   id,
-  { skill = 0.75, max = 400, at = null, wings = 0, dash = 0.16, ring = 2, atk = 0.75, sip = true, fromHere = false } = {},
+  {
+    skill = 0.75,
+    max = 400,
+    at = null,
+    wings = 0,
+    dash = 0.16,
+    ring = 2,
+    atk = 0.75,
+    sip = true,
+    fromHere = false,
+    legacy = false,
+  } = {},
 ) => {
   const { g, set } = bot,
     p = g.player;
@@ -47,10 +62,13 @@ window.auto = (
   const eye = [],
     G0 = Object.getPrototypeOf(g.fx).glint,
     H0 = Object.getPrototypeOf(p).parried;
-  let now = 0,
+  let currentBoss = null,
+    reader = null,
+    now = 0,
     foils = 0,
     fines = 0;
   g.fx.glint = function (x, y, c, r) {
+    if (!this.mute && reader) reader.flash(x, y, c);
     if (!this.mute) eye.unshift({ t: now, red: c[1] < 0.5 });
     if (eye.length > 6) eye.pop();
     return G0.call(this, x, y, c, r);
@@ -293,7 +311,13 @@ window.auto = (
       }
       dead = 0;
     }
-    if (g.bossFoe && !bossT) {
+    if (currentBoss !== g.bossFoe) {
+      currentBoss = g.bossFoe;
+      if (reader) g.input.atk = false;
+      reader = null;
+      bossT = null;
+    }
+    if (g.bossFoe && bossT === null) {
       bossT = t;
       log.push(`${t.toFixed(0)}s 首领开始 血${Math.round(p.hp)} 断${g.stat.kills}`);
     }
@@ -320,7 +344,16 @@ window.auto = (
       lastT = lastK = t;
       continue;
     }
-    if (t >= next && !g.seq && p.ctl) {
+    // Keep old hands for comparison. The pace of reading a fight varies with skill.
+    // The chapter's own controls handle the pillar and the last half inch.
+    if (!legacy && currentBoss && !currentBoss.over && !currentBoss.parting && currentBoss.st !== 'intro') {
+      reader ??= bot.tactics.hand({ key: currentBoss.k || id, every: Math.max(1, Math.round(10 - skill * 5)) });
+      reader.step(f);
+    } else if (reader) {
+      reader = null;
+      g.input.atk = false;
+      ax = ay = jumpT = 0;
+    } else if (t >= next && !g.seq && p.ctl) {
       next = t + 0.05 + (1 - skill) * 0.16 * R();
       const T0 = g.targets().filter((e) => !e.lamp && !e.husk),
         // nobody within sight of targets(): in a shut arena the last of them may stand at its far end
@@ -431,9 +464,11 @@ window.auto = (
         jumpT = 1;
       }
     }
-    if (!p.atk || !p.atk.charging) g.input.atk = g.input.atk && p.freshAttack > 0;
-    else ((ax = 0), (ay = -1));
-    set(ax, ay, !p.ground && p.vy > 0 ? true : !!jumpT);
+    if (!reader) {
+      if (!p.atk || !p.atk.charging) g.input.atk = g.input.atk && p.freshAttack > 0;
+      else ((ax = 0), (ay = -1));
+      set(ax, ay, !p.ground && p.vy > 0 ? true : !!jumpT);
+    }
     try {
       g.update(1 / 60);
     } catch (e) {
