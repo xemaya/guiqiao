@@ -33,7 +33,7 @@ export class Wick {
 // one of those the dream has kept: a painting, as thin as ink on this paper. gone: he turns into butterflies, and nobody cries out
 export class Kept {
   constructor(g, x, o) {
-    Object.assign(this, { g, x, y: 0, f: 1, s: 0.9, a: 0, to: 0, sy: 1, t: hash(x) * 9, col: FLAME, out: 0, ...o });
+    Object.assign(this, { g, x, y: 0, f: 1, s: 0.9, a: 0, to: 0, t: hash(x) * 9, col: FLAME, out: 0, ...o });
   }
 
   update(dt) {
@@ -59,7 +59,7 @@ export class Kept {
 
   draw(b, x, hw) {
     if (this.a < 0.02 || (x !== undefined && Math.abs(this.x - x) > hw + 260)) return;
-    const { cast, n, f, s, sy } = this;
+    const { cast, n, f, s } = this;
     if (this.sketch) return this.sketch(b, this);
     const q = frameOf(cast, n);
     if (!q) return;
@@ -71,7 +71,7 @@ export class Kept {
       n,
       (u, v, w) => [
         this.x + f * (u - q.o[0]) * k + Math.sin(this.t * 1.6 + v * 0.02) * 3 * (w || 0),
-        this.y + (q.o[1] - v) * k * sy * br,
+        this.y + (q.o[1] - v) * k * br,
       ],
       { tint: this.tint || [0.62, 0.62, 0.66, 1], alpha: this.a * 0.86 },
     );

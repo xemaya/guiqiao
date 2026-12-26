@@ -54,6 +54,7 @@ export class Painter {
     if (her && !g.combat.ultimate) {
       if (g.lesson) g.lesson.draw(b);
       if (g.scn.grip) g.scn.grip.take(b);
+      else if (g.scn.stride) g.scn.stride.draw(b);
       else if (g.scn.seated) cutout(b, 'sky', 'rest.sword', p.x + 1, p.y + 57, 127, 124 + Math.sin(t * 1.7));
       else if (!g.pro?.near) p.draw(b);
       if (!p.dead && g.mode === 'play' && !g.pro && !g.scn.seated && !g.scn.grip) p.drawWings(b, t, real);

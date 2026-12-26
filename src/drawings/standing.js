@@ -55,11 +55,14 @@ const sleeve = [
   [200, 360, 423],
 ];
 
-export function emptyHanded(b, p, reach) {
-  const a = -0.4 * reach - 0.53 * Math.sin(Math.PI * reach),
-    c = Math.cos(a),
-    s = Math.sin(a),
-    elbow = (x, y) => [23 + (x - 23) * c - (y - 106) * s, 106 + (x - 23) * s + (y - 106) * c];
+export function forearm(b, p, angle, rise = 0) {
+  const c = Math.cos(angle),
+    s = Math.sin(angle),
+    elbow = (x, y) => [23 + (x - 23) * c - (y - 106) * s, 106 + rise + (x - 23) * s + (y - 106) * c];
   piece(b, p, sleeve, elbow);
+}
+
+export function emptyHanded(b, p, reach) {
+  forearm(b, p, -0.4 * reach - 0.53 * Math.sin(Math.PI * reach));
   piece(b, p, unarmed, (x, y) => [x, y]);
 }

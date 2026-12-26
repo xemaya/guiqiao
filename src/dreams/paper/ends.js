@@ -1,11 +1,12 @@
 // 薪尽火传 and 物化归鞘: what comes of it, whichever she chose. Both are played by the people themselves, on the same page.
-import { E, lerp, rnd, sign } from '../../util.js';
+import { E, lerp, rnd, sign, smooth } from '../../util.js';
 import { Batch } from '../../batch.js';
 import { Figure } from '../../figure.js';
 import { CYAN } from '../../player.js';
 import { shatter, centre } from '../../slice.js';
 import { lapel } from '../../people/wick.js';
 import { HERE } from './half.js';
+import { Stride } from './stride.js';
 import { Again, bowl, fish, Gourd, Kept, ling, Lone, Rain, seat } from './things.js';
 import { BANK, BREAK, FAR, SEAT, WATER } from './place.js';
 
@@ -61,6 +62,7 @@ export class Ends {
   // she walks there; nobody else moves her
   *goes(x, v = 250) {
     const p = this.p;
+    this.g.scn.stride = new Stride(p, x);
     for (let n = 0; Math.abs(p.x - x) > 7 && n < 900; n++) {
       const d = x - p.x;
       p.f = sign(d);
@@ -68,6 +70,7 @@ export class Ends {
       yield TICK;
     }
     p.vx = 0;
+    this.g.scn.stride = null;
   }
 
   // she keeps this pose until free()
@@ -150,7 +153,7 @@ export class Ends {
       x1 = BREAK + d * 210;
     p.f = d;
     g.sfx('dash');
-    this.pose([[9, 'dash', { sx: 1.24, sy: 0.86 }, {}]]);
+    this.pose([[9, 'dash', {}, {}]]);
     for (let t = 0; t < 0.16; t += TICK) {
       p.x = lerp(x0, x1, t / 0.16);
       yield TICK;
@@ -201,10 +204,9 @@ export class Ends {
       S.put(
         new Kept(g, SEAT + dx, {
           cast: 'foes',
-          n: 'fan.dance',
+          n: i === 1 ? 'fan.guard' : 'fan.sleep',
           s: 0.86,
-          f: 1,
-          sy: 0.55,
+          f: i === 2 ? -1 : 1,
           to: 1,
           tint: [0.62, 0.56, 0.58, 1],
         }),
@@ -214,7 +216,17 @@ export class Ends {
     yield 1.6;
     g.sfx('silk');
     for (let t = 0; t < 1.6; t += TICK) {
-      for (const [i, q] of L.entries()) q.sy = lerp(0.55, 1, Math.min(1, Math.max(0, t * 1.3 - i * 0.16)));
+      // Open the fans in succession. Only the middle dancer leaves the
+      // boards, with the two others framing her turn.
+      for (const [i, q] of L.entries()) {
+        const s = t - i * 0.19;
+        if (s < 0) continue;
+        if (i === 1) {
+          q.n = s < 0.22 ? 'fan.wind' : 'fan.whirl';
+          const up = smooth(0.2, 0.6, s);
+          q.y = 4 * 15 * up * (1 - up);
+        } else q.n = s < 0.32 ? 'fan.guard' : 'fan.wind';
+      }
       yield TICK;
     }
     yield 1.6;
@@ -227,42 +239,42 @@ export class Ends {
     g.sfx('drip');
     yield 1.6;
     // what is left of the lamp goes a long way
+    // The right edge is clamped by the camera at FAR + 60. She and the
+    // flame must still be in the picture when the light becomes a person.
     const from = lapel(p),
-      to = FAR + 520;
+      to = FAR - 230;
     yield* this.pan(SEAT - 1200, SEAT + 60, 1.7, 0);
     for (const q of [...L, fu, rain, this.again]) q.to = 0;
     g.sfx('lamp');
     wick.at = from.slice();
     yield* this.pan(SEAT + 60, FAR - 420, 3.6, 10, (u) => {
       const v = u * u * (3 - 2 * u);
-      wick.at = [lerp(from[0], to - 260, v), lerp(from[1], 118, v) + Math.sin(u * 3.14) * 150 + Math.sin(u * 17) * 10];
+      wick.at = [lerp(from[0], to, v), lerp(from[1], 124, v) + Math.sin(u * Math.PI) * (150 + Math.sin(u * 17) * 10)];
     });
     yield 0.8;
     g.sfx('lamp');
     g.fx.ring(wick.at[0], wick.at[1], 170, [1, 0.62, 0.24, 1], 0.7, 0.9);
     zhu.pale = 0;
     zhu.dist = 0;
-    zhu.come(wick.at[0], 0, true);
+    zhu.come(wick.at[0] + 34, 0, true);
     zhu.alpha = 0.05;
     wick.to = 0;
     yield 1.3;
     // and comes running back
-    let x = zhu.x;
-    const beside = SEAT + 190;
-    zhu.runs = 1;
+    const start = zhu.x, beside = SEAT + 190;
     let said = 0;
-    for (let t = 0; t < 8 && x > beside + 4; t += TICK) {
-      x = Math.max(beside, x - Math.min(620, 90 + (x - beside) * 1.5) * TICK);
-      zhu.come(x, Math.abs(Math.sin(t * 9)) * 9);
-      zhu.x = x;
-      g.cam.look = [Math.max(SEAT + 60, x - 200), 1, 0];
+    for (let t = 0; t < 3.2; t += TICK) {
+      // Drive her destination. Her own velocity chooses the flying and
+      // landing poses, with the cloth following the change in direction.
+      const u = smooth(0, 2.25, t);
+      zhu.come(lerp(start, beside, u), 124 * Math.sin(u * Math.PI));
+      g.cam.look = [Math.max(SEAT + 60, zhu.x - 200), 1, 0];
       if (!said && t > 0.7) {
         said = 1;
         g.talk.road('zhu', this.words.said.comes[0][1]);
       }
       yield TICK;
     }
-    zhu.runs = 0;
     zhu.come(beside, 0);
     yield 0.7;
     g.talk.hush();
