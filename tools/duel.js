@@ -40,7 +40,8 @@ window.duel = (
   // the same way in as the sandbox (try/ring.js): in headless.mjs through `also: RING`, in a page through /try
   const know = foes && ((a, b, n, T) => !!n && !!FOE[n.e.kind] && FOE[n.e.kind](a, n.e, n, T));
   window.__seed && window.__seed(seed);
-  ring.enter(g, {
+  const arena = window.__try?.ring ?? window.ring;
+  arena.enter(g, {
     who: foes ? [[foes[0][0], 1]] : [[mid || id, 1]],
     foes: foes && foes.map(([k, dx, o = {}]) => [k, dx, { ...o, asleep: o.awake === false }]),
     ...(foes && { on: id, at, lock: [at - lock, at + lock] }),
@@ -56,8 +57,10 @@ window.duel = (
   g.god = god;
   const reader = !foes && ['read', 'j', 'hold', 'kl'].includes(who) && bot.tactics.hand({ key: mid || id, who, every }),
     eye = [],
-    G0 = Object.getPrototypeOf(g.fx).glint,
-    H0 = Object.getPrototypeOf(p).parried,
+    glint = Object.getOwnPropertyDescriptor(g.fx, 'glint'),
+    parried = Object.getOwnPropertyDescriptor(p, 'parried'),
+    G0 = g.fx.glint,
+    H0 = p.parried,
     out = {
       id,
       who,
@@ -78,7 +81,7 @@ window.duel = (
     };
   let now = 0,
     hp0 = p.hp,
-    f0 = 0,
+    f0 = null,
     perfect = 0,
     next = 0,
     ax = 0,
@@ -135,91 +138,108 @@ window.duel = (
     }
   };
   Object.assign(act, { face, toward, cut });
-  for (let f = 0; f < max * 60; f++) {
-    now = f / 60;
-    const b = foes ? CROWD : g.bossFoe;
-    if (b && b.st !== 'intro' && !f0) f0 = f;
-    if (p.hp < hp0 - 0.5) {
-      out.hits++;
-      out.lost += hp0 - p.hp;
-    }
-    hp0 = p.hp;
-    if (p.perfectT > 0 && !perfect) out.passes++;
-    perfect = p.perfectT > 0;
-    if (p.dead) break;
-    if (foes ? !g.foes.some((e) => !e.gone && !e.lamp && e.rig) : b && (b.over || b.parting)) {
-      out.over = true;
-      break;
-    }
-    // 七窍魔 never reels: the gold in one of his nails is the same thing
-    const bare = b && (b.open || (b.nails && !!b.lit));
-    if (bare && !broke) out.opens++;
-    broke = bare;
-    out.safe += p.safe || p.outT > 0 || p.perfectT > 0 ? 1 : 0;
-    out.seq += g.seq ? 1 : 0;
-    if (p.hp < 45 && p.flask > 0 && p.ctl && !g.seq && p.heal <= 0 && p.st !== 'drink' && now > lastSip + 1.2) {
-      p.press('drink');
-      lastSip = now;
-      out.sips++;
-    }
-    if (reader) reader.step(f);
-    else if (
-      f >= next &&
-      !(foes && now < 0.8) &&
-      !g.seq &&
-      p.ctl &&
-      p.st !== 'hurt' &&
-      p.st !== 'dash' &&
-      p.st !== 'drink' &&
-      b &&
-      b.st !== 'intro'
-    ) {
-      next = f + every;
-      const T0 = g.targets().filter((e) => !e.lamp),
-        // 影刺 cannot be reached, but where he is can be seen: in the water
-        T = T0.length ? T0 : g.foes.filter((e) => e.below && !e.gone),
-        n = T.map((e) => ({ e, d: Math.hypot(e.x - p.x, e.cy - p.cy) })).sort((u, v) => u.d - v.d)[0],
-        S = p.seams.length;
-      ax = ay = hold = 0;
-      const told = who === 'read' && know && know(act, b, n, T);
-      if (told) {
-        /* it has already said what to do */
-      } else if ((who === 'light' || who === 'read') && n && glance(act, n)) {
-        /* answered */
-      } else if (!n) {
-        if (S) p.press('sheath');
-      } else if (who === 'one' || who === 'two' || who === 'three') {
-        const k = { one: 1, two: 2, three: 3 }[who];
-        if (S >= k || (S && (!p.canDash || n.d > 460))) p.press('sheath');
-        else if (p.canDash && n.d < 440) toward(n.e);
-        else if (!p.canDash) cut(n.e);
-        else ax = face(n.e);
-      } else if (who === 'chop' || who === 'chopL') {
-        if (who === 'chopL' && S) p.press('sheath');
-        else cut(n.e);
-      } else {
-        if (S >= 2 || (S && p.seams.some((s) => s.free || s.gold)) || (S && !p.canDash)) p.press('sheath');
-        else if (Math.abs(n.e.x - p.x) < 185 && Math.abs(n.e.cy - p.cy) < 130) cut(n.e);
-        else if (p.canDash && n.d < 440) toward(n.e);
-        else cut(n.e);
+  try {
+    for (let f = 0; f < max * 60; f++) {
+      now = f / 60;
+      const b = foes ? CROWD : g.bossFoe;
+      if (b && b.st !== 'intro' && f0 === null) f0 = f;
+      if (p.hp < hp0 - 0.5) {
+        out.hits++;
+        out.lost += hp0 - p.hp;
+      }
+      hp0 = p.hp;
+      if (p.perfectT > 0 && !perfect) out.passes++;
+      perfect = p.perfectT > 0;
+      if (p.dead) break;
+      if (foes ? !g.foes.some((e) => !e.gone && !e.lamp && e.rig) : b && (b.over || b.parting)) {
+        out.over = true;
+        break;
+      }
+      // 七窍魔 never reels: the gold in one of his nails is the same thing
+      const bare = b && (b.open || (b.nails && !!b.lit));
+      if (bare && !broke) out.opens++;
+      broke = bare;
+      out.safe += p.safe || p.outT > 0 || p.perfectT > 0 ? 1 : 0;
+      out.seq += g.seq ? 1 : 0;
+      if (
+        !g.lesson &&
+        p.hp < 45 &&
+        p.flask > 0 &&
+        p.ctl &&
+        !g.seq &&
+        p.heal <= 0 &&
+        p.st !== 'drink' &&
+        now > lastSip + 1.2
+      ) {
+        p.press('drink');
+        lastSip = now;
+      }
+      if (reader) reader.step(f);
+      else if (
+        f >= next &&
+        !(foes && now < 0.8) &&
+        !g.seq &&
+        p.ctl &&
+        p.st !== 'hurt' &&
+        p.st !== 'dash' &&
+        p.st !== 'drink' &&
+        b &&
+        b.st !== 'intro'
+      ) {
+        next = f + every;
+        const T0 = g.targets().filter((e) => !e.lamp),
+          // 影刺 cannot be reached, but where he is can be seen: in the water
+          T = T0.length ? T0 : g.foes.filter((e) => e.below && !e.gone),
+          n = T.map((e) => ({ e, d: Math.hypot(e.x - p.x, e.cy - p.cy) })).sort((u, v) => u.d - v.d)[0],
+          S = p.seams.length;
+        ax = ay = hold = 0;
+        const told = who === 'read' && know && know(act, b, n, T);
+        if (told) {
+          /* it has already said what to do */
+        } else if ((who === 'light' || who === 'read') && n && glance(act, n)) {
+          /* answered */
+        } else if (!n) {
+          if (S) p.press('sheath');
+        } else if (who === 'one' || who === 'two' || who === 'three') {
+          const k = { one: 1, two: 2, three: 3 }[who];
+          if (S >= k || (S && (!p.canDash || n.d > 460))) p.press('sheath');
+          else if (p.canDash && n.d < 440) toward(n.e);
+          else if (!p.canDash) cut(n.e);
+          else ax = face(n.e);
+        } else if (who === 'chop' || who === 'chopL') {
+          if (who === 'chopL' && S) p.press('sheath');
+          else cut(n.e);
+        } else {
+          if (S >= 2 || (S && p.seams.some((s) => s.free || s.gold)) || (S && !p.canDash)) p.press('sheath');
+          else if (Math.abs(n.e.x - p.x) < 185 && Math.abs(n.e.cy - p.cy) < 130) cut(n.e);
+          else if (p.canDash && n.d < 440) toward(n.e);
+          else cut(n.e);
+        }
+      }
+      if (!reader) {
+        if (!p.atk || !p.atk.charging) g.input.atk = g.input.atk && p.freshAttack > 0;
+        else ((ax = 0), (ay = -1));
+        set(ax, ay, !p.ground && p.vy > 0 ? true : !!hold);
+      }
+      if (watch) watch(f, g, act);
+      const previous = g.seq,
+        flask = p.flask;
+      g.update(1 / 60);
+      if (!previous && g.seq) out.sheaths++;
+      if (p.flask < flask) out.sips++;
+      if (!isFinite(p.x + p.y) || g.foes.some((e) => !isFinite(e.x + e.cy))) {
+        out.nan = 1;
+        break;
       }
     }
-    if (!reader) {
-      if (!p.atk || !p.atk.charging) g.input.atk = g.input.atk && p.freshAttack > 0;
-      else ((ax = 0), (ay = -1));
-      set(ax, ay, !p.ground && p.vy > 0 ? true : !!hold);
-    }
-    if (watch) watch(f, g, act);
-    g.update(1 / 60);
-    if (!isFinite(p.x + p.y) || g.foes.some((e) => !isFinite(e.x + e.cy))) {
-      out.nan = 1;
-      break;
-    }
+  } finally {
+    if (glint) Object.defineProperty(g.fx, 'glint', glint);
+    else delete g.fx.glint;
+    if (parried) Object.defineProperty(p, 'parried', parried);
+    else delete p.parried;
+    g.input.atk = false;
+    set(0, 0);
   }
-  delete g.fx.glint;
-  delete p.parried;
-  g.input.atk = false;
-  set(0, 0);
   const n = Math.max(1, now * 60 - f0);
   return {
     ...out,
