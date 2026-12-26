@@ -1,5 +1,6 @@
 // 罔两城: the shadow at the gate, for whom every name is taken; the bridge in the water; the mirrors, and what the light costs her who made it; and out of the city, by another name.
-import { closeUp } from '../../drawings/insert.js';
+import { playDetail } from '../../drawings/insert.js';
+import { bond } from '../../drawings/touch.js';
 import { Zhu } from '../../people/zhu.js';
 import { Boards } from './boards.js';
 import { Glasses, Knocker, Lotus, Shadow } from './folk.js';
@@ -122,13 +123,12 @@ export default (S) => {
         g.cam.look = [p.x - 26, 1, 60];
         g.cam.tz = 1.5;
         yield 0.8;
-        p.rig.play('sip', [
+        p.rig.play('reach', [
           [0.5, 'guard', { x: 0 }, { x: 5 }],
-          [1.4, 'guard', { x: 5 }, { x: 4 }],
+          [1.2, 'guard', { x: 5 }, { x: 4 }],
         ]);
-        g.sfx('silk');
-        closeUp(g, 'insert_bond', 1.7);
-        yield 1.7;
+        yield* playDetail(g, 'insert_bond', 1.7, 0.68, () => g.sfx('silk'), bond);
+        p.rig.stop();
         p.ctl = true;
         yield* S.talk(words.mirror.slice(2));
       },

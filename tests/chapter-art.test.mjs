@@ -39,7 +39,7 @@ test('按章取画 · 选章、庭院、借相与六章旧人有各自的图，�
   for (const [id, expected] of Object.entries({
     yard: ['cast_carve', 'desk'],
     learn: ['cast_ford', 'ground_wood'],
-    four: ['cast_ding', 'cast_boss', 'cast_festival'],
+    four: ['cast_boss', 'cast_festival'],
     ding: ['cast_ding', 'cast_carve', 'cast_valley', 'ground_jade'],
     ze: ['cast_barge', 'cast_delta', 'close/touch', 'insert_tassel', 'ground_dock', 'ground_barge'],
     jing: ['cast_mirror', 'cast_boss', 'cast_carve', 'cast_delta', 'close/touch', 'insert_bond'],

@@ -24,7 +24,7 @@ const CORE = ['cast_hero', 'cast_foes', 'cast_people'];
 const EXTRA = {
   learn: ['cast_ford', 'haoliang/sword', ...ARRIVAL],
   yard: ['cast_carve', 'desk'],
-  four: ['cast_boss', 'cast_ding', 'cast_festival'],
+  four: ['cast_boss', 'cast_festival'],
   ding: ['cast_ding', 'cast_valley', 'cast_carve'],
   ze: ['cast_delta', 'cast_barge', 'close/touch', 'insert_tassel', 'marsh_bank', 'marsh_shoal'],
   jing: ['cast_mirror', 'cast_boss', 'cast_carve', 'cast_delta', 'close/touch', 'insert_bond'],

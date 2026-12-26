@@ -1,7 +1,8 @@
 // 涸辙泽: boats in the sky; a small fish that asks for water; the sluice that must not be let go of; two old ones in the mud, and a tassel smoothed down; rain, and what the water shows.
 import { Zhu } from '../../people/zhu.js';
 import { Ling } from '../../people/fish.js';
-import { closeUp } from '../../drawings/insert.js';
+import { playDetail } from '../../drawings/insert.js';
+import { tassel } from '../../drawings/touch.js';
 import { Passer } from '../../people/passer.js';
 import { Sleeper } from '../../murmur.js';
 import { Bed } from './bed.js';
@@ -172,17 +173,25 @@ export default (S) => {
         g.cam.tz = 1.5;
         zhu.want = 0.72;
         yield 0.8;
-        p.rig.play('sip', [
+        p.rig.play('reach', [
           [0.5, 'guard', { x: 0 }, { x: 5 }],
-          [1.1, 'guard', { x: 5 }, { x: 4 }],
+          [2.2, 'guard', { x: 5 }, { x: 4 }],
         ]);
         g.sfx('silk');
-        closeUp(g, 'insert_tassel', 2.7);
-        yield 0.7;
-        zhu.want = 1.15;
-        g.sfx('lamp');
-        g.fx.ring(...zhu.lamp(), 60, GOLD, 0.8, 0.6);
-        yield 2.4;
+        yield* playDetail(
+          g,
+          'insert_tassel',
+          2.7,
+          0.7,
+          () => {
+            zhu.want = 1.15;
+            g.sfx('lamp');
+            g.fx.ring(...zhu.lamp(), 60, GOLD, 0.8, 0.6);
+          },
+          tassel,
+        );
+        p.rig.stop();
+        yield 0.4;
         zhu.want = 1;
       },
       after(before) {

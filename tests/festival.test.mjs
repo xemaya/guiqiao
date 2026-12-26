@@ -60,6 +60,7 @@ test('银锋随兵器走，红招只有一对朱锋；水面和下一帧没有�
 
 test('专属动作每一拍都有身体，跨图集的缠袖、丑角和背鼓用自己的材质', () => {
   assert(paintingsFor({ id: 'four' }).includes('cast_festival'));
+  assert(!paintingsFor({ id: 'four' }).includes('cast_ding'), '第一柱只取本章朱漆柱');
   assert(!paintingsFor({ id: 'ding' }).includes('cast_festival'));
   for (const [who, move, dist, phase, expected] of [
     ['wu', 'charge', 398, 1, ['slam', 'walk1']],
