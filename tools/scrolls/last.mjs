@@ -2,6 +2,15 @@
 // the same world-space fingers at (86,58) so the crack remains in his hand.
 export const last = {
   width: 2304,
+  // Nine brief appearances at the bridge. Cut from the original plates so
+  // every articulated vertex and every point of contact stays the same.
+  reprise: {
+    carve: ['jade.itch0', 'jade.itch1', 'cook.wipe', 'cook.home', 'li.sit'],
+    delta: ['carp.open'],
+    sky: ['kite.land'],
+    mirror: ['ying.down'],
+    bronze: ['gate.gourd'],
+  },
   sky: [['paper-palm', 'insert_palm']],
   actors: [
     [

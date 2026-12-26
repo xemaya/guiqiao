@@ -167,6 +167,15 @@ for (const name of keys.length ? keys : Object.keys(chapters)) {
   for (const sheet of def.props || []) await scenery(...sheet);
   const list = [];
   for (const sheet of def.actors || []) list.push(...(await figures(...sheet)));
+  for (const [chapter, keys] of Object.entries(def.reprise || {})) {
+    const pending = new Set(keys);
+    for (const [file, rows, options] of chapters[chapter].actors) {
+      // Keep cell coordinates, neighbouring masks and original dimensions.
+      const selected = rows.map((row) => row.map((spec) => (spec && pending.delete(spec[0]) ? spec : null)));
+      if (selected.some((row) => row.some(Boolean))) list.push(...(await figures(file, selected, options)));
+    }
+    assert.equal(pending.size, 0, chapter + ' missing ' + [...pending].join(', '));
+  }
   if (list.length) await pack(name, list, def.width, def.reserve);
 }
 assert(Object.keys(cast).length <= 16);

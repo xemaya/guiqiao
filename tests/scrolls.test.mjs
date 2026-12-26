@@ -176,3 +176,23 @@ test('单独备画的三场遭遇不占常驻纹理，图集元数据与实际�
     assert.ok(c.includes('1') && x >= 0 && y >= 0 && x + w <= sheet.size[0] && y + h <= sheet.size[1]);
   }
 });
+
+test('终章回忆的九个姿势沿用原像素、网格与支点，包括接触后的换手', () => {
+  const reprises = {
+    carve: ['jade.itch0', 'jade.itch1', 'cook.wipe', 'cook.home', 'li.sit'],
+    sky: ['kite.land'],
+    mirror: ['ying.down'],
+    delta: ['carp.open'],
+    bronze: ['gate.gourd'],
+  };
+  for (const [sheet, names] of Object.entries(reprises)) {
+    for (const name of names) {
+      const original = frameOf(sheet, name);
+      const recalled = frameOf('last', name);
+      assert.ok(original && recalled, name);
+      const { r: a, ...before } = original, { r: b, ...after } = recalled;
+      assert.deepEqual(b.slice(2), a.slice(2), name);
+      assert.deepEqual(after, before, name);
+    }
+  }
+});

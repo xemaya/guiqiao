@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Renderer } from '../src/render.js';
 import { Menu } from '../src/menu.js';
-import { ChapterArt, FIRST, LAST, PAINTINGS, paintingsFor } from '../src/paintings.js';
+import { ChapterArt, FIRST, LAST, PAINTINGS, paintingsFor, titlePaintings } from '../src/paintings.js';
 import { bankTextures, loadHaoliang } from '../src/dreams/haoliang/scene.js';
 import { ART, BEFORE, REST, ORDER, dreamOf } from '../src/dreams/index.js';
 
@@ -45,21 +45,7 @@ test('按章取画 · 选章、庭院、借相与六章旧人有各自的图，�
     jing: ['cast_mirror', 'cast_boss', 'cast_carve', 'cast_delta', 'close/touch'],
     kun: ['cast_sky', 'cast_kite', 'sky_island', 'haoliang/sword', 'insert_tassel'],
     qiao: ['cast_bronze', 'ground_snow', 'close/farewell', 'haoliang/sword'],
-    paper: [
-      'cast_last',
-      'cast_boss',
-      'cast_valley',
-      'cast_carve',
-      'cast_delta',
-      'cast_sky',
-      'cast_mirror',
-      'cast_bronze',
-      'insert_palm',
-      'close/farewell',
-      'opening/grip',
-      'insert_tassel',
-      'opening/wing',
-    ],
+    paper: ['cast_last', 'cast_boss', 'insert_palm', 'close/farewell', 'opening/grip', 'insert_tassel', 'opening/wing'],
   })) {
     for (const n of expected) assert.ok(paintingsFor(dreamOf(id)).includes(n), id + ' ' + n);
   }
@@ -67,7 +53,12 @@ test('按章取画 · 选章、庭院、借相与六章旧人有各自的图，�
   assert(!paintingsFor(REST).includes('close/wards'));
   assert(!paintingsFor(dreamOf('ze')).includes('insert_tassel'));
   assert(!paintingsFor(dreamOf('jing')).includes('insert_bond'));
-  art.keep(null, true);
+  for (const k of ['carve', 'sky', 'bronze', 'mirror', 'delta', 'valley'])
+    assert(!paintingsFor({ id: 'paper' }).includes('cast_' + k), k);
+  art.keep(null, 'k');
+  assert.deepEqual(new Set(Object.keys(r.tex)), new Set(titlePaintings('k')));
+  assert(r.tex.cast_last, '回到持痕标题仍要画 end.take');
+  art.keep(null, 'l');
   assert.deepEqual(new Set(Object.keys(r.tex)), new Set(LAST));
   assert(!art.has(dreamOf('paper')));
 });

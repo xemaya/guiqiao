@@ -92,7 +92,7 @@ export class Kept {
 // still receives one butterfly while the ink around them drains away.
 const wash = (q) => ({ alpha: q.a * 0.88, tint: [0.68, 0.68, 0.7, 1] });
 export const fish = (b, q) =>
-  cutout(b, 'delta', 'carp.open', q.x - 12, q.y + 59, 323 * q.f, 110, {
+  cutout(b, 'last', 'carp.open', q.x - 12, q.y + 59, 323 * q.f, 110, {
     ...wash(q),
     angle: 0.18 + 0.035 * Math.sin(q.t * 1.35),
   });
@@ -193,7 +193,7 @@ export class Gourd {
     const { x, t } = this,
       y = this.y + Math.sin(t * 1.6) * 3,
       r = Math.sin(t * 1.1) * 0.16 + 0.2;
-    cutout(b, 'bronze', 'gate.gourd', x + 11, y + 9, 44, 69, { angle: r - Math.PI / 2 });
+    cutout(b, 'last', 'gate.gourd', x + 11, y + 9, 44, 69, { angle: r - Math.PI / 2 });
     b.quad(x, this.y - 7, 92, 10, 0, [0.9, 0.96, 1, 0.5], M.RING, 0.4, 0.3);
     for (let i = 0; i < 4; i++) {
       const X = x + 66 + i * 32,

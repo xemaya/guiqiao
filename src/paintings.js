@@ -33,12 +33,6 @@ const EXTRA = {
   paper: [
     'cast_last',
     'cast_boss',
-    'cast_valley',
-    'cast_carve',
-    'cast_delta',
-    'cast_mirror',
-    'cast_sky',
-    'cast_bronze',
     'insert_palm',
     'close/farewell',
     'opening/grip',
@@ -85,6 +79,9 @@ export const paintingsFor = (d) => roads.get(d.id) || PAINTINGS;
 // The new title is a portrait, the two returning titles are real locations.
 export const FIRST = [...CORE, PORTRAIT, 'opening/wing'];
 export const LAST = [...CORE, 'tree_spring', 'tree_autumn', 'stage', 'haoliang/sword'];
+// Only the seated ending draws end.take. The empty bridge can release the atlas.
+const SEATED = [...LAST, 'cast_last'];
+export const titlePaintings = (end) => (end === 'k' ? SEATED : end ? LAST : FIRST);
 
 // These two rooms also load images and generated marks outside the common atlas.
 const court = [...courtTextures, 'hl:thread'];
@@ -120,7 +117,7 @@ export class ChapterArt {
   }
   keep(d, ended) {
     if (this.full) return;
-    const keep = new Set(ended ? LAST : FIRST);
+    const keep = new Set(titlePaintings(ended));
     // A second room can be warming while the first one is being entered.
     // Keep its shared images even if its last decode has not returned yet.
     const rooms = new Set(this.work.keys());

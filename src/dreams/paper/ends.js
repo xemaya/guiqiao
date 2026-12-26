@@ -359,15 +359,15 @@ export class Ends {
       place = K(0.32, { sketch: seat }),
       L = [
         K(0, { cast: 'boss', n: 'actor.kneel', s: 0.9, f: -1, tint: [0.72, 0.6, 0.62, 1] }),
-        K(1, { cast: 'carve', n: 'jade.itch0', s: 0.86, tint: grey }),
-        K(2, { cast: 'carve', n: 'cook.wipe', s: 0.86, tint: grey }),
+        K(1, { cast: 'last', n: 'jade.itch0', s: 0.86, tint: grey }),
+        K(2, { cast: 'last', n: 'cook.wipe', s: 0.86, tint: grey }),
         K(3.3, { sketch: fish }),
-        K(4.4, { cast: 'sky', n: 'kite.land', s: 0.91, tint: grey }),
+        K(4.4, { cast: 'last', n: 'kite.land', s: 0.91, tint: grey }),
         K(5.3, { cast: 'people', n: 'qin.sit', s: 1, f: -1, tint: grey }),
         K(6.4, { cast: 'last', n: 'end.line', s: 1, tint: grey }),
         K(7.3, { sketch: ling, y: 20 }),
-        K(8.1, { cast: 'carve', n: 'li.sit', s: 1, tint: grey, after: bowl }),
-        K(9, { cast: 'mirror', n: 'ying.down', s: 0.94, tint: [0.64, 0.65, 0.73, 1] }),
+        K(8.1, { cast: 'last', n: 'li.sit', s: 1, tint: grey, after: bowl }),
+        K(9, { cast: 'last', n: 'ying.down', s: 0.94, tint: [0.64, 0.65, 0.73, 1] }),
       ];
     for (const q of [place, ...L]) q.to = 1;
     yield* this.pan(SEAT - 60, at(0), 2.2, 10);

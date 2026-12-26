@@ -36,7 +36,7 @@ import { Display } from './display.js';
 import { Flow } from './flow.js';
 import { Nap } from './pages.js';
 import { ORDER, ART, dreamOf, placeOf, lostBefore } from './dreams/index.js';
-import { PAINTINGS, FIRST, LAST, paintingUrl, ChapterArt } from './paintings.js';
+import { PAINTINGS, titlePaintings, paintingUrl, ChapterArt } from './paintings.js';
 
 const STEP = 1 / 120,
   GOLDEN = '0 0 24px #ffb84d, 0 0 4px #7a4300';
@@ -124,7 +124,7 @@ export class Game {
     this.chapterArt = new ChapterArt(this.r);
     const end = this.save.book.end;
     try {
-      await Promise.all([this.r.load(end ? LAST : FIRST, paintingUrl, say), end && ORDER.at(-1).art?.(this.r), font]);
+      await Promise.all([this.r.load(titlePaintings(end), paintingUrl, say), end && ORDER.at(-1).art?.(this.r), font]);
     } catch (e) {
       console.warn('标题画卷', e);
       this.ui.title.innerHTML = '<section><p>画卷未能载入</p><div class="menu"><button>重试</button></div></section>';
