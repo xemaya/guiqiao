@@ -185,19 +185,23 @@ export class Painter {
     for (const s of g.seq && !g.seq.done ? g.seq.S : p.seams) {
       const a = clamp((p.seamLife - s.t) * 2, 0, 1) || (g.seq ? 1 : 0.2),
         k = clamp((s.age = (s.age || 0) + 0.07));
-      this.under(b, s, a * k, s.gold ? [0.3, 0.1, 0, 1] : [0, 0.07, 0.13, 1]);
-      b.seam(
-        s.a[0],
-        s.a[1],
-        s.b[0],
-        s.b[1],
-        s.gold ? 13 : 10,
-        s.gold ? [1, 0.72, 0.25, a] : [0.3, 0.9, 1, a],
-        M.SEAM,
-        0.5 + (1 - k) * 2.5,
-        1,
-        s.sd,
-      );
+      // The floating bridge has its own moving support. A second additive
+      // line would wash out both the blue thread and the gold release cue.
+      if (g.seq || !s.gap?.paintsSeam) {
+        this.under(b, s, a * k, s.gold ? [0.3, 0.1, 0, 1] : [0, 0.07, 0.13, 1]);
+        b.seam(
+          s.a[0],
+          s.a[1],
+          s.b[0],
+          s.b[1],
+          s.gold ? 13 : 10,
+          s.gold ? [1, 0.72, 0.25, a] : [0.3, 0.9, 1, a],
+          M.SEAM,
+          0.5 + (1 - k) * 2.5,
+          1,
+          s.sd,
+        );
+      }
       g.fx.butterfly(b, s.b[0], s.b[1] + 8, 13 * a, t * 5 + s.ph, 0.4, s.gold ? AU : CYAN, 1);
     }
     if (p.st !== 'dash') return; // the one being drawn right now

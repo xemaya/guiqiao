@@ -96,6 +96,9 @@
     'Kaiti SC',
     serif;
 }
+#ui .transform.behindKnot {
+  opacity: 0.17;
+}
 #ui .chargeRing {
   position: absolute;
   inset: 0;
@@ -255,8 +258,15 @@
 #ui .hint i:last-child {
   margin-right: 0;
 }
-#ui:has(> .turn.on, > .bamboo.on) > :is(.hint, .lesson, .press),
-#ui:has(> .bars.on) > .card {
+#ui .hint.besideSpeech {
+  bottom: max(6.5vh, 44px);
+}
+#ui:has(> .hint.besideSpeech.on) .ln.road.zhu {
+  top: max(13vh, 104px) !important;
+  font-size: clamp(17px, 4.6vh, 48px);
+}
+#ui:has(> .turn.on) > :is(.hint:not(.besideSpeech), .lesson, .press),
+#ui:has(> .bars.on, > .bamboo.on) > :is(.hint, .lesson, .press, .card) {
   visibility: hidden;
 }
 #ui .hint .big {

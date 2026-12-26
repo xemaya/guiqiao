@@ -100,6 +100,8 @@ export class UI {
       this.unlocked = k;
       this.focus.style.display = k ? 'grid' : 'none';
     }
+    const knot = this.g.bossFoe?.knot;
+    if (knot || this.coveringKnot) this.revealKnot(k && knot);
     if (k) {
       const value = combat.ultimate ? 1 - combat.ultimate.progress : combat.focus / TUNE.focus.max;
       this.ring.style.setProperty('--full', value * 360 + 'deg');
@@ -135,6 +137,29 @@ export class UI {
       this.boss.classList.toggle('openGuard', !!rule && down);
       const v = rule ? Math.min(b.hp, b.banked) / b.maxHp : 0;
       this.banked.style.transform = 'translateX(' + (b.hp / b.maxHp - 1) * 100 + '%) scaleX(' + v + ')';
+    }
+  }
+
+  // The charge ring can hide the very knot the player needs to cut.
+  // Measure that icon once per viewport, leaving life and qi in place.
+  revealKnot(knot) {
+    let covered = false;
+    if (knot?.aim && this.focus.getBoundingClientRect) {
+      const { cam, r } = this.g;
+      if (this.iconWidth !== innerWidth || this.iconHeight !== innerHeight) {
+        this.iconWidth = innerWidth;
+        this.iconHeight = innerHeight;
+        this.iconBox = this.focus.getBoundingClientRect();
+      }
+      const [u, v] = cam.project(r, knot.x, knot.cy);
+      const x = u * innerWidth, y = (1 - v) * innerHeight;
+      const pad = (innerHeight * cam.zoom * 38) / (2 * r.halfH);
+      const { left, right, top, bottom } = this.iconBox;
+      covered = x > left - pad && x < right + pad && y > top - pad && y < bottom + pad;
+    }
+    if (this.coveringKnot !== covered) {
+      this.coveringKnot = covered;
+      this.focus.classList.toggle('behindKnot', covered);
     }
   }
 
@@ -178,10 +203,11 @@ export class UI {
   tell(h) {
     // Stage asks again on every world step, even after Talk hid the hint.
     const talk = this.g.talk;
-    if (talk?.on || talk?.along || talk?.reading || this.g.bossFoe?.st === 'intro') h = null;
+    if (talk?.on || (talk?.along && !h?.besideSpeech) || talk?.reading || this.g.bossFoe?.st === 'intro') h = null;
     if (h === this.cur) return;
     this.cur = h;
     this.hint.classList.toggle('on', !!h);
+    this.hint.classList.toggle('besideSpeech', !!h?.besideSpeech);
     if (h) {
       let s = '';
       for (const q of h.k)

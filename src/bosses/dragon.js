@@ -54,7 +54,7 @@ const N = {
     through: 0.42,
     open: 4.4,
     worth: 1.5,
-    tell: { k: [['W'], '加左右，再按', ['K'], '穿过线头', ['L'], '归鞘'], big: '有一根线提着她' },
+    tell: { k: [['W'], '加左右，再按', ['K'], '斜穿蝴蝶结'], big: '找到红金线头' },
   },
   // 折翼: nine silver strings instead of the one. Three of them, and down she comes
   strings: {
@@ -66,7 +66,7 @@ const N = {
     through: 0.42,
     open: 4.4,
     worth: 1.5,
-    tell: { k: [['K'], '斜着穿过去，断三根', ['L'], '归鞘'], big: '满天都是线' },
+    tell: { k: [['W'], '加左右，再按', ['K'], '斜穿银弦'], big: '剪断三根银弦' },
   },
   bo: { wind: 0.9, d: 15, often: 0.62 },
   bare: 2.6, // all his hoops gone, and the string still whole: that long till he has pulled in new ones
@@ -276,7 +276,11 @@ class Knot extends Foe {
     return true;
   }
 
-  update(dt) {
+  // The anchor is a lamp for targeting, but moves with its owner. Its
+  // initial position may be beyond the normal foe update radius forever.
+  update() {}
+
+  follow(dt) {
     this.t += dt;
     this.lit = Math.max(0, this.lit - dt * 0.7);
     const s = this.on;
@@ -339,8 +343,52 @@ class Knot extends Foe {
   }
 }
 
-// a seam through the knot is heard when the blade goes home
+const SNIP = { k: [['L'], '归鞘断线'] },
+  PLUCK = { k: [['L'], '归鞘断弦'] },
+  STRIKE = { big: '线断了', k: ['靠近纸鸢，按', ['J'], '追击'] },
+  MORE = {
+    1: { big: '还差一根银弦', k: N.strings.tell.k },
+    2: { big: '还差两根银弦', k: N.strings.tell.k },
+  };
+
+// A seam through the knot is heard when the blade goes home.
 class Tether extends Rule {
+  step(dt) {
+    const d = this.d,
+      g = this.g,
+      p = g.player;
+    if (!d || d !== g.bossFoe || d.over) return;
+    // Give each phase its own first instruction, including a chapter replay.
+    // Leave unrelated prompts alone, particularly the final pillar.
+    if (this.phase !== d.phase || (d.phase === 3 && d.left > 0 && d.left < this.left)) {
+      if (this.phase && g.hintNow === N.guard.tell) g.hintNow = null;
+      this.read = 6;
+    }
+    this.phase = d.phase;
+    this.left = d.left;
+    const reminder = g.hintNow === d.G.tell && g.hintNow !== this.prompt;
+    if (g.hintNow && g.hintNow !== this.prompt && !reminder) return;
+    let h = null;
+    if (p.ctl && !p.dead && !g.seq && !g.combat.ultimate && !g.talk.on) {
+      if (d.open) {
+        this.read = 0;
+        h = STRIKE;
+      } else if (d.st === 'fight' && d.left > 0) {
+        const strings = d.phase === 3;
+        const caught = strings
+          ? p.seams.some((s) => s.harp?.some((q) => !q.cut))
+          : !!this.sheath(p.seams);
+        if (caught) h = strings ? PLUCK : SNIP;
+        else if (reminder) return; // the guard owns its own timeout
+        else if (this.read > 0 && (!strings || d.harp.L.some((q) => !q.cut && q.k >= 0.6))) {
+          this.read -= dt;
+          h = strings ? MORE[d.left] || d.G.tell : d.G.tell;
+        }
+      }
+    }
+    if (h || this.prompt) g.hintNow = this.prompt = h;
+  }
+
   sheath(S) {
     const d = this.d;
     return d && d.knot.aim && S.some((s) => s.hits.has(d.knot)) ? { d } : null;
@@ -1088,6 +1136,7 @@ export class Dragon extends Keeper {
 
   update(dt) {
     if (this.bare) return this.hangs(dt);
+    this.knot.follow(dt);
     this.base(dt);
     this.bit = (this.bit || 0) - dt;
     this.squeal = (this.squeal || 0) - dt;

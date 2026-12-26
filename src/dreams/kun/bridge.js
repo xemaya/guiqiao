@@ -1,5 +1,5 @@
 // 浮桥. It has parted in the middle, and both ends pull. She goes through the break (K), and her seam holds it: as long as it hangs there people can come over, one after the other.
-// Sheathed too early it falls and they go back; it is hauled up again, and can be tried for ever. The marsh taught the same with a sluice, and here nobody says a word about it.
+// Sheathed too early it falls. Those still on the bridge turn back, those who have made it across stay there.
 import { chance, clamp, damp, hash, lerp, PI } from '../../util.js';
 import { M } from '../../batch.js';
 import { feathered } from '../../drawings/wings.js';
@@ -13,6 +13,15 @@ const WHO = ['fan', 'spear', 'bow'],
   BACK = 1.1, // after a fall: so long till the bridge is there again
   SILK = [0.86, 0.93, 1, 1];
 
+// The count is spoken while she can still act. Keep the instruction
+// visible through that one walking line, never through a page of dialogue.
+const cue = (big, ...k) => ({ big, k, besideSpeech: true });
+const RIGHT = cue('用刀痕托住浮桥', ['D', 'K'], '向右穿过断口'),
+  LEFT = cue('用刀痕托住浮桥', ['A', 'K'], '向左穿过断口'),
+  WAIT = WHO.map((_, n) => cue('先别归鞘', '等三人过桥　' + n + ' / 3')),
+  AGAIN = cue('收刀早了', '等桥升起，再穿一次'),
+  SAFE = cue('三人都过来了', ['L'], '归鞘');
+
 export class Bridge extends Rule {
   constructor(g, level) {
     super(g, level);
@@ -24,7 +33,7 @@ export class Bridge extends Rule {
     this.falls = 0;
     this.sag = 0;
     this.held = 0;
-    this.gap = Object.assign(gapOf(this, this.x, 92, 0, 190), { bearing: true });
+    this.gap = Object.assign(gapOf(this, this.x, 92, 0, 190), { bearing: true, paintsSeam: true });
     this.wall = to + 26; // their strings, drawn tight across the way
     this.folk = WHO.map((as, i) => {
       const x = to + 90 + i * 74,
@@ -93,6 +102,30 @@ export class Bridge extends Rule {
     this.tell('down');
   }
 
+  // Crossing the broken end counts even while walking the last planks.
+  across(q) {
+    return q.st === 'home' || (q.st === 'come' && q.x < this.at.a - 20);
+  }
+
+  guide(home) {
+    const g = this.g,
+      p = g.player;
+    if (g.hintNow && g.hintNow !== this.prompt) return;
+    let h = null;
+    if (p.ctl && !p.dead && !g.seq && !g.arena && Math.abs(p.x - this.x) < 540) {
+      if (this.st === 'drop') h = AGAIN;
+      else if (this.st === 'over' && this.seam) h = SAFE;
+      else if (this.st === 'hang') {
+        if (this.seam || p.path?.q === this.gap) h = WAIT[home];
+        else if (!p.dashing) {
+          const dir = p.x < this.x ? 1 : -1;
+          if (p.thread(dir, 0)?.q === this.gap) h = dir > 0 ? RIGHT : LEFT;
+        }
+      }
+    }
+    if (h || this.prompt) g.hintNow = this.prompt = h;
+  }
+
   step(dt) {
     const g = this.g,
       p = g.player;
@@ -115,11 +148,15 @@ export class Bridge extends Rule {
       }
       this.held = seam ? this.held + dt : 0;
     } else if (this.st === 'drop') {
-      if ((this.wait -= dt) <= 0 && this.folk.every((q) => q.st === 'wait')) {
+      if ((this.wait -= dt) <= 0 && this.folk.every((q) => q.st === 'wait' || q.st === 'home')) {
         this.st = 'hang';
         this.gap.bearing = true;
       }
-    } else if (this.st === 'over' && this.seam && !seam) this.fall();
+    } else if (this.st === 'over' && this.seam && !seam && !g.seq?.S.includes(this.seam)) {
+      // An explicit L already owns the seam until click(). Only an
+      // independently expired seam needs to lower the bridge here.
+      this.fall();
+    }
     this.sag = damp(this.sag, this.st === 'drop' ? 1 : 0, 6, dt);
     if (this.dropT !== undefined) this.dropT += dt;
     this.seam = seam;
@@ -128,7 +165,7 @@ export class Bridge extends Rule {
       q.t += dt;
       const go = this.st === 'hang' && seam && this.held > 0.35 + q.i * APART;
       if (q.st === 'wait' && go) q.st = 'come';
-      if (q.st === 'come' && this.st === 'drop') q.st = 'back';
+      if (q.st === 'come' && this.st === 'drop' && !this.across(q)) q.st = 'back';
       const to = q.st === 'come' ? q.home : q.x0,
         ox = q.x;
       if (q.st === 'come' || q.st === 'back') {
@@ -139,7 +176,7 @@ export class Bridge extends Rule {
           q.f = q.st === 'home' ? 1 : -1;
         } else q.f = Math.sign(to - q.x);
       }
-      if (q.st === 'home' || (q.st === 'come' && q.x < this.at.a - 20)) home++; // over is over, wherever he stands
+      if (this.across(q)) home++;
       const go_ = Math.abs(q.x - ox) > 0.1,
         // solid ground: once they are there each of them stamps on it, now and then
         u = (q.t * 0.8 + q.i * 0.37) % 2.4,
@@ -161,6 +198,7 @@ export class Bridge extends Rule {
       g.sfx('open');
       this.tell('over');
     }
+    if (this.st !== 'down' || this.prompt) this.guide(home);
   }
 
   // the third one is on this side
