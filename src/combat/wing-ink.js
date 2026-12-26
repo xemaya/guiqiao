@@ -26,7 +26,9 @@ function bindInk(r, p, guard, water, pass, t) {
   // Sampling a blank texture is safe during a late chapter load. Never
   // sample the previous scene as a brush, even when a resource is missing.
   p.use({
-    uActors: r.sc.tex,
+    // Only the foreground guard samples actor coverage. The back pass
+    // can be drawing directly into sc, so it must not bind sc for reading.
+    uActors: guard ? r.sc.tex : r.cast('empty'),
     uBristles: r.tex.blade_ink?.tex || r.cast('empty'),
     uSplash: r.tex.break_ink?.tex || r.cast('empty'),
     uGuard: guard ? [...guard, 123, 96] : [0, 0, 0, 0],

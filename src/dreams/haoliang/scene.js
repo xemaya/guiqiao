@@ -33,11 +33,33 @@ export const tint = {
   willow: [.74, .79, .86, 1], chun: [.81, .86, .9, 1],
   bridge: [.78, .81, .87, 1],
 };
-const loads = new WeakMap();
+// The courtyard shares this one mark without loading the whole riverbank.
+export function stampThread(r) {
+  stamp(r, 'hl:thread', 1536, 96, (c) => {
+    const g = c.createLinearGradient(0, 0, 1536, 0);
+    g.addColorStop(0, '#ca933500');
+    g.addColorStop(.22, '#c79652b0');
+    g.addColorStop(.72, '#deb15f');
+    g.addColorStop(1, '#cd943100');
+    c.strokeStyle = g;
+    c.lineWidth = 2.5;
+    c.beginPath();
+    c.moveTo(0, 10);
+    c.quadraticCurveTo(786, 130, 1536, 19);
+    c.stroke();
+  });
+}
+
+export const bankTextures = [...artKeys, 'hl:濠', 'hl:梁', 'hl:band', 'hl:thread'];
+const loads = new WeakMap(), complete = Promise.resolve();
 export function loadHaoliang(r, url = (name) => 'assets/' + name) {
+  // Deduplicate work in progress. A completed promise alone would hide
+  // missing textures when we return after another chapter released them.
   if (loads.has(r)) return loads.get(r);
+  if (bankTextures.every((name) => r.tex[name])) return complete;
   const ready = (async () => {
-    const type = typeof FontFace !== 'undefined' && document.fonts
+    const type = typeof FontFace !== 'undefined' && document.fonts &&
+      !Array.from(document.fonts).some((f) => f.family === 'HaoliangStele')
       ? new FontFace('HaoliangStele', 'url("' + url('font/haoliang.woff2') + '")')
       : null;
     const [, font] = await Promise.all([
@@ -65,23 +87,8 @@ export function loadHaoliang(r, url = (name) => 'assets/' + name) {
       c.fillStyle = g;
       c.fillRect(0, 0, 96, 18);
     });
-    stamp(r, 'hl:thread', 1536, 96, (c) => {
-      const g = c.createLinearGradient(0, 0, 1536, 0);
-      g.addColorStop(0, '#ca933500');
-      g.addColorStop(.22, '#c79652b0');
-      g.addColorStop(.72, '#deb15f');
-      g.addColorStop(1, '#cd943100');
-      c.strokeStyle = g;
-      c.lineWidth = 2.5;
-      c.beginPath();
-      c.moveTo(0, 10);
-      c.quadraticCurveTo(786, 130, 1536, 19);
-      c.stroke();
-    });
-  })().catch((error) => {
-    loads.delete(r);
-    throw error;
-  });
+    stampThread(r);
+  })().finally(() => loads.delete(r));
   loads.set(r, ready);
   return ready;
 }

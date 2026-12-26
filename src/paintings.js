@@ -1,6 +1,8 @@
 // Scenery comes from the level itself. Cross-chapter actors and one-off
 // illustrations are listed separately (the last two dreams recall earlier ones).
 import { groundOf } from './scenery.js';
+import { bankTextures } from './dreams/haoliang/scene.js';
+import { courtTextures } from './drawings/grove.js';
 import { ORDER, BEFORE, REST } from './dreams/index.js';
 import ART from './art.json' with { type: 'json' };
 import CAST from './cast.json' with { type: 'json' };
@@ -65,6 +67,10 @@ export const paintingsFor = (d) => roads.get(d.id) || PAINTINGS;
 export const FIRST = [...CORE, PORTRAIT, 'opening/wing'];
 export const LAST = [...CORE, 'tree_spring', 'tree_autumn', 'stage'];
 
+// These two rooms also load images and generated marks outside the common atlas.
+const court = [...courtTextures, 'hl:thread'];
+const managed = new Set([...PAINTINGS, ...bankTextures, ...court]);
+
 // Loading is done before entering the room. Keep the menu so returning to
 // it is synchronous, and retire the previous room only after the cut.
 export class ChapterArt {
@@ -96,9 +102,17 @@ export class ChapterArt {
   keep(d, ended) {
     if (this.full) return;
     const keep = new Set(ended ? LAST : FIRST);
-    if (d) for (const name of paintingsFor(d)) keep.add(name);
+    // A second room can be warming while the first one is being entered.
+    // Keep its shared images even if its last decode has not returned yet.
+    const rooms = new Set(this.work.keys());
+    if (d) rooms.add(d.id);
+    for (const id of rooms) for (const name of roads.get(id) || PAINTINGS) keep.add(name);
+    if (rooms.has(REST.id)) for (const name of court) keep.add(name);
+    // Home after an ending is synchronous and still shows the actual bridge.
+    if (ended || rooms.has(BEFORE.id) || rooms.has(ORDER.at(-1).id))
+      for (const name of bankTextures) keep.add(name);
     this.ready.clear();
     if (d) this.ready.add(d.id);
-    for (const n of PAINTINGS) if (!keep.has(n)) this.r.release(n);
+    for (const n of managed) if (!keep.has(n)) this.r.release(n);
   }
 }

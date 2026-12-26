@@ -23,7 +23,6 @@ export class Renderer {
     this.vbo = gl.createBuffer();
     gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
-    gl.bufferData(gl.ARRAY_BUFFER, 110000 * STRIDE * 4, gl.DYNAMIC_DRAW);
     [
       [4, 0],
       [2, 16],
@@ -113,7 +112,7 @@ export class Renderer {
 
   setDetail(profile, view) {
     this.detail = profile;
-    this.resize(view);
+    if (!this.resize(view)) this.onResize?.();
   }
 
   resize(view) {
@@ -138,9 +137,24 @@ export class Renderer {
     this.W = c.width = W;
     this.H = c.height = H;
     this.asp = W / H;
-    for (const t of [this.bg, this.ms, this.sc, ...(this.bl || [])]) t && t.free();
+    // Tall narrow windows still see enough of the path.
+    this.halfH = HALF_H * Math.max(1, 1.5 / this.asp);
+    this.releaseTargets();
+    this.onResize?.();
+    return true;
+  }
+
+  releaseTargets() {
+    for (const t of [this.bg, this.ms, this.sc, ...(this.bl || [])]) t?.free();
+    this.bg = this.ms = this.sc = this.bl = null;
+  }
+
+  // The portrait never uses these. Also coalesce a burst of resizes into
+  // one allocation on the first frame that actually uses that size.
+  makeTargets() {
+    const { gl, W, H, samples } = this;
     this.bg = target(gl, W, H);
-    this.ms = target(gl, W, H, { samples });
+    this.ms = samples ? target(gl, W, H, { samples }) : null;
     this.sc = target(gl, W, H);
     this.bl = [];
     let a = W >> 1,
@@ -150,8 +164,6 @@ export class Renderer {
       a >>= 1;
       b >>= 1;
     }
-    // tall narrow windows still see enough of the path
-    this.halfH = HALF_H * Math.max(1, 1.5 / this.asp);
   }
 
   get halfW() {
@@ -263,8 +275,9 @@ export class Renderer {
     const gl = this.gl;
     gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
-    gl.bufferData(gl.ARRAY_BUFFER, b.d.byteLength, gl.STREAM_DRAW);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, b.d, 0, b.n * STRIDE);
+    // A subarray is a view. Give WebGL only the live vertices in one call
+    // instead of first allocating the batch's worst-case capacity per draw.
+    gl.bufferData(gl.ARRAY_BUFFER, b.d.subarray(0, b.n * STRIDE), gl.STREAM_DRAW);
     P.use({
       uCam: [this.cam.x, this.cam.y, this.cam.zoom, this.cam.roll],
       uRes: [this.halfW, this.halfH],
@@ -285,6 +298,7 @@ export class Renderer {
 
   // f: { cam, t, env, scene(r) paints background, near(r) paints things right behind the actors, fore(r) in front, fx{} }
   frame(f) {
+    if (!this.bg) this.makeTargets();
     const gl = this.gl;
     this.cam = f.cam;
     this.t = f.t;
@@ -297,7 +311,7 @@ export class Renderer {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     f.scene(this);
-    this.to(this.ms);
+    this.to(this.ms || this.sc);
     gl.disable(gl.BLEND);
     this.full(this.P.blit, { uTex: this.bg.tex, uMul: 1 });
     if (e.water !== undefined && e.water > -9000) {
@@ -322,9 +336,11 @@ export class Renderer {
     this.tris(this.back, e);
     this.tris(this.main, e);
     f.fore && f.fore(this);
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.ms.fbo);
-    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.sc.fbo);
-    gl.blitFramebuffer(0, 0, this.W, this.H, 0, 0, this.W, this.H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    if (this.ms) {
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.ms.fbo);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.sc.fbo);
+      gl.blitFramebuffer(0, 0, this.W, this.H, 0, 0, this.W, this.H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    }
     gl.disable(gl.BLEND);
     let src = this.sc;
     this.bl.forEach((t, i) => {

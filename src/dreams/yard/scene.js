@@ -4,7 +4,7 @@ import { hex } from '../../util.js';
 import { Scenery } from '../../scenery.js';
 import { Rule } from '../../rules/rule.js';
 import { courtTextures, paintCourt } from '../../drawings/grove.js';
-import { loadHaoliang } from '../haoliang/scene.js';
+import { stampThread } from '../haoliang/scene.js';
 
 const DUSK = {
   ...PAPER,
@@ -26,8 +26,10 @@ export const courtLook = look({
   fixedSky: true,
   pale: true,
 });
-// `hl:thread` is drawn by the prologue's loader
-export const loadCourt = (r) => Promise.all([loadHaoliang(r), r.load(courtTextures, (n) => `assets/art/${n}.webp`)]);
+export async function loadCourt(r) {
+  stampThread(r);
+  await r.load(courtTextures, (n) => `assets/art/${n}.webp`);
+}
 
 export class CourtScenery extends Scenery {
   constructor(level) {

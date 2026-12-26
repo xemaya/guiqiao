@@ -32,6 +32,7 @@ import { Stage } from './stage.js';
 import { Blows } from './blows.js';
 import { Painter } from './painter.js';
 import { Pace } from './pace.js';
+import { Display } from './display.js';
 import { Flow } from './flow.js';
 import { Nap } from './pages.js';
 import { ORDER, ART, dreamOf, placeOf, lostBefore } from './dreams/index.js';
@@ -131,7 +132,8 @@ export class Game {
       return;
     }
     this.flow.home();
-    this.loop(performance.now());
+    this.display = new Display(this);
+    this.r.onResize = () => this.display.redraw();
   }
 
   more() {
@@ -195,7 +197,8 @@ export class Game {
   }
 
   key(k, w) {
-    this.snd.unlock();
+    if (this.display) this.display.idle = 0;
+    if (k !== 'blur') this.snd.unlock();
     if (k === 'mute') {
       this.snd.toggle();
       this.ui.titleScreen?.sync();
@@ -537,12 +540,28 @@ export class Game {
   }
 
   // ---- time
-  loop(now) {
-    requestAnimationFrame((t) => this.loop(t));
-    if (this.held) return;
-    const real = Math.min(0.05, (now - (this.last || now)) / 1000);
-    this.last = now;
-    this.tick(real);
+  get mode() {
+    return this._mode;
+  }
+  set mode(value) {
+    if (value === this._mode) return;
+    this._mode = value;
+    if (value === 'title' && !this.book.end) {
+      // The portrait no longer ticks a hidden level. Do not carry the
+      // previous fight's hit stop or slow motion into the next start.
+      this.acc = this.freeze = this.slow = 0;
+      this.ts = 1;
+      this.r.releaseTargets();
+    }
+    this.display?.reset();
+  }
+
+  get held() {
+    return this._held;
+  }
+  set held(value) {
+    this._held = value;
+    this.display?.reset();
   }
 
   tick(real) {
@@ -561,6 +580,7 @@ export class Game {
     const v = this.v,
       p = this.player;
     this.input.poll();
+    if (this.mode === 'pause') return;
     // an old slip is held up: the water goes on, and nothing else does
     if (this.mode === 'play' && this.talk.read(real)) {
       this.t += real;

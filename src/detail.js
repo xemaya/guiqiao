@@ -11,8 +11,8 @@ export function bufferSize(width, height, deviceScale, quality, native, maxSide 
   const scale = fullScale * quality;
   const w = Math.max(2, Math.round(width * scale));
   const h = Math.max(2, Math.round(height * scale));
-  // Above QHD keep the separate resolve target (the wing pass samples the other
-  // buffer) but avoid a 4-sample RGBA16F renderbuffer costing 253 MiB at 4K.
+  // Above QHD draw straight into the scene texture, avoiding a separate
+  // 4-sample RGBA16F renderbuffer costing 253 MiB at 4K.
   // Select from the full output size. Turning 4x MSAA back on while Pace is
   // stepping down would increase the memory cost of a lower quality setting.
   return { w, h, samples: native && width * height * fullScale ** 2 > 4_000_000 ? 0 : 4 };
