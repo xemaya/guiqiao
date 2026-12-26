@@ -68,7 +68,7 @@
         height: 20px;
       }
       .wrap {
-        width: min(94vw, 1650px, calc((100svh - 268px) * 1.77778 + var(--rail)));
+        width: min(94vw, 1620px, calc((100svh - 268px) * 1.77778 + var(--rail)));
         min-width: min(925px, 94vw);
         margin: auto;
         min-height: 100svh;
@@ -184,7 +184,7 @@
         gap: 14px;
         align-items: center;
         justify-content: flex-start;
-        min-height: clamp(52px, 7.4svh, 77px);
+        min-height: clamp(44px, 6.5svh, 74px);
         font: clamp(21px, 1.85vw, 30px) / 1 var(--pen);
         letter-spacing: 0.075em;
         white-space: nowrap;
@@ -353,6 +353,7 @@
       }
       #strip button {
         position: relative;
+        container-type: inline-size;
         height: clamp(59px, 8.4svh, 96px);
         overflow: hidden;
         border-bottom: 2px solid transparent;
@@ -515,7 +516,7 @@
           min-width: 0;
         }
         nav button {
-          min-height: clamp(49px, 6vw, 62px);
+          min-height: clamp(44px, 6.5svh, 62px);
           gap: 8px;
         }
         #strip span {
@@ -532,7 +533,7 @@
           line-height: 1.55;
         }
       }
-      @media (max-width: 840px) {
+      @media (max-width: 840px), (orientation: landscape) and (max-height: 540px) {
         .wrap {
           width: 92.5vw;
           justify-content: flex-start;
@@ -581,24 +582,28 @@
         }
         nav {
           order: 0;
-          display:grid;
-          grid-template-columns:repeat(3,1fr);
-          padding:6px 0;
-          margin:0;
+          display: grid;
+          grid-template-columns: repeat(8, minmax(0, 1fr));
+          padding: 6px 0;
+          margin: 0;
         }
         nav button {
-          justify-content:center;
-          gap: 5px;
+          grid-column: span 2;
+          justify-content: center;
+          gap: 3px;
           min-height: 41px;
           border: 0;
-          font-size:clamp(17px,5vw,21px);
-          letter-spacing:0;
+          font-size: clamp(14px, 4.45vw, 20px);
+          letter-spacing: 0;
+        }
+        nav button:nth-child(5) {
+          grid-column: 2 / span 2;
         }
         nav button[aria-current='true']:after {
           content: none;
         }
         nav button i {
-          width: 20px;
+          width: 18px;
           height: 24px;
           font-size: 13px;
         }
@@ -657,12 +662,15 @@
           min-width: 44px;
         }
         #strip {
-          grid-template-columns: repeat(3, 1fr);
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: center;
           gap: 10px;
         }
         #strip button {
           height: auto;
           aspect-ratio: 1.87;
+          flex-basis: calc((100% - 20px) / 3);
         }
         #strip span {
           font-size: 13px;
@@ -684,25 +692,53 @@
       @media(hover:none) {
         nav button:not([aria-current=true]):hover{color:var(--ink)}
       }
-      @media(min-width:610px) and (max-width:840px) {
-        nav{grid-template-columns:repeat(6,1fr)}
-        nav button{font-size:19px}
+      @media (min-width: 390px) and (max-width: 840px) {
+        #strip:has(button:nth-child(7)) button {
+          flex-basis: calc((100% - 30px) / 4);
+        }
+      }
+      @media (min-width: 610px) and (max-width: 840px), (orientation: landscape) and (max-height: 540px) {
+        nav {
+          grid-template-columns: repeat(7, minmax(0, 1fr));
+        }
+        nav button,
+        nav button:nth-child(5) {
+          grid-column: auto;
+          font-size: clamp(13px, 2.6vw, 19px);
+        }
       }
       @media (orientation: landscape) and (max-height: 540px) {
         .wrap {
           max-width: 970px;
           width: 94vw;
+          padding-top: 5px;
+        }
+        header {
+          padding-bottom: 2px;
+        }
+        h1 {
+          font-size: 27px;
+        }
+        nav {
+          padding: 3px 0;
+        }
+        nav button {
+          min-height: 37px;
         }
         .plate {
           margin: 0 auto;
-          width: min(100%, 144svh);
+          width: min(100%, (100svh - 84px) * 1.77778);
         }
         .inGame {
           margin-top: 12px;
         }
         #strip {
-          grid-template-columns: repeat(var(--count), 1fr);
-          gap: 9px;
+          display: grid;
+          grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+          gap: 7px;
+        }
+        #strip[data-long] {
+          grid-template-columns: repeat(6, minmax(0, 1fr));
         }
         #strip button {
           height: 55px;
@@ -711,20 +747,21 @@
         .caption {
           margin: 10px 0;
         }
-        nav button {
-          min-height: 47px;
-        }
       }
-      @media (min-width: 841px) and (max-width: 1180px), (orientation: landscape) and (max-height: 540px) {
-        #strip[data-long] span {
-          font-size: 12px;
-          letter-spacing: 0;
-          padding: 0 3px 5px;
-        }
-      }
-      @media (orientation: landscape) and (max-width: 840px) and (max-height: 540px) {
+      @media (min-width: 841px), (orientation: landscape) and (max-height: 540px) {
         #strip[data-long] {
-          grid-template-columns: repeat(5, minmax(0, 1fr));
+          gap: clamp(6px, 0.65vw, 11px);
+        }
+      }
+      @container (max-width: 95px) {
+        #strip span {
+          font-size: clamp(12px, 20cqi, 13px);
+          letter-spacing: 0;
+          padding: 0 2px 5px;
+          justify-content: center;
+        }
+        #strip button[aria-pressed='true'] span:before {
+          display: none;
         }
       }
       @media (prefers-reduced-motion: reduce) {
@@ -802,7 +839,7 @@
         ><button id="spoiler" hidden aria-expanded="false">
           <svg><use href="#plus" /></svg><span>展开两条结局</span>
         </button>
-        <div class="keyrow">←　→　翻页　　2 – 7　选章</div>
+        <div class="keyrow">←　→　翻页　　1 – 7　选章</div>
       </footer>
     </div>
     <dialog id="reader" aria-label="大图">
@@ -827,14 +864,29 @@
       </button>
       <h2 id="aboutTitle">关于这本画册</h2>
       <p>
-        第二至七章的画面取自高清版游戏画布。部分镜头在关卡内定点取景，画面保留游戏里的光影、倒影与招式，独立的血条和对白层未录入。
+        七章共四十七幅，取自高清版游戏画布。部分镜头在关卡内定点取景，画面保留游戏里的光影、倒影与招式，独立的血条和对白层未录入。
       </p>
-      <p>点图放大，左右滑动翻页。按数字 2 至 7 选章，Esc 退出大图。最后三幅涉及结局，进入齐物纸后可单独展开。</p>
+      <p>点图放大，左右滑动翻页。按数字 1 至 7 选章，Esc 退出大图。最后三幅涉及结局，进入齐物纸后可单独展开。</p>
       <p>本机游戏运行时可点「试玩本章」。在新页选择「续梦」，从章首进入，刷新试玩页即重置。</p>
     </dialog>
     <script>
       const pictures = /* 单文件图片 */ null;
       const chapters = [
+        {
+          id: 'four',
+          chapter: '一',
+          name: '蟪蛄春',
+          sub: '四时坊',
+          shots: [
+            ['f1', '四时坊', '桃花落进水里。街头的告示写着「今夜有戏」。'],
+            ['f2', '青衣蝉侍', '她一扬袖，三瓣桃花迎面飞来。'],
+            ['f3', '铜面武生', '柳荫底下，武生一低肩，背后的靠旗齐齐扬起。'],
+            ['f4', '雷公', '大鼓就背在他身上。槌还悬在肩头，鼓边的灯已亮了。'],
+            ['f5', '抡槌', '槌头掠过一道白光。就在这一刹，迎着它格开。'],
+            ['f6', '秋台琴师', '一百年没人路过。琴师的曲子也一直缺着一个音。'],
+            ['f7', '伶人缠袖', '金线绣的水袖一抖，从戏台这头直抵那头。'],
+          ],
+        },
         {
           id: 'ding',
           chapter: '二',
@@ -858,8 +910,9 @@
             ['z10', '星沫鲛人', '泡壁泛白时，等它靠近，再打回去。'],
             ['z8', '断链', '穿过两枚吊环之间的空隙，留住刀痕，等浮木顶起闸门。'],
             ['z12', '三叠浪', '一道浪迎面卷来。穿过它，身后还有一道。'],
-            ['z11', '监河侯', '飞诏从椅背后散开。每次弹回一张，座前便填上一格。'],
+            ['z11', '监河侯', '金诏从椅背后散开。把飞来的诏书一张张打回去。'],
             ['z6', '相濡', '两位老人挨在一起，嘴边的一点泡沫在来回传。'],
+            ['z16', '拢灯穗', '宵烛的灯穗散了。蝶伸手，替她拢了一把。'],
             ['z7', '鲋鱼王', '从沙里探出来的鲋鱼，鳞片的裂口都用金漆补过。'],
             ['z13', '幻海', '它等得太久，先给自己造了一片海。'],
             ['z14', '雨至', '第三滴雨落下，沙上渐渐映出了金鳞。'],
@@ -874,6 +927,7 @@
           shots: [
             ['j1', '月洞门', '一条街，一道水面，两座城。'],
             ['j3', '真假桥', '朱栏在水上。能落脚的旧木板，要从水底找。'],
+            ['j12', '牵手', '「你手怎么也这么凉。」'],
             ['j4', '替名贵人', '衣衫鲜亮的人临水而立，倒影却在向上伸手。'],
             ['j10', '水月判官', '六个假身都能学他的动作，只有水里看得见竹签。'],
             ['j6', '影主', '两个人，一道倒影。'],
@@ -887,7 +941,7 @@
           shots: [
             ['k8', '悬岛', '风把衣带吹向一侧，细丝往天上牵。'],
             ['k2', '提线飞仙', '飞仙身后的线一直伸到画外。'],
-            ['k3', '浮桥', '两截桥之间只差一道痕。等人都过了桥，再收刀。'],
+            ['k3', '浮桥', '两截桥之间亮起一道红。留住刀痕，等人都过了桥再收刀。'],
             ['k4', '养鸟鲁侯', '鲁侯坐在高舆上。每收一圈笼子，能站的地方就少一点。'],
             ['k13', '龙首纸鸢', '竹骨曲起，描金的绢面贴着云海回转。'],
             ['k15', '断轴', '束起的袖口，腰间的铜尺。造风筝的人也悬在一根线上。'],
@@ -936,7 +990,7 @@
       const strip = el('strip'),
         nav = el('chapters');
       const srcRoot = location.protocol === 'file:' ? 'http://127.0.0.1:5256/' : location.origin + '/';
-      const hasTouch = () => matchMedia('(max-width:840px)').matches;
+      const hasTouch = () => matchMedia('(max-width:840px), (pointer:coarse)').matches;
       function button(title, act) {
         const b = document.createElement('button');
         b.type = 'button';
@@ -973,6 +1027,7 @@
         document.title = chapters[volume].name + ' · ' + name + ' | 间蝶 · 归鞘';
       }
       function show(chapter, j = 0) {
+        if (chapter !== volume) showEnds = false;
         volume = chapter;
         const d = chapters[chapter];
         Array.from(nav.children).forEach((b, i) => b.setAttribute('aria-current', i === chapter));
@@ -1035,7 +1090,7 @@
         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
           e.preventDefault();
           step(e.key === 'ArrowLeft' ? -1 : 1);
-        } else if (/^[2-7]$/.test(e.key)) show(+e.key - 2);
+        } else if (/^[1-7]$/.test(e.key)) show(+e.key - 1);
       });
       for (const area of [el('art'), el('original')]) {
         let start = null,
