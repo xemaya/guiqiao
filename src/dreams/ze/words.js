@@ -20,6 +20,11 @@ export default {
       ['zhu', '我是火呀，|小傻子。'],
       ['fish', '那你暖和。'],
     ],
+    // before the sluice: what is behind it, and what is wrong with it. Not what to do
+    sluice: [
+      ['fish', '门后头有水声。'],
+      ['zhu', '两个环断开了，|闸起不来。'],
+    ],
     // the sluice comes down: the first time, the second, the third
     drop1: [['zhu', '哎呀，不急不急，|它还上去呢。']],
     drop2: [['zhu', '怪了，你一收刀，|它就掉。']],
@@ -27,9 +32,9 @@ export default {
     water: [['fish', '水！是水！']],
     // the two old ones in the mud
     old: [
-      ['zhu', '他们俩，|互相喂了|一百年呀。'],
+      ['zhu', '他们俩，|你一口我一口，|互相喂了一百年。'],
       ['zhu', '还不如|下一场大雨，|各游各的去。'],
-      ['zhu', '哎，往后|真到了头，|你可别为我停手。'],
+      ['zhu', '哎，我也一样。|往后真到了头，|你可别为我停手。'],
     ],
     // after the rain
     pool: [
@@ -55,6 +60,7 @@ export default {
   mid: {
     hou: {
       in: [
+        ['me', '底下的人缺水。'],
         ['it', '缺水？|诏书上写着，|不日就到。'],
         ['me', '哪天？'],
         ['it', '不日。'],
@@ -65,6 +71,7 @@ export default {
       out: [
         ['zhu', '这印是萝卜刻的！'],
         ['me', '诏书是假的。'],
+        ['zhu', '那子休先生|知不知道？'],
         ['it', '给我一口。|就一口。'],
       ],
     },

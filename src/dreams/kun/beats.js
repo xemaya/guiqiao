@@ -167,6 +167,17 @@ export default (S) => {
         walk();
       },
     },
+    {
+      // who is waiting over there. What to do about it nobody says
+      id: 'far',
+      at: bridge.at.from - 420,
+      to: bridge.x,
+      when: () => !g.arena && !S.busy && !bridge.done && !bridge.seam,
+      run: () => S.say(words.far),
+      after(before) {
+        if (!before) walk();
+      },
+    },
     { id: 'count', on: 'bridge:one1', run: () => S.say(words.bridge) },
     {
       id: 'arm',

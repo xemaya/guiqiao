@@ -246,6 +246,14 @@ test('即使浏览器拒绝播放入场音效，下一拍仍会还给玩家操�
   }
 });
 
+test('浮桥：走近桥头，宵烛先说那头有人；怎么办不说', () => {
+  begin(L0.crossing.from - 700);
+  bot.set(1, 0);
+  assert.ok(go(8, null, () => told('far')));
+  assert.deepEqual(of('far'), all('far'));
+  assert.equal(g.hintNow, null);
+});
+
 test('鲁侯：顺着栏杆里的金线穿，断三圈，笼顶砸下来；散场，路放开', () => {
   begin(L0.mids[0].at - 60);
   bot.set(1, 0);

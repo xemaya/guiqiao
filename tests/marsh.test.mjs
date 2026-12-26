@@ -206,6 +206,18 @@ test('水闸：收早了闸掉下来，不伤人，自己再绞上去；会穿�
   assert.equal(g.hintNow, null);
 });
 
+test('水闸：走近了先听见水声，看见两个环断开；闸已经开了的不再说', () => {
+  begin(L0.sluice.ring - 1000);
+  bot.set(1, 0);
+  assert.ok(go(12, null, () => told('sluice') && !g.talk.on));
+  assert.deepEqual(of('sluice'), all('sluice'));
+  assert.equal(g.hintNow, null);
+  begin(L0.sluice.x + 400);
+  bot.set(-1, 0);
+  go(4);
+  assert.deepEqual(of('sluice'), []);
+});
+
 test('水闸：站在闸前十二秒没穿，才写一个 K；对着闸撞两下，马上就写；痕一挂上就收', () => {
   const K = [['K'], '穿过去'];
   // 按着 D 走到走不动，就站在那儿

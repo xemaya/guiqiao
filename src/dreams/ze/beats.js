@@ -119,6 +119,16 @@ export default (S) => {
         if (!before) walk();
       },
     },
+    {
+      id: 'sluice',
+      at: gate.gap.x - 720,
+      to: gate.gap.x + 100,
+      when: () => !g.arena && !S.busy && !gate.seam && !gate.wedged,
+      run: () => S.say(words.sluice),
+      after(before) {
+        if (!before) walk();
+      },
+    },
     // the sluice: what the lamp has to say when it comes down. The third time she says what there is to wait for, and once more if that was not heard
     ...[1, 2, 3].map((n) => ({ id: 'drop' + n, on: 'sluice:drop' + n, run: () => S.say(words['drop' + n]) })),
     { id: 'drop6', on: 'sluice:drop6', run: () => S.say(words.drop3) },
