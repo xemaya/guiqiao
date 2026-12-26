@@ -2,6 +2,7 @@
 // What he asks: do not run about through everything. A line of ink and gold hangs in the air for a second before it lashes. Straight along it she is only stung;
 // across it, aslant (S or W and a side, K), and it is cut, flies home and opens his plate.
 import { clamp, damp, hex, lerp, PI, segDist, sign } from '../util.js';
+import { cutout } from '../drawings/cutout.js';
 import { M } from '../batch.js';
 import { hard } from '../heavy.js';
 import { turn } from '../gap.js';
@@ -18,12 +19,13 @@ const N = {
   far: 700,
   heavy: true,
   sure: 1,
-  as: 'brute',
+  cast: 'bronze',
+  as: 'gong',
+  poses: { sleep: 'walk0', walk1: 'walk0', wind: 'over', side: 'walk0', hurt: 'crush' },
   notice: 'walk0',
   step: 3,
   bob: 3, // every step of his is as long as the last
   fig: { lamp: 0, hip: 100, scale: 1.02 },
-  tint: [0.62, 0.56, 0.5, 1],
   plate: 0.34, // what gets through it
   gape: 2.5, // so long he stands with his plate loose
   shaken: 1.1,
@@ -44,8 +46,7 @@ const BLOW = {
 };
 const INK = [0.05, 0.04, 0.04, 1],
   GOLD = [1, 0.76, 0.34, 1],
-  COPPER = hex(0xa87038),
-  STEEL = hex(0x4a4038);
+  COPPER = hex(0xa87038);
 
 export class Gong extends Soldier {
   static is = {
@@ -294,8 +295,7 @@ export class Gong extends Soldier {
     super.overlay(b);
     if (this.gone) return;
     const { x, y, f, t } = this,
-      open = this.st === 'hurt',
-      [hx, hy] = this.rig.j.head;
+      open = this.st === 'hurt';
     // the seams of his plate, with a ruler's marks along them; they stand open when he does
     for (let i = 0; i < 6; i++) {
       const v = 58 + i * 21;
@@ -311,10 +311,10 @@ export class Gong extends Soldier {
       );
     }
     if (open) b.glow(x, y + 110, 120, GOLD, 0.4 + 0.12 * Math.sin(t * 16));
-    b.quad(hx, hy + 18, 34, 7, 0, COPPER, M.BODY, 0.1);
-    // the ink pot at his belt
-    b.disc(x + f * 44, y + 104, 11, STEEL, M.BODY, 0.08, 12);
-    b.disc(x + f * 44, y + 104, 5, GOLD, M.GLOW, 0.3, 10);
+    if (this.rig.frame() && this.rig.fr !== 'crush') {
+      const [u, v] = this.rig.j.hip;
+      cutout(b, 'bronze', 'tool.spool', u - f * 21, v + 7, 36 * f, 31);
+    }
     if (this.back) {
       const u = this.back.t / 0.3,
         X = lerp(this.back.x, x, u),

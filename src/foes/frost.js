@@ -6,9 +6,8 @@ import { M } from '../batch.js';
 import { Spear } from './spear.js';
 import { Bow } from './bow.js';
 
-const COAT = [1.12, 0.74, 0.68, 1],
-  SNOW = [0.93, 0.96, 1, 1],
-  GILT = [1, 0.78, 0.36, 1];
+const COAT = [0.94, 0.93, 1, 1],
+  SNOW = [0.93, 0.96, 1, 1];
 
 const frosted = (Base, is, o0) =>
   class extends Base {
@@ -16,7 +15,11 @@ const frosted = (Base, is, o0) =>
 
     // deaf: for him the second does not end
     constructor(g, o) {
-      super(g, { hp: 42, w: 24, h: 180, ...o0, ...o });
+      const bow = Base === Bow;
+      const poses = bow
+        ? { walk0: 'sleep', walk1: 'sleep', loose: 'draw', hop: 'up', hurt: 'sleep' }
+        : { walk0: 'sleep', walk1: 'sleep', leap: 'wind', slam: 'thrust', hurt: 'sleep' };
+      super(g, { hp: 42, w: 24, h: 180, cast: 'bronze', as: bow ? 'she' : 'ji', poses, ...o0, ...o });
       this.rig.tint = COAT;
       this.cold = 1; // how much of the snow is still on him
     }
@@ -67,37 +70,7 @@ const frosted = (Base, is, o0) =>
         [x, y] = this.rig.j.head,
         f = this.f;
       if (k < 0.03 || this.gone) return;
-      const c = [...SNOW.slice(0, 3), k];
-      b.shape(
-        [
-          [x - 15, y + 8],
-          [x - 9, y + 17],
-          [x + 3, y + 19],
-          [x + 13, y + 14],
-          [x + 16, y + 7],
-          [x, y + 10],
-        ],
-        c,
-        M.BODY,
-        0.16,
-        4,
-      );
-      for (const [u, v, w] of [
-        [-20, -26, 13],
-        [19, -28, 11],
-        [-9, -58, 8],
-      ])
-        b.quad(x + u * f, y + v, w * 2, w * 0.8, f * 0.2, c, M.DISC, 0.16);
-      b.tube(
-        [
-          [x - 12, y - 40],
-          [x + 12, y - 44],
-        ],
-        [2, 2],
-        [...GILT.slice(0, 3), 0.9 * k],
-        M.BODY,
-        0.2,
-      );
+      b.quad(x - f * 10, y + 9, 22, 4, 0.06, [...SNOW.slice(0, 3), 0.42 * k], M.DISC, 0.08);
     }
   };
 

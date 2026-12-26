@@ -8,42 +8,45 @@ export default function level() {
     IN = 14900, // where one comes out behind it
     END = 17100,
     WET = -8, // how high the water lies down there
-    COLD = [0.86, 0.78, 0.9, 1],
-    G = (x0, x1, y = 0, o = {}) => ({ x0, x1, y, t: 'stone', float: true, h: 62, ...o }),
+    COLD = [0.94, 0.88, 1, 1],
+    G = (x0, x1, y = 0, o = {}) => ({ x0, x1, y, t: 'snow', float: true, h: 62, ...o }),
     W = (x0, x1) => ({ x0, x1, y: 0, t: 'stone', h: 250, hide: true, bare: true }),
     props = [];
-  // the streets behind this one
-  for (let i = 0; i < 30; i++) {
-    const p = 0.42 + hash(i + 3) * 0.42,
-      x = -1200 + i * 520 + hash(i + 13) * 220;
+  // A low, broken skyline. Let the great hall show through between the eaves.
+  for (let i = 0; i < 18; i++) {
+    const p = 0.35 + hash(3 * i + 1) * 0.25,
+      x = -750 + i * 830 + hash(i) * 180;
+    if ((x > 7220 && x < 8640) || x > 12500) continue;
     props.push({
-      n: ['hall', 'pavilion', 'hall', 'arch', 'hall', 'tree_winter'][i % 6],
+      n: ['qiao_wall', 'qiao_shop', 'qiao_hall', 'qiao_bough'][i % 4],
       x,
       p,
-      w: [640, 330, 560, 320, 700, 420][i % 6] * (0.6 + p * 0.7),
-      y: -24,
+      w: 370 + hash(i + 13) * 250,
+      y: -6,
       flip: i & 1,
-      fog: 0.52 - p * 0.44,
-      base: 0.3,
+      fog: 0.62,
+      base: 0.34,
       sway: 0,
       tint: COLD,
     });
   }
-  // and what stands at the road itself. Nothing in this town sways
-  for (const [n, x, w, o] of [
-    ['gate', 40, 900, {}],
-    ['hall', 860, 980, {}], // porridge
-    ['hall', 3260, 900, { flip: 1 }], // the pawnbroker
-    ['pavilion', 3900, 420, { p: 0.93 }],
-    ['gate', 5620, 760, {}], // the chancellor's
-    ['hall', 6060, 1000, {}],
-    ['tree_winter', 8480, 760, {}],
-    ['hall', 9240, 1200, { p: 0.93 }],
-    ['stage', 10700, 1240, { p: 0.94 }],
-    ['pavilion', 11760, 460, {}],
-    ['stage', 12520, 1500, { p: 0.95 }],
+  for (const [n, x, w, flip] of [
+    ['qiao_gate', -120, 844],
+    ['qiao_street', 837, 882],
+    ['qiao_wall', 1980, 950],
+    ['qiao_shop', 3120, 746, 1],
+    ['qiao_bough', 3870, 548],
+    ['qiao_gate', 5490, 790],
+    ['qiao_hall', 6070, 806],
+    ['qiao_wall', 7280, 932],
+    ['qiao_bough', 8050, 633, 1],
+    ['qiao_shop', 9380, 904],
+    ['qiao_wall', 10340, 931],
+    ['qiao_bough', 10940, 693],
+    ['qiao_shop', 11540, 678, 1],
+    ['qiao_hall', 12670, 1240],
   ])
-    props.push({ n, x, p: 0.965, w, y: -12, fog: 0.05, base: 0.12, sway: 0, tint: COLD, ...o });
+    props.push({ n, x, p: 0.955, w, flip, y: -10, fog: 0.22, base: 0.26, sway: 0, tint: COLD });
   props.sort((a, b) => a.p - b.p);
   const lv = new Level({
     mid: 8200,
@@ -64,7 +67,7 @@ export default function level() {
       G(2890, 7760),
       G(7930, IN - 100, 0, { city: true }),
       // the roofs of the chancellor's gatehouse
-      PL(5840, 6150, 224, { t: 'stone', h: 30 }),
+      PL(5840, 6150, 224, { t: 'snow', h: 30, bare: true }),
       W(IN - 100, END + 2300),
     ],
     // tiles that were coming off this roof when it stopped: [x, y, how many]

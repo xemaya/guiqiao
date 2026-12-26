@@ -1,19 +1,12 @@
 // 青铜门: the end of the city. It stays shut until 宵烛 has said what she had to say, and then opens for one.
 // Behind it is another place altogether: lower down, dark, and standing in water. Going through is a moment of black, and the last of the warm light goes out in the crack.
-import { clamp, damp, hex, lerp, PI, smooth } from '../../util.js';
+import { clamp, damp, lerp, smooth } from '../../util.js';
+import { cutout } from '../../drawings/cutout.js';
 import { M } from '../../batch.js';
 import { Rule } from '../../rules/rule.js';
 import { lapel, wick } from '../../people/wick.js';
 
-const BRONZE = hex(0x6a4a2c),
-  DARK = hex(0x1c120c),
-  EDGE = hex(0xa87a40),
-  STUD = hex(0xc89850),
-  WALL = [0.86, 0.26, 0.17, 1],
-  TILE = [0.4, 0.44, 0.6, 1],
-  STONE = [0.62, 0.6, 0.62, 1],
-  SNOW = [0.94, 0.96, 1, 1],
-  WARM = [1, 0.62, 0.26, 1],
+const WARM = [1, 0.62, 0.26, 1],
   HALF = 150, // half the opening
   HIGH = 330,
   TOP = 400, // of the wall
@@ -114,26 +107,19 @@ export class Door extends Rule {
     if (lv.inside) return this.back(b, x, hw);
     const X = lv.door;
     if (X - 900 > x + hw) return;
-    // the wall it is in
-    const x0 = X - 620,
-      x1 = X + 1100;
-    b.quad((x0 + x1) / 2, TOP / 2, x1 - x0, TOP, 0, WALL, M.PAPER, 0.04);
-    b.quad((x0 + x1) / 2, 34, x1 - x0, 68, 0, STONE, M.BODY, 0.03);
-    b.quad((x0 + x1) / 2, TOP + 8, x1 - x0 + 60, 30, 0, TILE, M.BODY, 0.03);
-    for (let i = 0; i * 46 < x1 - x0 + 60; i++) {
-      const u = x0 - 20 + i * 46;
-      if (Math.abs(u - x) > hw) continue;
-      b.disc(u, TOP - 6, 13, TILE, M.BODY, 0.04, 10);
-      b.disc(u, TOP - 6, 8, STONE, M.BODY, 0.02, 9);
-      b.disc(u + 12, TOP + 25, 17 + (i % 3) * 3, SNOW, M.BODY, 0.14, 10);
-    }
+    // Cover the right edge even when the gate is framed on an ultrawide display.
+    for (let at = X - 690; at < x + hw + 130; at += 1190)
+      cutout(b, 'bronze', 'gate.wall', at + 609, TOP * 0.5, 1230, TOP + 12);
     this.leaves(b, X, this.k, 1);
+    for (const s of [-1, 1]) cutout(b, 'bronze', 'gate.lion', X + s * 272, 58, -s * 103, 120);
   }
 
   // the two leaves: k how far apart. lit: which side of it one sees
   leaves(b, X, k, lit) {
     const open = smooth(0, 1, k);
-    b.quad(X, HIGH / 2 + 12, HALF * 2 + 64, HIGH + 40, 0, STONE, M.BODY, 0.03);
+    const tint = lit ? [1, 1, 1, 1] : [0.3, 0.36, 0.47, 1];
+    cutout(b, 'bronze', 'gate.beam', X, HIGH + 41, 442, 100, { tint });
+    for (const s of [-1, 1]) cutout(b, 'bronze', 'gate.post', X + s * (HALF + 38), 180, -s * 91, 367, { tint });
     b.quad(X, HIGH / 2, HALF * 2 + 8, HIGH, 0, [0.004, 0.005, 0.01, 1], M.GLOW, 0);
     if (lit && open > 0.02) {
       // no light comes out of there
@@ -144,25 +130,7 @@ export class Door extends Rule {
         a = X + s * HALF,
         z = X + s * (HALF - w),
         m = (a + z) / 2;
-      b.quad(m, HIGH / 2, w - 2, HIGH - 6, 0, BRONZE, M.BODY, 0.05);
-      b.quad(m, HIGH / 2, w * 0.9, HIGH - 34, 0, DARK, M.BODY, 0.03);
-      b.quad(m, HIGH / 2, w * 0.84, HIGH - 44, 0, BRONZE, M.BODY, 0.06);
-      b.quad(z, HIGH / 2, 4, HIGH - 6, 0, EDGE, M.BODY, 0.12);
-      for (let i = 0; i < 4; i++)
-        for (let j = 0; j < 8; j++)
-          b.disc(lerp(a, z, (i + 0.8) / 4.8), 30 + j * 39, 7.5 * (0.4 + 0.6 * (w / HALF)), STUD, M.BODY, 0.1, 9);
-      const rx = lerp(a, z, 0.8);
-      b.disc(rx, 170, 17 * (w / HALF), DARK, M.BODY, 0.05, 14);
-      b.tube(
-        Array.from({ length: 11 }, (_, i) => [
-          rx + Math.sin((i / 10) * PI * 2) * 15 * (w / HALF),
-          152 - Math.cos((i / 10) * PI * 2) * 17,
-        ]),
-        Array(11).fill(2.6),
-        EDGE,
-        M.BODY,
-        0.15,
-      );
+      cutout(b, 'bronze', 'gate.leaf', m, HIGH / 2, -s * (w + 2), HIGH + 4, { tint });
     }
   }
 
@@ -174,9 +142,7 @@ export class Door extends Rule {
     // the wall it stands in goes over into the dark hall
     for (let i = 0; i < 9; i++)
       b.quad(X + 140 + i * 11, 380, 22 + i * 22, 900, 0, [0.012, 0.015, 0.025, 0.24], M.GLOW, 0);
-    b.quad(X, HIGH / 2 + 12, HALF * 2 + 64, HIGH + 40, 0, [0.03, 0.034, 0.05, 1], M.BODY, 0.01);
-    for (const s of [-1, 1])
-      b.quad(X + (s * HALF) / 2, HIGH / 2, HALF - 3, HIGH - 6, 0, [0.05, 0.042, 0.042, 1], M.BODY, 0.01);
+    this.leaves(b, X, 0, false);
     const k = this.crack;
     if (k > 0) {
       const w = 7 * k;

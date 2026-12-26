@@ -16,10 +16,14 @@ const N = {
   need: 1e9,
   w: 22,
   h: 168,
-  cast: 'boss',
-  as: 'self',
-  fig: { hip: 82, lamp: 0, first: 'stand', names: { sleep: 'stand', walk0: 'stand', walk1: 'run' } },
-  tint: [1.5, 1.14, 0.56, 1],
+  cast: 'bronze',
+  as: 'fei',
+  fig: {
+    hip: 82,
+    lamp: 0,
+    first: 'stand',
+    names: { sleep: 'stand', walk0: 'stand', walk1: 'stand', run: 'wind', hurt: 'wind', dash: 'cut', down: 'wind' },
+  },
   guard: { n: 3, through: 0.4, hand: 0.52, open: 3, worth: 1.5 },
   rest: [0.7, 0.55], // before half of it is gone, and after
   off: 1.5, // so long a collision takes that was not the last
@@ -31,7 +35,27 @@ const N = {
   zhen: { wind: 1.0, d: 14, step: 165, w: 62, h: 230 },
   jiao: { wind: [0.7, 0.7], d: [12, 19] },
 };
-const BIG = { w: 44, h: 236, as: 'brute', fig: { hip: 100, lamp: 0, scale: 1.04 }, tint: [0.34, 0.33, 0.4, 1] };
+const BIG = {
+  w: 44,
+  h: 236,
+  as: 'chen',
+  fig: {
+    hip: 100,
+    lamp: 0,
+    scale: 1.04,
+    names: {
+      sleep: 'stand',
+      idle: 'stand',
+      walk0: 'stand',
+      walk1: 'stand',
+      side: 'over',
+      sweep: 'crush',
+      hurt: 'crush',
+      kneel: 'crush',
+    },
+  },
+  tint: [0.87, 0.93, 1, 1],
+};
 const TELL = { k: [['K'], '顺着红绳穿', ['L'], '归鞘'], big: '一刀两个' },
   RED = [1, 0.12, 0.05, 1],
   PALE = [1, 0.93, 0.78, 1],
@@ -273,7 +297,7 @@ export class Shuang extends Mid {
         this.vx = damp(this.vx, clamp((p.x + s * 190 - this.x) * 7, -1100, 1100), 14, dt);
         this.f = sign(this.vx || 1);
       };
-      for (; t < 0.7 && (this.x - p.x) * s < 90;) yield 0.02;
+      for (; t < 0.7 && (this.x - p.x) * s < 90; ) yield 0.02;
     }
     yield* this.stab(t0, d0);
     this.to_('stand', { x: -6 }, 9);
@@ -493,7 +517,7 @@ class Big extends Foe {
     super(g, { w: BIG.w, h: BIG.h, hp: 1, big: true, ...o });
     this.awake = this.boss = this.mate = true;
     this.kind = 'shuang';
-    this.rig = new Figure('foes', BIG.as, BIG.fig);
+    this.rig = new Figure('bronze', BIG.as, BIG.fig);
     this.rig.tint = BIG.tint;
     this.fr = 'sleep';
     this.mod = null;

@@ -1,7 +1,7 @@
 // 相府玉卫: the chancellor's own guard. They know who it is that sits below, and each of them has sealed his mouth with a leaf of jade, himself.
 // What he asks: do not slip through what can be turned. He turns with her and goes on. Every white blade of a set turned (J), and he lowers his sword and bows, and stands open; one clean parry, and he does so at once.
 // The first time they meet he salutes before he draws. If there are two, one fights and the other holds his sword in his arms and waits.
-import { clamp, damp, sign } from '../util.js';
+import { damp, sign } from '../util.js';
 import { M } from '../batch.js';
 import { PALE } from './foe.js';
 import { Soldier } from './soldier.js';
@@ -15,12 +15,11 @@ const N = {
   want: 200,
   heavy: true,
   sure: 1,
-  cast: 'valley',
-  as: 'core',
+  cast: 'bronze',
+  as: 'wei',
   notice: 'stand',
   fig: { lamp: 0, hip: 88, scale: 1.12, first: 'stand' },
-  poses: { sleep: 'stand' },
-  tint: [0.34, 0.36, 0.44, 1],
+  poses: { sleep: 'stand', walk0: 'stand', walk1: 'stand', hurt: 'bow', leap: 'wind', slam: 'wind' },
   step: 4.8,
   bob: 3,
   keen: 0.5, // what gets through his guard, while he has one
@@ -32,9 +31,7 @@ const BLOW = {
   hou: { wind: 0.85, time: 0.36, rest: 0.95, red: 1, push: 1250, add: 5 },
   li: { wind: 1.15, time: 0.05, rest: 0.1, lead: -9 }, // the salute
 };
-const JADE = [0.86, 1, 0.94, 1],
-  BRONZE = [0.62, 0.48, 0.28, 1],
-  STEEL = [0.8, 0.88, 1, 1];
+const JADE = [0.86, 1, 0.94, 1];
 
 export class Wei extends Soldier {
   static is = {
@@ -203,8 +200,8 @@ export class Wei extends Soldier {
     this.do(BLOW.li, {
       w: [
         [0.35, 'stand', { y: 0 }, { y: 2, sy: 1.03 }],
-        [0.45, 'stand', { y: 2, sy: 1.03 }, { x: 8, r: -0.2, sy: 0.96 }],
-        [0.4, 'stand', { x: 8, r: -0.2, sy: 0.96 }, {}],
+        [0.45, 'bow', { y: 2, sy: 1.03 }, { x: 4, r: -0.05, sy: 0.96 }],
+        [0.4, 'stand', { x: 4, r: -0.05, sy: 0.96 }, {}],
       ],
       aim: () => this.look(),
     });
@@ -308,27 +305,7 @@ export class Wei extends Soldier {
   overlay(b) {
     super.overlay(b);
     if (this.gone) return;
-    const [x, y] = this.rig.j.head,
-      { f, t } = this;
-    // on his mouth, and the bronze plate on his shoulder that nobody can read any more
-    b.quad(x + f * 9, y - 11, 13, 7, 0, JADE, M.PAPER, 0.35);
-    b.quad(x - f * 17, y - 34, 17, 12, f * 0.2, BRONZE, M.BODY, 0.1);
-    const up =
-      this.st === 'wind' && this.act && this.act.wind === BLOW.li.wind
-        ? clamp(this.t * 5) * clamp((1.1 - this.t) * 5)
-        : this.arms || 0;
-    if (up > 0.03)
-      b.tube(
-        [
-          [x + f * 16, y - 74],
-          [x + f * 15, y + 46],
-          [x + f * 15, y + 62],
-        ],
-        [3.2, 2.6, 0.6],
-        [...STEEL.slice(0, 3), up],
-        M.BODY,
-        0.35,
-      );
+    const t = this.t;
     if (this.bow && this.st === 'hurt') b.glow(this.x, this.cy, 130, PALE, 0.3 + 0.1 * Math.sin(t * 10));
   }
 }

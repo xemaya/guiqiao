@@ -20,7 +20,7 @@ export default (S) => {
     still = g.rule(Still),
     { door: DOOR, inner: IN, end: END, stele: STONE, gourd: HUSK } = lv,
     EDGE = END + SEAT;
-  for (const [x, o] of [
+  for (const [frame, [x, o]] of [
     [-420, { like: 'fan', f: 1, cloth: 1 }],
     [150, { like: 'spear', pose: 'walk1', f: -1, cloth: 0 }],
     [250, { like: 'fan', pose: 'guard', f: -1, cloth: 2 }],
@@ -34,8 +34,8 @@ export default (S) => {
     [3560, { like: 'spear', pose: 'walk1', f: 1, cloth: 3, shoe: 1 }],
     [3760, { like: 'fan', pose: 'dance', f: 1, cloth: 1 }],
     [5660, { like: 'bow', f: -1, cloth: 0 }], // the porter, over his book
-  ])
-    S.put(new Held(g, x, o));
+  ].entries())
+    S.put(new Held(g, x, { ...o, frame }));
   for (const [x, y, f] of [
     [1210, 408, 1],
     [1330, 452, 1],

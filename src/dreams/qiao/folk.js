@@ -1,251 +1,83 @@
-// Who was in the street when it stopped, and what was. None of them has moved for a hundred years, and nobody among them is asleep.
-import { clamp, damp, hash, hex, lerp, PI, rnd } from '../../util.js';
+// The street is frozen in the middle of an ordinary step. The shoe, cloth and snow
+// are part of the same painting, so the spell cannot leave a second arm behind.
+import { clamp, damp, hash, lerp, PI, rnd } from '../../util.js';
 import { M } from '../../batch.js';
 import { Passer } from '../../people/passer.js';
+import { cutout } from '../../drawings/cutout.js';
 
-const CLOTH = [
-    [0.66, 0.56, 0.6, 1],
-    [0.5, 0.56, 0.7, 1],
-    [0.74, 0.6, 0.5, 1],
-    [0.56, 0.62, 0.58, 1],
-  ],
-  SNOW = [0.93, 0.96, 1, 1],
-  SHOE = hex(0xb8402c),
-  STONE = [0.74, 0.74, 0.86, 1],
-  STONE2 = [0.5, 0.5, 0.62, 1],
-  CUT = [0.16, 0.15, 0.22, 1],
-  REED = hex(0x8a7a58),
-  HUSK = hex(0xb07c34),
-  HUSK2 = hex(0xe0b060),
-  ROPE = hex(0x6a4a2c),
-  RED = hex(0xa8281c);
-
-// in the middle of a step. pose: which; shoe: what he has in his hand
+const SNOW = [0.93, 0.96, 1, 1];
 export class Held extends Passer {
   constructor(g, x, o = {}) {
-    super(g, x, { y: 6, scale: 0.88, ...o });
-    this.rig.tint = CLOTH[o.cloth || 0];
+    super(g, x, { y: 6, scale: 0.91, ...o, like: 'still', sheet: 'bronze', names: { sleep: String(o.frame ?? 0) } });
+    this.rig.tint = [0.8, 0.8, 0.87, 1];
     this.rig.still = true;
   }
-
-  update(dt) {
-    this.t += dt;
+  update() {
     if (this.set) return;
-    // one look at him is enough for good
-    for (let i = 0; i < 24; i++)
-      this.rig.update(0.05, this.x, this.y + (this.up || 0), this.f, this.pose || 'sleep', this.mod || null, 20);
-    this.set = 1;
-  }
-
-  draw(b, x, hw) {
-    if (x !== undefined && Math.abs(this.x - x) > hw + 200) return;
-    this.rig.draw(b);
-    const [hx, hy] = this.rig.j.head,
-      f = this.f;
-    b.shape(
-      [
-        [hx - 14, hy + 8],
-        [hx - 8, hy + 16],
-        [hx + 4, hy + 18],
-        [hx + 13, hy + 12],
-        [hx + 14, hy + 7],
-        [hx, hy + 9],
-      ],
-      SNOW,
-      M.BODY,
-      0.15,
-      4,
-    );
-    b.quad(hx - f * 18, hy - 25, 24, 9, f * 0.2, SNOW, M.DISC, 0.15);
-    if (this.shoe) {
-      // a child's, with a tiger's face sewn on it
-      const [X, Y] = [this.x + f * 47, this.y + 96];
-      b.tube(
-        [
-          [this.x + f * 14, this.y + 108],
-          [this.x + f * 32, this.y + 100],
-          [X - f * 4, Y + 5],
-        ],
-        [6, 5, 4.4],
-        [0.2, 0.16, 0.2, 1],
-        M.BODY,
-        0.03,
-      );
-      b.shape(
-        [
-          [X - f * 9, Y + 6],
-          [X + f * 2, Y + 5],
-          [X + f * 13, Y + 1],
-          [X + f * 14, Y - 6],
-          [X - f * 9, Y - 6],
-        ],
-        SHOE,
-        M.BODY,
-        0.1,
-        3,
-      );
-      b.disc(X + f * 9, Y - 1, 2, [1, 0.9, 0.6, 1], M.BODY, 0.3, 7);
-    }
+    this.rig.update(0, this.x, this.y + (this.up || 0), this.f, 'sleep');
+    this.set = true;
   }
 }
 
-// a crane that was coming down on somebody's roof, and never got there
 export class Bird {
   constructor(g, x, y, f = 1) {
     Object.assign(this, { g, x, y, f });
   }
-
   update() {}
-
   draw(b, x, hw) {
-    const { f } = this,
-      X = this.x,
-      Y = this.y;
-    if (Math.abs(X - x) > hw + 100) return;
-    const at = (u, v) => [X + f * u, Y + v];
-    for (const s of [1, 0.7])
-      b.shape(
-        [at(-10, 2), at(6, 6), at(-6 - 20 * s, 44 * s), at(-34 * s, 74 * s), at(-40 * s, 40 * s)],
-        s > 0.9 ? [0.86, 0.88, 0.94, 1] : [0.6, 0.62, 0.74, 1],
-        M.PAPER,
-        0.06,
-        5,
-      );
-    b.shape([at(-28, -2), at(-6, 9), at(16, 6), at(22, 0), at(4, -7), at(-20, -8)], [0.92, 0.94, 1, 1], M.BODY, 0.1, 5);
-    b.tube([at(18, 2), at(34, 12), at(46, 8)], [4, 3, 1.6], [0.92, 0.94, 1, 1], M.BODY, 0.1);
-    b.tube([at(44, 9), at(60, 4)], [1.8, 0.5], [0.2, 0.18, 0.22, 1], M.BODY, 0);
-    b.tube([at(-24, -4), at(-62, -14)], [1.6, 0.8], [0.2, 0.18, 0.22, 1], M.BODY, 0);
+    if (Math.abs(this.x - x) <= hw + 100) cutout(b, 'bronze', 'still.bird', this.x, this.y, 87 * this.f, 62);
   }
 }
 
-// 断碑, half of it: what is on it is written into the air above (level.writing)
 export class Stele {
   constructor(g, x) {
     Object.assign(this, { g, x });
   }
-
   update() {}
-
   draw(b, x, hw) {
-    const X = this.x;
-    if (Math.abs(X - x) > hw + 160) return;
-    const at = (u, v) => [X + u + v * 0.09, v];
-    b.quad(X + 4, 8, 190, 22, 0, STONE2, M.BODY, 0.02);
-    b.shape(
-      [at(-60, 14), at(60, 14), at(58, 196), at(30, 214), at(12, 190), at(-20, 226), at(-58, 208)],
-      STONE,
-      M.BODY,
-      0.05,
-      6,
-    );
-    b.shape([at(-48, 26), at(48, 26), at(46, 180), at(12, 176), at(-20, 206), at(-46, 194)], STONE2, M.BODY, 0.02, 4);
-    // the strokes in it: three columns, the last one broken off
-    for (const [u, n] of [
-      [30, 5],
-      [0, 6],
-      [-30, 6],
-    ])
-      for (let i = 0; i < n; i++) {
-        const v = 160 - i * 23;
-        for (let j = 0; j < 4; j++) {
-          const h = hash(i * 7 + j * 3 + u);
+    if (Math.abs(this.x - x) > hw + 160) return;
+    cutout(b, 'bronze', 'gate.stele', this.x, 106, 162, 220);
+    // The truncated epitaph is read above the actual stone by level.writing.
+    for (let j = 0; j < 3; j++)
+      for (let i = 0; i < 5 - j; i++) {
+        const X = this.x + 22 * (j - 1),
+          Y = 53 + i * 19;
+        for (let k = 0; k < 3; k++)
           b.quad(
-            ...at(u + (hash(j + i) - 0.5) * 10, v + (h - 0.5) * 12),
-            h > 0.5 ? 13 : 2.4,
-            h > 0.5 ? 2.2 : 12,
-            0,
-            CUT,
-            M.BODY,
+            X + hash(i * 5 + k) * 8 - 4,
+            Y + hash(j * 7 + k + i) * 7,
+            k === 2 ? 1.8 : 8,
+            k === 2 ? 10 : 1.9,
             0.05,
+            [0.72, 0.63, 0.43, 0.54],
+            M.PAPER,
+            0.03,
           );
-        }
       }
-    b.quad(...at(-28, 214), 60, 12, 0.1, SNOW, M.DISC, 0.15);
-    b.quad(...at(44, 204), 34, 9, -0.4, SNOW, M.DISC, 0.15);
-    for (let i = 0; i < 20; i++) {
-      const u = -104 + i * 11 + hash(i) * 8,
-        h = 30 + hash(i * 3.3) * 50,
-        l = (hash(i * 1.7) - 0.4) * 26;
-      b.tube(
-        [
-          [X + u, 0],
-          [X + u + l * 0.4, h * 0.6],
-          [X + u + l, h],
-        ],
-        [1.8, 1.3, 0.4],
-        REED,
-        M.BODY,
-        0.03,
-      );
-    }
   }
 }
 
-// 五石之瓠: too big for a ladle, too big for anything. He was going to split it. It hangs on the wall of his yard, whole
 export class Gourd {
+  // Clear the suspended letter at 8270 without moving its pickup or the trigger.
   constructor(g, x, y) {
-    Object.assign(this, { g, x, y });
+    Object.assign(this, { g, x: x - 118, y });
   }
-
   update() {}
-
   draw(b, x, hw) {
-    const X = this.x,
-      Y = this.y;
-    if (Math.abs(X - x) > hw + 200) return;
-    // the wall
-    b.quad(X, 128, 440, 256, 0, [0.78, 0.74, 0.84, 1], M.BODY, 0.06);
-    b.quad(X, 20, 446, 40, 0, STONE2, M.BODY, 0.03);
-    b.quad(X, 264, 474, 20, 0, [0.36, 0.4, 0.56, 1], M.BODY, 0.05);
-    for (let i = 0; i < 17; i++) b.disc(X - 224 + i * 28, 254, 9, [0.42, 0.46, 0.62, 1], M.BODY, 0.06, 9);
-    b.quad(X, 277, 470, 12, 0, SNOW, M.BODY, 0.2);
-    for (let i = 0; i < 6; i++) b.quad(X - 170 + i * 68, 70 + (i % 3) * 62, 40, 2, 0, STONE2, M.BODY, 0);
-    // and it
-    b.disc(X, Y - 42, 76, STONE2, M.BODY, 0, 26);
-    b.disc(X, Y - 40, 72, HUSK, M.BODY, 0.08, 26);
-    b.disc(X, Y + 44, 46, HUSK, M.BODY, 0.08, 22);
-    b.disc(X - 22, Y - 22, 38, HUSK2, M.BODY, 0.14, 20);
-    b.disc(X - 13, Y + 54, 21, HUSK2, M.BODY, 0.14, 16);
+    if (Math.abs(this.x - x) > hw + 460) return;
+    cutout(b, 'bronze', 'gate.wall', this.x, 123, 710, 252);
     b.tube(
       [
-        [X, Y + 86],
-        [X + 4, Y + 104],
-        [X + 14, Y + 112],
+        [this.x + 5, 235],
+        [this.x + 3, this.y + 61],
+        [this.x + 7, this.y + 4],
       ],
-      [6, 4, 2],
-      ROPE,
+      [1.9, 1.7, 1.4],
+      [0.26, 0.13, 0.08, 1],
       M.BODY,
-      0.03,
+      0.04,
     );
-    // an old rope round its waist, just the right length for somebody else's
-    b.tube(
-      Array.from({ length: 9 }, (_, i) => [X - 42 + i * 10.5, Y + 12 - Math.sin((i / 8) * PI) * 9]),
-      Array(9).fill(4),
-      ROPE,
-      M.BODY,
-      0.05,
-    );
-    b.tube(
-      [
-        [X + 14, Y + 4],
-        [X + 18, Y - 50],
-        [X + 4, Y - 110],
-      ],
-      [3, 2.4, 2],
-      ROPE,
-      M.BODY,
-      0.05,
-    );
-    b.tube(
-      [
-        [X + 2, Y + 88],
-        [X, Y + 112],
-      ],
-      [2.4, 2.4],
-      ROPE,
-      M.BODY,
-      0.03,
-    );
+    cutout(b, 'bronze', 'gate.gourd', this.x, this.y - 2, 105, 147);
   }
 }
 

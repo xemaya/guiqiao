@@ -1,8 +1,10 @@
 // 七窍魔, 浑沌: an old god under the ground who never had a face and never missed one. Somebody meant well and chiselled seven holes in him; somebody else drove a bronze nail into each, and the whole dream lives on his breath. He is not wicked. It hurts.
 // What he asks: nothing new. Each hole has one thing it does, and each of them is something she has met before. Answer it, and there is gold in the nail for three seconds: go through along it (K). The mark stays, and that hole is quiet from then on.
 // With seven marks he stops, and waits for one sheath. There is no hurry any more. A blade on his body does him nothing, neither way.
-import { chance, clamp, damp, E, hash, hex, hyp, lerp, PI, rnd, segDist, sign, TAU } from '../util.js';
+import { chance, clamp, damp, E, hash, hyp, lerp, PI, rnd, segDist, sign, TAU } from '../util.js';
 import { Batch, M, STRIDE } from '../batch.js';
+import { cutout } from '../drawings/cutout.js';
+import { frameOf, stamp } from '../figure.js';
 import { Foe } from '../foes/foe.js';
 import { gapOf, joint, turn } from '../gap.js';
 import { hard } from '../heavy.js';
@@ -49,9 +51,6 @@ const TELL = { k: [['J'], '先答它这一招，再', ['K'], '顺着钉上的金
   GOLD = [1, 0.76, 0.34, 1],
   INK = [0.035, 0.035, 0.05, 1],
   WASH = [0.2, 0.215, 0.29, 1],
-  RIM = [0.3, 0.34, 0.44, 1],
-  BRONZE = hex(0xb07a3c),
-  DARK = hex(0x3c2412),
   JADE = [0.7, 0.96, 0.86, 1];
 
 export class Dun extends Keeper {
@@ -831,80 +830,56 @@ export class Dun extends Keeper {
       });
   }
 
-  // ---- what he looks like, until somebody paints him: four washes of ink that move each on its own, six short legs, four small wings
-  blob(b, s, c, dx, dy, k, m = M.PAPER, e = 0.03, n = 34) {
-    const P = [],
-      t = this.breath,
-      w = 1 + this.pain * 0.02;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU,
-        v = Math.sin(a * 3 + t * 0.9 + k) * 0.035 + Math.sin(a * 5 - t * 1.3 + k * 2) * 0.022 * (1 - this.calm);
-      const X = Math.cos(a) * 356 * s * (1 + v) * w,
-        Y = Math.sin(a) * 196 * s * (1 + v) * (1 + this.rise * 0.16) * (1 - this.calm * 0.12);
-      P.push([
-        this.x + dx + X + this.rise * Y * 0.06,
-        Math.max(
-          8,
-          212 -
-            this.calm * 34 +
-            dy +
-            Y +
-            Math.sin(t) * 5 * (1 - Math.abs(X) / 700) -
-            (this.lean * X * 62) / 300 +
-            this.rise * 40,
-        ),
-      ]);
-    }
-    b.shape(P, c, m, e, 34 * s, this.x + dx, 205 + dy);
-    return P;
-  }
-
+  // The six feet stay planted while the body takes a breath. Each wing
+  // has its own shoulder, phase and angle. The nails use spot(), never
+  // the outline of the moving skin: their timing and hit positions stand.
   shape_(b) {
     const { x, breath: t, calm } = this,
       up = this.rise * 30;
-    b.glow(x, 250, 620, [0.5, 0.6, 0.78, 1], 0.1 + 0.05 * Math.sin(t) + calm * 0.1);
-    // legs
+    b.glow(x, 250, 620, [0.45, 0.74, 0.86, 1], 0.12 + 0.04 * Math.sin(t));
     for (let i = 0; i < 6; i++) {
       const u = -230 + i * 92,
-        k = Math.sin(t * 0.8 + i * 1.7) * 5,
-        y = 92 - (this.lean * u * 62) / 300 + up * 0.4;
-      b.tube(
-        [
-          [x + u, y],
-          [x + u + k, 44],
-          [x + u + k * 2 - 8, 4],
-        ],
-        [40, 34, 28],
-        i & 1 ? INK : WASH,
-        M.BODY,
-        0.02,
-      );
-      b.shape(
-        Array.from({ length: 12 }, (_, j) => [
-          x + u + k * 2 - 11 + Math.cos((j / 12) * TAU) * 36,
-          11 + Math.sin((j / 12) * TAU) * 13,
-        ]),
-        i & 1 ? INK : WASH,
-        M.BODY,
-        0.02,
-        8,
-      );
+        h = 126 - this.lean * u * 0.16 + up * 0.58 + Math.sin(t * 0.8 + i * 1.7) * 6;
+      cutout(b, 'bronze', 'dun.foot', x + u, h * 0.5 - 1, i < 3 ? 75 : -75, h, {
+        tint: i % 2 ? [0.66, 0.76, 0.86, 1] : [1, 1, 1, 1],
+      });
     }
-    // wings, much too small for him
     for (let i = 0; i < 4; i++) {
-      const u = -170 + i * 112,
-        f = Math.sin(t * (2.2 - calm) + i * 1.3) * (0.34 - calm * 0.2),
-        X = x + u,
-        Y = 380 - Math.abs(u) * 0.12 - calm * 40 + up * 2,
-        s = i < 2 ? -1 : 1,
-        at = (r, a) => [X + s * Math.cos(a + f) * r, Y + Math.sin(a + f) * r];
-      b.shape([at(4, 0), at(52, 0.35), at(108, 0.72), at(96, 1.05), at(58, 1.2), at(18, 1.4)], RIM, M.PAPER, 0.05, 6);
-      for (const a of [0.55, 0.78, 1.0]) b.tube([at(12, a), at(92, a)], [1.6, 0.6], INK, M.BODY, 0);
+      const u = -165 + i * 110,
+        s = i < 2 ? -1 : 1;
+      const angle = s * (0.27 + Math.sin(t * (2.2 - calm) + i * 1.3) * (0.36 - 0.24 * calm));
+      const dx = 55 * s,
+        dy = 61;
+      cutout(
+        b,
+        'bronze',
+        'dun.wing',
+        x + u + dx * Math.cos(angle) - dy * Math.sin(angle),
+        341 - Math.abs(u) * 0.14 - calm * 36 + up * 1.85 + dy * Math.cos(angle) + dx * Math.sin(angle),
+        112 * s,
+        124,
+        { alpha: 0.92, angle },
+      );
     }
-    this.blob(b, 1.05, [INK[0], INK[1], INK[2], 0.5], 8, 6, 2, M.GLOW, 0);
-    this.blob(b, 1, WASH, 0, 0, 0, M.BODY, 0.02);
-    this.blob(b, 0.84, [0.34, 0.37, 0.48, 0.9], -12, 22, 1.4);
-    this.blob(b, 0.6, [0.56, 0.6, 0.74, 0.6], -30, 48, 3.1);
+    const [, , width, height] = frameOf('bronze', 'dun.body').r;
+    // A quiet wash behind the painted outer membrane, a pale centre and
+    // travelling ink currents. The liquid body expands against its six legs.
+    const swell = Math.sin(t) * 0.021 * (1 - calm * 0.62) + this.pain * 0.017;
+    b.quad(x, 183, 757, 361, 0, [0.03, 0.07, 0.12, 0.55], M.INK, 0, 6);
+    stamp(
+      b,
+      'bronze',
+      'dun.body',
+      (u, v) => {
+        const a = u / width - 0.5,
+          f = 1 - v / height;
+        const X = a * 745 * (1 + swell * (1 - f) + 0.014 * Math.sin(t * 1.3 + f * 7));
+        const Y = (362 + up * 2 - calm * 55) * f * (1 + swell) + 42;
+        return [x + X + this.rise * (Y - 200) * 0.045, Math.max(9, Y - this.lean * X * 0.19 + Math.cos(a * 8 + t) * 4)];
+      },
+      { tint: [0.84, 1, 1.08, 1], e: this.pain * 0.03 },
+    );
+    b.glow(x - 64, 254 + up, 354, [0.3, 0.66, 0.85, 1], 0.055 + 0.035 * Math.sin(t));
     // the lines in him go slower as he grows quieter
     for (let i = 0; i < 7; i++) {
       const P = [],
@@ -923,7 +898,7 @@ export class Dun extends Keeper {
       b.tube(
         P,
         P.map((_, j) => 2.4 * Math.sin((j / 10) * PI) + 0.4),
-        [0.4, 0.46, 0.6, 0.3],
+        [0.32, 0.49, 0.54, 0.16],
         M.GLOW,
         0.02,
         0,
@@ -971,20 +946,7 @@ export class Dun extends Keeper {
     const s = q.m === 'xiao' ? 1.15 : 1,
       a = (q.out || 0) * 3 * (q.i & 1 ? 1 : -1),
       hot = this.loose ? 0 : q.glow;
-    // the head of it from in front: a boss of bronze, eight studs, and in the middle where the hammer has been
-    b.disc(x, y, 25 * s, DARK, M.BODY, 0.05, 22);
-    b.disc(x, y, 21 * s, BRONZE, M.BODY, 0.12 + hot * 0.2, 22);
-    for (let i = 0; i < 8; i++)
-      b.disc(
-        x + Math.cos(a + (i / 8) * TAU) * 15 * s,
-        y + Math.sin(a + (i / 8) * TAU) * 15 * s,
-        2.6,
-        GOLD,
-        M.BODY,
-        0.25,
-        8,
-      );
-    b.disc(x, y, 8 * s, DARK, M.BODY, 0.05, 12);
+    cutout(b, 'bronze', 'dun.nail', x, y, 53 * s, 53 * s, { angle: a, e: 0.02 + hot * 0.25 });
     if (q.i === 1 && this.shell > 0 && !q.done) this.jade(b, x, y);
     if (q.done && !this.loose) {
       // her mark stays in it
