@@ -66,6 +66,7 @@ const SAND = {
 const SEA = {
   ...SUMMER,
   name: '海',
+  star: 0,
   far: 'far_undertow',
   mid: null,
   sunU: [0.675, 0.66],
@@ -87,7 +88,9 @@ const RAIN = {
   ...SUMMER,
   name: '雨',
   far: 'far_salt',
-  mid: null,
+  mid: 'marsh_rain',
+  midSway: 0.04,
+  star: 0,
   sunU: [0.622, 0.73],
   key: hex(0xd8e8e4),
   kk: 0.95,
@@ -103,7 +106,7 @@ const RAIN = {
   gain: [0.96, 1.01, 1.02],
 };
 
-const DRIFT = [AIR.dust, AIR.fireflies, AIR.dust, AIR.fireflies, AIR.leaves];
+const DRIFT = [AIR.dust, AIR.fireflies, AIR.dust, AIR.flakes, null];
 
 export default look({
   lights: [DRY, FEAST, SAND, SEA, RAIN],

@@ -77,7 +77,8 @@ export function drawSignals(combat, b) {
     if (d > 460) continue;
     const k = clamp((d - 85) / 375),
       w = 35 + 40 * k;
-    projectile(b, s.x, s.y, w / 2);
+    if (s.reflectCue) s.reflectCue(b, 1 - k);
+    else projectile(b, s.x, s.y, w / 2);
   }
 
   if (p.atk?.charging) {

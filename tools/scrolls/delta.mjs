@@ -1,6 +1,7 @@
 export const delta = {
   width: 2688,
   props: [
+    ['ze-shore', [['marsh_rain'], ['marsh_bank'], ['marsh_shoal']], { y: [0, 340, 736] }],
     ['ze-keel', [['ground_barge'], ['ground_dock'], ['ground_jade']], { y: [0, 244, 483, 724], full: true }],
     ['ze-marsh', [['far_drought'], ['far_salt']], { y: [0, 512, 1024], full: true }],
     ['ze-tide', [['far_feast'], ['far_undertow']], { y: [0, 511, 1024], full: true }],
@@ -25,6 +26,20 @@ export const delta = {
     ],
   ],
   actors: [
+    [
+      'ze-water',
+      [
+        [
+          ['water.crest', 234],
+          ['water.swell', 76],
+        ],
+        [
+          ['water.pearl', 62],
+          ['water.spray', 82],
+        ],
+      ],
+    ],
+    ['wing', [[['water.wing', 37]]]],
     [
       'ze-carp',
       [

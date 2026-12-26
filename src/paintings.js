@@ -20,7 +20,7 @@ const EXTRA = {
   yard: ['cast_carve', 'desk'],
   four: ['cast_boss', 'cast_ding'],
   ding: ['cast_ding', 'cast_valley', 'cast_carve'],
-  ze: ['cast_delta', 'cast_barge', 'insert_tassel'],
+  ze: ['cast_delta', 'cast_barge', 'insert_tassel', 'marsh_bank', 'marsh_shoal'],
   jing: ['cast_mirror', 'cast_boss', 'cast_carve', 'cast_delta', 'insert_bond'],
   kun: ['cast_sky', 'cast_kite'],
   qiao: ['cast_bronze'],

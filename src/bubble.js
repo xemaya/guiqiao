@@ -1,7 +1,7 @@
 // 泡: slow, round, and it does not give up. It comes after her for as long as it holds, and goes through her dash and turns round. A cut in time sends it home.
 // from.gotBack(this) is what it does to him who blew it.
 import { clamp, damp, hyp, PI, rnd, sign, chance } from './util.js';
-import { M } from './batch.js';
+import { chaseBubble, pearl, pearlCue } from './drawings/marsh.js';
 
 const PALE = [0.94, 0.98, 1, 1],
   BACK = [0.36, 0.92, 1, 1];
@@ -116,20 +116,15 @@ export class Bubble {
     }
   }
 
+  reflectCue(b, approach) {
+    if (!this.gone) pearlCue(b, this, approach);
+  }
+
   draw(b) {
     if (this.gone) return;
     const late = clamp((this.t - this.wait - this.life + 0.9) / 0.9),
-      c = this.back ? BACK : PALE,
       r = this.r * clamp(this.k) * (1 + 0.06 * Math.sin(this.t * 7 + this.ph) + late * 0.1 * Math.sin(this.t * 50));
-    b.glow(this.x, this.y, r * 2.3, c, this.back ? 0.9 : 0.42);
-    b.disc(this.x, this.y, r, [c[0] * 0.7, c[1] * 0.92, c[2], 0.3], M.GLOW, 0.35, 22);
-    const P = Array.from({ length: 19 }, (_, i) => {
-      const u = (i / 18) * PI * 2,
-        q = r * (1 + 0.05 * Math.sin(u * 3 + this.t * 6 + this.ph));
-      return [this.x + Math.cos(u) * q, this.y + Math.sin(u) * q];
-    });
-    b.tube(P, Array(19).fill(2.6), [c[0], c[1], c[2], 1], M.GLOW, 0.9, 0);
-    b.quad(this.x - r * 0.36, this.y + r * 0.4, r * 0.55, r * 0.34, 0.6, [1, 1, 1, 0.95], M.DISC, 1.1);
+    chaseBubble(b, this, r);
   }
 }
 // a few of them for nobody, when something of foam falls apart
@@ -143,11 +138,9 @@ export const froth = (g, x, y, n = 8, c = PALE) => {
       g: -60,
       drag: 1,
       life: rnd(0.5, 1.3),
-      size: rnd(12, 34),
+      size: rnd(4, 13),
+      paint: pearl,
       c,
-      m: M.RING,
-      e: 0.6,
-      u: 0.4,
     });
   if (chance(1)) g.sfx('splash');
 };

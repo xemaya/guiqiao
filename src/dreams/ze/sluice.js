@@ -1,10 +1,11 @@
 // 水闸. The chain that carries the gate has parted between two rings. She goes through the break, and her seam holds the two ends together: as long as it hangs
 // there the gate stays up a hand's breadth, water comes in under it, and timber floats up in the slots and wedges it. Then, and not before, she may sheathe.
 // Too early: the seam goes, the gate comes down, and winds itself up again. Nobody is hurt, and it can be tried for ever.
-import { chance, clamp, damp, PI, smooth } from '../../util.js';
+import { clamp, damp, lerp, PI, smooth } from '../../util.js';
 import { cutout } from '../../drawings/cutout.js';
-import { M } from '../../batch.js';
+import { M, STRIDE } from '../../batch.js';
 import { gapOf, joint, strained } from '../../gap.js';
+import { spillway } from './water.js';
 import { Rule } from '../../rules/rule.js';
 
 const LOW = 46, // so far it is up while nothing holds it but its own winch: a fish gets through
@@ -12,8 +13,7 @@ const LOW = 46, // so far it is up while nothing holds it but its own winch: a f
   FILL = 3.1, // seconds until the timber is home
   HALF = 38, // half as thick as the gate is
   TALL = 560;
-const IRON = [0.17, 0.15, 0.14, 1],
-  WATER = [0.3, 0.74, 0.9, 1];
+const IRON = [0.17, 0.15, 0.14, 1];
 
 export class Sluice extends Rule {
   constructor(g, level) {
@@ -23,12 +23,21 @@ export class Sluice extends Rule {
     this.y = LOW;
     this.vy = 0;
     this.st = 'hang'; // hang, drop, rise, wedged
+    this.stream = 0;
     this.flow = 0; // how much water is through
     this.t = 0;
     this.falls = 0;
     this.gap = Object.assign(gapOf(this, ring, 92, 0, 190), { bearing: true });
     this.seam = null;
     this.chain = 1; // 0: there is nothing left between the rings
+  }
+
+  get front() {
+    return this.x + 40 - 760 * this.flow;
+  }
+
+  get pier() {
+    return this.gap.x - this.gap.len / 2 - 62;
   }
 
   get wedged() {
@@ -92,6 +101,7 @@ export class Sluice extends Rule {
     const g = this.g,
       p = g.player;
     this.t += dt;
+    this.stream += dt * (this.wedged ? 56 : 124);
     this.shook = damp(this.shook || 0, 0, 7, dt);
     const seam = p.seams.find((s) => s.gap === this.gap) || null;
     if (this.st === 'hang') {
@@ -102,7 +112,6 @@ export class Sluice extends Rule {
       if (this.seam && !seam) this.drop();
       this.flow = clamp(this.flow + (seam ? dt / FILL : -dt / 0.7));
       if (this.st === 'hang') this.y = Math.max(LOW, this.wood - 6) + (seam ? 0 : Math.sin(this.t * 31) * 1.2);
-      if (seam && chance(dt * 14)) g.fx.spark(this.x + 30, 12, 0.35, 2, [0.6, 0.92, 1, 1], 460, 0.5);
       if (this.flow >= 1) {
         this.st = 'wedged';
         this.gap.bearing = false;
@@ -157,12 +166,12 @@ export class Sluice extends Rule {
   draw(b, x, hw) {
     const { x: X, t, flow } = this;
     if (Math.abs(X - x) > hw + 1500) return;
-    this.water(b, flow, t);
+    this.foam(b, flow, t);
     const y = this.y + this.shook * Math.sin(t * 60) * 3,
       top = y + TALL;
     for (const s of [-1, 1]) {
-      cutout(b, 'delta', 'lock.post', X + 96 * s, 317, 66 * s, 774);
-      if (this.wood > 4) cutout(b, 'delta', 'lock.timber', X + s * 58, (this.wood - 36) / 2, 32, this.wood + 36);
+      this.upright(b, 'lock.post', X + 96 * s, 317, 66 * s, 774);
+      if (this.wood > 4) this.upright(b, 'lock.timber', X + s * 58, (this.wood - 36) / 2, 32, this.wood + 36);
     }
     cutout(b, 'delta', 'lock.post', X, 714, 54, 339, { angle: PI / 2 });
     cutout(b, 'delta', 'lock.door', X, y + TALL / 2, 2 * HALF + 2, TALL);
@@ -178,7 +187,7 @@ export class Sluice extends Rule {
       l = q.x - q.len / 2 - 6,
       r = q.x + q.len / 2 + 6,
       sag = this.st === 'drop' ? 30 : 0;
-    cutout(b, 'delta', 'lock.post', l - 56, 76, 56, 231);
+    this.upright(b, 'lock.post', this.pier, 76, 56, 231);
     link(b, [l - 40, q.y], [l - 12, q.y]);
     ring(b, l, q.y, 17);
     if (this.chain || !this.wedged) {
@@ -197,31 +206,63 @@ export class Sluice extends Rule {
     const p = this.g.player,
       near = clamp(1 - Math.abs(p.x - q.x) / 420),
       ink = this.g.env ? this.g.env.ink : 0;
-    if (this.wedged) {
-      if (this.seam) joint(b, q, near, 0.6, true, t, ink);
+    if (this.seam) {
+      // Painter already draws the taut cut. Keep both copper rings visible
+      // and light the actual point where the timber reaches the stop.
+      const k = this.wedged ? 0.82 : 0.32;
+      for (const s of [-1, 1]) {
+        b.glow(q.x + s * (q.len / 2 + 6), q.y, 29, [1, 0.59, 0.17, 1], k);
+        if (this.wood > 8) b.glow(X + s * 55, this.wood, 35, [1, 0.68, 0.21, 1], k);
+      }
       return;
     }
-    if (!this.seam) joint(b, q, near, 0.25, false, t, ink);
-    strained(b, q, t, 1, !!this.seam);
+    if (this.wedged) return;
+    joint(b, q, near, 0.25, false, t, ink);
+    strained(b, q, t, 1, false);
   }
 
-  // it runs down to her, thin and quite clear
-  water(b, k, t) {
-    if (k < 0.02) return;
-    const X = this.x,
-      far = X + 1100,
-      a = X + 40 - 760 * k,
-      h = 4 + 20 * k,
-      n = 26,
-      top = [];
-    for (let i = 0; i <= n; i++) {
-      const x = a + ((far - a) * i) / n,
-        e = clamp(Math.min(x - a, far - x) / 160);
-      top.push([x, -4 + h * e + Math.sin(x * 0.024 - t * 3.4) * 2 * e]);
+  upright(b, name, x, y, w, h) {
+    const start = b.n;
+    cutout(b, 'delta', name, x, y, w, h);
+    const wet = clamp(this.flow * 4) * smooth(0, 84, x - this.front);
+    if (wet < 0.01) return;
+    // The same column is dry, submerged or reflected depending on the current.
+    for (let i = start * STRIDE; i < b.n * STRIDE; i += STRIDE) {
+      const v = b.d[i + 1];
+      if (v < 4) b.d[i + 9] *= 1 - wet * smooth(4, -24, v);
     }
-    b.shape([...top, [far, -14], [a, -14]], [...WATER.slice(0, 3), 0.52], M.GLOW, 0.12, 3, X, -8);
-    for (let i = 0; i < n; i += 2) b.seam(...top[i], ...top[i + 1], 3.4, [0.86, 1, 1, 0.8 * k], M.SEAM, 0.7, 1, i);
-    if (!this.wedged) b.glow(X, 14, 100, WATER, 0.5 * k);
+    const foam = 0.61 + 0.19 * Math.sin(this.t * 4 + x);
+    cutout(b, 'delta', 'water.swell', x - 8, -3, Math.abs(w) + 55, 14 + 6 * foam, { alpha: wet * foam });
+  }
+
+  waterLayer(r) {
+    spillway(r, this);
+  }
+
+  foam(b, k, t) {
+    if (k < 0.015) return;
+    const left = this.front,
+      alpha = clamp(k * 5);
+    const a = this.wedged ? 0.43 : 1;
+    cutout(b, 'delta', 'water.swell', left + 118, 3 + 6 * k, 234, 22 + 16 * k, { alpha: alpha * a });
+    for (let i = 0; i < 3; i++) {
+      const u = (this.stream / 218 + i / 3) % 1;
+      cutout(
+        b,
+        'delta',
+        'water.swell',
+        lerp(this.x + 168, left + 80, u),
+        8 - i * 9 + 3 * Math.sin(5 * t + i),
+        192 + i * 43,
+        21 + i * 5,
+        { alpha: alpha * Math.sin(u * PI) * 0.8 * a },
+      );
+    }
+    const burst = (t * 1.94) % 1;
+    if (!this.wedged)
+      cutout(b, 'delta', 'water.spray', this.x - 58, 20 + burst * 16, -98, 27 + 31 * burst, {
+        alpha: Math.sin(burst * PI) * alpha * 0.74,
+      });
   }
 }
 

@@ -1,8 +1,9 @@
 // Those on this road who do nothing to anybody: two old ones in the mud, who keep each other alive with what foam they have; and what the water shows when there is water again.
-import { clamp, damp, E, hash, hex, lerp, PI, rnd, smooth } from '../../util.js';
+import { clamp, damp, E, hash, hex, lerp, PI, smooth } from '../../util.js';
 import { M } from '../../batch.js';
 import { Figure } from '../../figure.js';
-import { bubble } from './bed.js';
+import { cutout } from '../../drawings/cutout.js';
+import { pearl } from '../../drawings/marsh.js';
 
 const MUD = hex(0x4a3524);
 
@@ -50,7 +51,7 @@ export class Old {
         k = u < 1 ? E.io(u) : 1 - E.io(u - 1),
         [p, q] = this.rigs.map((r) => r.j.tip);
       for (let i = 0; i < 4; i++)
-        bubble(
+        pearl(
           b,
           lerp(p[0], q[0], clamp(k + (i - 1.5) * 0.06)),
           lerp(p[1], q[1], k) + Math.sin(this.t * 4 + i) * 4,
@@ -63,108 +64,114 @@ export class Old {
   }
 }
 
-// 雨后水洼. Whoever looks into it: the lamp is a spark, and she is a cloud of butterflies that for a moment is somebody else, sitting there, beating on a basin
+// 雨后水洼. The flock circles low, then folds into a reflection. These
+// anchors line up with the knot, shoulders, sleeve, stick and rim of the basin.
+const FLOCK = [
+  [32, 173],
+  [41, 143],
+  [21, 133],
+  [51, 117],
+  [9, 105],
+  [-4, 89],
+  [31, 72],
+  [73, 87],
+  [80, 49],
+  [40, 37],
+  [6, 41],
+  [-27, 39],
+  [-53, 40],
+  [-72, 66],
+  [-63, 83],
+  [-34, 92],
+  [-10, 65],
+  [-93, 44],
+];
 export class Mirror {
   constructor(g, x) {
-    Object.assign(this, { g, x, y: 0, w: 210, t: 0, k: 0, show: 0, open: 0, beat: 0, lamp: null });
-    // the man, in points: his head and knot, his back, his knees, the basin before him, the arm that beats
-    const L = [],
-      line = (n, f, tag) => {
-        for (let i = 0; i < n; i++) L.push([...f(i / (n - 1)), tag]);
-      };
-    line(11, (u) => [-14 + Math.cos(u * PI * 2) * 17, 132 + Math.sin(u * PI * 2) * 19]);
-    line(3, (u) => [-20 - u * 6, 154 + u * 10]);
-    line(11, (u) => [-24 - Math.sin(u * PI) * 24, 112 - u * 100]);
-    line(8, (u) => [-6 + Math.sin(u * PI) * 14, 110 - u * 58]);
-    line(12, (u) => [-40 + u * 92, 14 + Math.sin(u * PI) * 26]);
-    line(9, (u) => [48 + u * 62, 46 - Math.sin(u * PI) * 5]);
-    line(9, (u) => [54 + Math.sin((u * PI) / 2) * 50, 42 - (1 - Math.abs(u * 2 - 1)) * 28]);
-    line(8, (u) => [0 + u * 58, 100 - u * 24], 'arm');
-    this.pts = L;
-    this.at = L.map((_, i) => [(hash(i) - 0.5) * 300, 20 + hash(i + 50) * 190]);
+    Object.assign(this, {
+      g,
+      x,
+      y: 0,
+      t: 0,
+      k: 0,
+      show: 0,
+      open: 0,
+      form: 0,
+      beat: 0,
+      lamp: null,
+      wet: false,
+      rain: 0,
+    });
+    this.taps = [2, 2, 2];
+    this.notes = 0;
   }
 
-  tap() {
-    this.beat = 1;
+  tap(strong) {
+    this.beat = strong ? 1 : 0.8;
+    this.taps[this.notes++ % 3] = 0;
   }
 
   update(dt) {
     this.t += dt;
-    this.k = damp(this.k, this.open, 1.6, dt);
-    this.beat = Math.max(0, this.beat - dt * 4.5);
-    const s = smooth(0, 1, this.show);
-    this.pts.forEach((p, i) => {
-      const q = this.at[i],
-        u = this.t * (0.5 + hash(i) * 0.7) + i,
-        X = Math.cos(u) * (60 + hash(i + 9) * 110),
-        Y = 96 + Math.sin(u * 1.4) * (30 + hash(i + 19) * 60),
-        arm = p[2] ? Math.sin(this.beat * PI) * 26 * (p[0] / 58) : 0;
-      q[0] = damp(q[0], lerp(X, p[0], s), 3.4, dt);
-      q[1] = damp(q[1], lerp(Y, p[1] + arm, s), p[2] ? 16 : 3.4, dt);
-    });
+    if (this.g.bossFoe?.rain || this.open) this.wet = true;
+    this.rain = damp(this.rain, this.wet ? 1 : 0, 2.35, dt);
+    this.k = damp(this.k, this.open, 1.9, dt);
+    this.beat = Math.max(0, this.beat - dt * 4.1);
+    for (let i = 0; i < this.taps.length; i++) this.taps[i] = Math.min(2, this.taps[i] + dt);
+    this.form = damp(this.form, smooth(0.21, 0.97, this.show), this.show < 0.4 ? 2.65 : 6.5, dt);
   }
 
   draw(b, x, hw) {
-    if (this.k < 0.02 || Math.abs(this.x - x) > hw + 400) return;
-    const { x: X, k, w, t } = this,
-      top = Array.from({ length: 25 }, (_, i) => {
-        const u = (i / 24) * PI;
-        return [X - Math.cos(u) * w * k, 3 + Math.sin(u) * 5];
-      }),
-      low = Array.from({ length: 25 }, (_, i) => {
-        const u = (i / 24) * PI;
-        return [X + Math.cos(u) * w * k, 3 - Math.sin(u) * 186 * k];
+    if (this.k < 0.09 || Math.abs(this.x - x) > hw + 410) return;
+    const { k, t, form } = this;
+    FLOCK.forEach(([u, v], i) => {
+      const seed = hash(i * 31 + 9),
+        phase = t * (0.51 + seed * 0.47) + i * 2.39;
+      const fold = smooth(seed * 0.24, 0.91, form);
+      const px = lerp(Math.cos(phase) * (96 + seed * 119), u, fold);
+      const py = lerp(93 + Math.sin(phase * 1.37) * (39 + hash(i * 5) * 32), v, fold);
+      const flap = 0.31 + 0.69 * Math.abs(Math.sin(t * (2.86 + seed) + i));
+      const w = (14 + seed * 15) * smooth(0.08, 0.68, k) * (1 - 0.44 * fold);
+      const sway = Math.sin(t * 3 + py * 0.24);
+      const a = k * (0.72 + 0.16 * sway) * (1 - smooth(0.52, 1, form) * 0.96);
+      if (a < 0.05) return;
+      cutout(b, 'delta', 'water.wing', this.x + px * k + 1.51 * sway, -py * k, flap * w, -w * 0.65, {
+        angle: 0.33 * Math.sin(t * 1.91 + i) + 0.25 * Math.sin(phase),
+        alpha: a,
+        tint: [0.62, 0.96, 1, 1],
       });
-    b.shape([...top, ...low], [0.06, 0.17, 0.22, 0.96], M.GLOW, 0.05, 6, X, -70);
-    b.tube(
-      low,
-      low.map((_, i) => 2 + Math.sin((i / 24) * PI) * 3),
-      [0.7, 0.96, 1, 0.75 * k],
-      M.GLOW,
-      0.4,
-      0,
-    );
-    for (let i = 0; i < 5; i++) {
-      const u = (t * 0.6 + i / 5) % 1;
-      b.quad(
-        X + (hash(i + Math.floor(t * 0.6 + i / 5)) - 0.5) * w * 1.3,
-        -20 - hash(i + 3) * 60,
-        60 * u + 6,
-        13 * u + 2,
-        0,
-        [0.8, 0.98, 1, (1 - u) * 0.7 * k],
-        M.RING,
-        0.4,
-        0.4,
-      );
-    }
-    // upside down
-    const c = [0.4, 0.92, 1, k];
-    this.at.forEach(([u, v], i) => {
-      if (Math.abs(u) > w * 0.94) return;
-      this.g.fx.butterfly(
-        b,
-        X + u,
-        2 - v * 0.96 * k,
-        6.4 + hash(i) * 3.4,
-        t * 9 + i * 2,
-        PI + Math.sin(t * 2 + i) * 0.3,
-        c,
-        0.95,
-      );
+      b.glow(this.x + px * k, -py * k, w * 0.82, [0.25, 0.77, 0.81, 1], a * 0.18);
     });
-    if (this.lamp && this.lamp.alpha > 0.02) {
-      const z = clamp(this.lamp.x - X, -w * 0.8, w * 0.8);
-      b.glow(X + z, -74, 26, [1, 0.66, 0.28, 1], 0.6 * k * this.lamp.alpha);
-      b.quad(X + z, -74, 5, 5, 0, [1, 0.86, 0.6, k * this.lamp.alpha], M.DISC, 1);
+  }
+
+  front(b, x, hw) {
+    if (this.rain < 0.015) return;
+    const tile = 532;
+    for (let j = Math.floor((x - hw - 82) / tile); j <= Math.floor((x + hw) / tile); j++) {
+      for (let i = 0; i < 43; i++) {
+        const seed = j * 73 + i,
+          z = hash(seed + 0.5),
+          phase = this.t * (0.91 + z * 0.62) + hash(seed + 15.4),
+          u = phase % 1,
+          n = Math.floor(phase),
+          X = tile * (j + hash(seed * 7.2 + n)) + (1 - u) * 78,
+          end = -hash(seed * 3.8) * 87,
+          Y = end + 683 * (1 - u),
+          length = 8 + z * 18;
+        // Vary the distance of each plane and let the taper touch the ground.
+        const a = (0.096 + z * 0.18) * this.rain * smooth(0, 0.048, 1 - u);
+        b.tube(
+          [
+            [X + length * 0.12, Y + length],
+            [X, Y],
+          ],
+          [0.09, 0.24 + 0.28 * z],
+          [0.67, 0.86, 0.9, a],
+          M.GLOW,
+          0.11,
+          0,
+        );
+      }
     }
-    b.tube(
-      top,
-      top.map(() => 1.6),
-      [0.86, 1, 1, 0.8 * k],
-      M.GLOW,
-      0.5,
-      0,
-    );
   }
 }

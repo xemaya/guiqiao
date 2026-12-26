@@ -1,9 +1,8 @@
 // 涸辙泽: boats in the sky; a small fish that asks for water; the sluice that must not be let go of; two old ones in the mud, and a tassel smoothed down; rain, and what the water shows.
-import { chance, rnd } from '../../util.js';
 import { Zhu } from '../../people/zhu.js';
 import { Ling } from '../../people/fish.js';
 import { closeUp } from '../../drawings/insert.js';
-import { Passer, Shower } from '../../people/passer.js';
+import { Passer } from '../../people/passer.js';
 import { Sleeper } from '../../murmur.js';
 import { Bed } from './bed.js';
 import { Mirror, Old } from './folk.js';
@@ -43,11 +42,11 @@ export default (S) => {
   S.murmur(drunk);
   const old = S.put(new Old(g, OLD)),
     pool = S.put(new Mirror(g, POOL)),
-    rain = new Shower(lv.x0 - 900, lv.x1 + 900),
     zhu = S.cast('zhu', new Zhu(g, { pale: PALE[0] })),
     fish = S.cast('fish', new Ling(g, { x: FISH, y: 70, ring: [40, 20] }));
   pool.lamp = zhu;
-  let wet = false; // it has begun to rain
+  bed.pool = pool;
+  bed.gate = gate;
   const walk = () => {
       zhu.side = 0;
       zhu.follow();
@@ -66,19 +65,8 @@ export default (S) => {
       zhu.follow(true);
       if (at.x > FISH) keep();
     },
-    update(dt) {
-      const b = g.bossFoe;
-      if (b && b.rain) wet = true;
-      if (wet) rain.update(dt);
-      if (wet && chance(dt * 26)) {
-        const x = g.cam.x + rnd(-1100, 1100);
-        g.fx.ring(x, 4, 16, [0.75, 0.95, 1, 1], 0.5, 0.3, 0.3);
-      }
-    },
+    update() {},
     draw() {},
-    front(b, x, hw) {
-      if (wet) rain.front(b, x, hw);
-    },
   });
   return [
     {
@@ -199,9 +187,6 @@ export default (S) => {
       on: 'over',
       *run() {
         g.exit = null;
-        wet = true;
-        bed.puddle(POOL + 420, 0, 90);
-        bed.puddle(POOL - 400, 0, 70);
         pool.open = 1;
         zhu.pale = PALE[1];
         if (S.mute) return;
@@ -216,7 +201,7 @@ export default (S) => {
         const d = p.x < POOL ? 1 : -1;
         p.f = d;
         zhu.come(p.x - d * 120, 26);
-        g.cam.look = [Math.max(POOL, (POOL + p.x) / 2), 0.9, -40];
+        g.cam.look = [Math.max(POOL, (POOL + p.x) / 2), 0.9, -79];
         g.cam.tz = 1.3;
         yield 1.4;
         for (let t = 0; t < 1.6; t += 0.03) {
@@ -231,8 +216,10 @@ export default (S) => {
             [0.34, 0],
             [0.95, 1],
           ]) {
-            if (!who) pool.tap();
-            g.sfx(who ? 'click' : 'pot', v);
+            if (!who) {
+              pool.tap(v);
+              g.sfx('pot', v ? 1 : 0.6);
+            } else g.sfx('click', v);
             if (who) g.fx.ring(p.x - p.f * 24, p.y + 74, 14 + v * 12, [0.8, 0.95, 1, 1], 0.7, 0.25);
             yield w;
           }
@@ -245,7 +232,6 @@ export default (S) => {
       after(before) {
         zhu.pale = PALE[1];
         pool.open = 1;
-        wet = true;
         if (before) return;
         p.ctl = true;
         g.cam.look = null;

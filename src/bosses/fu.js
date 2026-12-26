@@ -5,7 +5,9 @@
 //   幻海  a sea that is not there comes up, and he swims. He is thirsty: while he draws breath send his own bubbles into his mouth (J), or turn his bite cleanly.
 import { chance, clamp, damp, E, hash, hex, hyp, lerp, PI, rnd, sign } from '../util.js';
 import { Batch, M, STRIDE } from '../batch.js';
+import { phantomSea, wetSand } from '../dreams/ze/water.js';
 import { paintCarp, tailAboveSand } from '../drawings/carp.js';
+import { pearl } from '../drawings/marsh.js';
 import { cutout } from '../drawings/cutout.js';
 import { gapOf, joint } from '../gap.js';
 import { Rule } from '../rules/rule.js';
@@ -695,11 +697,8 @@ export class Fu extends Keeper {
           vy: ((my - Y) / 0.5) * 0.9,
           drag: 0,
           life: 0.5,
-          size: rnd(6, 15),
-          c: WATER,
-          m: M.RING,
-          e: 0.8,
-          u: 0.4,
+          size: rnd(4, 11),
+          paint: pearl,
         });
       }
     };
@@ -890,6 +889,7 @@ export class Fu extends Keeper {
     this.f = this.tail > 0.3 ? this.f : Math.cos(this.ang) >= 0 ? 1 : -1;
     this.sea = damp(this.sea, this.rising ? 1 : 0, this.rising ? 1.3 : 0.9, dt);
     this.mast.step(dt);
+    if (this.drop) this.drop.t += dt;
     this.place();
   }
 
@@ -972,18 +972,26 @@ export class Fu extends Keeper {
     g.sfx('slam');
     g.shake(24);
     this.mast.fall(g, 82);
-    yield 1.6;
-    // one drop, a second one
-    g.cam.look = [this.px - 40, 0.8];
-    for (const [w, x] of [
-      [0.9, 30],
-      [0.7, -60],
-      [0.45, 80],
+    // Each drop has a short approach. The old musical contacts stay at
+    // 1.60, 2.50 and 3.20 s, and the downpour still starts at 3.65 s.
+    let gap = 1.6;
+    for (const [x, next] of [
+      [30, 0.9],
+      [-60, 0.7],
+      [80, 0.45],
     ]) {
+      yield gap - 0.25;
+      this.drop = { x: this.px + x, y: this.py + 104 + x * 0.45, t: 0 };
+      yield 0.25;
+      if (x === 30) g.cam.look = [this.px - 40, 0.8];
       g.sfx('drip');
-      g.fx.ring(this.px + x, this.py + 60, 26, WATER, 1, 0.4);
-      yield w;
+      gap = next;
     }
+    yield gap;
+    this.drop = null;
+    // Both skies are the same wet salt flat. Do not pass through the blue
+    // sea between them a second time when the real rain starts.
+    this.snap = true;
     this.season = 4;
     this.rain = 1;
     g.sfx('splash');
@@ -1005,6 +1013,12 @@ export class Fu extends Keeper {
     g.stage.cleared('walk');
   }
 
+  // Once harmless, he belongs to the landscape. The rain pass can then
+  // sample this very pose in the wet sand, right down to the moving jaw.
+  backdrop(r, env) {
+    if (this.rain && this.g.beats) r.tris(this.own, env);
+  }
+
   // ---- how he looks
   draw(b) {
     this.veins.under_(b);
@@ -1015,7 +1029,8 @@ export class Fu extends Keeper {
     o.reset();
     paintCarp(o, this);
     sift(o);
-    this.paint(b);
+    if (!this.rain || !this.g.beats) this.paint(b);
+    if (this.drop) raindrop(b, this.drop);
     const fin = this.fin * (1 - clamp((this.py + 100) / 85));
     if (fin > 0.02) cutout(b, 'delta', 'carp.fin', this.px - 48 * this.f, 52 * fin, -196 * this.f, 116 * fin);
   }
@@ -1029,7 +1044,6 @@ export class Fu extends Keeper {
   }
 
   overlay(b) {
-    this.seaOf(b);
     if (this.mark) floorMark(b, this.mark, 0);
     if (this.ridge) {
       const k = clamp(this.ridge.t / this.ridge.T);
@@ -1057,38 +1071,31 @@ export class Fu extends Keeper {
       );
     if (!this.hidden) this.pips(b, this.x, Math.min(this.y + this.h + 70, 520), 1.6);
   }
+}
 
-  // glassy, and nothing under it gets wet
-  seaOf(b) {
-    const k = this.sea;
-    if (k < 0.02) return;
-    const [a, c] = [this.lock[0] - 900, this.lock[1] + 900],
-      H = lerp(-40, 560, k),
-      n = 40,
-      top = Array.from({ length: n + 1 }, (_, i) => {
-        const x = lerp(a, c, i / n);
-        return [x, H + Math.sin(x * 0.008 + this.t * 1.3) * 12 + Math.sin(x * 0.021 - this.t * 2) * 5];
-      });
-    for (let i = 0; i < n; i++) {
-      const [p, q] = [top[i], top[i + 1]];
-      b.seam(p[0], p[1], q[0] + 2, q[1], 5, [0.86, 1, 1, 0.7 * k], M.SEAM, 0.6, 1, 3);
-      b.seam(p[0], p[1] - 16, q[0] + 2, q[1] - 16, 3, [0.6, 0.94, 1, 0.4 * k], M.SEAM, 0.3, 1, 5);
-    }
-    // light that comes down through it
-    for (let i = 0; i < 12; i++) {
-      const x = lerp(a, c, (i + 0.5) / 12) + Math.sin(this.t * 0.4 + i * 2) * 70;
-      b.tube(
-        [
-          [x, H - 6],
-          [x - 90, -10],
-        ],
-        [26, 60],
-        [0.6, 0.94, 1, 0.05 * k],
-        M.GLOW,
-        0.2,
-        0,
-      );
-    }
+function raindrop(b, q) {
+  const { x, y, t } = q;
+  if (t < 0.25) {
+    const f = t / 0.25,
+      a = x + 17 * (1 - f),
+      z = y + (1 - f * f) * 390;
+    b.tube(
+      [
+        [a + 1.8, z + 26],
+        [a, z],
+      ],
+      [0.24, 1.54],
+      [0.65, 0.84, 0.89, 0.78],
+      M.GLOW,
+      0.38,
+      0,
+    );
+    pearl(b, a, z, 6, 1);
+    b.glow(a, z, 13, WATER, 0.45);
+  } else if (t < 0.64) {
+    const k = (t - 0.25) / 0.39,
+      H = 11 + 21 * Math.sin(k * PI);
+    cutout(b, 'delta', 'water.spray', x, y + H * 0.42, 28 + 52 * k, H, { alpha: 1 - k * k });
   }
 }
 
@@ -1166,8 +1173,17 @@ export class Veins extends Rule {
     this.g.sfx('open');
   }
 
+  waterLayer(r) {
+    if (!this.o || this.g.bossFoe !== this.o) return;
+    if (!this.over)
+      for (const v of this.list) {
+        if (v.st === 'wet') wetSand(r, v.x, 2, N.vein.half * 1.03, 37, v.coverage, v.t);
+      }
+    phantomSea(r, this.o);
+  }
+
   under_(b) {
-    for (const v of this.list) v.draw(b, this.on);
+    if (!this.over) for (const v of this.list) v.draw(b, this.on);
   }
 
   overlay(b) {
@@ -1212,26 +1228,23 @@ class Vein {
     this.t = 0;
   }
 
+  get coverage() {
+    return clamp(this.t * 3) * clamp((N.vein.wet - this.t) * 1.5);
+  }
+
   draw(b, on) {
     const { x, st, t } = this,
       h = N.vein.half;
     if (st === 'wet') {
-      const k = clamp(t * 3) * clamp((N.vein.wet - t) * 1.5);
-      cutout(b, 'delta', 'carp.pool', x, 0, h * 2.32, 48, { alpha: k });
-      b.quad(x, 3, h * 1.7, 15, 0, [0.4, 0.66, 0.74, 0.7 * k], M.DISC, 0.3);
-      for (let i = 0; i < 6; i++) {
-        const u = (t * 0.8 + hash(i)) % 1;
-        b.quad(
-          x + (hash(i + 5) - 0.5) * h * 1.6,
-          4 + u * 12,
-          12 * (0.4 + u),
-          9 * (0.4 + u),
-          0,
-          [0.8, 0.94, 1, (1 - u) * k],
-          M.RING,
-          0.5,
-          0.4,
-        );
+      const k = this.coverage,
+        foam = clamp(1 - t * 0.96);
+      cutout(b, 'delta', 'carp.pool', x, -6, h * 2.32, 47, { alpha: k * 0.38 });
+      cutout(b, 'delta', 'water.swell', x, 3 + foam * 4, 270, 17 + foam * 18, { alpha: k * (0.41 + 0.47 * foam) });
+      for (const s of [-1, 1]) {
+        if (t < 0.86)
+          cutout(b, 'delta', 'water.spray', x + s * (55 + t * 61), 13 + 18 * foam, 102 * s, 35 + 37 * foam, {
+            alpha: k * foam,
+          });
       }
       return;
     }

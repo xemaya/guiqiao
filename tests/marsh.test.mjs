@@ -2,6 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { boot, RING } from '../tools/headless.mjs';
+import { Bubble } from '../src/bubble.js';
+import { Surge } from '../src/surge.js';
+import { Batch, M, STRIDE } from '../src/batch.js';
+import { PAINT } from '../src/figure.js';
+import { paintingsFor, FIRST } from '../src/paintings.js';
+import { drawSignals } from '../src/combat/signals.js';
 import { REST, dreamOf } from '../src/dreams/index.js';
 
 const G = await boot({ also: RING }),
@@ -76,6 +82,41 @@ test('河口的话边走边说；遇见小鱼灵，说完它跟着灯走', () =>
   assert.ok(p.ctl && !g.cam.look);
 });
 
+test('涸辙泽 · 泡与双向浪都有画，弹反光随泡移动，既不改半径也不叠第二圈', () => {
+  begin(4020);
+  const buf = new Batch(110000);
+  const painted = () => {
+    assert(buf.n > 0 && buf.n < buf.max);
+    assert(buf.d.subarray(0, buf.n * STRIDE).every(Number.isFinite));
+    assert(Array.from({ length: buf.n }, (_, i) => buf.d[i * STRIDE + 10]).includes(PAINT.delta));
+  };
+  const bubble = new Bubble({ g }, p.x + 96, p.cy, { r: 31, k: 1 });
+  g.haz = [bubble];
+  bubble.draw(buf);
+  painted();
+  const a = buf.n;
+  drawSignals(g.combat, buf);
+  assert(buf.n > a);
+  for (let i = a; i < buf.n; i++) assert.ok([M.GLOW,M.DISC].includes(buf.d[i * STRIDE + 10]));
+  assert.equal(bubble.r, 31);
+  bubble.turnBack();
+  buf.reset();
+  drawSignals(g.combat, buf);
+  assert.equal(buf.n, 0);
+  bubble.draw(buf);
+  painted();
+  for (const dir of [-1, 1])
+    for (const h of [190, 300]) {
+      const wave = new Surge({ g }, p.x - dir * 84, 0, dir, { h, k: 1, lit: 1 });
+      buf.reset();
+      wave.draw(buf);
+      painted();
+      assert.equal(wave.x, p.x - dir * 84);
+      assert.equal(wave.h, h);
+      assert.equal(wave.w, 34);
+    }
+});
+
 test('画舫底下、舫上：走近了听得见，不停人', () => {
   for (const [x, y, k] of [
     [3300, 0, 'count'],
@@ -114,6 +155,26 @@ test('水闸：没穿过去就过不去；穿过去、不动手，水自己把�
   bot.set(1, 0);
   go(4);
   assert.ok(p.x > L0.sluice.x + 200, `还是过不去 ${p.x}`);
+});
+
+test('水闸 · 从门边向左穿，两环绷紧后水头才过来，脚印留在闸下，干地不溅水', () => {
+  begin(6060);
+  const q = gate(),
+    bed = g.rules.find((r) => r.gate === q);
+  assert.ok(!bed.inWater(p.x, 0));
+  key('dash', -1, 0.26);
+  assert(q.seam && !q.wedged && q.flow > 0);
+  assert.ok(!bed.inWater(p.x, 0));
+  assert.ok(go(3.3, null, () => q.wedged));
+  assert.ok(bed.inWater(p.x, 0) && !bed.inWater(p.x, 50));
+  key('sheath', 0, 1.25);
+  bot.set(1, 0);
+  assert.ok(go(3, null, () => p.x > q.x + 30));
+  assert.ok(bed.wakes.some((w) => w.x < p.x && w.y === 0));
+  assert.ok(go(5, null, () => p.x > q.x + 1190));
+  bot.set(0, 0);
+  go(0.86);
+  assert.equal(bed.wakes.length, 0);
 });
 
 test('水闸：收早了闸掉下来，不伤人，自己再绞上去；宵烛说三次就不说了，以后只写个 K', () => {
@@ -247,6 +308,47 @@ test('鲋鱼王：吸气的时候把他吐的泡打进他嘴里，他就呛住�
   assert.equal(did.at(-2), 'pao');
   assert.equal(b.left, 2);
   assert.ok(b.lying);
+});
+
+test('雨后水洼 · 水色只在本章载入，敲盆的两轻一重都有声音，三道水纹留在原处', () => {
+  for (const name of ['marsh_rain', 'marsh_bank', 'marsh_shoal']) {
+    assert.ok(!FIRST.includes(name));
+    assert.ok(paintingsFor(D).includes(name));
+    assert.ok(!paintingsFor(dreamOf('kun')).includes(name));
+  }
+  begin(L0.end + 1280 - 240);
+  g.level.boss = null;
+  g.scn.force = 4;
+  const m = g.rules.find((r) => r.pool).pool;
+  assert(!m.k && !m.form && !m.notes);
+  const cue = g.sfx,
+    notes = [];
+  g.sfx = (name, v) => {
+    if (name === 'pot') notes.push([v, m.notes, m.taps[m.notes - 1], m.form, m.beat]);
+  };
+  try {
+    g.beat('over');
+    assert.ok(go(5, null, () => m.notes === 3));
+    assert.deepEqual(
+      notes.map(([v, n, t]) => [v, n, t]),
+      [
+        [0.6, 1, 0],
+        [0.6, 2, 0],
+        [1, 3, 0],
+      ],
+    );
+    assert.ok(notes.every(([, , , f, b]) => f > 0.92 && b > 0.35));
+    assert.ok(m.taps[0] > m.taps[1] && m.taps[1] > m.taps[2]);
+    const ages = m.taps.slice();
+    render.call(g, 0);
+    render.call(g, 0);
+    assert.deepEqual(m.taps, ages);
+    assert.ok(go(8, press, () => told('home')));
+    go(2);
+    assert.ok(m.k > 0.99 && m.form < 0.05 && g.exit && p.ctl);
+  } finally {
+    g.sfx = cue;
+  }
 });
 
 test('鲋鱼王散场：桅杆断，下雨，他张着嘴；水洼里有个敲盆的；进庭院，小鱼灵在盆里；再往下是罔两城', () => {

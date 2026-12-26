@@ -1,6 +1,7 @@
 // 浪: one wave, as high as a house, that crosses the ground from one side to the other. Red: it cannot be turned, only gone through, against the way it runs.
 // The ground on the side it comes from says so first; the wave itself shows its light when it is a third of a second away from her.
 import { clamp, lerp, PI, rnd } from './util.js';
+import { tide } from './drawings/marsh.js';
 import { M } from './batch.js';
 
 const RED = [1, 0.16, 0.07, 1],
@@ -92,6 +93,7 @@ export class Surge {
       }
       if (t < this.wait) return;
     }
+    if (this.from.g?.level?.id === 'ze') return tide(b, this);
     const k = this.k * (this.down ? 1 - clamp(this.down / 0.4) : 1),
       H = h * k,
       fall = this.down ? 1.5 : 1,

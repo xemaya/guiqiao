@@ -3,6 +3,7 @@
 // and she stands open. Two in a row, and that was that.
 import { clamp, damp, hash, PI, rnd, sign, chance } from '../util.js';
 import { M } from '../batch.js';
+import { pearl } from '../drawings/marsh.js';
 import { Bubble, froth } from '../bubble.js';
 import { Soldier } from './soldier.js';
 
@@ -215,8 +216,7 @@ export class Jiao extends Soldier {
         r = 6 + hash(i + 3) * 8,
         X = x + Math.cos(u) * 58,
         Y = y + 138 + Math.sin(u) * 16 + Math.sin(t * 2 + i) * 4;
-      b.quad(X, Y, r * 2.2, r * 2.2, 0, [0.9, 0.98, 1, 0.85], M.RING, 0.7, 0.4);
-      b.quad(X - r * 0.3, Y + r * 0.3, r * 0.6, r * 0.5, 0, [1, 1, 1, 0.9], M.DISC, 0.9);
+      pearl(b, X, Y, r * 0.84, 0.79);
     }
     // her silks: thrown out they are as long as they reach
     const m = this.lastMove,

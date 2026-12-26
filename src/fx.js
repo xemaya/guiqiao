@@ -277,6 +277,7 @@ export class FX {
       const z = q.z * have,
         k = q.kind,
         t = q.a;
+      if (k === null) continue;
       if (k === AIR.petals)
         b.quad(
           q.x,
@@ -431,7 +432,8 @@ export class FX {
       const k = o.t / o.life,
         a = 1 - k,
         s = o.size * (o.grow ? 1 + o.grow * (1 - (1 - k) ** 3) : 1);
-      if (o.streak) {
+      if (o.paint) o.paint(b, o.x, o.y, s, a, o.c);
+      else if (o.streak) {
         const l = hyp(o.vx, o.vy);
         b.quad(o.x, o.y, Math.max(3, l * 0.032), o.size * a, Math.atan2(o.vy, o.vx), o.c, M.GLOW, o.e);
       } else if (o.star) {

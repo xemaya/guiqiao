@@ -79,10 +79,12 @@ export class Painter {
       env,
       scene: (q) => {
         g.scn.back(q, env);
+        g.bossFoe?.backdrop?.(q, env);
         g.words.draw(q, env);
       },
       near: (q) => {
         g.scn.near(q, env);
+        for (const rule of g.rules) rule.waterLayer?.(q);
         g.pro?.near?.(q);
         g.combat.ultimate?.view.back(q, env);
       },
