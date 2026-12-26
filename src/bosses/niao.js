@@ -41,6 +41,7 @@ const N = {
   wide: [660, 430, 262], // half as wide as the three of them are: the last leaves 520
 };
 const TELL = { k: [['K'], '顺着栏杆上的金缝', ['L'], '归鞘'], big: '笼子在收' },
+  FIRST = { ...TELL }, // the same words, but these stay from the first cage on until one has been cut
   GILT = hex(0xe8b84c),
   DEEP = hex(0x8a5a1c),
   RED = [1, 0.13, 0.05, 1],
@@ -210,12 +211,15 @@ export class Niao extends Mid {
     yield 0.34;
     this.rig.play('h', [[0.5, 'crush', { sy: 0.92 }, {}]]);
     this.cage.close(B.d);
+    if (!this.taught && (!g.hintNow || g.hintNow === TELL)) g.hintNow = FIRST;
     yield 0.5;
   }
 
   // one of them has been cut through
   cagecut() {
     const g = this.g;
+    this.taught = true;
+    if (g.hintNow === FIRST) g.hintNow = null;
     this.clock = Math.min(this.clock, N.long.soon);
     this.whole = true;
     this.hurtBy(60);

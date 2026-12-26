@@ -12,7 +12,10 @@ const PALE = [0.3, 0.46], // what two pillars have cost her, and what the third 
   STROLL = 0.32,
   FISH = 1260, // where the small one waits
   OLD = 13180,
-  GOLD = [1, 0.78, 0.4, 1];
+  GOLD = [1, 0.78, 0.4, 1],
+  NEAR = 420, // so far from the break she stands before the sluice
+  PATIENCE = 12, // seconds she may look at it before the key is written there; or she has run into the gate twice
+  THROUGH = { k: [['K'], '穿过去'] };
 
 export default (S) => {
   const { g, level: lv, words } = S,
@@ -68,6 +71,19 @@ export default (S) => {
     update() {},
     draw() {},
   });
+  // Who stands before the gate and has not been through the break is told of the key. Whoever has been through knows it, and is not told again
+  let stands = 0,
+    knows = false;
+  S.put({
+    update(dt) {
+      if (gate.seam || gate.wedged) knows = true;
+      const here = !knows && g.mode === 'play' && !g.arena && Math.abs(p.x - gate.gap.x) < NEAR;
+      if (here && !g.talk.on) stands += dt;
+      if (here && (stands > PATIENCE || gate.bonks > 1)) g.hintNow = g.hintNow || THROUGH;
+      else if (g.hintNow === THROUGH) g.hintNow = null;
+    },
+    draw() {},
+  });
   return [
     {
       id: 'mouth',
@@ -103,23 +119,9 @@ export default (S) => {
         if (!before) walk();
       },
     },
-    // the sluice: what the lamp has to say about it, three times and no more
+    // the sluice: what the lamp has to say when it comes down. The third time she says what there is to wait for, and once more if that was not heard
     ...[1, 2, 3].map((n) => ({ id: 'drop' + n, on: 'sluice:drop' + n, run: () => S.say(words['drop' + n]) })),
-    {
-      // from the fourth time on the key is written there, and only that
-      id: 'again',
-      on: 'sluice:drop3',
-      *run() {
-        while (S.busy) yield 0.1;
-        yield 2;
-        if (!gate.wedged) g.hintNow = { k: [['K'], '穿过去'] };
-        while (!gate.wedged) yield 0.1;
-        g.hintNow = null;
-      },
-      after(before) {
-        if (!before) g.hintNow = null;
-      },
-    },
+    { id: 'drop6', on: 'sluice:drop6', run: () => S.say(words.drop3) },
     {
       id: 'water',
       on: 'sluice:held',

@@ -177,7 +177,7 @@ test('水闸 · 从门边向左穿，两环绷紧后水头才过来，脚印留�
   assert.equal(bed.wakes.length, 0);
 });
 
-test('水闸：收早了闸掉下来，不伤人，自己再绞上去；宵烛说三次就不说了，以后只写个 K', () => {
+test('水闸：收早了闸掉下来，不伤人，自己再绞上去；会穿的人不再教 K，第三次早收宵烛说等浮木', () => {
   begin(L0.sluice.ring - 190);
   const s = gate(),
     hp = p.hp;
@@ -185,7 +185,7 @@ test('水闸：收早了闸掉下来，不伤人，自己再绞上去；宵烛�
     assert.ok(go(9, null, () => s.st === 'hang' && !g.seq && p.ctl));
     p.reset(L0.sluice.ring - 190, 0);
     key('dash', 1);
-    go(0.3);
+    go(0.3, () => assert.equal(g.hintNow, null));
     p.press('sheath');
     assert.ok(
       go(4, null, () => s.falls === n),
@@ -195,7 +195,8 @@ test('水闸：收早了闸掉下来，不伤人，自己再绞上去；宵烛�
   }
   assert.equal(p.hp, hp);
   assert.deepEqual(of('drop1', 'drop2', 'drop3'), all('drop1', 'drop2', 'drop3'));
-  assert.deepEqual(g.hintNow && g.hintNow.k, [['K'], '穿过去']);
+  assert.ok(W.drop3.some(([, l]) => /木头/.test(l) && /等/.test(l)));
+  go(16, () => assert.equal(g.hintNow, null));
   assert.ok(!s.wedged);
   assert.ok(go(9, null, () => s.st === 'hang'));
   p.reset(L0.sluice.ring - 190, 0);
@@ -203,6 +204,34 @@ test('水闸：收早了闸掉下来，不伤人，自己再绞上去；宵烛�
   assert.ok(go(5, null, () => s.wedged));
   go(0.5);
   assert.equal(g.hintNow, null);
+});
+
+test('水闸：站在闸前十二秒没穿，才写一个 K；对着闸撞两下，马上就写；痕一挂上就收', () => {
+  const K = [['K'], '穿过去'];
+  // 按着 D 走到走不动，就站在那儿
+  begin(L0.sluice.x - 640);
+  bot.set(1, 0);
+  assert.ok(go(8, null, () => p.x > L0.sluice.ring - 420));
+  go(11.5, () => assert.equal(g.hintNow, null));
+  go(1.5);
+  assert.deepEqual(g.hintNow && g.hintNow.k, K);
+  // 走开就收，回来还在
+  bot.set(-1, 0);
+  assert.ok(go(6, null, () => p.x < L0.sluice.ring - 460));
+  go(0.1);
+  assert.equal(g.hintNow, null);
+  // 贴着闸冲
+  begin(L0.sluice.x - 60);
+  for (let i = 0; i < 2; i++) {
+    assert.equal(g.hintNow, null);
+    key('dash', 1, 1.2);
+  }
+  assert.deepEqual(g.hintNow && g.hintNow.k, K);
+  // 照着做，字就没了，等水的时候也不再出
+  p.reset(L0.sluice.ring - 190, 0);
+  key('dash', 1);
+  assert.ok(gate().seam);
+  assert.ok(go(6, () => assert.equal(g.hintNow, null), () => gate().wedged));
 });
 
 test('水闸：死了从后头醒来，闸已经开着', () => {

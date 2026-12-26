@@ -23,7 +23,7 @@ export default {
     // the sluice comes down: the first time, the second, the third
     drop1: [['zhu', '哎呀，不急不急，|它还上去呢。']],
     drop2: [['zhu', '怪了，你一收刀，|它就掉。']],
-    drop3: [['zhu', '你把鱼吓着了。']],
+    drop3: [['zhu', '底下有木头|要浮上来，|你等等它呀。']],
     water: [['fish', '水！是水！']],
     // the two old ones in the mud
     old: [

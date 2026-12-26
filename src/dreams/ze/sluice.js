@@ -27,6 +27,7 @@ export class Sluice extends Rule {
     this.flow = 0; // how much water is through
     this.t = 0;
     this.falls = 0;
+    this.bonks = 0; // how often she has run into it
     this.gap = Object.assign(gapOf(this, ring, 92, 0, 190), { bearing: true });
     this.seam = null;
     this.chain = 1; // 0: there is nothing left between the rings
@@ -78,6 +79,7 @@ export class Sluice extends Rule {
 
   onBonk() {
     this.shook = 1;
+    this.bonks++;
   }
 
   // the seam was all that was left of the chain: once the timber carries, cutting it is a pleasure

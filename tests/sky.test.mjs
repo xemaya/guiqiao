@@ -259,6 +259,10 @@ test('鲁侯：顺着栏杆里的金线穿，断三圈，笼顶砸下来；散�
     go(9, null, () => C.w && !C.from),
     '笼子没合上',
   );
+  // 头一圈落下来就写怎么破，一直写到断开一圈；断过就不再写
+  const lit = () => g.hintNow && /笼子/.test(g.hintNow.big || '');
+  assert.ok(lit(), '头一圈落下来没有提示');
+  assert.ok(!go(5.6, null, () => !lit()), '提示自己灭了');
   for (let n = 0; n < 3 && !b.open; n++) {
     assert.ok(
       go(6, null, () => C.w && !C.from && !g.seq && p.ctl && p.canDash),
@@ -273,6 +277,7 @@ test('鲁侯：顺着栏杆里的金线穿，断三圈，笼顶砸下来；散�
     );
     p.press('sheath');
     go(1.6);
+    assert.ok(!lit(), `断了 ${n + 1} 圈还写着`);
   }
   assert.ok(b.open, '三圈断了还守着');
   b.whole = true;
