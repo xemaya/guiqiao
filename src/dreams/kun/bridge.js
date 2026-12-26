@@ -243,7 +243,6 @@ export class Bridge extends Rule {
       if (this.seam) joint(b, q, near, 0.6, true, t, ink);
       return;
     }
-    if (!this.seam) joint(b, q, near, 0.25, false, t, ink);
     strained(b, q, t, 1, !!this.seam);
     if (this.seam && chance(0.2)) this.g.fx.spark(q.x, q.y, chance(0.5) ? 0 : PI, 1, [0.6, 0.92, 1, 1], 400, 0.4);
   }

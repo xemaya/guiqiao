@@ -345,7 +345,7 @@ export class Shuang extends Mid {
   // ---- what is done to them
   // one road through both of them, and the blade home
   both(L = []) {
-    return L.some((s) => through(s, this) && through(s, this.big));
+    return L.some((s) => (!s.free || s.gap) && through(s, this) && through(s, this.big));
   }
 
   clash() {
@@ -377,7 +377,7 @@ export class Shuang extends Mid {
   }
 
   onCut(n, lines, ins, gold, L) {
-    if (this.over) return false;
+    if (this.over || (this.g.seq && this.met_ === this.g.seq)) return false;
     if (this.both(L)) {
       this.marks.length = this.big.marks.length = 0;
       const was = this.open;
@@ -407,7 +407,11 @@ export class Shuang extends Mid {
   cutOther(q, n, ins, gold, L) {
     if (this.over) return false;
     q.marks.length = 0;
+    // Disarming the pair and collecting their opening are two distinct
+    // actions, whichever body is encountered first in this click.
+    if (this.g.seq && this.met_ === this.g.seq) return false;
     if (!this.open && this.both(L)) {
+      this.marks.length = 0;
       this.clash();
       return this.over;
     }

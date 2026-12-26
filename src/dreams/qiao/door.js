@@ -54,6 +54,7 @@ export class Door extends Rule {
       p = g.player,
       lv = this.level;
     this.t += dt;
+    this.dim = damp(this.dim || 0, this.parting ? 1 : 0, 3.9, dt);
     this.k = damp(this.k, this.open ? 1 : 0, 2.4, dt);
     if (lv.inside) this.crack = Math.max(0, this.crack - dt / OUT);
     if (this.going) return this.pass(dt);
@@ -112,6 +113,11 @@ export class Door extends Rule {
       cutout(b, 'bronze', 'gate.wall', at + 609, TOP * 0.5, 1230, TOP + 12);
     this.leaves(b, X, this.k, 1);
     for (const s of [-1, 1]) cutout(b, 'bronze', 'gate.lion', X + s * 272, 58, -s * 103, 120);
+    if (this.dim > 0.002) {
+      b.quad(x, 180, hw * 2 + 140, 1800, 0, [0.011, 0.013, 0.024, this.dim * 0.62], M.GLOW, 0);
+      const z = this.g.beats?.who.zhu;
+      if (z) b.glow(z.x, z.y + 118, 186, WARM, 0.13 * this.dim);
+    }
   }
 
   // the two leaves: k how far apart. lit: which side of it one sees

@@ -39,8 +39,8 @@ test('按章取画 · 选章、庭院、借相与六章旧人有各自的图，�
     ding: ['cast_ding', 'cast_carve', 'cast_valley', 'ground_jade'],
     ze: ['cast_barge', 'cast_delta', 'insert_tassel', 'ground_dock', 'ground_barge'],
     jing: ['cast_mirror', 'cast_boss', 'cast_carve', 'cast_delta', 'insert_bond'],
-    kun: ['cast_sky', 'cast_kite', 'sky_island'],
-    qiao: ['cast_bronze', 'ground_snow'],
+    kun: ['cast_sky', 'cast_kite', 'sky_island', 'haoliang/sword', 'insert_tassel'],
+    qiao: ['cast_bronze', 'ground_snow', 'close/farewell', 'haoliang/sword'],
     paper: [
       'cast_last',
       'cast_boss',

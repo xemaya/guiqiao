@@ -4,7 +4,7 @@
 import { clamp, damp, lerp, PI, smooth } from '../../util.js';
 import { cutout } from '../../drawings/cutout.js';
 import { M, STRIDE } from '../../batch.js';
-import { gapOf, joint, strained } from '../../gap.js';
+import { gapOf, strained } from '../../gap.js';
 import { spillway } from './water.js';
 import { Rule } from '../../rules/rule.js';
 
@@ -205,9 +205,6 @@ export class Sluice extends Rule {
   overlay(b, x, hw) {
     const { gap: q, x: X, t } = this;
     if (Math.abs(X - x) > hw + 400 || this.st === 'drop' || this.st === 'rise') return;
-    const p = this.g.player,
-      near = clamp(1 - Math.abs(p.x - q.x) / 420),
-      ink = this.g.env ? this.g.env.ink : 0;
     if (this.seam) {
       // Painter already draws the taut cut. Keep both copper rings visible
       // and light the actual point where the timber reaches the stop.
@@ -219,7 +216,6 @@ export class Sluice extends Rule {
       return;
     }
     if (this.wedged) return;
-    joint(b, q, near, 0.25, false, t, ink);
     strained(b, q, t, 1, false);
   }
 

@@ -104,7 +104,15 @@ export class UI {
         this.blade.style.setProperty('--section', 100 / part + '%');
       }
       const name = rule ? (down ? '破刃' : rule.school + '　' + Math.ceil(b.left) + ' / ' + rule.n) : '';
-      const cue = rule ? (down ? (b.payoff && combat.hasHeavy ? '↓ J　蓄力' : '追击') : rule.answer) : '';
+      const cue = rule
+        ? down
+          ? b.belly && b.gap === b.belly
+            ? '穿腹归鞘'
+            : b.payoff && combat.hasHeavy
+              ? '↓ J　蓄力'
+              : '追击'
+          : rule.answer
+        : '';
       if (this.wardName.textContent !== name) this.wardName.textContent = name;
       if (this.wardCue.textContent !== cue) this.wardCue.textContent = cue;
       this.boss.classList.toggle('openGuard', !!rule && down);

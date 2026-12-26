@@ -1,5 +1,6 @@
 // 七窍京: everything stands. 宵烛 reads a dead man's name off a stone; she finds the gourd that nobody has split; and at the bronze door she stops, because beyond it is white, and a lamp is no use there.
 // What is left of her light goes along in 蝶's lapel. Where the land ends somebody has been waiting, and lets go as well.
+import { playDetail } from '../../drawings/insert.js';
 import { Zhu } from '../../people/zhu.js';
 import { Yin } from '../../people/yin.js';
 import { FLAME, lapel } from '../../people/wick.js';
@@ -47,7 +48,7 @@ export default (S) => {
   S.put(new Gourd(g, ...HUSK));
   S.put(new Rules(g, 8700, 11500));
   const brim = S.put(new Brim(g, EDGE)),
-    yin = S.cast('yin', new Yin(g, { x: EDGE, y: 2 })),
+    yin = S.cast('yin', Object.assign(new Yin(g, { x: EDGE, y: 2 }), { loud: 0 })),
     zhu = S.cast('zhu', new Zhu(g, { pale: PALE[0] })),
     walk = () => {
       zhu.side = 0;
@@ -148,37 +149,43 @@ export default (S) => {
         zhu.come(DOOR - 128, 16);
         zhu.side = 1;
         for (let t = 0; p.x < DOOR - 252 && t < 9; t += 0.05) yield 0.05;
-        yield* S.talk(words.gate.slice(0, 3));
+        door.parting = true;
+        const frame = () => {
+          g.cam.tz = 1.76;
+        };
+        yield* S.talk(words.gate.slice(0, 3), frame);
         p.ctl = false;
         p.vx = 0;
         p.f = 1;
         // a hand to the brow of the mask; what lies on it is snow
         g.cam.look = [p.x + 40, 0.95, 40];
         g.cam.tz = 1.45;
-        zhu.come(p.x + 66, 14);
-        yield 1.7;
-        spill(g, p.x + 6, p.y + 164, 16);
-        g.sfx('drip');
-        yield 1.3;
+        zhu.come(p.x + 113, 18);
+        yield* playDetail(g, 'brow', 3.26, 1.7, () => {
+          spill(g, p.x + 6, p.y + 164, 10);
+          g.sfx('drip');
+        });
         p.ctl = true;
-        yield* S.talk(words.gate.slice(3, 5));
+        yield* S.talk(words.gate.slice(3, 5), frame);
         p.ctl = false;
         g.cam.look = [p.x + 40, 0.95, 30];
         g.cam.tz = 1.45;
         zhu.want = 0.12;
-        yield 0.5;
-        const [lx, ly] = lapel(p);
-        g.fx.fly(zhu.x - 10, zhu.y + 92, { to: () => lapel(p), c: FLAME, life: 2.4, size: 11 });
-        g.sfx('lamp');
-        yield 1.0;
+        yield* playDetail(g, 'ember', 3.18, 1.72, () => {
+          g.sfx('lamp');
+          const [lx, ly] = lapel(p);
+          g.fx.ring(lx, ly, 45, FLAME, 0.77, 0.5);
+          door.carries = true;
+          zhu.pale = 0.97;
+        });
+        // Whether watched, skipped or resumed, her light has changed hands.
         door.carries = true;
-        g.fx.ring(lx, ly, 60, FLAME, 1, 0.6);
         zhu.pale = 0.97;
-        yield 0.9;
         p.ctl = true;
-        yield* S.talk(words.gate.slice(5));
+        yield* S.talk(words.gate.slice(5), frame);
       },
       after(before) {
+        door.parting = false;
         door.open = !lv.inside;
         door.carries = true;
         p.stroll = 1;

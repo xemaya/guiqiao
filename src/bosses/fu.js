@@ -393,7 +393,11 @@ export class Fu extends Keeper {
     this.left = Math.max(0, this.left - 1);
     if (g.hintNow === this.G.tell) g.hintNow = null;
     this.breach();
-    this.stagger(this.left ? N.sunk : N.guard.open);
+    // The last bubble can return from almost the full width of the arena.
+    // Pay back only excess travel time, never delay the close-range opening.
+    const distance = Math.abs(g.player.x - this.x);
+    const travel = this.phase === 2 ? clamp((distance - 310) / 560, 0, 0.92) : 0;
+    this.stagger((this.left ? N.sunk : N.guard.open) + travel);
     if (word) g.popAt(this.x, 300, word, { size: 9, color: '#ffe3ae', glow: '0 0 22px #6a3a10', life: 900 });
   }
 

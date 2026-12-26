@@ -9,23 +9,25 @@ import CAST from './cast.json' with { type: 'json' };
 
 export const paintingUrl = (n) => 'assets/art/' + n + '.webp';
 const ARRIVAL = ['opening/wing', 'opening/receive', 'opening/grip'];
+const CONTACTS = ['close/farewell', 'haoliang/sword'];
 const PORTRAIT = 'opening/portrait';
 export const PAINTINGS = [
   PORTRAIT,
   ...ARRIVAL,
+  ...CONTACTS,
   ...Object.keys(ART).filter((n) => !n.startsWith('room_')),
   ...Object.keys(CAST).map((n) => 'cast_' + n),
 ];
 const CORE = ['cast_hero', 'cast_foes', 'cast_people'];
 const EXTRA = {
-  learn: ['cast_ford', ...ARRIVAL],
+  learn: ['cast_ford', 'haoliang/sword', ...ARRIVAL],
   yard: ['cast_carve', 'desk'],
   four: ['cast_boss', 'cast_ding'],
   ding: ['cast_ding', 'cast_valley', 'cast_carve'],
   ze: ['cast_delta', 'cast_barge', 'insert_tassel', 'marsh_bank', 'marsh_shoal'],
   jing: ['cast_mirror', 'cast_boss', 'cast_carve', 'cast_delta', 'insert_bond'],
-  kun: ['cast_sky', 'cast_kite'],
-  qiao: ['cast_bronze'],
+  kun: ['cast_sky', 'cast_kite', 'insert_tassel', 'haoliang/sword'],
+  qiao: ['cast_bronze', 'close/farewell', 'haoliang/sword'],
   paper: [
     'cast_last',
     'cast_boss',
@@ -36,6 +38,7 @@ const EXTRA = {
     'cast_sky',
     'cast_bronze',
     'insert_palm',
+    'haoliang/sword',
   ],
 };
 function scenery(d) {
@@ -65,7 +68,7 @@ const roads = new Map(
 export const paintingsFor = (d) => roads.get(d.id) || PAINTINGS;
 // The new title is a portrait, the two returning titles are real locations.
 export const FIRST = [...CORE, PORTRAIT, 'opening/wing'];
-export const LAST = [...CORE, 'tree_spring', 'tree_autumn', 'stage'];
+export const LAST = [...CORE, 'tree_spring', 'tree_autumn', 'stage', 'haoliang/sword'];
 
 // These two rooms also load images and generated marks outside the common atlas.
 const court = [...courtTextures, 'hl:thread'];
@@ -109,8 +112,7 @@ export class ChapterArt {
     for (const id of rooms) for (const name of roads.get(id) || PAINTINGS) keep.add(name);
     if (rooms.has(REST.id)) for (const name of court) keep.add(name);
     // Home after an ending is synchronous and still shows the actual bridge.
-    if (ended || rooms.has(BEFORE.id) || rooms.has(ORDER.at(-1).id))
-      for (const name of bankTextures) keep.add(name);
+    if (ended || rooms.has(BEFORE.id) || rooms.has(ORDER.at(-1).id)) for (const name of bankTextures) keep.add(name);
     this.ready.clear();
     if (d) this.ready.add(d.id);
     for (const n of managed) if (!keep.has(n)) this.r.release(n);

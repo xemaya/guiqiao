@@ -39,7 +39,7 @@ const N = {
     n: 3,
     through: 0.4,
     hand: 0.5,
-    open: 3,
+    open: 3.48,
     worth: 1.7,
   },
   rest: 0.6,

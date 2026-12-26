@@ -479,10 +479,12 @@ class Paper extends Foe {
   }
 
   // one sheath, one puppet: the rest of them only shake
-  onCut() {
+  onCut(n, lines, ins, gold, cuts = []) {
     this.marks.length = 0;
     const s = this.g.seq || this.g.t;
-    if (this.of.cutBy === s) this.wob = 1;
+    // A puppet has to be crossed, not merely caught inside a hull or
+    // brushed by the automatic seam at the end of a light combo.
+    if (this.of.cutBy === s || !cuts.some((c) => (!c.free || c.gap) && c.hits.has(this))) this.wob = 1;
     else {
       this.of.cutBy = s;
       this.of.shred(1, this);

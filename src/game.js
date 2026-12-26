@@ -159,7 +159,7 @@ export class Game {
     this.combat.load(D);
     this.level = lv;
     this.ui.pops.innerHTML = '';
-    this.ui.el.classList.remove('atBlade');
+    this.ui.el.classList.remove('atBlade', 'closeView');
     this.ui.card.classList.remove('on');
     this.talk.clear();
     this.film.strike();
@@ -223,6 +223,10 @@ export class Game {
     }
     if (this.talk.on) {
       if (['jump', 'atk', 'dash', 'sheath', 'ok'].includes(k)) this.talk.press(k);
+      return;
+    }
+    if (this.scn?.insert?.timed && !this.player.ctl) {
+      if (k === 'ok') this.scn.insert.skipped = true;
       return;
     }
     if (this.pro && this.pro.key && this.pro.key(k)) return;

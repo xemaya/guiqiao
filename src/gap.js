@@ -1,6 +1,6 @@
 // 间: a line that can be gone through. A dash along it goes in at one end and out at the other, and costs no butterfly.
 // Stones have them, and some people, and some blows: whoever has one keeps it as .gap or hands it over in a rule (rules/rule.js).
-import { clamp, PI, segDist } from './util.js';
+import { clamp, PI, segDist, smooth } from './util.js';
 import { M } from './batch.js';
 
 const GOLD = [1, 0.76, 0.34, 1];
@@ -41,26 +41,17 @@ export function joint(b, q, near, show, held, t, ink = 0) {
     L = Math.max(q.len / 2 + 10, 58),
     k = clamp(0.34 + near * 0.4 + show * 0.4 + (held ? 0.4 : 0)) * (0.86 + 0.14 * Math.sin(t * 5)),
     w = 5 + near * 2.5 + show * 3 + (held ? 3 : 0);
-  for (const e of [-0.66, -0.22, 0.22, 0.66])
-    b.glow(q.x + c * L * e, q.y + s * L * e, L * 0.42 + 16, [1, 0.6, 0.16, 1], (0.16 + near * 0.2 + show * 0.2) * k);
-  b.seam(q.x - c * L, q.y - s * L, q.x + c * L, q.y + s * L, w * 2.1, [1, 0.55, 0.1, 0.55 * k], M.SEAM, 0, 1, 7);
-  b.seam(
-    q.x - c * L,
-    q.y - s * L,
-    q.x + c * L,
-    q.y + s * L,
-    w,
-    [GOLD[0], GOLD[1], GOLD[2], k],
-    M.SEAM,
-    0.35 + show * 0.5,
-    1,
-    3,
-  );
-  if (ink > 0.4) line(b, q.x - c * L, q.y - s * L, q.x + c * L, q.y + s * L, w * 0.5, k * ink);
-  const u = (t * 0.55) % 1;
-  if (near > 0.1 && !held)
-    for (const e of [-1, 1]) b.glow(q.x + c * L * e * u, q.y + s * L * e * u, 13, GOLD, 1.5 * near * Math.sin(u * PI));
-  for (const e of [-1, 1]) b.quad(q.x + c * L * e, q.y + s * L * e, 9, 9, PI / 4 + q.a, [1, 0.84, 0.5, k], M.GLOW, 1.4);
+  for (const e of [-0.6, 0, 0.6]) b.glow(q.x + c * L * e, q.y + s * L * e, L * 0.36 + 16, GOLD, 0.12 * k);
+  line(b, q.x - c * L, q.y - s * L, q.x + c * L, q.y + s * L, w * 0.47, clamp(k + 0.22));
+  const u = (t * 0.65) % 1;
+  for (const e of [-1, 1]) {
+    const x = q.x + c * L * e,
+      y = q.y + s * L * e;
+    if (near > 0.1 && !held) b.glow(q.x + c * L * e * u, q.y + s * L * e * u, 14, GOLD, near * 0.65 * Math.sin(u * PI));
+    b.quad(x, y, 12, 12, PI / 4 + q.a, [0.12, 0.044, 0.008, 0.94], M.GLOW, 0);
+    b.quad(x, y, 8, 8, PI / 4 + q.a, [1, 0.59, 0.07, 0.99], M.GLOW, 0.14);
+    b.quad(x, y, 3.8, 3.8, PI / 4 + q.a, [1, 0.96, 0.64, 1], M.GLOW, 0.4);
+  }
 }
 
 export function line(b, x0, y0, x1, y1, w, a = 1) {
@@ -70,14 +61,14 @@ export function line(b, x0, y0, x1, y1, w, a = 1) {
   b.tube(
     P,
     W.map((v) => v * (w + 2.4)),
-    [0.42, 0.2, 0.02, 0.5 * a],
+    [0.113, 0.034, 0.002, 0.88 * a],
     M.GLOW,
     0,
   );
   b.tube(
     P,
     W.map((v) => v * w),
-    [0.93, 0.6, 0.1, a],
+    [0.99, 0.387, 0.022, a],
     M.GLOW,
     0,
   );
@@ -97,28 +88,55 @@ export function strained(b, q, t, pull, held) {
     s = Math.sin(q.a),
     L = q.len / 2,
     j = held ? Math.sin(t * 70) * 1.6 : Math.sin(t * 46) * 2.4 * pull;
-  if (!held) {
-    b.glow(q.x, q.y, 70, [1, 0.2, 0.08, 1], 0.4 + 0.2 * Math.sin(t * 6));
-    for (const e of [-1, 1])
-      for (let i = 0; i < 3; i++) {
-        // red strokes that run outwards, away from each other
-        const u = (t * 0.9 + i / 3) % 1,
-          a = 12 + u * (L - 8);
-        b.seam(
-          q.x + c * a * e,
-          q.y + s * a * e,
-          q.x + c * (a + 26) * e,
-          q.y + s * (a + 26) * e,
-          6,
-          [1, 0.22, 0.08, 0.95 * Math.sin(u * PI)],
-          M.SEAM,
-          0.9,
-        );
-      }
-  } else
-    for (const [w, a] of [
-      [16, 0.35],
-      [6, 1],
-    ])
-      b.seam(q.x - c * L, q.y - s * L + j, q.x + c * L, q.y + s * L - j, w, [0.5, 0.96, 1, a], M.SEAM, 0.9);
+  if (held) {
+    const path = [-1, -0.56, 0, 0.56, 1].map((u) => [q.x + c * L * u, q.y + s * L * u - j * u]);
+    b.tube(path, [0.9, 3, 4, 3, 0.9], [0.029, 0.102, 0.117, 0.84], M.GLOW, 0, 0);
+    b.tube(path, [0.5, 1.8, 2, 1.8, 0.5], [0.28, 0.9, 0.94, 1], M.GLOW, 0.27, 0);
+    return;
+  }
+  // A broken red silk cord has two separate ends, each under tension.
+  // Paint opaque vermilion over ink, not over a continuous gold cut.
+  const tension = 0.5 + 0.5 * Math.sin(t * 5.6);
+  for (const side of [-1, 1]) {
+    const path = [],
+      width = [];
+    const pinch = 6 + 7 * tension;
+    for (let i = 0; i <= 13; i++) {
+      const u = i / 13,
+        d = side * (pinch + (L - pinch) * u);
+      const sway = (1 - u) * ((3 + 1.8 * Math.sin(5 * u + t * 7)) * side + j * 0.53);
+      path.push([q.x + c * d - s * sway, q.y + s * d + c * sway]);
+      width.push((2.8 + Math.sin(PI * u) * 2.3 + u * 0.42) * (1 - 0.25 * u));
+    }
+    b.tube(
+      path,
+      width.map((r) => r + 1.8),
+      [0.112, 0.008, 0.012, 0.91],
+      M.GLOW,
+      0,
+      0,
+    );
+    b.tube(path, width, [0.95, 0.043, 0.018, 0.98], M.GLOW, 0.12, 0);
+    const u = (t * 0.85) % 1;
+    const shimmer = width.map((r, i) => r * 0.49 * smooth(0.24, 0.0, Math.abs(u - i / 13)));
+    b.tube(path, shimmer, [1, 0.44, 0.085, 0.9], M.GLOW, 0.18, 0);
+    b.glow(...path[0], 20, [1, 0.13, 0.05, 1], 0.28 + tension * 0.2);
+    for (const z of [-1, 1]) {
+      const [x, y] = path[0],
+        dx = -side * pinch * 0.75,
+        dy = z * (3.6 + 3 * tension);
+      b.tube(
+        [
+          [x, y],
+          [x + c * dx * 0.7 - s * dy * 0.2, y + s * dx * 0.7 + c * dy * 0.2],
+          [x + c * dx - s * dy, y + s * dx + c * dy],
+        ],
+        [1.55, 1, 0.15],
+        [0.78, 0.07, 0.025, 0.96],
+        M.GLOW,
+        0,
+        0,
+      );
+    }
+  }
 }
