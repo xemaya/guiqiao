@@ -108,6 +108,54 @@ window.auto = (
       else go = [Math.abs(L.gap.x - p.x) < 150 ? 0 : Math.sign(L.gap.x - p.x), 0];
       return true;
     }
+    // 浮桥: the same with people on it
+    const F = g.rules.find((r) => r.folk && !r.done && Math.abs(r.x - p.x) < 900);
+    if (F) {
+      if (F.seam) go = [0, 0];
+      else if (F.st === 'hang' && Math.abs(F.gap.x - p.x) < 215 && p.ground) p.canDash && K(F.gap);
+      else {
+        // come down on the near bank first, whatever she was doing up there
+        const to = F.gap.x - 160 - p.x;
+        go = [Math.abs(to) < 40 ? 0 : Math.sign(to), 0];
+      }
+      return 'stay';
+    }
+    // 金笼: along the line in the nearer bars
+    const H = B && B.cage && !B.over && !B.open && B.cage.w && !B.cage.from && !held.length && B.cage;
+    if (H && R() < skill * 0.7) {
+      const q = H.sides.map((k) => k.gap).sort((c, d) => Math.abs(c.x - p.x) - Math.abs(d.x - p.x))[0];
+      if (Math.abs(q.x - p.x) < 200 && p.canDash) return K(q);
+      go = [Math.sign(q.x - p.x), 0];
+      return true;
+    }
+    // 满天的线: up and across
+    if (B && B.harp && B.phase > 2 && !B.over && !B.open) {
+      if (p.seams.some((k) => (k.harp || []).some((q) => !q.cut))) {
+        go = [0, 0];
+        p.press('sheath');
+        return true;
+      }
+      if (p.ground && p.canDash && R() < skill * 0.35) {
+        go = [p.x < B.mid ? 1 : -1, 1];
+        p.press('dash');
+        return true;
+      }
+    }
+    // 提线飞仙: over her head
+    if (n && n.e.kind === 'xian' && n.e.awake) {
+      const d = Math.abs(n.e.x - p.x),
+        s = Math.sign(n.e.x - p.x) || p.f;
+      if (p.seams.some((k) => n.e.nicked.has(k))) {
+        go = [0, 0];
+        p.press('sheath');
+        return true;
+      }
+      if (p.canDash && d > 60 && d < 300 && R() < skill * 0.5) {
+        go = [s, n.e.low ? 0 : 1];
+        p.press('dash');
+        return true;
+      }
+    }
     // 玉骸: one of its three lines shows. Along it, the way each of them lies
     if (B && B.lit_ && !held.length) {
       const q = B.gap,
@@ -295,7 +343,7 @@ window.auto = (
       }
       // the road: jump at edges, go up to lamps when the next ground is far
       const y = p.y + 12;
-      if (!(n && n.d < 500 && fl(p.x, y) !== null && n.e.awake)) {
+      if (gw !== 'stay' && !(n && n.d < 500 && fl(p.x, y) !== null && n.e.awake)) {
         if (p.ground && fl(p.x + 70, y) === null) {
           ax = 1;
           p.press('jump');

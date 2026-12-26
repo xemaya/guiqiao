@@ -94,7 +94,8 @@ export class Stage {
         q.st = 'on';
         q.live = q.foes.map((o) => this.spawn(o));
       }
-      if (q.waves && p.x > q.at) {
+      if (q.waves && p.x > q.at && (q.y === undefined || p.y > q.y - 90)) {
+        // y: up there, not for somebody who is just falling past it
         q.st = 'on';
         q.w = 0;
         g.arena = { lock: q.lock, t: 0 };

@@ -19,6 +19,7 @@ const CHAPTER = {
     ding: '第二章 · 无厚谷',
     ze: '第三章 · 涸辙泽',
     jing: '第四章 · 罔两城',
+    kun: '第五章 · 扶摇海',
   },
   dreams = [BEFORE, ...ORDER],
   own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -186,7 +187,7 @@ export function enter(g, spec) {
   const at = big ? null : s.at ? { x: s.at, y: 0, lock: s.lock || [s.at - 700, s.at + 700] } : spot(D, L[0][0].key);
   if (s.at) at.y = D.level().floorAt(s.at, 900) || 0;
   p.flaskMax = flasks(big ? s.tries : 0);
-  g.combat.restore({ ...g.combat.record, heavy: true }); // whatever may be needed against him; nothing is written down here
+  g.combat.restore({ ...g.combat.record, heavy: true, butterfly: g.combat.record.butterfly || (D.chapter || 0) > 4 }); // whatever may be needed against him; nothing is written down here
   g.load(D.id, at && { x: at.x, y: at.y });
   g.stat.deaths = 0;
   p.ctl = true;

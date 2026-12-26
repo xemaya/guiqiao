@@ -349,6 +349,26 @@ const KNOW = {
       if (b.move === 'lun' || b.line) return (a.set(0, 0), a.soon(), true);
       return false;
     },
+    // 鲁侯: along the gold line in the nearer bars, and home; three cages, and the roof comes down on him
+    niao(a, b, n) {
+      const { p } = a,
+        c = b.cage;
+      if (b.open || b.st === 'stun') return n ? burst(a, n) : false;
+      if (p.seams.some((s) => s.gap && s.gap.src === c)) return (p.press('sheath'), true);
+      const m = c.next && c.sides.map((q) => c.next.x + q.s * c.next.w).find((x) => Math.abs(x - p.x) < 80);
+      if (m !== undefined && c.next && c.next.t > c.next.T - 0.6)
+        return (a.set(Math.sign(c.next.x - p.x) || 1, 0), true);
+      if (send(a) || (n && glance(a, n))) return true;
+      if (c.w && !c.from) {
+        const q = c.sides.map((k) => k.gap).sort((u, v) => Math.abs(u.x - p.x) - Math.abs(v.x - p.x))[0],
+          s = Math.sign(q.x - p.x) || 1,
+          w = p.canDash && p.thread(s, 0);
+        if (w && w.q === q) (a.set(s, 0), p.press('dash'));
+        else a.set(Math.abs(q.x - p.x) < 60 ? -s : s, 0);
+        return true;
+      }
+      return b.move === 'long' || false;
+    },
     // 影主: whatever undid the one whose shape it has. Then it is her: across her own roads before its blade is home
     jing(a, b, n, T) {
       const { p } = a;
@@ -585,6 +605,21 @@ const KNOW = {
       const { p, g } = a,
         k = b.knot,
         S = p.seams.length;
+      if (b.phase > 2 && !b.open && b.st !== 'stun') {
+        // nine strings: from the ground, up and across, as many as lie that way
+        const L = b.harp.L.filter((q) => !q.cut && q.k > 0.6),
+          mine = p.seams.flatMap((s) => s.harp || []).filter((q) => !q.cut).length;
+        if (mine && (mine >= 2 || !p.canDash || b.left <= mine)) return (p.press('sheath'), true);
+        const red = L.find((q) => q.hum > 0.55 && Math.abs(q.x - p.x) < 60);
+        if (red) return (a.soon(), a.set(Math.sign(p.x - red.x) || 1, 0), true);
+        if (n && glance(a, n)) return true;
+        if (!p.canDash) return mine ? (p.press('sheath'), true) : false;
+        const on = (s) => L.filter((q) => (q.x - p.x) * s > q.y - p.cy + 14 && (q.x - p.x) * s < 285).length,
+          s = on(1) >= on(-1) ? 1 : -1;
+        if (on(s) && p.cy > 60) return (a.set(s, 1), p.press('dash'), true);
+        a.set(Math.sign(b.mid - p.x) || 1, 0);
+        return true;
+      }
       if (b.open) {
         if (b.segs.length < 4) return n ? burst(a, n) : false;
         if (S >= 2 || (S && !p.canDash)) p.press('sheath');
@@ -674,6 +709,35 @@ const KNOW = {
   },
   // and what some of the others are
   FOE = {
+    // 提线飞仙: over her head, slantwise, and home. When she lies there, flat will do
+    xian(a, e, n) {
+      const { p } = a,
+        dx = Math.abs(e.x - p.x);
+      if (p.seams.some((s) => e.nicked.has(s))) return (p.press('sheath'), true);
+      if (glance(a, n)) return true;
+      if (!p.canDash) return p.seams.length ? (p.press('sheath'), true) : (a.cut(e), true);
+      if (e.low) {
+        if (dx < 300) (a.set(a.face(e), 0), p.press('dash'));
+        else a.set(a.face(e), 0);
+        return true;
+      }
+      if (dx < 70) a.set(-a.face(e), 0);
+      else if (dx < 270 && p.ground) (a.set(a.face(e), 1), p.press('dash'));
+      else a.set(a.face(e), 0);
+      return true;
+    },
+    // 九韶钟官: nothing goes before his ring. Back to him with it, and then everything
+    zhong(a, e, n) {
+      const { p, g } = a,
+        q = g.haz.find((h) => h.from === e && h.v && h.dir && !h.back && (p.x - h.x) * h.dir > -20);
+      if (e.st === 'hurt') return burst(a, n);
+      if (clear(a)) return true;
+      if (glance(a, n)) return true;
+      if (q) return (a.soon(), true);
+      if (e.st === 'wind') return true;
+      a.cut(e);
+      return true;
+    },
     // 替名贵人: stand still, and it has to stand still too
     ti(a, e, n, T) {
       if (glance(a, n)) return true;

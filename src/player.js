@@ -582,9 +582,9 @@ export class Player {
       bs = 1e9;
     for (const e of this.g.targets()) {
       const ex = e.x - this.x,
-        ey = e.cy - this.cy,
+        ey = ((dy > 0 && e.high) || e.cy) - this.cy, // high: what there is to be cut of it is over its head
         d = hyp(ex, ey);
-      if (d > T.aimR || d < 1) continue;
+      if (d > T.aimR || d < 1 || (dx && dy && e.aside)) continue; // aside: slantwise she is after something else just now
       const c = (ex * dx + ey * dy) / d;
       if (c < Math.cos(T.aim) || this.g.block(this.x, e.x, this.y, 0) !== null) continue;
       const sc = d * (2.2 - c);

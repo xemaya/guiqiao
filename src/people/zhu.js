@@ -30,6 +30,7 @@ export class Zhu extends Person {
     this.dist = BACK; // and so far
     this.asked = false; // somebody wants a word of her
     this.stay = 0;
+    this.sits = false;
     this.way = 1; // where the two of them are going: 1 to the right
     this.turned = 0;
   }
@@ -114,7 +115,7 @@ export class Zhu extends Person {
     this.y += this.vy * dt;
     const go = Math.abs(this.vx) > 60;
     this.f = this.back && go ? sign(this.vx) : sign(p.x - this.x);
-    this.pose = go || Math.abs(this.vy) > 60 ? 'fly' : 'stand';
+    this.pose = go || Math.abs(this.vy) > 60 ? 'fly' : this.sits ? 'sit' : 'stand';
     const light = this.back ? !this.here : this.far && Math.hypot(this.tx - this.x, this.ty - this.y) < 160;
     this.near = damp(this.near, light ? 0 : 1, 2.4, dt);
     this.lit = damp(this.lit, this.want, 5, dt);

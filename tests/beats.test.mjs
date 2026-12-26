@@ -493,6 +493,7 @@ test('宵烛：没话说看不见，有话说从身后亮出来，说完就灭',
     ['ding', 1800],
     ['ze', 7600],
     ['jing', 7300],
+    ['kun', 13400],
   ]) {
     begin(id, x, { bridge: false });
     for (const q of g.groups) q.st = 'done';

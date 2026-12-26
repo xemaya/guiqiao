@@ -1,11 +1,14 @@
-// 纸鸢龙: a kite as long as a street. Its body is one painted strip on a line of hoops; a road along it cuts every hoop at once.
+// 纸鸢: a kite as long as a street, and in its belly the one who built it. Its body is one painted strip on a line of hoops; a road along it cuts every hoop at once.
+// What she asks: leave the body alone and cut what holds it up. For two of its ages that is one string; in the third the whole sky hangs full of them.
 import { clamp, lerp, damp, hyp, PI, E, rnd, sign, chance, pick, wrap } from '../util.js';
 import { Batch, M, STRIDE } from '../batch.js';
-import { stamp, ribbon, frameOf } from '../figure.js';
+import { Figure, stamp, ribbon, frameOf } from '../figure.js';
 import { Foe } from '../foes/foe.js';
 import { WARN } from '../boss.js';
+import { Freed } from '../foes/freed.js';
+import { Keeper, Pillar } from './pillar.js';
+import { Harp } from './harp.js';
 import { Rule } from '../rules/rule.js';
-import { Guarded } from './guard.js';
 
 const RED = [0.9, 0.08, 0.05, 1],
   GOLD = [1, 0.6, 0.16, 1],
@@ -20,24 +23,24 @@ const SP = 84,
   HOOP = 316,
   HK = 0.27;
 const N = {
-  // two phases; at the second share of `turn` he only speaks
   hp: 5800,
   need: 24,
   turn: [0.55, 0.24],
-  slow: [1, 0.84],
-  rest: [0.65, 0.35],
+  slow: [1, 0.84, 0.88],
+  rest: [0.65, 0.35, 0.4],
   moves: [
     ['dive', 'claw', 'coil', 'spit', 'sweep'],
     ['twice', 'claw', 'coil', 'spit', 'sweep', 'fire'],
+    ['dive', 'claw', 'spit'], // and 拨弦 in between, more often than not
   ],
   // his body: what one hoop can take, how many he has, how many when he changes;
   // with fewer than `few` left he grows back to `back`
-  hoops: { hp: 62, first: 12, soar: 13, few: 6, back: [8, 11] },
+  hoops: { hp: 62, first: 12, soar: 13, few: 6, back: [8, 11, 8] },
   dive: { wind: { first: 0.7, then: 0.5 }, d: 16, v: 1750 }, // twice: three of them in a row
-  claw: { n: [2, 3], wind: { first: 0.54, then: 0.4 }, d: 14 },
+  claw: { n: [2, 3, 2], wind: { first: 0.54, then: 0.4 }, d: 14 },
   sweep: { wind: 0.68, d: 15, v: 1550 },
   coil: { time: 2.1, d: 15 },
-  spit: { n: [5, 8], wind: 0.55, step: [0.24, 0.17], d: 11, v: 900 },
+  spit: { n: [5, 8, 5], wind: 0.55, step: [0.24, 0.17, 0.2], d: 11, v: 900 },
   fire: { v: 1050, step: 118, wind: 0.62, d: 14 }, // step: between two flames; wind: how long the ground takes to answer
   // 线: he is held up by one string, tied to one hoop of him; the knot rides `knot` above it. Go up there and through it, and sheathe (or cut at it `fray` times):
   // he comes down, all of him, along the ground. While it holds, his hoops are pulled tight and a seam only dents them
@@ -46,8 +49,17 @@ const N = {
     through: 0.42,
     open: 4.4,
     worth: 1.5,
-    tell: { k: [['W', 'K'], '上去，穿过线头', ['L'], '归鞘'], big: '有一根线提着他' },
+    tell: { k: [['W'], '加左右，再按', ['K'], '穿过线头', ['L'], '归鞘'], big: '有一根线提着她' },
   },
+  // 折翼: nine silver strings instead of the one. Three of them, and down she comes
+  strings: {
+    n: 3,
+    through: 0.42,
+    open: 4.4,
+    worth: 1.5,
+    tell: { k: [['K'], '斜着穿过去，断三根', ['L'], '归鞘'], big: '满天都是线' },
+  },
+  bo: { wind: 0.9, d: 15, often: 0.62 },
   bare: 2.6, // all his hoops gone, and the string still whole: that long till he has pulled in new ones
   knot: 165,
   sight: 300, // the knot stays at least this near the middle of the picture; its edge is at 376
@@ -71,6 +83,11 @@ class Seg extends Foe {
     this.fl = 0;
     this.p0 = this.p1 = null;
     this.u = 69 + (this.i % 6) * HOOP;
+  }
+
+  // while the strings are up they are what a slanting dash is for
+  get aside() {
+    return this.d.aside;
   }
 
   onPass(p, a) {
@@ -222,7 +239,7 @@ class Knot extends Foe {
   }
 
   get aim() {
-    return this.d.left > 0 && !this.d.over && this.d.st !== 'intro';
+    return this.d.phase < 3 && this.d.left > 0 && !this.d.over && this.d.st !== 'intro';
   }
 
   onPass() {
@@ -315,11 +332,11 @@ class Tether extends Rule {
   }
 }
 
-export class Dragon extends Guarded {
+export class Dragon extends Keeper {
   static is = {
     name: '纸鸢',
-    ages: ['鸢', '鹏'],
-    turn: [N.turn[0]],
+    ages: ['鲲', '鹏', '折翼'],
+    turn: N.turn,
     moves: {
       dive: ['俯冲', '白'],
       claw: ['爪', '白'],
@@ -328,6 +345,7 @@ export class Dragon extends Guarded {
       sweep: ['贴地冲', '红'],
       twice: ['连冲三次', '白', 2],
       fire: ['落火', '地', 2],
+      bo: ['拨弦', '红', 3],
     },
   };
 
@@ -358,8 +376,14 @@ export class Dragon extends Guarded {
     this.knot = new Knot(g, { x: this.px, y: this.py, d: this });
     g.foes.push(this.knot);
     g.rule(Tether).d = this;
+    this.harp = g.rule(Harp);
+    this.harp.of(this);
     this.tie();
     this.run(this.enter());
+  }
+
+  get aside() {
+    return this.phase > 2 && !this.open && !this.over;
   }
 
   get cy() {
@@ -420,7 +444,35 @@ export class Dragon extends Guarded {
   recover() {
     super.recover();
     this.fell = null;
-    this.tie();
+    if (this.phase > 2) this.harp.string();
+    else this.tie();
+  }
+
+  // some of the nine have been cut through
+  plucked(n) {
+    if (this.over || this.open || this.phase < 3) return;
+    this.poise += 1;
+    this.wear(n);
+  }
+
+  // none of her ages is skipped, however hard she is struck
+  hurtBy(d) {
+    const T = N.turn[this.phase - 1];
+    if (!T || this.over) return super.hurtBy(d);
+    const least = T * this.maxHp;
+    this.hp += 1e5;
+    super.hurtBy(d);
+    this.hp -= 1e5;
+    if (this.hp >= least) return;
+    this.hp = least - 0.5;
+    if (this.st === 'stun') this.stunT = Math.min(this.stunT, 0.4);
+  }
+
+  // all the strings there are, at one stroke
+  onButterfly(power) {
+    const r = super.onButterfly(power);
+    if (r && !this.over && !this.open) this.phase > 2 ? this.harp.all() : this.unstring();
+    return r;
   }
 
   // steer: turn toward a point, never faster than `turn`
@@ -481,7 +533,7 @@ export class Dragon extends Guarded {
       return;
     }
     const set = this.by(N.moves).filter((s) => s !== this.last && s !== this.last2);
-    const m = this.force || pick(set);
+    const m = this.force || (this.phase > 2 && this.last !== 'bo' && chance(N.bo.often) ? 'bo' : pick(set));
     this.force = null;
     this.last2 = this.last;
     this.last = m;
@@ -528,6 +580,21 @@ export class Dragon extends Guarded {
     this.want = 0;
     this.tick = (dt) => this.fly(this.mid, 430, 950, 4.4, dt);
     yield 0.42;
+  }
+
+  // 拨弦: three of the strings begin to shiver, and turn red; then they come all the way down
+  *bo(k) {
+    const g = this.g,
+      p = g.player;
+    const o = rnd(9);
+    this.tick = (dt) =>
+      this.fly(this.mid + Math.sin(this.t * 0.9 + o) * 380, 470 + Math.sin(this.t * 2 + o) * 50, 420, 3, dt);
+    this.want = 0.5;
+    this.harp.hum(p.x + p.vx * 0.15, N.bo.wind * k);
+    yield* this.lead(N.bo.wind * k, true);
+    this.want = 0;
+    this.harp.strike(N.bo.d);
+    yield 0.75;
   }
 
   *twice(k) {
@@ -796,6 +863,7 @@ export class Dragon extends Guarded {
     this.line = this.floor = this.eye = null;
     this.want = 0;
     this.swing = 0;
+    if (this.harp) this.harp.quiet();
   }
 
   finish() {
@@ -805,7 +873,12 @@ export class Dragon extends Guarded {
     this.halt();
     this.onBreak();
     this.st = 'end';
+    this.phase = 3;
+    this.hp = 0;
+    this.harp.off();
+    for (const h of g.haz) h.gone = 1;
     g.haz = [];
+    g.hintNow = null;
     g.slow = 1.4;
     g.stop(0.2);
     g.shake(20);
@@ -829,7 +902,7 @@ export class Dragon extends Guarded {
     };
   }
 
-  // only the head is left, hanging on its string. She cuts the string; then there is no wind either
+  // the head comes down and splits, and there is somebody in it: she hangs on the last string there is. Behind her, out of the clouds, the axle
   *fall_(n) {
     const g = this.g,
       p = g.player;
@@ -838,40 +911,95 @@ export class Dragon extends Guarded {
     g.cam.look = [(this.x + p.x) / 2, 0.6];
     p.f = sign(this.x - p.x || 1);
     this.squeal = 0.7;
-    yield 0.7;
-    yield* this.talk(this.script.out);
-    p.rig.play('sheath', [
-      [0.07, 'glide', { x: 10 }, { x: 2 }],
-      [0.5, 'sh1', {}, {}],
-    ]);
-    g.sfx('sheath');
-    yield 0.55;
-    p.rig.play('click', [[1.2, 'sh2', {}, {}]]);
-    g.sfx('click', 3);
-    g.v.flash = 0.6;
-    g.shake(16);
-    this.cutT = 0;
-    g.wind = 0;
-    yield 1.0;
+    yield 0.9;
     const L = [
       [this.x, this.py, 0.5],
       [this.x, this.py, -0.7],
     ];
-    this.gone = true;
     this.draw(new Batch(9000));
     g.slay(this, L, 1, 0.5, true);
     g.fx.petals(this.x, this.py, 70, [RED, GOLD, CREAM, TEAL], 700, 0.4);
-    for (let i = 0; i < 16; i++)
-      g.fx.fly(this.x + rnd(-40, 40), this.py + rnd(-40, 40), { c: GOLD, life: rnd(1.5, 4) });
+    this.tick = null;
+    const x = p.x < this.mid ? this.mid + 230 : this.mid - 230;
+    this.axle = new Pillar(x, 24, 1500, { w: 118, tint: [1.3, 0.98, 0.5, 1] });
+    this.her = new Figure('foes', 'fan', { lamp: 0, hip: 78, first: 'glide', scale: 0.86 });
+    this.her.tint = [1.08, 0.86, 0.7, 1];
+    Object.assign(this, { bare: 1, x, y: 300, w: 22, h: 156, f: sign(p.x - x || 1), vx: 0, vy: 0, hang: 1 });
+    this.y0 = 300;
+    yield 0.8;
+    this.axle.up = 1;
+    g.cam.look = [x, 0.7, 60];
+    p.f = sign(x - p.x || 1);
     g.sfx('whale');
+    yield 1.6;
+    yield* this.part(
+      180,
+      [x, 0.35],
+      (q) => {
+        q.x = x;
+        q.y = 82;
+      },
+      { k: [['K'], '穿过母轴上的金缝'] },
+    );
+  }
+
+  // the axle stops. Ten thousand eight hundred strings let go at once; and there is a wind up here, and it lets them down
+  *apart() {
+    const g = this.g,
+      p = g.player,
+      X = this.x;
+    p.ctl = false;
+    this.broken();
+    g.slow = 1.2;
+    g.sfx('beng');
+    g.sfx('slam');
+    g.shake(24);
+    this.axle.fall(g, 82);
+    p.f = sign(X - p.x || 1);
+    g.cam.look = [(X + p.x) / 2, 0.8, 90];
+    yield 0.9;
+    const F = g.rule(Freed);
+    for (let i = 0; i < 9; i++)
+      F.drop({
+        x: clamp(this.mid + (i - 4) * 168 + rnd(-40, 40), this.lock[0] + 40, this.lock[1] - 40),
+        y: 780 + rnd(0, 420),
+        f: i & 1 ? 1 : -1,
+        as: ['fan', 'bow', 'fan', 'spear'][i & 3],
+      });
+    g.sfx('silk');
+    yield 1.1;
+    g.sfx('wind');
+    g.fx.ring(this.mid, 60, 900, [0.8, 0.94, 1, 1], 1.4, 1.2, 0.3);
+    yield 2.6;
+    this.tick = (dt) => (this.y0 = damp(this.y0, 74, 1.5, dt));
+    yield 1.2;
+    const T = this.script.out;
+    yield* this.talk(T.slice(0, 5));
+    yield 0.3;
+    // and the last one
+    g.sfx('snip');
+    this.hang = 0;
+    this.tick = (dt) => {
+      if (this.y0 <= 0) return;
+      this.vy -= 1700 * dt;
+      this.y0 = Math.max(0, this.y0 + this.vy * dt);
+      if (this.y0) return;
+      g.sfx('land');
+      g.fx.dust(this.x, 0, 8, 0);
+      this.her.squash(-4);
+    };
+    yield 1;
     g.cam.look = null;
-    g.stage.cleared();
+    p.ctl = true;
+    this.tick = null;
+    g.stage.cleared('walk');
   }
 
   // the string goes up out of the picture. Nobody has seen the hand
   string(b) {
-    const c = this.cutT !== undefined ? this.cutT : this.fell ? (this.fell.t += 1 / 60) : undefined,
+    const c = this.fell ? (this.fell.t += 1 / 60) : undefined,
       last = this.over,
+      none = this.phase > 2 && !last,
       on = this.knot.on || this,
       hx = last ? this.px - Math.cos(this.ang) * 30 : on.x,
       hy = last ? this.py + 34 : on.cy,
@@ -895,7 +1023,7 @@ export class Dragon extends Guarded {
       ]);
       w.push(last ? 1.7 : 2.3);
     }
-    if (c === undefined || c < 1.2) {
+    if (!none && (c === undefined || c < 1.2)) {
       b.tube(P, w, [0.42, 0.05, 0.02, 1], M.GLOW, 0, 0);
       b.tube(
         P.map(([x, y]) => [x + 1, y + 1]),
@@ -908,7 +1036,28 @@ export class Dragon extends Guarded {
     }
   }
 
+  // she herself, at the end of a string
+  hangs(dt) {
+    this.base(dt);
+    this.drive(dt);
+    this.axle.step(dt);
+    const p = this.g.player,
+      sw = this.hang ? Math.sin(this.t * 1.5) : 0;
+    this.y = this.y0;
+    if (!this.parting) this.f = sign(p.x - this.x || 1);
+    this.her.update(
+      dt,
+      this.x + sw * 9,
+      this.y,
+      this.f,
+      this.hang ? 'glide' : this.y > 0 ? 'hurt' : 'sleep',
+      { r: sw * 0.08 },
+      8,
+    );
+  }
+
   update(dt) {
+    if (this.bare) return this.hangs(dt);
     this.base(dt);
     this.bit = (this.bit || 0) - dt;
     this.squeal = (this.squeal || 0) - dt;
@@ -939,12 +1088,13 @@ export class Dragon extends Guarded {
       this.run(this.soar());
       this.bark(this.script.p2);
     }
-    if (this.phase === 2 && !this.told3 && this.hp < this.maxHp * N.turn[1] && !this.over) {
-      this.told3 = 1;
-      this.turns = []; // The last scripted HP gate has already fired.
-      this.bark(this.script.p3);
+    if (this.phase === 2 && this.hp < this.maxHp * N.turn[1] && this.st === 'fight' && !this.over) {
+      this.phase = 3;
+      this.halt();
+      this.onBreak();
+      this.poise = 0;
+      this.run(this.fold());
     }
-    if (this.cutT !== undefined) this.cutT += dt;
     const ox = this.px,
       oy = this.py;
     this.px += Math.cos(this.ang) * this.spd * dt;
@@ -1014,7 +1164,7 @@ export class Dragon extends Guarded {
     g.slow = 0.5;
     this.season = 1;
     this.st = 'soar';
-    g.ui.chapter('鹏', '水击三千里，抟扶摇而上', 2600);
+    g.ui.chapter('鹏', '水击三千里，抟扶摇而上者九万里', 2600);
     this.tick = (dt) => this.fly(this.mid + Math.cos(this.t * 2) * 440, 430 + Math.sin(this.t * 4) * 130, 950, 5, dt);
     for (let i = 0; i < 12; i++) {
       g.shake(9);
@@ -1038,6 +1188,26 @@ export class Dragon extends Guarded {
     this.st = 'fight';
     this.force = 'fire';
     this.next(0.3);
+  }
+
+  // one string was not enough. She lets down all she has
+  *fold() {
+    const g = this.g;
+    this.G = N.strings;
+    this.recover();
+    this.left = this.kept = this.G.n;
+    g.sfx('roar');
+    g.slow = 0.5;
+    this.st = 'soar';
+    g.ui.chapter('折翼', '', 2200);
+    this.tick = (dt) =>
+      this.fly(this.mid + Math.cos(this.t * 1.6) * 300, 470 + Math.sin(this.t * 3.2) * 60, 620, 4, dt);
+    this.bark(this.script.p3);
+    yield 1.9;
+    if (this.segs.length < N.hoops.back[2]) this.grow(N.hoops.back[2]);
+    this.st = 'fight';
+    this.force = 'bo';
+    this.next(0.1);
   }
 
   hd(x, y, w = 0) {
@@ -1068,6 +1238,26 @@ export class Dragon extends Guarded {
   draw(b) {
     const o = this.own;
     o.reset();
+    if (this.bare) {
+      this.axle.draw(b);
+      // up to where it was made fast, and that is not there any more
+      if (this.hang)
+        b.tube(
+          [
+            [this.x + 4, this.y + 118],
+            [this.x + 2, this.y + 700],
+            [this.x, 1500],
+          ],
+          [1.2, 1.1, 1],
+          [0.92, 0.96, 1, 0.8],
+          M.GLOW,
+          0.7,
+          0,
+        );
+      this.her.draw(o);
+      this.paint(b);
+      return;
+    }
     const roar = this.jaw > 0.5,
       tn = this.tint(this.hot);
     stamp(o, 'kite', roar ? 'roar' : 'head', (x, y, w) => this.hd(x, y, w), { tint: tn, e: this.fl > 0 ? 0.8 : 0 });
@@ -1082,10 +1272,23 @@ export class Dragon extends Guarded {
   }
 
   overlay(b) {
+    if (this.bare) {
+      const p = this.g.player;
+      if (this.parting)
+        this.axle.line(
+          b,
+          this.road,
+          p.seams.some((s) => s.gap && s.gap.src === this),
+          this.t,
+          this.g.env ? this.g.env.ink : 0,
+        );
+      return;
+    }
     this.string(b);
     this.ring(b);
     this.knot.show(b);
     if (this.knot.aim) this.pips(b, this.knot.x, this.knot.cy + 56, 1);
+    else if (this.phase > 2) this.pips(b, this.px, this.py + 118, 1);
     if (this.line && this.line.a !== undefined) {
       const k = clamp(this.line.t / this.line.T);
       const q = this.mouth();

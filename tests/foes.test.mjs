@@ -8,12 +8,12 @@ import { ORDER, dreamOf } from '../src/dreams/index.js';
 const G = await boot({ also: RING }),
   { g, bot } = G;
 g.render = () => {};
-const AT = { four: 11300, ding: 17470, ze: 5600, jing: 9000, kun: 9000, paper: 3000 },
+const AT = { four: 11300, ding: 17470, ze: 5600, jing: 9000, kun: 17800, paper: 3000 },
   HOME = {
     ding: ['chop', 'hook', 'ward', 'jian', 'lu'],
     ze: ['han', 'jiao', 'nu', 'shi', 'zui'],
     jing: ['ti', 'ci', 'deng'],
-    kun: ['dove', 'cicada', 'gale'],
+    kun: ['dove', 'gale', 'xian', 'zhong'],
     paper: ['shade', 'penumbra', 'skull'],
   };
 const fights = (id) =>
@@ -96,7 +96,7 @@ test('新兵头一回露面都是单独一个', () => {
       if (fresh[0] !== 'penumbra') assert.equal(w.length, 1, `${id} ${fresh[0]}`);
       seen.add(fresh[0]);
     }
-    assert.equal(seen.size, 3);
+    assert.equal(seen.size, HOME[id].length);
   }
 });
 
@@ -114,7 +114,8 @@ test('两痕一收：枪兵照样断，新兵一个都不断', () => {
 
 test('睡着的都是一刀的事', () => {
   for (const id of ['kun', 'paper'])
-    for (const k of HOME[id]) {
+    // 钟官一百年没敢停手，从来不睡
+    for (const k of HOME[id].filter((q) => q !== 'zhong')) {
       bot.play(null, id);
       const p = g.player,
         X = AT[id];
@@ -183,13 +184,6 @@ test('学鸠：追着穿它就飞高，格开它扑下来那一下它就落地',
   assert.ok(e.felled && e.hp <= 8);
 });
 
-test('蜩：归鞘只断得了壳，砍掉壳再断', () => {
-  const { p, L } = meet('kun', [['cicada', 220]]),
-    e = L[0];
-  twoAndHome(p, e);
-  assert.ok(!e.gone);
-});
-
 // the hand that knows what each is afraid of, and the one that does not (tools/duel.js)
 vm.runInThisContext(
   await (await import('node:fs/promises')).readFile(new URL('../tools/duel.js', import.meta.url), 'utf8'),
@@ -200,8 +194,9 @@ const duel = globalThis.duel || globalThis.window.duel,
 test('答白光、躲红光的手，三十秒内收拾得了任何一种新兵', () => {
   for (const [id, foes] of [
     ['kun', ['dove']],
-    ['kun', ['cicada']],
     ['kun', ['gale']],
+    ['kun', ['xian']],
+    ['kun', ['zhong']],
     ['paper', ['shade']],
     ['paper', ['skull']],
     ['paper', ['penumbra', 'spear', 'spear']],

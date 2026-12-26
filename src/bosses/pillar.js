@@ -70,8 +70,9 @@ export class Keeper extends Guarded {
 // The pillar itself, where one can be seen: it comes out of the painted wood behind it, whole, and breaks where she cut it.
 // There is no painting of it yet: a pier out of the stone hall stands in for it
 export class Pillar {
-  constructor(x, y = 0, h = 800) {
-    Object.assign(this, { x, y, h, w: h * 0.1225, k: 0, up: 0 });
+  // o: w, how wide, if it is not as wide as the painting would have it; tint
+  constructor(x, y = 0, h = 800, o = {}) {
+    Object.assign(this, { x, y, h, w: h * 0.1225, tint: [0.92, 0.86, 0.78, 1], k: 0, up: 0, ...o });
   }
 
   step(dt) {
@@ -83,7 +84,7 @@ export class Pillar {
       { x, y, w, h } = this;
     stamp(b, 'ding', 'pier', (u, v) => [lerp(x - w / 2, x + w / 2, u / f.r[2]), lerp(y + h, y, v / f.r[3])], {
       alpha,
-      tint: [0.92, 0.86, 0.78, 1],
+      tint: this.tint,
     });
   }
 
