@@ -192,6 +192,11 @@ test('九韶钟官：音环打回去，钟哑了，罩着别人的那口也碎',
     '钟没哑',
   );
   assert.ok(!d.bell, '罩子还在');
+  // The same state for the fraction of a frame after a string is cut.
+  e.under.push(d);
+  assert.doesNotThrow(() => g.render(0));
+  e.update(1 / 120);
+  assert.ok(!e.under.includes(d));
 });
 
 test('鲁侯：顺着栏杆里的金线穿，断三圈，笼顶砸下来；散场，路放开', () => {

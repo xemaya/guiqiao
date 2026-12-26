@@ -211,7 +211,9 @@ export class Zhong extends Soldier {
   overlay(b) {
     super.overlay(b);
     if (this.gone) return;
-    for (const e of this.under) glassBell(b, e);
+    // Cutting a dancer's string can lift her bell after update() has
+    // collected the covered actors but before this frame is painted.
+    for (const e of this.under) if (!e.gone && e.bell) glassBell(b, e);
     if (this.st === 'wind' && this.lastMove === 'zhao')
       for (const e of this.on) {
         if (e.gone) continue;
