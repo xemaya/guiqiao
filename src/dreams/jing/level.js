@@ -127,9 +127,9 @@ export default function level() {
     ],
     writing: [
       { at: -760, x: -420 },
-      { at: 1360, x: 1700 },
+      { at: 1320, x: 1660 },
       { at: 7760, x: 8100 },
-      { at: END - 2480, x: END - 2160 },
+      { at: END - 2630, x: END - 2370 },
     ],
     slips: [
       [1000, 92],

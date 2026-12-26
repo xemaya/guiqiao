@@ -124,12 +124,12 @@ export default function level() {
       { at: 3080, x: 3270, pale: 1, top: 330, size: 46 },
       { at: 3760, x: 4060, pale: 1, top: 400, size: 58 },
       { at: 5600, x: 5760, pale: 1, top: 340, size: 46 },
-      { at: 11480, x: 11780, pale: 1 },
+      { at: 11430, x: 11600, pale: 1 },
     ],
     slips: [
       [380, 92],
       [8270, 104],
-      [11620, 92],
+      [11880, 92],
     ],
     bottles: [
       [2620, 0],
