@@ -27,7 +27,7 @@ export default (S) => {
   S.cast('shadeB', new Shadow(g, 11260, { y: 290, like: 'fan', f: -1, robe: 2 }));
   S.murmur(tea, { near: 460 });
   const glass = S.put(new Glasses(g, GLASS));
-  S.put(new Lotus(14300, lv.x1 + 900, 230));
+  S.put(new Lotus(14300, lv.x1 + 900, 230, lv.boss?.lock));
   const zhu = S.cast('zhu', new Zhu(g, { pale: PALE[0] })),
     walk = () => {
       zhu.side = 0;

@@ -1,5 +1,5 @@
 // The people of 罔两城: shadows in good clothes. What the water has of them is somebody else, who knocks and cannot be heard.
-import { clamp, damp, E, hash, lerp, PI, rnd } from '../../util.js';
+import { clamp, damp, E, hash, lerp, PI, rnd, smooth } from '../../util.js';
 import { M } from '../../batch.js';
 import { cutout } from '../../drawings/cutout.js';
 import { Passer } from '../../people/passer.js';
@@ -187,7 +187,8 @@ export class Glasses {
 
 // ten thousand lamps on the lake, each with a flame no wind has ever touched
 export class Lotus {
-  constructor(from, to, n) {
+  constructor(from, to, n, arena) {
+    this.arena = arena;
     this.t = 0;
     this.from = from;
     this.to = to;
@@ -203,6 +204,14 @@ export class Lotus {
     this.t += dt;
   }
 
+  // Ease down the lamp light over the shadow's stage, most of all in
+  // the reflection. Use the projected position, including parallax.
+  dim(x) {
+    if (!this.arena) return 0;
+    const [a, b] = this.arena;
+    return 1 - smooth(0, 240, Math.max(a - x, x - b));
+  }
+
   // further out on the water: they lie higher in the picture, and smaller
   draw(b, x, hw) {
     if (x + hw < this.from || x - hw > this.to) return;
@@ -211,7 +220,7 @@ export class Lotus {
         X = q.x + (x - q.x) * k * 0.7,
         s = q.s * (1.1 - k * 0.8);
       if (Math.abs(X - x) > hw + 60) continue;
-      this.one(b, X, 4 + q.y * 0.42, s, 0.85, q.ph);
+      this.one(b, X, 4 + q.y * 0.42, s, 0.85 * (1 - 0.48 * this.dim(X)), q.ph);
     }
   }
 
@@ -225,7 +234,8 @@ export class Lotus {
     for (const q of this.L) {
       const k = clamp(q.y / 220),
         X = q.x + (x - q.x) * k * 0.7;
-      if (Math.abs(X - x) < hw && q.s > 0.8) m.glow(X, 30 + q.y, 30 * q.s, [1, 0.72, 0.4, 1], 0.55);
+      if (Math.abs(X - x) < hw && q.s > 0.8)
+        m.glow(X, 30 + q.y, 30 * q.s, [1, 0.72, 0.4, 1], 0.55 * (1 - 0.72 * this.dim(X)));
     }
   }
 }

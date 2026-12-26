@@ -53,6 +53,16 @@ export class Camera {
       ty = CAM_Y + (1 / z - 1) * 170;
       if (V.t <= 0 || p.dead) this.view = null;
     }
+    // The judge and his six paper doubles form one comparison. Keep the
+    // whole row and both ends of the walkable stage in view, including
+    // while the judge speaks. Release the framing once the masks are gone.
+    if (bf?.k === 'nong' && !bf.over && !V && !g.seq && (bf.st === 'intro' || bf.men.some((q) => !q.gone))) {
+      const [a, b] = bf.stage;
+      const span = (b - a) / 2 + 54;
+      z = Math.min(z, g.r.halfW / span);
+      const room = Math.max(0, g.r.halfW / z - span);
+      tx = clamp(tx, bf.mid - room, bf.mid + room);
+    }
     if (g.mode === 'title') {
       tx = p.x + 230 + Math.sin(g.t * 0.1) * 30;
       z = 1.16;

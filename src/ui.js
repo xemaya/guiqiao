@@ -68,6 +68,23 @@ export class UI {
 
   combat(p, combat) {
     this.el.classList.toggle('metamorphosis', !!combat.ultimate);
+    if (this.encounter) {
+      const { at, duration } = this.encounter,
+        who = this.g.bossFoe;
+      const age = this.g.t - at;
+      // A short entrance can hand control back in half a second. Allow
+      // another beat to read the name, but never cover the opening attack.
+      if (
+        !who ||
+        who.over ||
+        this.g.talk.on ||
+        age >= duration ||
+        (who.st === 'fight' && (age >= 0.8 || who.move || combat.tells.size || this.g.talk.barks.length))
+      ) {
+        this.encounter = null;
+        this.card.classList.remove('on');
+      }
+    }
     if (p.maxMp !== this.lastCapacity) {
       this.lastCapacity = p.maxMp;
       this.ticks.style.backgroundSize = (TUNE.dash / p.maxMp) * 100 + '% 100%';
@@ -159,6 +176,9 @@ export class UI {
   }
 
   tell(h) {
+    // Stage asks again on every world step, even after Talk hid the hint.
+    const talk = this.g.talk;
+    if (talk?.on || talk?.along || talk?.reading || this.g.bossFoe?.st === 'intro') h = null;
     if (h === this.cur) return;
     this.cur = h;
     this.hint.classList.toggle('on', !!h);
@@ -167,7 +187,7 @@ export class UI {
       for (const q of h.k)
         s += Array.isArray(q)
           ? q.length === 2 && q[1] === ''
-            ? `<span style="color:#ffc36b">${q[0]}</span>`
+            ? `<span class="cue${q[0] === '红光' ? ' red' : q[0] === '白光' ? ' white' : ''}">${q[0]}</span>`
             : q.map((k) => `<kbd>${k}</kbd>`).join('')
           : `<i>${q}</i>`;
       this.hint.innerHTML = (h.big ? `<div class="big">${h.big}</div>` : '') + `<div class="row">${s}</div>`;
@@ -207,7 +227,7 @@ export class UI {
     this.boss.classList.toggle('on', on);
     this.boss.style.setProperty('--cells', cells || 1);
     this.boss.classList.toggle('cells', !!cells);
-    this.hint.style.bottom = on ? '13.5vh' : '';
+    this.hint.style.bottom = on ? 'max(13.5vh, 4.6vh + 54px)' : '';
     if (on) {
       if (this.bn !== name) {
         this.bn = name;
@@ -261,6 +281,9 @@ export class UI {
 
   // its name, where that is, and a line of 庄子 beside it: | begins the next column
   chapter(a, b, ms = 3200, verse = '') {
+    const who = this.g.bossFoe;
+    this.encounter = who ? { at: this.g.t, duration: Math.min(ms / 1000, 1.55) } : null;
+    this.card.classList.toggle('encounter', !!who);
     this.card.classList.toggle('bankTitle', this.g.level?.id === 'learn' && a === this.g.dream.name);
     this.card.querySelector('div').textContent = a;
     this.card.querySelector('p').textContent = b || '';
@@ -269,7 +292,7 @@ export class UI {
       .replaceAll('|', '<br>');
     this.card.classList.add('on');
     clearTimeout(this.ct);
-    this.ct = setTimeout(() => this.card.classList.remove('on'), ms);
+    if (!who) this.ct = setTimeout(() => this.card.classList.remove('on'), ms);
   }
 
   // the room between two dreams, one breath long

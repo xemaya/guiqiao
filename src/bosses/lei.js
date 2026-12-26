@@ -81,10 +81,6 @@ export class Lei extends Mid {
     this.studs = 0;
     yield 0.6;
     this.to_('walk0', null, 8);
-    if (!g.tries) {
-      g.hintNow = N.guard.tell;
-      g.after(9, () => g.hintNow === N.guard.tell && (g.hintNow = null));
-    }
   }
 
   *leaves() {
@@ -112,6 +108,12 @@ export class Lei extends Mid {
     const g = this.g,
       p = g.player,
       lift = ROUND - N.ring.wind;
+    // Start the reading time after the dialogue and only on the first round.
+    if (!this.taught && !g.tries) {
+      this.taught = true;
+      g.hintNow = N.guard.tell;
+      g.after(9, () => g.hintNow === N.guard.tell && (g.hintNow = null));
+    }
     this.pace(430, 620, 210);
     yield w;
     let m = null;

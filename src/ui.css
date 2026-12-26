@@ -214,6 +214,51 @@
   opacity: 1;
   transform: translate(-50%, 0);
 }
+/* A feathered wash keeps the words legible over moving water. Leave
+   the separate sword-pickup prompt and its gold rules alone. */
+#ui:not(.atBlade) .hint {
+  --wash: #09141fa6;
+  width: max-content;
+  max-width: 94vw;
+  white-space: normal;
+  transition: opacity 0.22s, transform 0.3s;
+}
+#ui.pale:not(.atBlade) .hint {
+  --wash: #f3f5eda3;
+}
+#ui:not(.atBlade) .hint::before {
+  content: '';
+  position: absolute;
+  inset: -0.95em -2.2em;
+  z-index: -1;
+  background: radial-gradient(ellipse, var(--wash) 32%, transparent 76%);
+}
+#ui:not(.atBlade) .hint .row {
+  flex-wrap: wrap;
+  row-gap: 0.4em;
+}
+#ui .hint .cue {
+  color: #ffdb94;
+  background: #101c24ec;
+  text-shadow: 0 1px 2px #03060a;
+  font-weight: 600;
+  padding: 0.13em 0.45em;
+  border-radius: 0.16em;
+  line-height: 1.45;
+}
+#ui .hint .cue.red {
+  color: #ff9d80;
+}
+#ui .hint .cue.white {
+  color: #fffef6;
+}
+#ui .hint i:last-child {
+  margin-right: 0;
+}
+#ui:has(> .turn.on, > .bamboo.on) > :is(.hint, .lesson, .press),
+#ui:has(> .bars.on) > .card.encounter {
+  visibility: hidden;
+}
 #ui .hint .big {
   font-size: clamp(17px, 2.5vh, 27px);
   letter-spacing: 0.24em;
@@ -427,6 +472,57 @@
   text-align: left;
   opacity: 0.88;
   text-shadow: 0 1px 9px #000c;
+}
+/* Encounter names sit above the actors and their reflections. Chapter
+   verses and the prologue's vertical calligraphy keep their own layout. */
+#ui .card.encounter {
+  inset: 4.5vh auto auto 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(52vw, 820px);
+  transition: opacity 0.14s;
+}
+#ui .card.encounter div {
+  font-size: clamp(24px, min(6.1vh, 6vw), 68px);
+  letter-spacing: 0.22em;
+  padding-left: 0.22em;
+}
+#ui .card.encounter p {
+  font-size: clamp(13px, 2.1vh, 22px);
+  line-height: 1.4;
+  letter-spacing: 0.23em;
+  padding-left: 0.23em;
+  margin-top: 0.38em;
+}
+#ui .card.encounter p:empty {
+  display: none;
+}
+#ui:not(.pale) .card.encounter :is(div, p) {
+  text-shadow: 0 1px 3px #040812, 0 1px 10px #040812d9, 0 0 28px #04081299;
+}
+@media (max-width: 700px) {
+  #ui .card.encounter {
+    top: max(14vh, 76px);
+    max-width: 84vw;
+  }
+}
+@media (max-height: 440px) {
+  #ui .card.encounter section {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5em;
+  }
+  #ui .card.encounter p {
+    margin: 0;
+    letter-spacing: 0.12em;
+  }
+  #ui .hint .big {
+    font-size: 15px;
+    margin-bottom: 0.18em;
+  }
+  #ui:not(.atBlade) .hint::before {
+    inset: -0.6em -1.5em;
+  }
 }
 #ui .nap {
   position: absolute;

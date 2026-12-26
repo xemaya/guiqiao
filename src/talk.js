@@ -160,6 +160,19 @@ export class Talk {
   // said in the middle of a fight; nobody waits for it
   bark(s, foe) {
     const e = this.line('it', s, foe);
+    // The singer's greeting starts while the camera releases the stage.
+    // Set the columns once in the gap the two actors leave, so the pan
+    // cannot push him into his own line or make it jump from side to side.
+    const g = this.g;
+    if (g.dream.id === 'four' && foe && foe === g.bossFoe && !foe.k && s === foe.script?.p1) {
+      e.style.fontSize = 'clamp(17px, min(3.9vh, 5.6vw), 42px)';
+      e.style.top = innerWidth < 700 && innerHeight > 440 ? '14vh' : '6.5vh';
+      e.wide = e.offsetWidth / innerWidth;
+      const [hero] = g.cam.project(g.r, g.player.x, 0),
+        [actor] = g.cam.project(g.r, foe.x, 0);
+      if (Math.abs(actor - hero) > e.wide + 0.24)
+        e.style.left = Math.max(0.025, Math.min(0.975 - e.wide, (actor + hero - e.wide) / 2)) * 100 + '%';
+    }
     this.barks.push({ e, t: 0, life: 1.7 + [...s].length * 0.12 });
   }
 
