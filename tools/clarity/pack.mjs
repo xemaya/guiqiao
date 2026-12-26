@@ -23,7 +23,11 @@ const meta = {};
 const plates = [[], []];
 for (const [sheet, name, source, [left, top, width, height], x, y] of outfits) {
   const isGe = source === 'ge';
-  const path = isGe ? resolve(root, 'docs/第一关补画/ge-stand-v4.png') : resolve(dir, source + '.png');
+  const path = isGe
+    ? resolve(root, 'docs/第一关补画/ge-stand-v4.png')
+    : source === 'yin'
+      ? resolve(root, 'docs/第一关补画/yin-v2.png')
+      : resolve(dir, source + '.png');
   const q = isGe
     ? { r: [0, 0, 236, 494], s: 0.5, g: [10, 19], w: '0'.repeat(220), c: '1'.repeat(190) }
     : cast[sheet].frames[name];

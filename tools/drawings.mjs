@@ -11,7 +11,8 @@ const detailed = args.includes('--hd');
 const dir = resolve(args.find((a) => a !== '--hd') || 'assets/raw/drawings');
 const target = resolve(root, detailed ? 'assets/detail' : 'assets/art');
 if (detailed) await mkdir(target, { recursive: true });
-const raw = (name) => resolve(dir, name + '.png');
+// The external first-chapter pack predates the corrected hands and sleeves.
+const raw = (name) => name === 'yin' ? resolve(root, 'docs/第一关补画/yin-v2.png') : resolve(dir, name + '.png');
 const output = (name) => resolve(target, name + '.webp');
 const castPath = resolve(root, 'src/cast.json');
 const webp = { quality: 94, alphaQuality: 100, smartSubsample: true, effort: 6 };

@@ -24,22 +24,30 @@ export class Yin extends Person {
   constructor(g, o) {
     super(g, 'yin', { pose: 'sit0', gap: 0.09, seat: 206, ...o });
     this.k = 0; // the stick is down
-    this.beat = 0;
+    this.beat = 0; // next strike, counted across rounds
     this.loud = 1; // 0: he only holds it
   }
 
   act(dt) {
     const g = this.g,
-      was = this.t - dt - this.beat,
-      now = this.t - this.beat;
-    for (const [s, v] of BEAT)
-      if (was < s && now >= s && this.loud) {
+      [s, v] = BEAT[this.beat % BEAT.length],
+      due = Math.floor(this.beat / BEAT.length) * ROUND + s;
+    // The first strike is at zero, including on the first frame of a new round.
+    if (dt > 0 && this.t >= due) {
+      this.beat++;
+      if (this.loud) {
         this.k = v;
         if (g.mode === 'play' && !g.talk.on && Math.abs(g.player.x - this.x) < 900) g.sfx('pot', v);
       }
-    if (now > ROUND) this.beat = this.t;
+    }
     this.k = damp(this.k, 0, 7, dt);
     this.pose = this.k > 0.3 ? 'sit1' : 'sit0';
+  }
+
+  paint(b) {
+    // On contact only one hand and one beater should be visible.
+    this.rig.clean = true;
+    super.paint(b);
   }
 
   sketch(b, at) {

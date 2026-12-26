@@ -13,13 +13,40 @@ export function paintHollow(r, x = 8060, y = 0) {
   r.sprite('tree_hollow', x - 690 * k, y - 74 * k, 1536 * k, 1024 * k, 1, { sway: 0.05 });
 }
 
+// The same painted moon gate on the approach and inside the garden. Draw
+// the opening once. The eaves at columns 2020 and 217 have matching tiles.
+// Only the plain band repeats, so the wall can reach the edge of wide shots.
+export function paintMoonWall(r, x, y, w, h, p, style, keepLeft = false) {
+  const scale = w / 2172;
+  const [, bottom, , top] = style.uv || [0, 0, 1, 1];
+  const span = (left, u, v, flip = false) =>
+    r.sprite('haoliang/courtyard', left, y, (v - u) * scale, h, p, {
+      ...style, uv: [u / 2172, bottom, v / 2172, top], flip,
+    });
+  // Leave the outer corner visible as she approaches the wall from the left.
+  const start = keepLeft ? 0 : 112;
+  span(x + start * scale, start, 2020);
+  const [cx, , zoom] = r.camP(p);
+  const radius = (r.halfW + 64) / zoom;
+  const step = (1060 - 217) * scale;
+  for (let at = x + 2020 * scale, flip = false; at < cx + radius; at += step, flip = !flip)
+    span(at, 217, 1060, flip);
+  if (!keepLeft) {
+    const back = (1072 - start) * scale;
+    for (let at = x + start * scale, flip = true; at > cx - radius; at -= back, flip = !flip)
+      span(at - back, start, 1072, flip);
+  }
+}
+
 // For use in the renderer's scene pass. The level supplies the actors and the six moving gold threads.
 // sky: paints between the far hills and the wall
 export function paintCourt(r, { desk = true, flipDesk = false, sky } = {}) {
-  const width = Math.max(2510, 3.2 * r.halfW + 240, 6.3 * r.halfH);
+  // Keep the sun on its mark. On ultrawide screens the shorter strip of sky
+  // to its right must still cover the top corner beyond the moving eaves.
+  const sun = 390, u = 0.794;
+  const width = Math.max(2510, 3.2 * r.halfW + 240, 6.3 * r.halfH, (r.halfW + 80 - sun) / (1 - u));
   const height = width / 3;
-  // The setting sun is seen through the door near the centre of the walk.
-  r.sprite('far_court', -width * 0.794 + 390, 254 - height * 0.434, width, height, 0.07, {
+  r.sprite('far_court', sun - width * u, 254 - height * 0.434, width, height, 0.07, {
     tint: [1, 0.969, 0.923, 1],
   });
   if (sky) sky();
@@ -28,12 +55,7 @@ export function paintCourt(r, { desk = true, flipDesk = false, sky } = {}) {
   r.sprite('court_floor', 350 - w / 2, 60 - floorH, w, floorH, 1);
   const plate = 'haoliang/courtyard',
     tint = [0.977, 0.83, 0.685, 1];
-  const wall = (x, u, v, flip = false) =>
-    r.sprite(plate, x, -48, (v - u) * 0.75, 543, 0.97, { tint, uv: [u / 2172, 0, v / 2172, 1], flip });
-  // Retain the round opening. Only continue the plain wall beyond the ends of the garden.
-  wall(-340, 112, 2032);
-  wall(-1060, 112, 1072, true);
-  wall(1100, 112, 1072, true);
+  paintMoonWall(r, -424, -48, 2172 * 0.75, 543, 0.97, { tint });
   // Shallow reflection in the damp flagstones. Never stamp the actors into this layer.
   r.sprite(plate, -340, -211, 1440, 267, 0.97, {
     uv: [112 / 2172, 0.89, 2032 / 2172, 0.19],

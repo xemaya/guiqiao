@@ -66,7 +66,8 @@ export default function place({ gap, planks, end }) {
     furniture: [
       layer('sword', 0, SWORD, 0, 17.6, 1, { hidden: 'swordTaken' }),
       layer('cushion', 0, TREE - 2, -5, 128, 1),
-      layer('table', 0, TREE + 92, -3, 162, 1),
+      // The rim sits under the resting elbow, at the same height as the desk in the yard.
+      layer('table', 0, TREE + 106, -3, 213, 1, { heightScale: 1.18 }),
       layer('letter', 0, planks[0] - 190, -4, 77, 1, { hidden: 'letterTaken' }),
     ],
     foreground: [

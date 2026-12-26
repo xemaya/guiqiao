@@ -1,6 +1,7 @@
 import { clamp, hex } from '../../util.js';
 import { look, PAPER } from '../../look.js';
 import { Scenery } from '../../scenery.js';
+import { paintMoonWall } from '../../drawings/grove.js';
 import { Level, G } from '../../level.js';
 import { Rule } from '../../rules/rule.js';
 import { artKeys, pieces, sizes, landscape, furniture, foreground, initial } from './layout.js';
@@ -118,10 +119,12 @@ export class HaoliangScenery extends Scenery {
       const [, cy, zoom] = r.camP(o.p);
       y += cy + (env.water - r.cam.y) * r.cam.zoom / zoom - env.water;
     }
-    r.sprite(texture, x - w / 2, y, w, h, o.p, {
+    const style = {
       uv, flip: o.flip, sway: o.sway, seed: o.x, blur: o.blur, edge: o.edge,
       alpha: o.alpha, tint: o.tint || tint[o.kind], fog: [...env.fog.slice(0, 3), o.haze || 0],
-    });
+    };
+    if (o.kind === 'courtyard') return paintMoonWall(r, x - w / 2, y, w, h, o.p, style, true);
+    r.sprite(texture, x - w / 2, y, w, h, o.p, style);
     if (o.kind === 'stele' && ['濠', '梁'].includes(this.state.inscription))
       r.sprite('hl:' + this.state.inscription, x - w * .137, y + h * .37, w * .223, w * .223, o.p, { alpha: .85 });
     if (o.kind === 'sword')

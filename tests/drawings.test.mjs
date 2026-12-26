@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Batch, STRIDE } from '../src/batch.js';
+import { Yin } from '../src/people/yin.js';
 import { frameOf, sizeOf, Figure, PAINT } from '../src/figure.js';
 import { paintCourt, paintHollow, courtTextures, hollowTextures } from '../src/drawings/grove.js';
 import { paintOx, oxParts } from '../src/drawings/ox.js';
@@ -58,6 +59,28 @@ test('画单 · 瓦盆不漂、琴面稳定、灯心随坐姿与朝向变化', (
     assert.deepEqual(propPoint('zhu.sit', 90, 0, f), [90 + 34 * f, 76]);
   }
 });
+test('隐几敲盆，两轮都是两轻一重，抬手和落棍均不重影', () => {
+  for (const fps of [30, 60, 144]) {
+    const hits = [];
+    const yin = new Yin({ mode: 'play', talk: {}, player: { x: 0 }, sfx: (key, v) => hits.push([key, v]) });
+    const b = new Batch(4200);
+    let last, down = 0;
+    for (let i = 0; i < 6 * fps; i++) {
+      yin.update(1 / fps);
+      if (last === yin.pose) continue;
+      last = yin.pose;
+      if (last === 'sit1') down++;
+      assert.equal(hits.length, down);
+      b.reset();
+      yin.paint(b);
+      assert.equal(b.n, frameOf('people', 'yin.' + last).cells.length * 6);
+    }
+    assert.equal(down, 6);
+    const round = [0.6, 0.6, 1].map((v) => ['pot', v]);
+    assert.deepEqual(hits, [...round, ...round]);
+  }
+});
+
 test('画单 · 宵烛自下而上消逝，不影响同批的灯和桥板', () => {
   const b = new Batch(5800);
   paintPart(b, 'lamp.on', 0, 390);
@@ -176,7 +199,7 @@ test('画单 · 玉骸五部位与旧后腿支点，断口、镜像和人立不�
 });
 test('画单 · 大椿、庭院、树洞分层加载，场景里没有预烘焙的人或天线', () => {
   const levels = [];
-  const r = { halfW: 668, halfH: 376, sprite: (key, ...args) => levels.push([key, ...args]) };
+  const r = { halfW: 668, halfH: 376, camP: () => [0, 116, 1], sprite: (key, ...args) => levels.push([key, ...args]) };
   for (const k of [...courtTextures, ...hollowTextures]) webp(k);
   paintCourt(r);
   assert.deepEqual(new Set(levels.map((l) => l[0])), new Set(courtTextures));

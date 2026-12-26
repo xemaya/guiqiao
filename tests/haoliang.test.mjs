@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { boot } from '../tools/headless.mjs';
 import { Renderer } from '../src/render.js';
+import learn from '../src/dreams/learn/level.js';
+import { paintCourt } from '../src/drawings/grove.js';
 import { PAINTINGS } from '../src/paintings.js';
 import { HaoliangArt, HaoliangScenery, haoliangLevel, haoliangLook, loadHaoliang } from '../src/dreams/haoliang/scene.js';
 import { artKeys, pieces, landscape, furniture, foreground, sizes, anchors, stops } from '../src/dreams/haoliang/layout.js';
@@ -33,7 +35,7 @@ test('序幕包 · 逐一核对 WebP 原寸、透明层和图集边界', () => {
 function stage(cam = { x: 0, y: 116, zoom: 1, roll: 0 }) {
   const calls = [];
   const r = {
-    cam, camP: Renderer.prototype.camP, gl: { disable() {}, enable() {} },
+    cam, halfW: 668, halfH: 376, camP: Renderer.prototype.camP, gl: { disable() {}, enable() {} },
     tex: { 'haoliang/dawn': {} }, P: {}, full() {}, mist() {}, sprite: (...args) => calls.push(args),
   };
   return { r, calls };
@@ -50,6 +52,44 @@ test('桥脚 · 远景、取刀特写和跳跃时，视差层贴着投影后的�
       const [, cameraY, z] = r.camP(part.p);
       const projected = (y + env.water - part.y - cameraY) * z;
       assert.ok(Math.abs(projected - (env.water - cy) * zoom) < 1e-6);
+    }
+  }
+});
+
+test('断戈卫之后 · 月洞门只出现一次，右墙一直延伸到镜头外，庭院两头也不露底', () => {
+  const level = learn();
+  const scene = new HaoliangScenery(level, level.haoliang);
+  const wall = scene.landscape.find((o) => o.kind === 'courtyard');
+  for (const [x, zoom] of [[11200, 1.1], [12000, 1], [12411, 1], [12480, .82], [-32, 1], [387, 1]]) {
+    const yard = x < 1000;
+    for (const halfW of [564, 668, 902, 1337]) {
+      const { r, calls } = stage({ x, y: 116, zoom, roll: 0 });
+      r.halfW = halfW;
+      if (yard) {
+        paintCourt(r);
+        const [, left, , width, , depth] = calls.find(([name]) => name === 'far_court');
+        const [skyX, , skyZoom] = r.camP(depth);
+        assert.ok(left < skyX - halfW / skyZoom && left + width > skyX + halfW / skyZoom, '墙头露黑 ' + halfW);
+        assert.ok(Math.abs(left + width * .794 - 390) < 1e-6);
+      } else scene.paint(r, scene.env(x), wall);
+      const tiles = calls.filter(([name, , , , , , o]) => name === 'haoliang/courtyard' && !o.alpha)
+        .sort((a, b) => a[1] - b[1]);
+      // Only one tile may contain the opening (source pixels 1360–1715).
+      const gates = tiles.filter(([, , , , , , o]) => o.uv[2] * 2172 > 1360 && o.uv[0] * 2172 < 1715);
+      assert.equal(gates.length, 1);
+      const [, gx, gy, gw, gh, p, style] = gates[0];
+      const [cx, , z] = r.camP(p);
+      const centre = gx + (1540 / 2172 - style.uv[0]) * gw / (style.uv[2] - style.uv[0]);
+      const expected = yard ? -340 + (1540 - 112) * .75 : wall.x + (1540 / 2172 - .5) * wall.width;
+      assert.ok(Math.abs(centre - expected) < 1e-6);
+      let edge = tiles[0][1];
+      if (yard) assert.ok(edge <= cx - halfW / z);
+      for (const [, left, y, width, h, rate] of tiles) {
+        assert.ok(Math.abs(left - edge) < 1e-6);
+        assert.deepEqual([y, h, rate], [gy, gh, p]);
+        edge = left + width;
+      }
+      assert.ok(edge > cx + halfW / z, '露出墙尾 ' + [x, zoom, halfW]);
     }
   }
 });
