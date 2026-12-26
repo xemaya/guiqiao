@@ -287,6 +287,42 @@ test('桥头：直接站到那半寸前面，不动原来的存档', () => {
   assert.equal(JSON.stringify(g.save.game), was);
 });
 
+test('桥头：暂停回到开头也能续梦，再重玩不会覆盖半途的进度', () => {
+  const story = {
+    id: 'jing',
+    reach: 'jing',
+    x: -1150,
+    y: 0,
+    learnt: 1,
+    stat: { deaths: 2 },
+    told: { 'yard.ze': -1 },
+    combat: { vitality: 1, breath: 2, heavy: true, butterfly: false, pillars: 7 },
+  };
+  g.save.put(story);
+  g.save.book.end = 'l';
+  const original = store['guiqiao.v1'],
+    runs = g.book.runs;
+  g.fast = false;
+  for (let i = 0; i < 2; i++) {
+    g.menu.close();
+    g.flow.start('half');
+    go(1.5);
+    assert.ok(half().on);
+    g.key('pause');
+    g.menu.btns.find((b) => b.dataset.a === 't').onclick();
+    assert.equal(g.mode, 'title');
+    assert.ok(g.menu.btns.some((b) => b.dataset.a === 'go'));
+    assert.deepEqual(g.save.game, story);
+    assert.equal(store['guiqiao.v1'], original);
+    assert.equal(g.book.runs, runs);
+  }
+  g.menu.close();
+  g.flow.start('go');
+  assert.equal(g.level.id, story.id);
+  assert.equal(g.stat.deaths, 2);
+  assert.deepEqual(g.combat.record, story.combat);
+});
+
 test('练招台上每一招都单独出得来', () => {
   for (const m of Object.keys(D.boss.is.moves)) {
     const age = D.boss.is.moves[m][2] || 1;

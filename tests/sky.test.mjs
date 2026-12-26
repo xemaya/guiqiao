@@ -374,3 +374,34 @@ test('纸鸢散场：断柱，牵着的人一个个放下来；回头等她，�
   bot.set(1, 0);
   assert.ok(go(40, null, () => g.level.id === 'qiao' && g.mode === 'play'));
 });
+
+test('续梦：旧扶摇海的浮岛挪过，空处退到前一岛，低处站回岛面，原有进度不变', () => {
+  const combat = { vitality: 1, breath: 2, pillars: 7, heavy: true, butterfly: false };
+  g.menu.close();
+  g.god = g.fast = false;
+  bot.set(0, 0);
+  // 9890 was the checkpoint before the old boss. 8190 is below the new bell island.
+  for (const [x, y] of [
+    [9890, 0],
+    [8190, 0],
+    [1120, 60],
+    [2460, 80],
+    [6860, 0],
+    [8190, 420],
+    [5920, 262],
+  ]) {
+    g.save.put({ id: 'kun', x, y, reach: 'kun', learnt: 1, combat, stat: { deaths: 0 } });
+    g.flow.start('go');
+    const checkpoint = { ...g.check };
+    assert.ok(checkpoint.x <= x && checkpoint.x > x - 500, String(x));
+    assert.equal(g.level.floorAt(checkpoint.x, checkpoint.y), checkpoint.y, String(x));
+    if (L0.floorAt(x, y) === y) assert.deepEqual(checkpoint, { x, y });
+    for (let i = 0; i < 2; i++) {
+      if (i) g.flow.wake();
+      go(1.5, press);
+      assert.ok(p.ground && p.hp === p.maxHp, String(x));
+      assert.deepEqual(g.check, checkpoint);
+      assert.deepEqual(g.combat.record, combat);
+    }
+  }
+});

@@ -24,6 +24,18 @@ export class Winds extends Rule {
   }
 
   enter(at) {
+    // The old islands moved. A saved position can now lie below one or
+    // between two. Use the solid island under it or the last one behind it.
+    const lv = this.level;
+    if (at.x < lv.crossing.from && lv.floorAt(at.x, at.y) === null) {
+      for (let i = lv.plats.length - 1; i >= 0; i--) {
+        const island = lv.plats[i];
+        if (island.thin || island.off || island.x0 > at.x) continue;
+        at.x = Math.min(at.x, island.x1 - 80);
+        at.y = island.y;
+        break;
+      }
+    }
     if (at.x > this.up.x + 60) this.up.on = true;
     if (at.x > this.edge) this.open();
   }

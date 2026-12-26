@@ -35,8 +35,18 @@ export class Flow {
     if (id === REST.id) g.book.seen[id] = 1;
   }
 
+  // A replay borrows the in-memory slot only. Both an ending and an early
+  // return to the title must give it back without rewriting the campaign.
+  closeReplay() {
+    if (!this.loose) return;
+    this.g.save.game = this.kept;
+    this.kept = null;
+    this.loose = false;
+  }
+
   // ---- the title. It stands in the first dream; after an ending in the last one, the way she has left it
   home() {
+    this.closeReplay();
     const g = this.g,
       how = LAST.title && g.book.end;
     g.load(how ? LAST.id : ORDER[0].id);
@@ -339,7 +349,7 @@ export class Flow {
     if (!this.loose) {
       book.runs++;
       save.put({ reach: LAST.id, learnt: 1, sum: S, done: 1, combat: { ...g.combat.record } });
-    } else save.put(this.kept);
+    } else this.closeReplay();
     save.keep();
     this.closing();
   }
@@ -379,7 +389,6 @@ export class Flow {
     g.menu.open([...s.querySelectorAll('button')], () => {
       s.classList.remove('on', 'white');
       this.sum = null;
-      this.loose = false;
       this.home();
       g.ui.fade(0, 1400);
     });
