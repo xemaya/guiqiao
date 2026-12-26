@@ -119,7 +119,8 @@ export class Painter {
     if (k > 0.02) b.quad(x, f + 1, w * 2.6 * (0.6 + 0.4 * k), 13, 0, [0.005, 0.008, 0.02, 0.62 * k], M.INK, 0, 2);
   }
 
-  // the water shows what each of them really is: hers is a butterfly
+  // the water shows what each of them really is: hers is a butterfly. Whoever is not in it what he is above it has a mirror(m, t) of his own;
+  // it is drawn as if it stood on the water, and turned over by the painter: high up there is deep down here
   reflect(m, env, t) {
     if (env.water < -9000) return;
     const g = this.g,
@@ -140,8 +141,11 @@ export class Painter {
       Math.sin(t * (4 + Math.min(12, Math.abs(p.vx) * 0.02))) * 1.05,
     );
     m.glow(p.x, y, 120, [0.3, 0.8, 1, 1], 0.3);
+    for (const R of g.rules) R.mirror(m, g.cam.x, 1100);
     for (const e of g.foes)
-      if (!e.lamp && !e.gone && e.rig && !e.vanish && Math.abs(e.x - g.cam.x) < 1100 && m.n + e.own.n < m.max) {
+      if (e.lamp || e.gone || Math.abs(e.x - g.cam.x) > 1100) continue;
+      else if (e.mirror) e.mirror(m, t);
+      else if (e.rig && !e.vanish && m.n + e.own.n < m.max) {
         m.d.set(e.own.d.subarray(0, e.own.n * STRIDE), m.n * STRIDE);
         m.n += e.own.n;
       }

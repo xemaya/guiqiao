@@ -49,7 +49,7 @@ test('名单从代码里来：关卡里摆了的、写了的都在，都有中�
     assert.equal(c.turn.length, Math.max(0, c.ages.length - 1), c.name);
     for (const m of c.moves) {
       assert.equal(typeof c.K.prototype[m.id], 'function', `${c.name} 没有 ${m.id} 这一招`);
-      assert.match(m.sign, /^[白红弹地]$/);
+      assert.match(m.sign, /^[白红弹地无]$/);
       assert.ok(m.age >= 1 && m.age <= Math.max(1, c.ages.length), `${c.name} ${m.name}`);
     }
   }

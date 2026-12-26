@@ -370,6 +370,7 @@ export class Game {
     if (s) {
       for (const R of this.rules) R.crossed(s);
       if (this.bossFoe) this.bossFoe.crossed(s);
+      for (const e of this.foes) if (!e.gone && !e.boss && e.crossed) e.crossed(s);
     }
     this.sfx('seam', p.seams.length);
     if (p.hull() && !p.nHull) {

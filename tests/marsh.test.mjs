@@ -249,7 +249,7 @@ test('鲋鱼王：吸气的时候把他吐的泡打进他嘴里，他就呛住�
   assert.ok(b.lying);
 });
 
-test('鲋鱼王散场：桅杆断，下雨，他张着嘴；水洼里有个敲盆的；进庭院，小鱼灵在盆里；再往下是北冥', () => {
+test('鲋鱼王散场：桅杆断，下雨，他张着嘴；水洼里有个敲盆的；进庭院，小鱼灵在盆里；再往下是罔两城', () => {
   begin(L0.end - 420);
   bot.set(1, 0);
   go(1);
@@ -286,5 +286,5 @@ test('鲋鱼王散场：桅杆断，下雨，他张着嘴；水洼里有个敲�
     REST.words.said.ze.map((l) => l[1]),
   );
   bot.set(1, 0);
-  assert.ok(go(40, null, () => g.level.id === 'kun' && g.mode === 'play'));
+  assert.ok(go(40, null, () => g.level.id === 'jing' && g.mode === 'play'));
 });

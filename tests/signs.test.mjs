@@ -1,4 +1,4 @@
-// 信号自检：序幕、第一章和第二章的新敌人，每一招都先闪光后落招，颜色说真话，抬手够长；关掉声音也打得了。
+// 信号自检：序幕、前四章的新敌人，每一招都先闪光后落招，颜色说真话，抬手够长；关掉声音也打得了。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { measure } from '../tools/moves.mjs';
@@ -11,9 +11,16 @@ const SIGN = {
     lu: { po: '地', tu: '红', gou: '白' },
     jiao: { pao: '弹', chou: '白', juan: '红' },
     shi: { lang: '红', zhao: '弹', pi: '白' },
+    ci: { po: '白', lu: '红', hua: '白' },
+    deng: { huo: '弹', gan: '白' },
     断戈卫: { heng: '白', ci: '红', dun: '地' },
     监河侯: { fei: '弹', yu: '地', yin: '红', fu: '白' },
     鲋鱼王: { li: '红', yue: '地', wei: '白', zhu: '弹', tun: '白', pao: '弹', lang: '红', bai: '白' },
+    水月判官: { lun: '白', bi: '红' },
+    '影主 · 罔两': {
+      ...{ xiu: '白', pu: '地', pi: '白', zhi: '红', li: '红', wei: '白' },
+      ...{ xun: '红', lian: '白', luo: '红' },
+    },
     雷公: { dan: '弹', san: '弹', lun: '白', zhen: '地' },
     十九年巨牛: { chong: '红', shuai: '白', ta: '地', tuo: '白' },
     伶人: {
@@ -27,11 +34,13 @@ const SIGN = {
     'four@lei': '雷公',
     'ding@hai': '十九年巨牛',
     'ze@hou': '监河侯',
+    'jing@nong': '水月判官',
     four: '伶人',
     ze: '鲋鱼王',
+    jing: '影主 · 罔两',
   };
 const rows = await measure({
-  foes: { four: ['chan', 'wu'], ding: ['jian', 'lu'], ze: ['jiao', 'shi'] },
+  foes: { four: ['chan', 'wu'], ding: ['jian', 'lu'], ze: ['jiao', 'shi'], jing: ['ci', 'deng'] },
   bosses: Object.fromEntries(Object.entries(bosses).map(([k, who]) => [k, Object.keys(SIGN[who])])),
 });
 const SLOW = ['pao']; // 泡慢，出了手还要飘好几秒才到

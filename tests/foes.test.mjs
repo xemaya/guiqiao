@@ -8,10 +8,11 @@ import { ORDER, dreamOf } from '../src/dreams/index.js';
 const G = await boot({ also: RING }),
   { g, bot } = G;
 g.render = () => {};
-const AT = { four: 11300, ding: 17470, ze: 5600, kun: 9000, paper: 3000 },
+const AT = { four: 11300, ding: 17470, ze: 5600, jing: 9000, kun: 9000, paper: 3000 },
   HOME = {
     ding: ['chop', 'hook', 'ward', 'jian', 'lu'],
     ze: ['han', 'jiao', 'nu', 'shi', 'zui'],
+    jing: ['ti', 'ci', 'deng'],
     kun: ['dove', 'cicada', 'gale'],
     paper: ['shade', 'penumbra', 'skull'],
   };
@@ -85,7 +86,7 @@ test('相邻两处的敌人不是同一拨', () => {
 });
 
 test('新兵头一回露面都是单独一个', () => {
-  for (const id of ['kun', 'paper']) {
+  for (const id of ['jing', 'kun', 'paper']) {
     const seen = new Set();
     for (const w of fights(id)) {
       const fresh = [...new Set(w.map((f) => f.k))].filter((k) => HOME[id].includes(k) && !seen.has(k));

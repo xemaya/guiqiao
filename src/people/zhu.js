@@ -27,6 +27,7 @@ export class Zhu extends Person {
     this.want = 1;
     this.pale = 0; // what the broken pillars have taken of her, 0 to 1
     this.back = false; // she goes along behind
+    this.dist = BACK; // and so far
     this.asked = false; // somebody wants a word of her
     this.stay = 0;
     this.way = 1; // where the two of them are going: 1 to the right
@@ -69,7 +70,7 @@ export class Zhu extends Person {
   }
 
   // a place at 蝶's back
-  behind(d = BACK) {
+  behind(d = this.dist) {
     return this.g.player.x - this.way * d;
   }
 

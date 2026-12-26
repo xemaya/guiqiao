@@ -16,7 +16,7 @@ const VER = [1, 0.12, 0.05, 1],
 // the sleeves: k world units to a pixel of the painted silk; the last stretch of every sleeve is the fluttering end
 const SK = 0.4,
   TIP = 1928 - 940;
-function silk(b, pts, o = {}) {
+export function silk(b, pts, o = {}) {
   // pts: [x, y, w]
   const len = [0];
   for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + hyp(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));

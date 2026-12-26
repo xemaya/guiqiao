@@ -27,7 +27,7 @@ RUNS.流程 = (G) => {
     for (let i = 0; i < sec * 60; i++) {
       film();
       each && each(i);
-      if (g.talk.reading) g.key('atk');
+      if (g.talk.reading && !g.menu.btns) g.key('atk');
       g.tick(1 / 60);
     }
   };
@@ -55,6 +55,7 @@ RUNS.流程 = (G) => {
     hold(0, 0);
     g.flow.pause();
     go(0.2);
+    g.menu.close();
     g.mode = 'play';
     g.ui.stat.classList.remove('on');
     const p = g.player,

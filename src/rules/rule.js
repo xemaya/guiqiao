@@ -1,5 +1,5 @@
 // A rule is something a dream brings that the rest of the world has to ask about: stones that open along a line, for one.
-// The game itself knows no rule by name. It asks every rule of the dream at these seven places, and nowhere else.
+// The game itself knows no rule by name. It asks every rule of the dream at these places, and nowhere else.
 // Whatever a rule does not care about it simply leaves out.
 export class Rule {
   constructor(g, level) {
@@ -32,4 +32,6 @@ export class Rule {
   step(dt) {}
   draw(b, x, hw) {}
   overlay(b, x, hw) {}
+  // and what the water shows of it, where there is water: drawn the right way up, as if it stood on it
+  mirror(m, x, hw) {}
 }

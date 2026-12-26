@@ -20,7 +20,7 @@ export default (S) => {
   S.cast('yin', new Yin(g, { x: PLACES.yin }));
   if (past > 0) {
     S.cast('qin', new Qin(g, { x: PLACES.qin, whole: true, side: 1 }));
-    S.cast('zhu', new Zhu(g, { x: PLACES.zhu, pale: [0.16, 0.3, 0.46][Math.min(past, 3) - 1] })); // she has the lamp, and waits to go on
+    S.cast('zhu', new Zhu(g, { x: PLACES.zhu, pale: [0.16, 0.3, 0.46, 0.66][Math.min(past, 4) - 1] })); // she has the lamp, and waits to go on
   }
   if (past > 1) S.cast('li', new Li(g, { x: PLACES.li, f: 1, side: 1 })); // by the wall she comes in at: he was here before her
   if (past > 2) {

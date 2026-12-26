@@ -21,7 +21,7 @@ if (process.argv.includes('--one')) {
     [road, crowd] = name.split(':'),
     [id, mid] = road.split('@'),
     foes = crowd && crowd.split('+').map((k, i) => [k, (i & 1 ? -1 : 1) * (330 + (i >> 1) * 110)]),
-    at = { four: 11300, ding: 17470, ze: 5600, kun: 9000, paper: 3000 }[id],
+    at = { four: 11300, ding: 17470, ze: 5600, jing: 9000, kun: 9000, paper: 3000 }[id],
     G = await boot({ also: RING });
   G.g.render = () => {};
   vm.runInThisContext(await readFile(path.join(ROOT, 'tools/duel.js'), 'utf8'), { filename: 'duel.js' });

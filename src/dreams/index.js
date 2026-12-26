@@ -20,13 +20,14 @@
 import four from './four/index.js';
 import ding from './ding/index.js';
 import ze from './ze/index.js';
+import jing from './jing/index.js';
 import kun from './kun/index.js';
 import paper from './paper/index.js';
 import learn from './learn/index.js';
 import room from './room/index.js';
 import yard from './yard/index.js';
 
-export const ORDER = [four, ding, ze, kun, paper];
+export const ORDER = [four, ding, ze, jing, kun, paper];
 export const BEFORE = learn; // the road where one learns to walk
 export const AFTER = room; // the last page
 export const REST = yard; // 大椿庭院. She comes by after every dream it has something to say about: words.said, by the name of that dream

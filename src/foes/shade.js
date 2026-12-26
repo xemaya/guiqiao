@@ -155,7 +155,7 @@ export class Shade extends Soldier {
     super.overlay(b);
     if (this.gone || !this.awake) return;
     const h = this.rig.j.head;
-    b.glow(h[0], h[1], 26, [1, 0.12, 0.05, 1], 0.5 + 0.5 * this.vis);
+    if (!this.faceless) b.glow(h[0], h[1], 26, [1, 0.12, 0.05, 1], 0.5 + 0.5 * this.vis);
     if (this.st === 'wind' && this.act.red) {
       const k = clamp(this.t / this.act.wind),
         x = this.x + this.f * 470;

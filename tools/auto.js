@@ -215,7 +215,8 @@ window.auto = (
     }
     if (t >= next && !g.seq && p.ctl) {
       next = t + 0.05 + (1 - skill) * 0.16 * R();
-      const T = g.targets().filter((e) => !e.lamp && !e.husk),
+      const T0 = g.targets().filter((e) => !e.lamp && !e.husk),
+        T = T0.length ? T0 : g.foes.filter((e) => e.below && !e.gone),
         near = T.map((e) => ({ e, d: Math.hypot(e.x - p.x, e.cy - p.cy) })).sort((a, b) => a.d - b.d),
         n = near[0];
       ax = 1;
@@ -239,7 +240,7 @@ window.auto = (
         if (sig.red) {
           if (p.canDash && n.d < 420) {
             ax = Math.sign(d) || 1;
-            ay = 0;
+            ay = n.e.below ? -1 : 0; // 影刺: down and across
             p.press('dash');
           } else {
             p.press('jump');

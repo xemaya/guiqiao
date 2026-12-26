@@ -328,7 +328,10 @@ test('闲话：走近才听得见，不停人，走远就没了，打起来不�
     begin(id, x, { bridge: id === 'four' });
     low = [];
     const L = dreamOf(id).words.aside[key].map((l) => l[1]);
-    assert.ok(go(sec, null, () => low.length > L.length), `${key}: ${low.map((q) => q[1])}`);
+    assert.ok(
+      go(sec, null, () => low.length > L.length),
+      `${key}: ${low.map((q) => q[1])}`,
+    );
     assert.deepEqual(
       low.map((q) => q[1]),
       [...L, L[0]],
@@ -375,7 +378,11 @@ test('庭院闲话：先把正事说完，走到谁跟前谁再说一句', () =>
   bot.set(1, 0);
   go(1);
   bot.set(0, 0);
-  go(60, (i) => i % 30 === 0 && g.talk.press('atk'), () => told('yard.four') === -1);
+  go(
+    60,
+    (i) => i % 30 === 0 && g.talk.press('atk'),
+    () => told('yard.four') === -1,
+  );
   const L = dreamOf('yard').words.aside.four;
   for (const [who, s] of L) {
     low = [];
@@ -485,6 +492,7 @@ test('宵烛：没话说看不见，有话说从身后亮出来，说完就灭',
     ['four', 17600],
     ['ding', 1800],
     ['ze', 7600],
+    ['jing', 7300],
   ]) {
     begin(id, x, { bridge: false });
     for (const q of g.groups) q.st = 'done';

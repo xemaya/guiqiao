@@ -6,7 +6,7 @@ import { Moth } from '../hazards.js';
 import { M, STRIDE } from '../batch.js';
 import { WARN } from '../boss.js';
 import { turn } from '../gap.js';
-import { Guarded } from './guard.js';
+import { Keeper } from './pillar.js';
 import { shatter, centre } from '../slice.js';
 import { stamp, frameOf } from '../figure.js';
 
@@ -66,7 +66,7 @@ const N = {
   red: 0.5, // while he has not been emptied, how often he draws his roads
 };
 
-export class Self extends Guarded {
+export class Self extends Keeper {
   static is = {
     name: '另一只',
     ages: ['一', '二', '三'],
@@ -80,9 +80,11 @@ export class Self extends Guarded {
     },
   };
 
-  constructor(g, o) {
-    super(g, { name: '另一只', hp: N.hp, w: 26, h: 178, need: N.need, ...o }, N.guard);
-    this.turns = N.turn;
+  // n: his numbers. Whoever is made after him brings his own (ying.js)
+  constructor(g, o, n = N) {
+    super(g, { name: '另一只', hp: n.hp, w: 26, h: 178, need: n.need, ...o }, n.guard);
+    this.N = n;
+    this.turns = n.turn;
     this.rig = new Figure('boss', 'self', { scale: 0.98, hip: 82, first: 'stand' });
     this.roads = [];
     this.f = -1;
@@ -138,7 +140,7 @@ export class Self extends Guarded {
 
   *think(w) {
     const g = this.g,
-      k = this.by(N.slow);
+      k = this.by(this.N.slow);
     this.rig.stop();
     this.fr = null;
     const want = rnd(220, 340);
@@ -155,13 +157,13 @@ export class Self extends Guarded {
       this.next(1);
       return;
     }
-    const set = this.by(N.moves).filter((s) => s !== this.last && (s === 'pass' || s !== this.last2));
-    const m = this.force || (this.left > 0 && set.includes('pass') && rnd() < N.red ? 'pass' : pick(set));
+    const set = this.by(this.N.moves).filter((s) => s !== this.last && (s === 'pass' || s !== this.last2));
+    const m = this.force || (this.left > 0 && set.includes('pass') && rnd() < this.N.red ? 'pass' : pick(set));
     this.force = null;
     this.last2 = this.last;
     this.last = m;
     yield* this[m](k);
-    this.next(this.by(N.rest));
+    this.next(this.by(this.N.rest));
   }
 
   *blade(n, k, first) {
@@ -210,7 +212,11 @@ export class Self extends Guarded {
     yield* this.close(150);
     for (const n of ['a1', 'a2', 'a3', 'a4']) {
       this.f = sign(g.player.x - this.x || 1);
-      yield* this.blade(n, k, n === 'a1' ? N.combo.wind.first * k : n === 'a4' ? N.combo.wind.last : N.combo.wind.then);
+      yield* this.blade(
+        n,
+        k,
+        n === 'a1' ? this.N.combo.wind.first * k : n === 'a4' ? this.N.combo.wind.last : this.N.combo.wind.then,
+      );
     }
     yield 0.4;
   }
@@ -218,7 +224,7 @@ export class Self extends Guarded {
   // his butterflies. Cut them and they change sides
   *moths(k) {
     const g = this.g,
-      n = this.by(N.moths.n);
+      n = this.by(this.N.moths.n);
     this.ground = false;
     this.float = true;
     this.vy = 0;
@@ -235,14 +241,14 @@ export class Self extends Guarded {
       this.vx = 0;
       this.f = sign(g.player.x - this.x || 1);
     };
-    yield N.moths.wind * k;
+    yield this.N.moths.wind * k;
     g.sfx('glint');
     const j = this.rig.j.head;
     g.fx.glint(j[0], j[1] - 40, RED, 1.7);
     yield 0.22;
     for (let i = 0; i < n; i++) {
       const a = PI / 2 + (i - (n - 1) / 2) * 0.5;
-      g.haz.push(new Moth(this.x, this.y + 96, a, N.moths.v, N.moths.d, this, { turn: 2.5, life: 3.6 }));
+      g.haz.push(new Moth(this.x, this.y + 96, a, this.N.moths.v, this.N.moths.d, this, { turn: 2.5, life: 3.6 }));
       g.sfx('wing', i % 4);
       yield 0.07;
     }
@@ -272,7 +278,7 @@ export class Self extends Guarded {
   *pass(k) {
     const g = this.g,
       p = g.player,
-      C = this.by(N.pass.n),
+      C = this.by(this.N.pass.n),
       n = C.length > 1 ? pick(C) : C[0];
     this.torn = 0;
     this.ground = this.y <= 1;
@@ -282,7 +288,7 @@ export class Self extends Guarded {
         [0.12, 'wind', { sy: 0.96 }, { sy: 0.88, sx: 1.05, x: -8 }],
         [2, 'wind', { sy: 0.88, sx: 1.05, x: -8 }, { sy: 0.84, sx: 1.07, x: -18 }],
       ]);
-      this.aim = { t: 0, T: (i ? N.pass.wind.then : N.pass.wind.first) * k };
+      this.aim = { t: 0, T: (i ? this.N.pass.wind.then : this.N.pass.wind.first) * k };
       const A = this.aim;
       this.vx = 0;
       this.vy = 0;
@@ -322,7 +328,7 @@ export class Self extends Guarded {
         }
         if (!hit && hyp(p.x - this.x, (p.cy - this.cy) * 0.6) < 40) {
           hit = 1;
-          p.hurt(N.pass.d, sign(dx), this, true);
+          p.hurt(this.N.pass.d, sign(dx), this, true);
         }
       };
       yield 0.16;
@@ -331,10 +337,16 @@ export class Self extends Guarded {
       g.sfx('seam', i + 1);
       yield 0.06 * k;
     }
+    yield* this.shut(n, k);
+  }
+
+  // the blade goes home on n roads: so long she has to lay hers across half of them
+  *shut(n, k) {
+    const g = this.g;
     this.fr = null;
     this.rig.play('sheath', SH);
     g.sfx('sheath');
-    this.home = { t: 0, T: this.by(N.pass.home) };
+    this.home = { t: 0, T: this.by(this.N.pass.home) };
     const H = this.home;
     this.tick = (dt) => {
       H.t += dt;
@@ -382,7 +394,7 @@ export class Self extends Guarded {
       for (let i = 0; i < 4; i++)
         g.fx.spark(lerp(s.a[0], s.b[0], rnd()), lerp(s.a[1], s.b[1], rnd()), a, 4, RED, 900, 0.3);
     }
-    if (hit) p.hurt(N.pass.click, p.f * -1, this, true);
+    if (hit) p.hurt(this.N.pass.click, p.f * -1, this, true);
   }
 
   fizzle() {
@@ -395,26 +407,38 @@ export class Self extends Guarded {
     this.wear(1);
   }
 
+  // what he answers with
+  get answer() {
+    return 'pass';
+  }
+
+  ages(ph) {
+    this.phase = ph;
+    this.force = this.answer;
+    this.bark(this.script['p' + ph]);
+  }
+
   // she has closed her blade on him while his own was free: he answers with a road
   onCut(n, lines, ins, gold, L) {
     const shut = !this.open && this.st === 'fight' && !this.home && !this.roads.length;
     const r = super.onCut(n, lines, ins, gold, L);
-    if (shut && !this.over && this.st === 'fight' && this.last !== 'pass') this.force = 'pass';
+    if (shut && !this.over && this.st === 'fight' && this.last !== this.answer) this.force = this.answer;
     return r;
   }
 
   crossed(s) {
+    super.crossed(s);
     // a new road of hers
     const g = this.g,
       a = Math.atan2(s.b[1] - s.a[1], s.b[0] - s.a[0]),
-      c = Math.cos(a) * N.reach,
-      d = Math.sin(a) * N.reach,
+      c = Math.cos(a) * this.N.reach,
+      d = Math.sin(a) * this.N.reach,
       A = [s.a[0] - c, s.a[1] - d],
       B = [s.b[0] + c, s.b[1] + d];
     let n = 0;
     this.roads = this.roads.filter((r) => {
       const t = Math.atan2(r.b[1] - r.a[1], r.b[0] - r.a[0]);
-      if (turn(a, t) < N.slant || !cross(A, B, r.a, r.b)) return true;
+      if (turn(a, t) < this.N.slant || !cross(A, B, r.a, r.b)) return true;
       n++;
       const m = [(r.a[0] + r.b[0]) / 2, (r.a[1] + r.b[1]) / 2];
       g.fx.petals(m[0], m[1], 14, RED, 420, 0.5);
@@ -428,7 +452,7 @@ export class Self extends Guarded {
       g.shake(6);
       this.poise += n;
       this.torn += n;
-      if (this.home) this.home.T += N.stall * n;
+      if (this.home) this.home.T += this.N.stall * n;
     }
   }
 
@@ -455,7 +479,7 @@ export class Self extends Guarded {
       }
     };
     yield 0.44;
-    this.mark = { x: this.x, t: 0, T: N.drop.wind * k };
+    this.mark = { x: this.x, t: 0, T: this.N.drop.wind * k };
     this.rig.play('plunge', [
       [0.1, 'plunge', { sy: 0.9 }, { y: 14 }],
       [2, 'plunge', { y: 14 }, { y: 16 }],
@@ -486,9 +510,9 @@ export class Self extends Guarded {
     ]);
     g.fx.ring(this.x, this.y + 6, 190, RED, 1.6, 0.36, 0.25);
     g.fx.dust(this.x, this.y, 12, 0);
-    this.strike([this.x, this.y + 40, 140, 50], N.drop.d, true);
-    g.wave(this.x + 50, this.y, 1, N.drop.wave);
-    g.wave(this.x - 50, this.y, -1, N.drop.wave);
+    this.strike([this.x, this.y + 40, 140, 50], this.N.drop.d, true);
+    g.wave(this.x + 50, this.y, 1, this.N.drop.wave);
+    g.wave(this.x - 50, this.y, -1, this.N.drop.wave);
   }
 
   // into butterflies, and out again behind her
@@ -498,7 +522,7 @@ export class Self extends Guarded {
     this.scatter();
     this.vanish = 1;
     this.hidden = true;
-    yield N.behind.gone * k;
+    yield this.N.behind.gone * k;
     const s = -p.f;
     this.x = clamp(p.x + s * 160, this.lock[0] + 40, this.lock[1] - 40);
     this.y = 0;
@@ -507,8 +531,8 @@ export class Self extends Guarded {
     this.hidden = false;
     this.rig.fresh = true;
     g.fx.petals(this.x, 90, 10, RED, 240, 0.5);
-    yield* this.blade('a3', k, N.behind.wind.first * k);
-    yield* this.blade('a4', k, N.behind.wind.then);
+    yield* this.blade('a3', k, this.N.behind.wind.first * k);
+    yield* this.blade('a4', k, this.N.behind.wind.then);
     yield 0.3;
   }
 
@@ -784,12 +808,8 @@ export class Self extends Guarded {
         this.next(0.25);
       }
     } else this.drive(dt);
-    const ph = this.st === 'fight' && !this.roads.length && this.rise(N.turn);
-    if (ph) {
-      this.phase = ph;
-      this.force = 'pass';
-      this.bark(this.script['p' + ph]);
-    }
+    const ph = this.st === 'fight' && !this.roads.length && this.rise(this.N.turn);
+    if (ph) this.ages(ph);
     if (r.move && r.done && r.move !== 'sheath' && r.move !== 'click') r.stop();
     this.x = clamp(this.x, this.lock[0] + 20, this.lock[1] - 20);
     if (!this.float) this.fallTo(dt, this.ground ? 0 : 2900);

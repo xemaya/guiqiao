@@ -167,7 +167,9 @@ window.duel = (
       b.st !== 'intro'
     ) {
       next = f + every;
-      const T = g.targets().filter((e) => !e.lamp),
+      const T0 = g.targets().filter((e) => !e.lamp),
+        // 影刺 cannot be reached, but where he is can be seen: in the water
+        T = T0.length ? T0 : g.foes.filter((e) => e.below && !e.gone),
         n = T.map((e) => ({ e, d: Math.hypot(e.x - p.x, e.cy - p.cy) })).sort((u, v) => u.d - v.d)[0],
         S = p.seams.length;
       ax = ay = hold = 0;
@@ -338,6 +340,51 @@ const KNOW = {
       if (glance(a, n)) return true;
       if (b.stuck > 0) return burst(a, n);
       return true;
+    },
+    // 弄影: wait for the light, and turn it, whoever it is; in between go for the man himself, the one the water shows
+    nong(a, b, n) {
+      if (!n) return false;
+      if (b.open || b.st === 'stun') return burst(a, n);
+      if (glance(a, n)) return true;
+      if (b.move === 'lun' || b.line) return (a.set(0, 0), a.soon(), true);
+      return false;
+    },
+    // 影主: whatever undid the one whose shape it has. Then it is her: across her own roads before its blade is home
+    jing(a, b, n, T) {
+      const { p } = a;
+      if (b.open || b.st === 'stun') return n ? burst(a, n) : false;
+      if (b.phase > 1) {
+        if (b.trace) {
+          // not to stand on them
+          const off = (x) =>
+            b.trace.L.every((s) => x < Math.min(s.a[0], s.b[0]) - 60 || x > Math.max(s.a[0], s.b[0]) + 60);
+          if (!off(p.x))
+            for (let d = 30; d < 500; d += 30)
+              for (const s of [1, -1])
+                if (off(p.x + s * d) && Math.abs(p.x + s * d - b.mid) < 700) return (a.set(s, 0), a.soon(), true);
+          return true;
+        }
+        return KNOW.paper(a, b, n);
+      }
+      if (b.spot && Math.abs(p.x - b.spot.x) < b.spot.r + 50) {
+        if (b.spot.t > b.spot.T - 0.5) a.set(Math.sign(p.x - b.spot.x) || -b.f, 0);
+        a.soon();
+        return true;
+      }
+      const w = a.g.waves.find((u) => Math.sign(p.x - u.x) === u.dir && Math.abs(p.x - u.x) < 190);
+      if (w && p.ground) return (a.jump(), true);
+      if (!n) return true;
+      if (b.shape === 'pao' && (b.gap || p.seams.some((s) => s.gap && s.gap.src === b))) return along(a, b, n);
+      if (b.shape === 'fu') {
+        if (b.hook > 0 && p.seams.length) return (p.press('sheath'), true);
+        if (b.charge) {
+          if (Math.abs(b.x - p.x) < 420 && (p.x - b.x) * b.f > 0 && p.canDash) (a.set(a.face(b), 0), p.press('dash'));
+          a.soon();
+          return true;
+        }
+        if (b.last === 'li' && b.rear) return true;
+      }
+      return glance(a, n) || (b.last === 'xiu' && !!b.rig.move);
     },
     // 鲋鱼王. In the sand: a dry vein, through it and home, and wait behind the mud. In the sea: his own bubbles into his mouth while he draws breath
     ze(a, b, n) {
@@ -627,6 +674,32 @@ const KNOW = {
   },
   // and what some of the others are
   FOE = {
+    // 替名贵人: stand still, and it has to stand still too
+    ti(a, e, n, T) {
+      if (glance(a, n)) return true;
+      if (e.solid || e.fake) return burst(a, n);
+      const q = T.find((o) => o.solid && o !== e && Math.abs(o.x - a.p.x) < 220);
+      if (q) return (a.cut(q), true);
+      return true;
+    },
+    // 影刺: across the red line, S and to one side; white as always. When he is out of the water, everything
+    ci(a, e, n) {
+      const { p, eye } = a;
+      if (!e.below) return burst(a, n);
+      if (e.road) {
+        if (e.road.k > 0.35 && p.canDash) (a.set(a.face(e), -1), p.press('dash'));
+        a.soon();
+        return true;
+      }
+      return glance(a, n) || true;
+    },
+    // 执灯罔两: its fire back to it, and never mind the others till then
+    deng(a, e, n) {
+      if (send(a) || glance(a, n)) return true;
+      if (e.out > 0 || e.agape || e.st === 'hurt') return burst(a, n);
+      a.cut(e);
+      return true;
+    },
     // 旱鱼灵: the blade until it lies about, then through and home
     han(a, e, n) {
       const { p } = a;

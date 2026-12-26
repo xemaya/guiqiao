@@ -19,7 +19,7 @@ test('游戏不替玩家问出口，也不说哪边醒着', () => {
 
 test('庄子原文一字不差', () => {
   const T =
-    '北冥有鱼，其名为鲲。鲲之大，不知其几千里也；化而为鸟，其名为鹏。鹏之背，不知其几千里也；怒而飞，其翼若垂天之云。……鹏之徙于南冥也，水击三千里，抟扶摇而上者九万里……朝菌不知晦朔，蟪蛄不知春秋。楚之南有冥灵者，以五百岁为春，五百岁为秋；上古有大椿者，以八千岁为春，八千岁为秋。……方其梦也，不知其梦也。彼节者有间，而刀刃者无厚；以无厚入有间，恢恢乎其于游刃必有余地矣。泉涸，鱼相与处于陆，相呴以湿，相濡以沫，不如相忘于江湖。';
+    '北冥有鱼，其名为鲲。鲲之大，不知其几千里也；化而为鸟，其名为鹏。鹏之背，不知其几千里也；怒而飞，其翼若垂天之云。……鹏之徙于南冥也，水击三千里，抟扶摇而上者九万里……朝菌不知晦朔，蟪蛄不知春秋。楚之南有冥灵者，以五百岁为春，五百岁为秋；上古有大椿者，以八千岁为春，八千岁为秋。……方其梦也，不知其梦也。彼节者有间，而刀刃者无厚；以无厚入有间，恢恢乎其于游刃必有余地矣。泉涸，鱼相与处于陆，相呴以湿，相濡以沫，不如相忘于江湖。罔两问景曰：曩子行，今子止；曩子坐，今子起；何其无特操与？';
   for (const [, , s, place] of OPENING.caps) if (place === 'side') assert.ok(T.includes(s), s);
   for (const { id, verse } of PLACES) if (verse) assert.ok(T.includes(verse.replaceAll('|', '')), `${id} ${verse}`);
 });
@@ -77,6 +77,7 @@ const CAST = ['me', 'it', 'zhu', 'yin', 'qin', 'li', 'jade', 'armour', 'flower',
   'mason',
   'half',
   ...['fish', 'count', 'tally', 'lord', 'lady', 'drunk'],
+  ...['gate', 'noble', 'seller', 'shadeA', 'shadeB'],
 ]);
 for (const d of PLACES.filter((d) => spoken(d).length))
   test(`${d.id}: 路上说话的都认得是谁，一列不超过十二字，一句不超过四列`, () => {
@@ -86,10 +87,10 @@ for (const d of PLACES.filter((d) => spoken(d).length))
     }
   });
 
-test('序幕、前三章和庭院的字都在台本里，一个不改', () => {
+test('序幕、前四章和庭院的字都在台本里，一个不改', () => {
   const bare = (s) => s.replace(/[^\p{Script=Han}]/gu, ''),
     book = bare(readFileSync(new URL('../docs/剧情/台本.md', import.meta.url), 'utf8').replace(/（[^）]*）/g, ''));
-  for (const d of [BEFORE, dreamOf('four'), dreamOf('ding'), dreamOf('ze'), REST]) {
+  for (const d of [BEFORE, dreamOf('four'), dreamOf('ding'), dreamOf('ze'), dreamOf('jing'), REST]) {
     const w = d.words,
       t = w.talk || {},
       all = [

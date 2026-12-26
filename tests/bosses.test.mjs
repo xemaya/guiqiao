@@ -17,7 +17,7 @@ const run = promisify(execFile),
     const out = path.join(dir, `${who}${more.join('')}.json`);
     await run(process.execPath, [
       path.join(ROOT, 'tools/bouts.mjs'),
-      ...['four,ding,ze,kun,paper', '--who', who, '--n', '10', '--jobs', '2', '--out', out, ...more],
+      ...['four,ding,ze,jing,kun,paper', '--who', who, '--n', '10', '--jobs', '2', '--out', out, ...more],
     ]);
     return JSON.parse(await readFile(out, 'utf8'));
   };
@@ -31,7 +31,7 @@ for (const { id } of ORDER.filter((d) => d.boss)) {
     for (const r of plain.filter((q) => q.id === id)) assert.ok(r.over && !r.dead && !r.nan, JSON.stringify(r));
     const t = time(of('read'));
     // 伶人现在演四相，一相一换，文档里给他 40–70 秒
-    assert.ok(t < (id === 'four' || id === 'ze' ? 62 : 50), `读懂了还要 ${t} 秒`);
+    assert.ok(t < (['four', 'ze', 'jing'].includes(id) ? 62 : 50), `读懂了还要 ${t} 秒`);
     assert.ok(mid(of('read').map((r) => r.opens)) >= 1, '一次也没破开过他');
     for (const who of ['two', 'chopL']) assert.ok(t < time(of(who)) * 0.9, `${who} ${time(of(who))} 秒，读懂 ${t} 秒`);
   });

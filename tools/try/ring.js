@@ -13,7 +13,13 @@ import { Bottle } from '../../src/yao.js';
 import { Lamp } from '../../src/foes/lamp.js';
 import { T } from '../../src/player.js';
 
-const CHAPTER = { learn: '序幕 · 濠梁苇岸', four: '第一章 · 四时坊', ding: '第二章 · 无厚谷', ze: '第三章 · 涸辙泽' },
+const CHAPTER = {
+    learn: '序幕 · 濠梁苇岸',
+    four: '第一章 · 四时坊',
+    ding: '第二章 · 无厚谷',
+    ze: '第三章 · 涸辙泽',
+    jing: '第四章 · 罔两城',
+  },
   dreams = [BEFORE, ...ORDER],
   own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 

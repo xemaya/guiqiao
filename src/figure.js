@@ -38,6 +38,7 @@ export class Figure {
     this.S = o.scale || 1;
     this.HIP = o.hip || 76;
     this.lamp = o.lamp || 0;
+    this.names = o.names || {}; // on a borrowed sheet: what a pose is called there
     this.m = { ...ZERO };
     this.fr = this.old = o.first || 'idle';
     this.oldT = 0;
@@ -141,6 +142,7 @@ export class Figure {
 
   frame(n = this.fr) {
     const F = CAST[this.cast].frames;
+    n = this.names[n] || n;
     return F[this.who + n] || F[n];
   }
 

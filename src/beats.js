@@ -30,7 +30,7 @@ export class Beats extends Rule {
   constructor(g, level) {
     super(g, level);
     this.who = {}; // everybody who can speak here, by the name words.js calls them
-    this.things = []; // they and whatever else stands about: update(dt), draw(b); if they like enter(at), front(b)
+    this.things = []; // they and whatever else stands about: update(dt), draw(b); if they like enter(at), front(b), mirror(m)
     this.slips = [];
     this.words = g.dream.words.said || {};
     this.t = 0;
@@ -131,6 +131,10 @@ export class Beats extends Rule {
 
   overlay(b, x, hw) {
     for (const q of this.things) if (q.front) q.front(b, x, hw);
+  }
+
+  mirror(m, x, hw) {
+    for (const q of this.things) if (q.mirror) q.mirror(m, x, hw);
   }
 
   // somebody says that something has happened. who: whom it happened to

@@ -4,5 +4,6 @@ import { Ge } from './ge.js';
 import { Lei } from './lei.js';
 import { Hai } from './hai.js';
 import { Hou } from './hou.js';
+import { Nong } from './nong.js';
 
-export const MIDS = { ge: Ge, lei: Lei, hai: Hai, hou: Hou };
+export const MIDS = { ge: Ge, lei: Lei, hai: Hai, hou: Hou, nong: Nong };
