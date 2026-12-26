@@ -235,7 +235,16 @@ export class Sound {
       if (this.now - (this.last[name] || -9) < gap) return;
       this.last[name] = this.now;
     }
-    F.call(this, x);
+    // An exception escaping through a scene generator closes it permanently,
+    // sometimes with the player's controls still locked. Only drop this cue.
+    try {
+      F.call(this, x);
+    } catch (error) {
+      if (this.offline || !(error instanceof TypeError || error instanceof DOMException)) throw error;
+      this.warned ??= new Set();
+      if (!this.warned.has(name)) console.warn('音效未能播放', name, error);
+      this.warned.add(name);
+    }
   }
 
   // ---- moving

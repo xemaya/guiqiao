@@ -77,7 +77,7 @@ export class Niao extends Mid {
   *wakes() {
     this.lit = 1;
     this.g.sfx('bird');
-    this.g.sfx('qin', 2);
+    this.g.sfx('qin', { k: 2, v: 1 });
     this.to_('stand', null, 8);
     yield 0.6;
   }

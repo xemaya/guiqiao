@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { boot, RING } from '../tools/headless.mjs';
+import { Sound } from '../src/sound.js';
 import { cover } from '../src/foes/zhong.js';
 import { REST, dreamOf } from '../src/dreams/index.js';
 
@@ -197,6 +198,52 @@ test('九韶钟官：音环打回去，钟哑了，罩着别人的那口也碎',
   assert.doesNotThrow(() => g.render(0));
   e.update(1 / 120);
   assert.ok(!e.under.includes(d));
+});
+
+test('鲁侯入场：琴声的两个声部都能提交给 Web Audio，随即进入对白', () => {
+  begin(L0.mids[0].at + 2);
+  const play = g.snd.play,
+    heard = [],
+    sound = new Sound();
+  sound.ctx = { state: 'running', currentTime: 1 };
+  sound.pluck = (f, d, v) => {
+    assert.ok(
+      [f, d, v].every((n) => Number.isFinite(n) && n > 0),
+      [f, d, v].join(','),
+    );
+    heard.push(f);
+  };
+  g.snd.play = (name, data) => {
+    if (name === 'qin') sound.play(name, data);
+  };
+  try {
+    assert.ok(go(3, null, () => g.talk.on));
+    assert.equal(heard.length, 2);
+    assert.ok(go(4, press, () => g.bossFoe?.st === 'fight' && p.ctl));
+  } finally {
+    g.snd.play = play;
+  }
+});
+
+test('即使浏览器拒绝播放入场音效，下一拍仍会还给玩家操作权', (t) => {
+  begin(L0.mids[0].at + 2);
+  const sound = new Sound();
+  sound.ctx = { state: 'running', currentTime: 1 };
+  const warn = t.mock.method(console, 'warn', () => {});
+  sound.pluck = () => {
+    throw new TypeError('AudioParam');
+  };
+  const play = g.snd.play;
+  g.snd.play = (name, data) => {
+    if (name === 'qin') sound.play(name, data);
+  };
+  try {
+    assert.ok(go(4, press, () => g.bossFoe?.st === 'fight' && p.ctl));
+    assert.equal(warn.mock.callCount(), 1);
+    assert.equal(warn.mock.calls[0].arguments[1], 'qin');
+  } finally {
+    g.snd.play = play;
+  }
 });
 
 test('鲁侯：顺着栏杆里的金线穿，断三圈，笼顶砸下来；散场，路放开', () => {
