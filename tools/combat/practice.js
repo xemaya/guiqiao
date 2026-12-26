@@ -1,5 +1,7 @@
 // Harness for a single player. Only this entrypoint can pre-fill the ultimate or try rank presets.
 import { Game } from '../../src/game.js';
+import dingLevel from '../../src/dreams/ding/level.js';
+import { CLASSIC, CLEAR } from '../../src/detail.js';
 import { seed } from '../../src/util.js';
 import { TUNE as T } from '../../src/combat/tuning.js';
 
@@ -47,7 +49,7 @@ class Practice extends Game {
     deck.innerHTML = `<nav>${rooms
       .map(([s], i) => '<button data-room="' + i + '"><i>' + (i + 1) + '</i>' + s + '</button>')
       .join('')}</nav>
-      <div class="settings"><button id="mute">M　静音</button><button id="levels">成长试算</button><button id="reset">R　重来</button><button id="pause">Esc　暂停</button></div>
+      <div class="settings"><button id="detail" aria-pressed="true" title="切换原版和清晰画面，保持当前战斗">Q　清晰</button><button id="mute">M　静音</button><button id="levels">成长试算</button><button id="reset">R　重来</button><button id="pause">Esc　暂停</button></div>
       <div class="stats"><span id="life"></span><b id="breath"></b></div>
       <div class="note"><span id="instruction"></span></div>
       <footer><kbd>A D</kbd>移动 <kbd>W</kbd>跳 <kbd>J</kbd>斩与格 <kbd>↓ J</kbd>蓄力 <kbd>K</kbd>穿 <kbd>L</kbd>归鞘 <kbd>H</kbd>药</footer>
@@ -64,6 +66,12 @@ class Practice extends Game {
       b.onclick = () => this.room(i);
     });
     for (const k of ['#again', '#reset']) $(k).onclick = () => this.room(this.current);
+    $('#detail').onclick = () => {
+      const clear = this.r.detail !== CLEAR;
+      this.r.setDetail(clear ? CLEAR : CLASSIC);
+      $('#detail').textContent = clear ? 'Q　清晰' : 'Q　原版';
+      $('#detail').setAttribute('aria-pressed', String(clear));
+    };
     $('#mute').onclick = () => this.key('mute');
     $('#pause').onclick = () => this.stopRoom('歇');
     $('#resume').onclick = () => this.resume();
@@ -79,11 +87,18 @@ class Practice extends Game {
       if (e.repeat || e.altKey || e.metaKey || e.ctrlKey) return;
       const n = '123456'.indexOf(e.key);
       if (n >= 0) this.room(n);
+      if (e.code === 'KeyQ') $('#detail').click();
       if (e.code === 'KeyR') this.room(this.current);
       if (e.code === 'KeyG') $('#levels').click();
     });
     this.room(START_BUTTERFLY || location.hash === '#butterfly' ? 5 : 0);
     this.loop(performance.now());
+  }
+
+  // This rehearsal skips story waits, but should still respect a slow GPU.
+  tick(real) {
+    if (this.fast && this.mode === 'play' && real > 0) this.pace.step(real);
+    super.tick(real);
   }
 
   room(index) {
@@ -105,8 +120,13 @@ class Practice extends Game {
     this.ui.tell(null);
     const trial = index === 5,
       live = index >= 4;
-    this.combat.restore({ vitality: this.boost ? 2 : 0, breath: this.boost ? 3 : 0, butterfly: trial });
-    this.load('ding', { x: live ? 11700 : 10350, y: 0 });
+    // The chapter can grow between rehearsals. Enter at the actual arena,
+    // without running story events or waiting for the heavy-blow lesson.
+    this.combat.restore({ vitality: this.boost ? 2 : 0, breath: this.boost ? 3 : 0, heavy: true, butterfly: trial });
+    this.load('ding', { x: live ? dingLevel().boss.at + 30 : 10350, y: 0 });
+    this.rules = this.rules.filter(rule => rule !== this.beats);
+    this.beats = null;
+    this.level.mids = [];
     this.groups = [];
     this.foes = [];
     this.words.wait = [];
@@ -240,4 +260,4 @@ class Practice extends Game {
     this.deck.classList.toggle('fighting', this.current === 5 ? !this.waitForU : this.current === 4 && this.timer > 5);
   }
 }
-window.__g = new Practice(document.querySelector('#c'));
+window.__g = new Practice(document.querySelector('#c'), CLEAR);

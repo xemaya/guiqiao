@@ -70,9 +70,9 @@ const stay = () => ({
 });
 
 export class Game {
-  constructor(canvas) {
+  constructor(canvas, profile) {
     this.canvas = canvas;
-    this.r = new Renderer(canvas);
+    this.r = new Renderer(canvas, profile);
     this.ui = new UI(this);
     if (!this.r.gl) {
       this.ui.title.innerHTML = '<p>这台浏览器没有 WebGL2，画面打不开。</p>';

@@ -4,11 +4,12 @@ import { Batch, STRIDE } from './batch.js';
 import { SH } from './shaders.js';
 import { SHEETS } from './figure.js';
 import { clamp } from './util.js';
+import { CLASSIC, bufferSize } from './detail.js';
 
 export const HALF_H = 376,
   CAM_Y = 116; // world units from the middle of the screen to its edge; camera height above the path
 export class Renderer {
-  constructor(canvas) {
+  constructor(canvas, profile = CLASSIC) {
     this.canvas = canvas;
     const gl = (this.gl = initGL(canvas));
     if (!gl) return;
@@ -36,6 +37,8 @@ export class Renderer {
     this.tex = {};
     this.seats = {};
     this.quality = 1;
+    this.detail = profile;
+    this.maxSide = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), gl.getParameter(gl.MAX_TEXTURE_SIZE));
     this.resize();
   }
 
@@ -80,21 +83,36 @@ export class Renderer {
     return this.none;
   }
 
-  resize() {
+  setDetail(profile, view) {
+    this.detail = profile;
+    this.resize(view);
+  }
+
+  resize(view) {
     const gl = this.gl,
       c = this.canvas,
-      w = c.clientWidth || innerWidth || 1280,
-      h = c.clientHeight || innerHeight || 720;
-    const dpr = Math.min(devicePixelRatio || 1, 2, 1440 / h) * this.quality,
-      W = Math.max(2, Math.round(w * dpr)),
-      H = Math.max(2, Math.round(h * dpr));
-    if (this.W === W && this.H === H) return;
+      w = view?.width || c.clientWidth || innerWidth || 1280,
+      h = view?.height || c.clientHeight || innerHeight || 720;
+    const {
+      w: W,
+      h: H,
+      samples,
+    } = bufferSize(
+      w,
+      h,
+      view?.dpr || devicePixelRatio,
+      this.quality,
+      this.detail.native,
+      this.detail.native ? this.maxSide : Infinity,
+    );
+    if (this.W === W && this.H === H && samples === this.samples) return;
+    this.samples = samples;
     this.W = c.width = W;
     this.H = c.height = H;
     this.asp = W / H;
     for (const t of [this.bg, this.ms, this.sc, ...(this.bl || [])]) t && t.free();
     this.bg = target(gl, W, H);
-    this.ms = target(gl, W, H, { samples: 4 });
+    this.ms = target(gl, W, H, { samples });
     this.sc = target(gl, W, H);
     this.bl = [];
     let a = W >> 1,
@@ -229,6 +247,7 @@ export class Renderer {
       uSkyC: env.sky,
       uGndC: env.gnd,
       uRimC: env.rim,
+      uPaint: [this.detail.rim, this.detail.lod],
       uInk: env.ink || 0,
       uLose: this.lose || [0, 0],
       ...this.sheets(),
@@ -311,6 +330,7 @@ export class Renderer {
       ...V,
       uTex: this.sc.tex,
       uBloom: this.bl[0].tex,
+      uFinish: [this.detail.bloom, this.detail.grain],
       uT: this.t,
       uInk: x.ink || 0,
       uPaper: x.paper || 0,
