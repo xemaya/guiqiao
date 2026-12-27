@@ -76,7 +76,7 @@ export function shatter(h) {
 }
 
 export function stepSteel(h, dt) {
-  if (h.scriptName && (h.scriptName.t += dt) > 1.55) h.scriptName = null;
+  if (h.scriptName && (h.scriptName.t += dt) > 1.92) h.scriptName = null;
   if (h.sweep && (h.sweep.t += dt) > 0.33) h.sweep = null;
   if (h.handPrint && (h.handPrint.t += dt) > 0.6) h.handPrint = null;
   const s = h.sword;
@@ -148,8 +148,8 @@ export function paintName(r, h) {
   label('子', x + 14 * split, 286 + 12 * split, 91, 0.65 * a, 1, ink);
   label('休', x - 56 * split, 197 - 29 * split, 98, 0.65 * a, 1, ink);
   if (!cracked) {
-    const u = smooth(0.2, 0.88, t);
-    label('惠施', x, 229, 92, (1 - smooth(0.99, 1.52, t)) * 0.78, u, [0.04, 0.054, 0.061]);
+    const u = smooth(0.2, 0.75, t);
+    label('惠施', x, 229, 92, (1 - smooth(1.4, 1.9, t)) * 0.92, u, [0.04, 0.054, 0.061]);
   }
 }
 
