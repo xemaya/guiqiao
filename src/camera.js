@@ -64,6 +64,14 @@ export class Camera {
         tx = bf.mid;
         ty += 54;
       }
+      if (bf.spot?.peak && !g.seq && !g.combat?.ultimate) {
+        // The shadow carries the red cue on the raised sleeve. Leave
+        // the ground mark above the title and the sleeve below the HUD.
+        const top = Math.max(bf.spot.peak, p.y + 172);
+        z = Math.min(z, g.r.halfH / (top * 0.5 + 142));
+        ty = top * 0.5 - 68;
+        tx = lerp(p.x, bf.spot.x, 0.38);
+      }
       // Follow the crouch early, keeping the hanging body and the entire
       // landing shadow visible together, including a second leap.
       if (bf.roll) {

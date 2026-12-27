@@ -210,3 +210,25 @@ test('借鲋鱼王 · 只按 J 留下的免费痕不能假装迎穿', () => {
   step(48);
   assert(!b.torn_.has('fu'));
 });
+
+test('借伶人跃砸，出红光时手、发顶、蝶和落点同时在画内', () => {
+  for (const rate of [30, 60, 120])
+    for (const side of [-1, 1]) {
+      seedWorld(20261224);
+      const b = ring.enter(g, { who: [['jing', 1]], challenge: true, dist: 560, move: { jing: 'pu' } }).boss;
+      p.reset(b.mid + side * 550, 0);
+      bot.set(0, 0);
+      let samples = 0;
+      for (let i = 0; i < rate * 6; ++i) {
+        g.update(1 / rate);
+        if (!b.spot && samples) break;
+        if (!b.spot || !g.combat.tells.get(b)?.red) continue;
+        samples++;
+        for (const [x, y] of [b.rig.j.tip, [b.x, b.y + b.h + 56], [p.x, p.y], [b.spot.x, 0]]) {
+          const [u, v] = g.cam.project(g.r, x, y);
+          assert(u > 0.018 && u < 0.982 && v > 0.125 && v < 0.975, [rate, side, u, v].join(' '));
+        }
+      }
+      assert(samples >= rate * 0.22);
+    }
+});

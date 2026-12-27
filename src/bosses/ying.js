@@ -602,8 +602,8 @@ export class Ying extends Self {
       [9, 'leap', {}, {}],
     ]);
     g.sfx('jump');
-    const Q = (this.spot = { x: p.x, r: B.r, t: 0, T: B.wind }),
-      y1 = 430;
+    const y1 = 430,
+      Q = (this.spot = { x: p.x, r: B.r, t: 0, T: B.wind, peak: y1 + this.h + 56 });
     this.float = true;
     this.ground = false;
     this.vx = this.vy = 0;
