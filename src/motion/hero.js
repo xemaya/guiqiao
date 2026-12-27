@@ -37,7 +37,8 @@ export class HeroFigure extends Figure {
   }
 
   perform(p, dt, frame, mod, k, f = p.f) {
-    if (!p.ctl || p.g.combat?.ultimate || p.g.pro) return this.update(dt, p.x, p.y, p.f, frame, mod, k);
+    if ((!p.ctl && this.move !== 'bind') || p.g.combat?.ultimate || p.g.pro)
+      return this.update(dt, p.x, p.y, p.f, frame, mod, k);
     this.driver = p;
     if (this.move && (this.move === p.atk?.n || this.move === 'heavy' || this.move === 'charge')) this.mt = p.t - dt;
     super.update(dt, p.x, p.y, f, frame, mod, k);

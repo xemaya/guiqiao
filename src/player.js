@@ -1119,17 +1119,21 @@ export class Player {
     this.ground = false;
     this.f = -dir;
     this.rig.play('hurt', MOVES.hurt);
-    this.rig.perform(this, 0);
+    // Leave the open hand on the incoming palm until contact releases.
+    if (!src?.holdsPalm) this.rig.perform(this, 0);
     for (const s of this.seams.splice(0)) {
       g.fx.petals((s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2, 5, CYAN, 200, 0.7);
       this.release(s);
     }
     this.syncWings();
     g.stop(0.09);
-    g.shake(15, dir * 14);
-    g.flashHurt();
-    g.sfx('hurt');
-    g.fx.petals(this.x, this.cy, 9, [0.75, 0.03, 0.05, 1], 460, 0.3);
+    if (!src?.paintImpact?.(this)) {
+      g.shake(15, dir * 14);
+      const blade = src?.sweep?.kind && src.sweep.t < 0.15;
+      g.flashHurt(blade ? 0.46 : 1);
+      g.sfx('hurt');
+      g.fx.petals(this.x, this.cy, 9, [0.75, 0.03, 0.05, 1], 460, 0.3);
+    }
     if (this.hp <= 0) {
       this.hp = 0;
       this.die();

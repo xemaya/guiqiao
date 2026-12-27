@@ -2,6 +2,7 @@
 // the paper, right hand at the sword, blade tip, and the planted feet.
 // In the last exchange the right hand itself is the point to watch.
 import { Figure } from '../../figure.js';
+import { clamp, lerp, smooth } from '../../util.js';
 const poses = {
   draw: [
     [307, 254],
@@ -88,7 +89,43 @@ const poses = {
 };
 
 export class HuiFigure extends Figure {
+  // Rotate the sword arm about the shoulder. Keep the hand and both
+  // ends of the blade rigid. Only the cloth between wrist and chest yields.
+  to(q, m, px, py, w = 0) {
+    const a = this.arm;
+    if (!a || m !== this.m || this.move !== 'bind') return super.to(q, m, px, py, w);
+    const weight = smooth(177, 298, px) * smooth(285, 143, py);
+    const [x, y] = super.to(q, m, px, py, w * (1 - weight));
+    const u = (x - a.x) * this.f,
+      v = y - a.y;
+    return [x + weight * this.f * (u * (a.c - 1) - v * a.s), y + weight * (u * a.s + v * (a.c - 1))];
+  }
+
+  meet(other, q, m) {
+    // Both swords bear on the middle of the steel. Follow her breathing
+    // and the slight give in the elbows, including a mirroring at either wall.
+    const [h, t] = [other.j.hF, other.j.tip];
+    const k = 0.54 + 0.06 * Math.sin(this.mt * 15);
+    const X = lerp(h[0], t[0], k),
+      Y = lerp(h[1], t[1], k);
+    const [cx, cy] = super.to(q, m, 170, 137);
+    const [, , tip] = poses.strike,
+      hand = poses.strike[1];
+    const [x, y] = super.to(q, m, lerp(hand[0], tip[0], 0.55), lerp(hand[1], tip[1], 0.55));
+    const dx = (x - cx) * this.f,
+      dy = y - cy,
+      len = Math.hypot(dx, dy);
+    const rise = clamp((Y - cy) / len, -0.72, 0.72);
+    const angle = Math.asin(rise) - Math.atan2(dy, dx);
+    const offset = this.f * (X - cx) - len * Math.sqrt(1 - rise * rise);
+    m.x += offset;
+    this.arm = { x: cx + this.f * offset, y: cy, c: Math.cos(angle), s: Math.sin(angle) };
+    this.cross = [X, Y];
+    this.oldT = 0;
+  }
+
   place() {
+    this.arm = this.cross = null;
     const name = this.names[this.fr] || this.fr,
       q = this.frame();
     const pins = poses[name];
@@ -102,6 +139,8 @@ export class HuiFigure extends Figure {
       const floor = Math.min(point(foot)[1], other ? point(other)[1] : Infinity);
       m.y += this.y - floor - 1;
     }
+    if (this.move === 'h' && right) this.oldT = 0;
+    if (this.move === 'bind' && this.against && name === 'strike') this.meet(this.against, q, m);
     super.place();
     const j = this.j;
     j.grip = point(left);

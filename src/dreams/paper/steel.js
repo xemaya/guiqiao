@@ -160,7 +160,7 @@ function swordMark(b, q) {
   const { x, y, f, r, t, kind } = q;
   const k = clamp(t / 0.28),
     a = 1 - smooth(0.075, 0.31, t);
-  const to = r * (0.75 + 0.31 * E.out(clamp(t / 0.12)));
+  const to = Math.max(q.reach || 0, r * (0.75 + 0.31 * E.out(clamp(t / 0.12))));
   const start = k * k * to * 0.61;
   if (a <= 0) return;
   const path =
@@ -198,7 +198,58 @@ export function palm(h, held = false) {
   if (h.page) h.page.ring(x, 1, held ? 130 : 77, 0.58);
 }
 
+// At the end he has no steel left. Keep the mechanical push, recovery and
+// same random draws, but let the ink leave his hand, without a blade wound.
+export function handImpact(h) {
+  const { g, handPrint: q } = h;
+  [q.x, q.y] = h.rig.j.hF;
+  q.t = 0;
+  q.held = true;
+  g.shake(4, h.f * 3);
+  g.v.hurt = Math.max(g.v.hurt, 0.14);
+  g.sfx('palm');
+  const first = g.fx.p.length;
+  g.fx.petals(q.x, q.y, 9, [...ink, 0.7], 251, 0.01);
+  for (let i = first; i < g.fx.p.length; i++) {
+    const f = g.fx.p[i];
+    f.x = q.x + (f.x - q.x) * 0.35;
+    f.y = q.y + (f.y - q.y) * 0.27;
+    f.life *= 0.36;
+    f.size *= 0.63;
+    f.m = M.INK;
+  }
+}
+
+function crossedBlades(b, h) {
+  // A single dark bevel survives both the near-white sky and the two
+  // pale robes. Don't carry the light up into her mask.
+  for (const r of [h.rig, h.g.player.rig]) {
+    const { hF, tip } = r.j;
+    const p = (u) => [lerp(hF[0], tip[0], u), lerp(hF[1], tip[1], u)];
+    const line = [p(0.22), p(0.36), p(0.79), tip];
+    b.tube(line, [0.6, 2.1, 1.55, 0.2], [0.11, 0.12, 0.14, 0.86], M.GLOW, 0, 0);
+    b.tube(line, [0.2, 1.03, 0.72, 0.08], [1, 0.96, 0.79, 0.9], M.GLOW, 0.085, 0);
+  }
+}
+
 export function contact(b, h) {
+  if (h.bind && h.rig.cross) {
+    crossedBlades(b, h);
+    const [x, y] = h.rig.cross;
+    const t = h.g.t - h.bind.t0,
+      press = 0.5 + 0.5 * Math.cos(t * 14);
+    const weight = 0.28 + 0.26 * press + 0.44 * (1 - smooth(0, 0.23, t));
+    b.glow(x, y, 18, [...gold, 1], weight * 0.6);
+    b.glow(x, y, 6, [1, 0.98, 0.87, 1], 0.52 + weight);
+    for (let i = 0; i < 5; i++) {
+      const age = (t * 1.9 + 0.59 * i) % 1;
+      const u = (i % 2 ? 1 : -1) * h.f,
+        a = 1 - age;
+      const X = x + u * (17 + 7 * i) * age,
+        Y = y + ((i % 3 ? 100 : 51) - 139 * age) * age;
+      b.seam(X - 6 * u * a, Y - 6 * (1 - 3 * age) * a, X, Y, 1.8, [...gold, a * 0.9], M.TRACE, a, 1, i);
+    }
+  }
   if (h.sweep) swordMark(b, h.sweep);
   if (h.scriptName) {
     const { x, t, cracked } = h.scriptName,
@@ -214,12 +265,12 @@ export function contact(b, h) {
   const { x, y, t, f, held } = q,
     k = clamp(t / 0.6);
   const a = (1 - k) ** 2;
-  const v = E.out(k);
+  const v = 0.115 + 0.885 * E.out(k);
   for (let i = 0; i < 14; i++) {
     const u = hash(i + 0.4);
     const px = x + f * (0.62 - u) * v * 171,
       py = y + v * (hash(i + 1.8) * 107 - 30) - 109 * k * k;
-    const d = (0.9 + 4 * u) * a;
+    const d = (0.9 + 4 * u) * a * (0.42 + 0.58 * smooth(0, 0.115, k));
     b.quad(px, py, d, d * 2.3, (u - 0.6) * 2, [...ink, 0.9 * a], M.INK, 0, u * 4);
   }
   const tip = f * (40 + 86 * v);
@@ -230,5 +281,5 @@ export function contact(b, h) {
     [...gold, 0.75 * a],
     3.7,
   );
-  if (held) b.glow(x, y, 43, [1, 0.8, 0.46, 1], 0.68 * a);
+  if (held) b.glow(x, y, 25, [1, 0.8, 0.46, 1], 0.34 * a);
 }

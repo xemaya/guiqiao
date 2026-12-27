@@ -442,9 +442,9 @@ export class Game {
     this.fx.ring(e.x, e.cy, 90, CYAN, 1.6, 0.3);
   }
 
-  flashHurt() {
-    this.v.hurt = 1;
-    this.v.ab = Math.max(this.v.ab, 0.8);
+  flashHurt(amount = 1) {
+    this.v.hurt = Math.max(this.v.hurt, amount);
+    this.v.ab = Math.max(this.v.ab, 0.8 * amount);
   }
 
   drank(p) {

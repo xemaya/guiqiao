@@ -11,7 +11,16 @@ import { STRIDE } from '../batch.js';
 import { ALL } from '../save.js';
 import { turn, gapOf } from '../gap.js';
 import { river, oldRoads, fallingMark } from '../dreams/paper/river.js';
-import { shatter, looseSteel, palm, stepSteel, contact, signature, paintName } from '../dreams/paper/steel.js';
+import {
+  shatter,
+  looseSteel,
+  palm,
+  handImpact,
+  stepSteel,
+  contact,
+  signature,
+  paintName,
+} from '../dreams/paper/steel.js';
 import { Surge } from '../surge.js';
 import { Self } from './self.js';
 import { drawSleeve, sleeves } from './sleeve.js';
@@ -243,6 +252,17 @@ export class Hui extends Self {
     if (o.done) this.settle();
   }
 
+  // During the lamp tableau the red roads are the target. Pulling a
+  // horizontal K up towards his chest would steal a diagonal cut, especially
+  // where a wall clips most of the horizontal part of the dash.
+  get aside() {
+    return this.aims || this.roads?.length ? 2 : 0;
+  }
+
+  get dimMarks() {
+    return !!(this.bind || this.fold?.shown || this.fold?.held);
+  }
+
   // 挑战, and she has not lost to him so often yet that he gives way
   get strict() {
     return this.hard && this.g.tries < N.hard.mild;
@@ -297,7 +317,9 @@ export class Hui extends Self {
     if (this.phase === 2 && this.broken.size < 3) {
       const name = { tai: '戏台', deng: '莲灯', yun: '云霞' }[this.scene] || '旧景';
       const cue =
-        { tai: '格袖', deng: this.roads.length ? '穿过交点' : '等红路连稳', yun: '穿弦归鞘' }[this.scene] || answer;
+        { tai: '格袖', deng: this.torn >= 2 ? '' : this.roads.length ? '穿过交点' : '等红路连稳', yun: '穿弦归鞘' }[
+          this.scene
+        ] || answer;
       return { name, cue, parts: 3, ratio: (3 - this.broken.size) / 3 };
     }
     return { name: '', cue: answer };
@@ -821,7 +843,7 @@ export class Hui extends Self {
       p = g.player;
     yield* this.close(118);
     for (let i = 0; i < 60 && (!p.ground || g.seq || p.st === 'dash' || p.st === 'hurt'); i++) yield 0.03;
-    if (p.dead || this.named) return;
+    if (p.dead || this.named || !p.ground || g.seq || p.st === 'dash' || p.st === 'hurt') return;
     this.f = sign(p.x - this.x || 1);
     p.ctl = false;
     p.vx = 0;
@@ -829,12 +851,28 @@ export class Hui extends Self {
     p.inv = 9;
     p.atk = null;
     p.to('idle');
-    p.rig.play('bind', [[60, 'guard', { x: 8 }, {}]]);
-    this.rig.play('bind', [[60, 'strike', { x: -40 }, { x: -44 }]]);
+    const dist = Math.abs(p.x - this.x);
+    if (dist < 100 || dist > 145) {
+      let side = -this.f;
+      if (p.x + side * 122 < this.lock[0] + 60 || p.x + side * 122 > this.lock[1] - 60) side = -side;
+      this.approaching = true;
+      yield* this.goes(p.x + side * 122, clamp(Math.abs(p.x + side * 122 - this.x) / 1420, 0.12, 0.37));
+      this.approaching = false;
+      this.f = sign(p.x - this.x);
+      p.f = -this.f;
+    }
+    p.rig.play('bind', [
+      [0.085, 'guard', { x: 10, r: -0.073 }, { x: 5, y: -4, r: -0.03 }],
+      [60, 'guard', { x: 5, y: -4, r: -0.03 }, { x: 6, y: 1, r: -0.056 }],
+    ]);
+    p.rig.perform(p, 0);
+    this.rig.against = p.rig;
+    this.rig.play('bind', [[60, 'strike', {}, {}]]);
+    this.rig.update(0, this.x, this.y, this.f);
     g.sfx('clang');
     g.shake(6);
     const B = (this.bind = { t0: g.t, go: 0 });
-    g.fx.spark((p.x + this.x) / 2, 120, PI / 2, 16, STEEL, 700, 1.4);
+    g.fx.spark(...this.rig.cross, PI / 2, 16, STEEL, 700, 1.4);
     g.cam.look = [(p.x + this.x) / 2, 0.9];
     while (!B.go && g.t - B.t0 < N.bind && g.t >= B.t0) {
       g.slow = 0.08;
@@ -842,7 +880,7 @@ export class Hui extends Self {
       g.cam.tz = 1.14;
       yield 0.008;
     }
-    this.bind = null;
+    this.bind = this.rig.against = null;
     g.slow = 0;
     g.hintNow = null;
     g.cam.look = null;
@@ -868,6 +906,7 @@ export class Hui extends Self {
   }
 
   key(k) {
+    if (this.approaching) return true;
     if (this.bind) {
       if (k === 'atk' && this.g.t - this.bind.t0 > 0.25) this.bind.go = 1;
       return true;
@@ -952,6 +991,7 @@ export class Hui extends Self {
         s,
         before.find((q) => !this.roads.includes(q)),
       );
+    if (this.scene === 'deng' && this.torn >= 2 && this.g.hintNow === TELL.deng) this.g.hintNow = null;
     const S = this.strings;
     if (!S || this.over) return;
     const a = Math.atan2(s.b[1] - s.a[1], s.b[0] - s.a[0]);
@@ -1337,7 +1377,11 @@ export class Hui extends Self {
     g.sfx(bare ? 'wipe' : 'swing', o.heavy ? 3 : 1);
     this.vx = this.f * B.v;
     if (!bare) this.sweep = { kind: fr, x: this.x, y: this.y, f: this.f, t: 0, r: B.reach, seed: this.turn_n % 13 };
-    else palm(this);
+    else {
+      // Sample the outstretched hand, not the preceding wind-up.
+      this.rig.update(0, this.x, this.y, this.f);
+      palm(this);
+    }
     let t = 0,
       done = 0;
     this.tick = (dt) => {
@@ -1350,6 +1394,10 @@ export class Hui extends Self {
         false,
       );
       if (r) done = 1;
+      if (r && this.sweep && !bare && r !== 'pass') {
+        const s = this.sweep;
+        s.reach = clamp((p.x - s.x) * this.f + 6, 0, B.reach + Math.abs(this.x - s.x) + 14);
+      }
       if (r === 'hit' && B.push) p.vx = this.f * B.push;
     };
     yield 0.3;
@@ -1490,6 +1538,16 @@ export class Hui extends Self {
     yield 0.4;
   }
 
+  get holdsPalm() {
+    return this.phase === 3 && !!this.handPrint;
+  }
+
+  paintImpact() {
+    if (!this.holdsPalm) return false;
+    handImpact(this);
+    return true;
+  }
+
   // it cannot kill any more
   strike(box, d, red) {
     if (this.phase > 2) d = Math.min(d, Math.max(0, this.g.player.hp - 2));
@@ -1538,6 +1596,8 @@ export class Hui extends Self {
     if (this.strings) this.strings = null;
     this.aims = this.sleeve = null;
     this.bind = null;
+    this.approaching = false;
+    this.rig.against = null;
     for (const h of this.g.haz) if (h instanceof Law && h.w) h.w.out = 1;
     this.g.haz = this.g.haz.filter((h) => !(h instanceof Law));
   }
@@ -1601,6 +1661,12 @@ export class Hui extends Self {
     h.x = grip[0];
     h.y = grip[1];
     if (this.page) this.page.hold(h.x, h.y);
+  }
+
+  ring(b) {
+    // A combat mark drawn a second time on his robe would sit on top
+    // of both swords and the lifted gold seam. Keep its collision intact.
+    if (!this.dimMarks) super.ring(b);
   }
 
   pips(b) {

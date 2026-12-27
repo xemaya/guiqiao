@@ -125,11 +125,12 @@ export class Ends {
     g.ui.show(false);
     g.arena = null;
     page.shake = 0.2;
-    // The combat motes go quiet only after an ending has been chosen.
+    // Until the last handoff the player may still be holding the hilt.
     if (this.S.mute) return;
     page.walk = {
       take(b) {
-        if (page.scene.stride) page.scene.stride.draw(b);
+        if (page.holdingThrough) page.posture(b,null);
+        else if (page.scene.stride) page.scene.stride.draw(b);
         else p.draw(b);
       },
     };
@@ -354,6 +355,7 @@ export class Ends {
       [600, 'sh1', { x: 4 }, { x: 4 }],
     ]);
     page.changePose('reach');
+    page.holdingThrough=false;
     g.cam.look = [SEAT - 60, 0.9];
     g.cam.tz = 1.16;
     yield 0.9;

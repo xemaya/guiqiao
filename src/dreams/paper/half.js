@@ -2,7 +2,9 @@
 // There is no word, no hint and no clock here. L beside his hand sends the blade home. K in front of the break, towards it, puts her own seam across.
 // Anywhere else L is not heard, and K only carries her along: nobody shall choose by accident.
 import { Rule } from '../../rules/rule.js';
-import { BREAK, MOUTH } from './place.js';
+import { BESIDE, BREAK, MOUTH } from './place.js';
+import { Stride } from './stride.js';
+import { smooth } from '../../util.js';
 
 export const HERE = MOUTH - 62, // where she stands for the one
   THERE = BREAK - 112; // and for the other
@@ -19,11 +21,20 @@ export class Half extends Rule {
   begin(him) {
     this.him = him;
     this.on = true;
+    this.g.scn.choice = this;
+    this.rest = new Stride(this.g.player, this.g.player.x);
+    this.walk = null;
+    this.elapsed = 0;
+    // Reopening from the menu calls begin before Player.reset. Resolve
+    // the actual position on the first step of the restored chapter.
+    this.atHandle = true;
+    this.lapel = [MOUTH - 100, 75];
     this.free = false; // all the keys of the fight have to be let go of once
   }
 
-  step() {
+  step(dt) {
     if (!this.on) return;
+    this.updateStance(dt);
     const { g } = this,
       p = g.player,
       I = g.input;
@@ -34,6 +45,44 @@ export class Half extends Rule {
     p.hp = p.maxHp;
     p.mp = p.maxMp;
     g.hintNow = null;
+  }
+
+  // While she considers the choice she is still holding the SAME hilt
+  // as in the preceding close-up. She can leave immediately. Turning or
+  // walking never takes control away and cannot select an ending.
+  updateStance(dt) {
+    this.elapsed += dt;
+    const p = this.g.player,
+      page = this.g.scn.page;
+    const resting = p.ground && p.st === 'idle';
+    if (!resting || Math.abs(p.vx) > 14 || Math.abs(p.x - BESIDE) > 32) this.atHandle = false;
+    this.lapel = null;
+    if (!resting) return;
+    if (this.atHandle) {
+      this.lapel = [MOUTH - page.mouth.out - 83, 75];
+      return;
+    }
+    const moving = Math.abs(p.vx) > 14;
+    if (moving && this.walk?.f !== p.f) this.walk = { f: p.f, steps: new Stride(p, p.x + p.f * 1660) };
+    if (!moving) this.walk = null;
+    const reach = smooth(0, 20, (MOUTH - page.mouth.out - p.x) * p.f) * smooth(136, 61, Math.abs(MOUTH - p.x));
+    const drop = Math.sin(this.elapsed * 2.6) * 1.1;
+    this.load = {
+      shift: 0,
+      drop,
+      lean: moving ? -0.084 : -0.02 * reach,
+      reach: 0,
+      carry: false,
+      elbow: -0.39 - reach * 0.18 + drop * 0.017,
+    };
+    this.lapel = [p.x + p.f * 19, p.y + 104 - drop];
+  }
+
+  actor(b) {
+    const p = this.g.player;
+    if (!p.ground || p.st !== 'idle') return p.draw(b);
+    if (this.atHandle) return this.g.scn.page.posture(b, null);
+    (this.walk?.steps || this.rest).draw(b, true, this.load);
   }
 
   // what a key would mean where she stands: 'k', 'l' or null
@@ -53,6 +102,9 @@ export class Half extends Rule {
     const p = this.g.player,
       w = this.means(k);
     if (w) {
+      // L can immediately finish the gesture. Don't stand up just to
+      // kneel again if she has never let go.
+      this.g.scn.page.holdingThrough = w === 'l' && this.atHandle;
       this.on = false;
       this.g.beat('end:' + w, this.him);
       return true;

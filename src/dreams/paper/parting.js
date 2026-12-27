@@ -33,6 +33,7 @@ export class Transfer {
     this.start = page.t;
     this.atTear = kind === 'stay';
     this.gettingUp = kind === 'rise';
+    this.inHand=kind==='reach' && !!page.holdingThrough;
     this.duration = this.gettingUp ? 1.15 : this.atTear ? 0.83 : 0.82;
     const p = page.g.player;
     this.stance = new Stride(p, p.x);
@@ -42,9 +43,11 @@ export class Transfer {
   update() {
     const page = this.page;
     const t = clamp((page.t - this.start) / this.duration);
-    this.amount = this.gettingUp ? 1 - t : t;
+    this.amount = this.inHand ? 1 : this.gettingUp ? 1 - t : t;
     this.load = weight(this.amount, this.atTear);
-    this.load.carry = !this.gettingUp;
+    // On the bridge she reaches with an empty hand. At the tear she
+    // has just drawn the blade to cross it.
+    this.load.carry = this.atTear;
     const p = this.stance.p;
     // The wick travels on the collar, never ahead of the falling shoulder.
     if (!this.gettingUp) {

@@ -246,6 +246,7 @@ export class Page extends Rule {
       }
     }
     this.blade(b);
+    if(this.scene.choice?.on)this.tear(b);
   }
 
   line(b, x, hw, paper) {
@@ -412,12 +413,16 @@ export class Page extends Rule {
   overlay(b) {
     const foe = this.opponent;
     if (foe) reflection(this.g.r.back, b, this.t, this.wet, this.g.player, foe);
-    const t = this.t;
     // The slim neck is held by his fingers. From the far edge of that
     // grip the scabbard lies on top of the sleeve and robe.
     if (!this.closed && this.mouth.a > 0.02)
       cutout(b, 'last', 'end.sheath', MOUTH_ + 104, this.at(MOUTH_), 198, 14, { alpha: this.mouth.a });
+    if(!this.scene.choice?.on)this.tear(b);
+  }
+
+  tear(b) {
     if (this.pull < 0.05 || this.scene.dawn > 0.5 || this.crack.cut) return;
+    const t=this.t;
     this.break_.y = this.at(BREAK);
     if (this.mark) {
       const { a, b: c } = this.mark,

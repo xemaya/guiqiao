@@ -23,7 +23,8 @@ export class Wick {
   front(b) {
     const p = this.g.player;
     if (this.a < 0.02 || (!this.at && p.hide)) return;
-    const [x, y] = this.at || this.g.scn.grip?.lapel || lapel(p);
+    const choice = this.g.scn.choice;
+    const [x, y] = this.at || this.g.scn.grip?.lapel || (choice?.on && choice.lapel) || lapel(p);
     // on white it needs something round it to be seen by
     b.glow(x, y, 60, [0.9, 0.42, 0.1, 1], 0.2 * this.a);
     wick(b, x, y, this.t, this.a);
@@ -68,11 +69,19 @@ export class Kept {
     if (this.reflection) {
       // She looks down at her reflection instead of turning her whole
       // silhouette inside out. The wave reaches the reflected hair last.
-      stamp(b, cast, n, (u, v) => {
-        const depth = (q.o[1] - v) * k;
-        return [this.x + f * (u - q.o[0]) * k + Math.sin(depth * 0.24 - this.t * 4.6) * depth * 0.03,
-          this.y - 2 - depth * 0.62];
-      }, { tint: [0.16, 0.25, 0.33, 1], alpha: this.a * 0.3 * this.reflection });
+      stamp(
+        b,
+        cast,
+        n,
+        (u, v) => {
+          const depth = (q.o[1] - v) * k;
+          return [
+            this.x + f * (u - q.o[0]) * k + Math.sin(depth * 0.24 - this.t * 4.6) * depth * 0.03,
+            this.y - 2 - depth * 0.62,
+          ];
+        },
+        { tint: [0.16, 0.25, 0.33, 1], alpha: this.a * 0.3 * this.reflection },
+      );
     }
     stamp(
       b,

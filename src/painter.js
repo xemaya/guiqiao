@@ -56,11 +56,13 @@ export class Painter {
     }
     if (her && !g.combat.ultimate) {
       if (g.lesson) g.lesson.draw(b);
-      if (g.scn.grip) g.scn.grip.take(b);
+      if (g.scn.choice?.on) g.scn.choice.actor(b);
+      else if (g.scn.grip) g.scn.grip.take(b);
       else if (g.scn.stride) g.scn.stride.draw(b);
       else if (g.scn.seated) cutout(b, 'sky', 'rest.sword', p.x + 1, p.y + 57, 127, 124 + Math.sin(t * 1.7));
       else if (!g.pro?.near) p.draw(b);
-      if (!p.dead && p.ctl && g.mode === 'play' && !g.pro && !g.scn.seated && !g.scn.grip) p.drawWings(b, t, real);
+      if (!p.dead && p.ctl && g.mode === 'play' && !g.pro && !g.scn.seated && !g.scn.grip && !g.scn.choice?.on)
+        p.drawWings(b, t, real);
     }
     if (g.pro) g.pro.draw(b);
     // what is laid over them
@@ -196,7 +198,8 @@ export class Painter {
       if (g.seq || !s.gap?.paintsSeam) {
         const alpha = a * (g.bossFoe?.dimMarks ? 0.095 : g.seq ? 0.32 : 1);
         const ink = s.gold ? [1, 0.76, 0.29, alpha] : [0.29, 0.8, 0.92, alpha * 0.9];
-        this.under(b, s, alpha * (0.63 + 0.17 * k), s.gold ? [0.24, 0.08, 0.012, 0.69] : [0.018, 0.085, 0.11, 0.71]);
+        if (!g.bossFoe?.dimMarks)
+          this.under(b, s, alpha * (0.63 + 0.17 * k), s.gold ? [0.24, 0.08, 0.012, 0.69] : [0.018, 0.085, 0.11, 0.71]);
         b.seam(...s.a, ...s.b, (s.gold ? 10 : 7) + (1 - k) * 7, ink, M.TRACE, 0.18 + (1 - k) * 0.65, 1, s.sd);
         // A narrow cold edge preserves the exact centre and the true length
         // at low resolutions. The lunge itself leaves a much wider wake.
