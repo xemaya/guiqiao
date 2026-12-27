@@ -79,8 +79,8 @@ export const progress = (raw) => ({
   butterfly: raw?.butterfly === true,
 });
 
-// Old saves have no seven-chapter markers. Only the four existing maps need these fallbacks.
-// A new chapter that supplies a number uses the actual lesson flags in the save.
+// The old standalone practice scenes have no chapter number. The story
+// reads real lesson flags, including those restored by Save for numbered saves.
 export function skills(dream, record) {
   const old = dream.chapter == null;
   return {

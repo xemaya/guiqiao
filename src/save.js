@@ -24,7 +24,14 @@ const THREE = ['four', 'kun', 'paper'],
   SLIPS = { four: 0, kun: 3, paper: 6, ding: 9 };
 function named(g) {
   const { four, ...o } = g;
-  if (typeof o.reach === 'number') o.reach = (four ? FOUR : THREE)[o.reach];
+  if (typeof o.reach === 'number') {
+    o.reach = (four ? FOUR : THREE)[o.reach];
+    // Only numbered saves predate the seven-dream lesson markers.
+    // Infer completed chapters, never a lesson halfway through this one.
+    if (o.reach === 'kun' || o.reach === 'paper') {
+      o.combat = { heavy: true, ...(o.reach === 'paper' && { butterfly: true }), ...o.combat };
+    }
+  }
   return o;
 }
 

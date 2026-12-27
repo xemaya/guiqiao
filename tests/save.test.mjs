@@ -39,6 +39,22 @@ test('四个梦时候的存档：第二个是庖丁', () => {
   assert.deepEqual(g, { id: 'ding', reach: 'ding', wings: 4 });
 });
 
+test('数字旧档只补走完章节的招式，保留明确记录、成长、柱子和原始存档', () => {
+  for (const four of [0, 1]) {
+    const raw = { four, id: 'paper', x: 4000, reach: four + 2, learnt: 1 };
+    const save = open(raw);
+    assert.deepEqual(save.game.combat, { heavy: true, butterfly: true });
+    assert.deepEqual(JSON.parse(store['guiqiao.v1']), raw);
+    save.put(save.game);
+    assert.deepEqual(new Save().game, save.game);
+    assert.deepEqual(open({ ...raw, id: 'kun', reach: four + 1 }).game.combat, { heavy: true });
+    const combat = { breath: 3, pillars: 15, butterfly: false, heavy: false };
+    assert.deepEqual(open({ ...raw, combat }).game.combat, combat);
+    assert.deepEqual(open({ ...raw, reach: 'paper', combat: {} }).game.combat, {});
+    assert.equal(open({ ...raw, reach: 0, id: 'four' }).game.combat, undefined);
+  }
+});
+
 test('旧简按梦分开，原来找到的一枚不少', () => {
   const s = open(null, { slips: 0b101_000_010_001, runs: 2, seen: { xu: 1 } });
   assert.deepEqual(s.book.slips, { four: 1, kun: 2, paper: 0, ding: 5 });
