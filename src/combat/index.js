@@ -139,14 +139,22 @@ export class Combat {
     const current = this.tells.get(enemy);
     if (current?.red) return false;
     if (!current?.preparing)
-      this.tells.set(enemy, { red: false, melee: true, preparing: true, pre, total: lead, left, point, phase: enemy.phase });
+      this.tells.set(enemy, {
+        red: false,
+        melee: true,
+        preparing: true,
+        pre,
+        total: lead,
+        left,
+        point,
+        phase: enemy.phase,
+      });
     return true;
   }
 
   cancelWhite(enemy) {
     // A paper double can be wielding the judge's next blade.
-    for (const [e, tell] of this.tells)
-      if (tell.melee && (e === enemy || e.of === enemy)) this.tells.delete(e);
+    for (const [e, tell] of this.tells) if (tell.melee && (e === enemy || e.of === enemy)) this.tells.delete(e);
   }
 
   signal(enemy, red, lead = 0.34, point) {
@@ -226,6 +234,17 @@ export class Combat {
 
   // Catch a tap near the end of K or L without cancelling either.
   request() {
+    if (
+      this.g.challenge &&
+      this.g.bossFoe?.blocksUltimate &&
+      this.focus >= T.focus.max &&
+      this.hasButterfly &&
+      !this.ultimate
+    ) {
+      const p = this.g.player;
+      this.g.popAt(p.x, p.cy + 130, '等破绽', { size: 7, life: 650, color: '#ffecbd', glow: '0 1px 5px #201b18' });
+      return false;
+    }
     if (this.activate()) return true;
     const g = this.g;
     if (this.canPrepare() && (g.player.dashing || (g.seq?.done && !g.seq.told))) this.queued = 0.2;
@@ -262,6 +281,7 @@ export class Combat {
       !g.dying &&
       !g.lesson &&
       !this.armed &&
+      !(g.challenge && g.bossFoe?.blocksUltimate) &&
       !g.bossFoe?.over &&
       !g.bossFoe?.parting &&
       g.bossFoe?.st !== 'soar' &&

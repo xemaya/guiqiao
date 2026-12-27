@@ -21,8 +21,9 @@ const { cast, who, parse, format, tidy, enter, BLANK } = ring,
     ['calm', '木桩', 'T', '敌人站着不动手'],
     ['show', '看范围', 'B', '画出打得到的地方，出手前倒数'],
     ['mute', '静音', 'M', ''],
+    ['challenge', '挑战', 'Y', '挑战难度，重新开战'],
   ],
-  AGAIN = ['who', 'on', 'dist', 'phase', 'move', 'keep', 'calm', 'tries']; // these only count from the next beginning
+  AGAIN = ['who', 'on', 'dist', 'phase', 'move', 'keep', 'calm', 'tries', 'challenge']; // these only count from the next beginning
 const $ = (t, c, h = '') => Object.assign(document.createElement(t), { className: c, innerHTML: h });
 
 let s = parse(location.search),
@@ -247,6 +248,7 @@ const KEYS = {
   KeyG: () => flip('god'),
   KeyN: () => (flip('keep'), !shown() && again()),
   KeyT: () => (flip('calm'), !shown() && again()),
+  KeyY: () => (flip('challenge'), !shown() && again()),
 };
 addEventListener(
   'keydown',

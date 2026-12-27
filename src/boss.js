@@ -205,7 +205,10 @@ export class Boss extends Foe {
       rule = TUNE.ultimate;
     const floor = Math.max(1, (this.turns?.[this.phase - 1] || 0) * this.maxHp + 1);
     const dmg = Math.max(0, Math.min(this.hp - floor, this.maxHp * (broken ? rule.broken : rule.guarded) * power));
-    if (dmg > 0) this.hurtBy(dmg / (this.st === 'stun' ? 1.35 : 1));
+    if (dmg > 0) {
+      if (this.g.challenge && this.G?.school && !broken) this.bladeDamage(dmg);
+      else this.hurtBy(dmg / (this.st === 'stun' ? 1.35 : 1));
+    }
     if (!broken) pressure(this, rule.pressure * power);
     return true;
   }

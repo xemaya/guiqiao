@@ -81,6 +81,9 @@ export class Game {
     }
     this.save = new Save();
     this.book = this.save.book;
+    // Difficulty follows the title setting, independent of the checkpoint.
+    // Old saves have no such preference and start on normal.
+    this.challenge = this.book.challenge === true;
     this.snd = new Sound();
     this.fx = new FX(this);
     this.words = new Words(this);

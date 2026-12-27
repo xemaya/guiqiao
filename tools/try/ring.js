@@ -81,8 +81,9 @@ export const BLANK = {
   speed: 1,
   tries: 0, // how often she has lost to him: he gets easier
   mute: false,
+  challenge: false,
 };
-const FLAGS = ['god', 'keep', 'calm', 'show', 'mute'],
+const FLAGS = ['god', 'keep', 'calm', 'show', 'mute', 'challenge'],
   NUMBERS = { dist: [80, 700], phase: [1, 9], speed: [0.05, 1], tries: [0, 9] };
 
 export function parse(query) {
@@ -186,6 +187,7 @@ export function enter(g, spec) {
   g.freeze = g.slow = 0;
   g.tried = null;
   g.tries = s.tries;
+  g.challenge = s.challenge;
   const at = big ? null : s.at ? { x: s.at, y: 0, lock: s.lock || [s.at - 700, s.at + 700] } : spot(D, L[0][0].key);
   if (s.at) at.y = D.level().floorAt(s.at, 900) || 0;
   p.flaskMax = flasks(big ? s.tries : 0);

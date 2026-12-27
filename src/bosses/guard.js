@@ -7,6 +7,7 @@ import { Boss } from '../boss.js';
 import { EASE } from '../ease.js';
 
 const HAND = 0.62;
+const CHALLENGE = { bank: 0.045, opening: 0.015, slice: 0.25, time: 2.15, recover: 0.12 };
 
 export class Guarded extends Boss {
   constructor(g, o, G) {
@@ -44,7 +45,8 @@ export class Guarded extends Boss {
   // A cut is retained on the guard. Only the first blow through a real
   // opening can cash it in. An ordinary parry recoil (off) is still guarded.
   get bankLimit() {
-    return this.G.school ? this.maxHp * this.G.bank : 0;
+    if (!this.G.school) return 0;
+    return this.maxHp * (this.g.challenge ? Math.min(CHALLENGE.bank, this.G.bank) : this.G.bank);
   }
 
   bladeDamage(d, release = true) {
@@ -57,7 +59,8 @@ export class Guarded extends Boss {
     // Passing through puts her in position. The blow after it, a counter or a
     // placed sheath gets the stored damage. A grazing dash must not spend it.
     if (!release) return this.hurtBy(d);
-    const due = this.banked + (this.firstOpeningHit ? this.maxHp * this.G.opening : 0);
+    const bonus = this.g.challenge ? CHALLENGE.opening : this.G.opening;
+    const due = this.banked + (this.firstOpeningHit ? this.maxHp * bonus : 0);
     this.banked = 0;
     this.firstOpeningHit = false;
     // Boss.hurtBy multiplies a stagger by 1.35. Apply the stored value once
@@ -68,12 +71,20 @@ export class Guarded extends Boss {
   breach() {
     if (!this.G.school) return;
     this.breachCount++;
+    if (this.g.challenge) this.breakFloor = Math.max(0, this.hp - this.maxHp * CHALLENGE.slice);
     this.firstOpeningHit = true;
     this.hintAfter = 0;
   }
 
   hurtBy(d) {
-    super.hurtBy(this.whole ? d : d * this.share);
+    let loss = this.whole ? d : d * this.share;
+    // Apply one budget per real opening, not per contact, body part, or
+    // action. Boss.hurtBy still owns phase thresholds and the 1.35 stagger.
+    const limited = this.g.challenge && this.open && this.G.school && this.breakFloor !== undefined;
+    if (limited) loss = Math.min(loss, Math.max(0, this.hp - this.breakFloor) / 1.35);
+    super.hurtBy(loss);
+    if (limited && !this.over && this.hp <= this.breakFloor + 1e-6)
+      this.stunT = Math.min(this.stunT, CHALLENGE.recover);
   }
 
   onHit(a) {
@@ -97,8 +108,12 @@ export class Guarded extends Boss {
 
   // worn out is worn out, whichever blow it was: he loses what guards him
   stagger(t) {
-    if (t === undefined) this.expose();
-    else super.stagger(t);
+    if (t === undefined) return this.expose();
+    if (this.g.challenge && this.G.school && this.breakFloor !== undefined) {
+      const travel = clamp((Math.abs(this.x - this.g.player.x) - 305) / 570, 0, 0.85);
+      t = Math.min(t, CHALLENGE.time + travel + Math.min(3, this.g.tries || 0) * 0.15);
+    }
+    super.stagger(t);
   }
 
   onButterfly(power) {

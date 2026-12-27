@@ -2,6 +2,11 @@
 import { TUNE, isBroken } from './combat/tuning.js';
 import CSS from './ui.css';
 import OPENING from './opening/style.css';
+function guardCue(b, rule) {
+  if (!b.g?.challenge) return rule.answer;
+  return b.challengeCue || (b.challengeWindow === false ? '等破绽' : rule.answer);
+}
+
 export class UI {
   constructor(g) {
     this.g = g;
@@ -130,7 +135,7 @@ export class UI {
             : b.payoff && combat.hasHeavy
               ? '↓ J　蓄力'
               : '追击'
-          : rule.answer
+          : guardCue(b, rule)
         : '';
       if (this.wardName.textContent !== name) this.wardName.textContent = name;
       if (this.wardCue.textContent !== cue) this.wardCue.textContent = cue;
@@ -152,7 +157,8 @@ export class UI {
         this.iconBox = this.focus.getBoundingClientRect();
       }
       const [u, v] = cam.project(r, knot.x, knot.cy);
-      const x = u * innerWidth, y = (1 - v) * innerHeight;
+      const x = u * innerWidth,
+        y = (1 - v) * innerHeight;
       const pad = (innerHeight * cam.zoom * 38) / (2 * r.halfH);
       const { left, right, top, bottom } = this.iconBox;
       covered = x > left - pad && x < right + pad && y > top - pad && y < bottom + pad;

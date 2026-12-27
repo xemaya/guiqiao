@@ -27,6 +27,7 @@ const N = {
   chip: 26, // so many plain cuts wear a plate off as well; a seam counts for two
   // he has to be cut through his own line three times. Before each of them nothing else brings his life below this
   least: [0.7, 0.4, 0.1],
+  challenge: [0.8, 0.55, 0.3, 0.05],
 };
 const TURN = 0.4, // so long before the thrust his direction is settled
   PLATE = { heng: 'white', ci: 'red' },
@@ -43,6 +44,8 @@ export class Ge extends Mid {
     super(g, o, N);
     this.rig.clean = true; // a single pole and a single set of plates, including at pose changes
     this.plates = { white: 1, red: 1 };
+    this.stops = g.challenge ? N.challenge : N.least;
+    if (g.challenge) this.G = { ...this.G, open: 2.6 };
     this.chips = 0;
     this.round = 0; // how often the line in his chest has been cut
     this.learnt = {}; // which of his two blades she has answered once
@@ -247,6 +250,7 @@ export class Ge extends Mid {
 
   chipped(k) {
     if (this.over || this.open || this.st === 'stun') return;
+    if (this.g.challenge && this.g.tries < 3) return;
     this.chips += k;
     if (this.chips >= N.chip) this.drop(this.plates.white ? 'white' : 'red');
   }
@@ -286,7 +290,7 @@ export class Ge extends Mid {
     g.hintNow = null;
     g.sfx('jie', 5);
     g.fx.ring(this.x, this.cy, 220, [1, 0.76, 0.34, 1], 1.8, 0.4);
-    if (this.round >= N.least.length) this.finish();
+    if (this.round >= this.stops.length) this.finish();
     else {
       this.hp -= this.maxHp * 0.05;
       this.stunT = Math.min(this.stunT, 0.7);
@@ -296,12 +300,12 @@ export class Ge extends Mid {
   }
 
   get least() {
-    return this.maxHp * N.least[this.round];
+    return this.maxHp * this.stops[this.round];
   }
 
   // whatever else she does to him, that much of him stays on his feet
   hurtBy(d) {
-    if (this.over) return;
+    if (this.over || (this.g.challenge && !this.open)) return;
     const least = this.least;
     super.hurtBy(Math.min(d, Math.max(0, this.hp - least) / 2)); // nothing makes a blow more than twice what it is
     this.hp = Math.max(this.hp, least);

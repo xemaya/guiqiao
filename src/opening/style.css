@@ -253,6 +253,14 @@
 #ui .inkTitle [data-a='back'] {
   margin-top: 2.1vh;
 }
+#ui .inkTitle .difficultyNote {
+  margin: 0.45em 0 1.05em;
+  font: 600 clamp(13px, 1.85vh, 25px) / 1.6 var(--song);
+  letter-spacing: 0.06em;
+  color: #6a4637;
+  text-shadow: 0 1px 4px #fff9ef;
+  white-space: nowrap;
+}
 #ui .inkTitle .commandList {
   margin-bottom: 1.5vh;
   min-width: min(38vw, 53vh);

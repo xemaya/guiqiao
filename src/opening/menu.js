@@ -61,7 +61,7 @@ export class Title {
       anySlip ? act('slips', '旧信') : '',
       book.seen.xu && !OPENING.old ? act('xu', '序') : '',
       act('guide', '招式'),
-      act('options', '设置'),
+      act('options', '设置', this.g.challenge ? '挑战' : ''),
     ].filter(Boolean);
     return `<section class="titleLeaf ${options.length > 4 ? 'many' : ''}">
       <h1 aria-label="间蝶 · 归鞘"><i>间<br>蝶</i><img src="assets/art/opening/lettering.webp" alt="归鞘" draggable="false"></h1>
@@ -84,6 +84,10 @@ export class Title {
     return (
       act('sound', '声音', '开') +
       act('quality', '画面', '清晰') +
+      act('challenge', '难度', this.g.challenge ? '挑战' : '普通') +
+      '<div class="difficultyNote">' +
+      (this.g.challenge ? '首领先攻，等收招露出破绽' : '破刃后，留有更长的追击时间') +
+      '</div>' +
       (document.fullscreenEnabled ? act('screen', '全屏', '关') : '')
     );
   }
@@ -144,6 +148,7 @@ export class Title {
     if (this.page !== 'options') return;
     const state = {
       sound: this.g.snd.muted ? '关' : '开',
+      challenge: this.g.challenge ? '挑战' : '普通',
       quality: this.g.r.detail.native ? '清晰' : '原版',
       screen: document.fullscreenElement ? '开' : '关',
     };
@@ -156,6 +161,10 @@ export class Title {
   toggle(kind) {
     const g = this.g;
     if (kind === 'sound') g.key('mute');
+    if (kind === 'challenge') {
+      g.book.challenge = g.challenge = !g.challenge;
+      g.save.keep();
+    }
     if (kind === 'quality') g.r.setDetail(g.r.detail.native ? CLASSIC : CLEAR);
     if (kind === 'screen') {
       const result = document.fullscreenElement

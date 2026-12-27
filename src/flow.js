@@ -278,7 +278,7 @@ export class Flow {
     const guide = [
       '生命 ' + Math.ceil(p.hp) + ' / ' + p.maxHp + '　气 ' + Math.floor(p.mp) + ' / ' + p.maxMp,
       'K 穿行耗一格　迎红退气　白光按 J 格挡回气',
-      'J 四连破刃　L 归鞘断痕',
+      g.challenge ? '挑战　先避锋芒，等首领收招再破刃' : 'J 四连破刃　L 归鞘断痕',
       combat.hasHeavy ? '地面 ↓ + J 蓄力重击　破刃后蓄满追击' : '',
       combat.hasButterfly ? 'U 化蝶　按一次连穿三次，自动归鞘　手柄按下右摇杆发动' : '',
     ]

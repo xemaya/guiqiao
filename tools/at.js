@@ -29,6 +29,11 @@ if (id !== 'learn' || x) {
   memory.set('guiqiao.v1', JSON.stringify({ id, ...start, reach: id, stat: {}, combat }));
   memory.set('guiqiao.book', JSON.stringify({ runs: 0, seen: { learn: 1 }, slips: {} }));
 }
+// Just like the chapter, this switch exists only in the in-memory preview.
+if (new URLSearchParams(location.search).get('challenge') === '1') {
+  const book = JSON.parse(memory.get('guiqiao.book') || '{}');
+  memory.set('guiqiao.book', JSON.stringify({ ...book, challenge: true }));
+}
 await import('../src/main.js');
 if (rain) {
   // This branch exists only in /at. Run the actual home beat rather than
