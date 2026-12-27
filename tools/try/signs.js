@@ -18,6 +18,9 @@ export class Signs {
     this.g = g;
     this.x = c.getContext('2d');
     this.on = false;
+    // Move counters must never shadow part(), wind, or other state belonging
+    // to a fighter. Each entry lives only as long as its practice-room actor.
+    this.notes = new WeakMap();
     this.known = {}; // where a blow has landed before, seen from where he stood: shown while he lifts it again
     this.wipe();
     g.fx.glint = function (x, y, col, r) {
@@ -34,13 +37,19 @@ export class Signs {
 
   light(x, y, red) {
     this.lights.push({ x, y, red, t: this.t });
-    for (const e of this.g.foes) if (e.boss && e.doing) ((e.part = (e.part || 0) + 1), (e.from = e.x));
+    for (const e of this.g.foes) {
+      const note = this.notes.get(e);
+      if (e.boss && note?.doing) {
+        note.nth++;
+        note.from = e.x;
+      }
+    }
   }
 
   // from now on he tells what he does. A move is known by the names in `is`
   listen(e, c) {
-    e.heard = true;
-    e.card = c;
+    const note = { card: c, nth: 0 };
+    this.notes.set(e, note);
     const me = this,
       { strike } = e;
     if (strike)
@@ -54,18 +63,20 @@ export class Signs {
       if (typeof m !== 'function') continue;
       e[id] = function* (...a) {
         // a move that is made of others keeps its own name
-        const first = !this.doing || this.in !== this.co;
-        if (first) Object.assign(this, { doing: id, in: this.co, part: 0, from: this.x, wind: null });
-        yield* m.apply(this, a);
-        if (first) this.doing = this.wind = null;
+        const first = !note.doing || note.owner !== this.co;
+        if (first) Object.assign(note, { doing: id, owner: this.co, nth: 0, from: this.x, wind: null });
+        const result = yield* m.apply(this, a);
+        if (first) note.doing = note.wind = null;
+        return result;
       };
     }
     const { lead } = e;
     if (lead)
       e.lead = function* (T, red, L) {
-        this.wind = { t: this.t, T, red };
-        yield* lead.call(this, T, red, L);
-        this.wind = null;
+        note.wind = { t: this.t, T, red };
+        const result = yield* lead.call(this, T, red, L);
+        note.wind = null;
+        return result;
       };
     // blows that are no box
     if (e.lash) {
@@ -89,7 +100,10 @@ export class Signs {
   }
 
   name(e) {
-    if (e.boss) return e.doing && e.in === e.co ? e.doing : null;
+    if (e.boss) {
+      const note = this.notes.get(e);
+      return note?.doing && note.owner === e.co ? note.doing : null;
+    }
     return ['wind', 'hit', 'rest'].includes(e.st) ? e.lastMove : null;
   }
 
@@ -97,9 +111,10 @@ export class Signs {
     this.blows.push({ e, x, y, w, h, red, t: this.t });
     const m = this.name(e);
     if (!m || e.segs) return;
-    const k = `${e.card.key}.${m}.${e.boss ? e.part : 0}`,
+    const note = this.notes.get(e);
+    const k = `${note.card.key}.${m}.${note.nth}`,
       o = this.known[k],
-      dx = (x - (e.from === undefined ? e.x : e.from)) * e.f,
+      dx = (x - (note.from ?? e.x)) * e.f,
       dy = y - e.y,
       B = [dx - w, dx + w, dy - h, dy + h];
     this.known[k] = { red, B: o ? [0, 1, 2, 3].map((i) => Math[i & 1 ? 'max' : 'min'](o.B[i], B[i])) : B };
@@ -108,11 +123,14 @@ export class Signs {
   step(dt, cards) {
     this.t += dt;
     for (const e of this.g.foes) {
-      if (!e.heard && !e.lamp && !e.gone) {
+      if (!this.notes.has(e) && !e.lamp && !e.gone) {
         const c = e.boss ? cards.boss : cards.of(e.kind);
         if (c && (!e.boss || e === this.g.bossFoe)) this.listen(e, c);
       }
-      if (e.st === 'wind') e.from = e.x;
+      if (e.st === 'wind') {
+        const note = this.notes.get(e);
+        if (note) note.from = e.x;
+      }
     }
     this.lights = this.lights.filter((q) => this.t - q.t < LEAD + 0.05);
     this.blows = this.blows.filter((q) => this.t - q.t < 0.12);
@@ -145,7 +163,7 @@ export class Signs {
     const a = p.st === 'atk' && p.atk && p.atk.box && p.t >= p.atk.t0 && p.t < p.atk.t1 && p.atk;
     if (a) this.box(p.x + p.f * a.box[0], p.y + a.box[1], a.box[2], a.box[3], '#53e6ff', 0.1, 0.9);
     this.thrown();
-    for (const e of g.foes) if (e.heard && !e.gone && !e.over) this.told(e);
+    for (const e of g.foes) if (this.notes.has(e) && !e.gone && !e.over) this.told(e);
     // only where he reaches now: a rush would paint him over from one end to the other
     for (const q of this.blows) if (!this.blows.some((v) => v.e === q.e && v.t > q.t)) this.landed(q);
     // a flash nobody has a mark for yet
@@ -194,8 +212,9 @@ export class Signs {
   told(e) {
     const m = this.name(e);
     if (!m) return;
-    const c = e.card.moves.find((v) => v.id === m),
-      w = e.boss ? e.wind : e.st === 'wind' && { t: 0, T: e.act.wind, red: e.act.red },
+    const note = this.notes.get(e),
+      c = note.card.moves.find((v) => v.id === m),
+      w = e.boss ? note.wind : e.st === 'wind' && { t: 0, T: e.act.wind, red: e.act.red },
       left = w ? (e.boss ? w.T - (e.t - w.t) : w.T - e.t) : 0,
       sign =
         w && c && !e.boss
@@ -209,7 +228,8 @@ export class Signs {
             : c && c.sign,
       y = e.y + e.h + (e.boss ? 120 : 60);
     if (w) {
-      const o = this.known[`${e.card.key}.${m}.${e.boss ? (e.part || 0) + (w.T - (e.t - w.t) > LEAD ? 1 : 0) : 0}`];
+      const nth = note.nth + (e.boss && left > LEAD ? 1 : 0);
+      const o = this.known[`${note.card.key}.${m}.${nth}`];
       if (o) {
         const [a, b, d, f] = o.B;
         this.box(
@@ -223,7 +243,7 @@ export class Signs {
           [7, 6],
         );
       }
-      this.mark(e.x, y, sign, left, w.T, c.name);
+      this.mark(e.x, y, sign, left, w.T, c?.name);
     } else if (c && (e.boss || e.st === 'hit')) this.word(e.x, y, c.name, INK[sign] || '#fff', 0.75);
   }
 

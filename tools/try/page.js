@@ -109,7 +109,9 @@ function run(now) {
 function pass(dt) {
   signs.step(dt, { boss: bout.big, of: who });
   bout.step(dt);
-  if (bout.boss && bout.boss.again) again();
+  // Hold restarts the bout. A boss's own "again" can mean its next plate
+  // or the next opening to attack and must not reset the room.
+  if (bout.again) return again();
   if (ended) return;
   if (meter.n.dead) report('她倒下了');
   else if (bout.over) report(bout.boss ? `${bout.big.name}　倒下了` : '都倒下了');
