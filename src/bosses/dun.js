@@ -8,7 +8,7 @@
 // And whatever a hole does, all of him does: the breath is seen to run there first, he fills, leans or sinks with it, and falls in when it is out. That is for the eye. The nails that shine stand where they always stood.
 // 挑战 (g.challenge): he heaves himself over before the very first hole and before every one after it, sooner twice over, and spits as well once half of them are quiet. The gold is there for a shorter while.
 // With seven marks he stops, and waits for one sheath. There is no hurry any more.
-import { chance, clamp, damp, E, hash, hyp, lerp, PI, rnd, segDist, sign, TAU } from '../util.js';
+import { chance, clamp, damp, E, hash, hyp, lerp, PI, pick, rnd, segDist, sign, TAU } from '../util.js';
 import { Batch, M, STRIDE } from '../batch.js';
 import { cutout } from '../drawings/cutout.js';
 import { frameOf, stamp } from '../figure.js';
@@ -38,6 +38,8 @@ const N = {
   len: 128,
   from: [4, 2], // who has got so far keeps so many the next time
   drift: 46,
+  ahead: 3, // the first time he opens none that lies further ahead than this
+  under: 120, // closer to the middle of him than this she stands under him
   huan: { wind: 1.0, d: 13, v: 560, near: 360, far: 620 },
   bi: { wind: 0.8, d: 15, reach: 190, stuck: 4.6 },
   shell: { n: 3 },
@@ -458,6 +460,7 @@ export class Dun extends Keeper {
       ? this.nails.find((v) => v.m === this.force)
       : [this.woken, this.again].find((v) => v && !v.done) || this.turn_(left, stir);
     q.seen = ++this.shows; // one that was woken has had its turn, the others keep theirs
+    q.came = (q.came || 0) + 1;
     this.force = this.woken = this.again = null;
     this.now = q;
     this.shown_ = false;
@@ -514,10 +517,26 @@ export class Dun extends Keeper {
     return STIRS[(this.stirN = (this.stirN ?? -1) + 1) % 2];
   }
 
-  // whose turn it is: the one that has waited longest. She has just run from under him, with her back to him: then a red one, that is met wherever she looks. After the ink a white one
+  // whose turn it is. She has just run from under him, with her back to him: then a red one, that is met wherever she looks. After the ink a white one.
+  // Of those the one that has come least often; then the one on the side where she stands (under him: the nostrils and the mouth), and that asks for the other hand than the last; and only between equals the dice.
+  // The first hole of all is always the same, and the first time he opens them roughly in the order of his face. Whoever has lost to him too often gets the one that has waited longest, as it always was
   turn_(left, stir) {
-    const L = stir ? left.filter((v) => WHITE.includes(v.m) === (stir === 'di')) : left;
-    return (L.length ? L : left).slice().sort((u, v) => (u.seen || 0) - (v.seen || 0) || u.i - v.i)[0];
+    const tries = this.g.tries || 0,
+      kind = stir ? left.filter((v) => WHITE.includes(v.m) === (stir === 'di')) : left,
+      L = kind.length ? kind : left;
+    if (tries >= N.hard.mild || (!tries && !this.shows))
+      return L.slice().sort((u, v) => (u.seen || 0) - (v.seen || 0) || u.i - v.i)[0];
+    const other = L.filter((q) => q !== this.now),
+      came = (q) => q.came || 0,
+      least = Math.min(...(other.length ? other : L).map(came)),
+      rest = (other.length ? other : L).filter((q) => came(q) === least).slice(0, tries ? 7 : N.ahead),
+      d = this.g.player.x - this.x,
+      side = (q) => (Math.abs(d) < N.under ? Math.abs(q.x) < 60 : q.x * d > 0),
+      turned = !stir && this.answered && this.now ? WHITE.includes(this.now.m) : null,
+      fits = (q) => side(q) + (turned !== null && WHITE.includes(q.m) !== turned),
+      best = Math.max(...rest.map(fits)),
+      same = rest.filter((q) => fits(q) === best);
+    return same.length > 1 ? pick(same) : same[0];
   }
 
   *stirred(m) {

@@ -26,6 +26,7 @@ const N = {
   rest: [0.38, 0.33],
   each: 2, // blows in one shape before it takes the next
   shown: 2, // so many times a shape may go by unbroken before the game says how
+  near: 260, // closer than this she stands at its feet
   // ---- in the shape of 伶人
   xiu: { wind: { first: 0.7, then: 0.6 }, d: 13, reach: 760 },
   pu: { wind: 1.4, d: 17, r: 140, wave: 11 },
@@ -54,7 +55,7 @@ const N = {
   stall: 0.3,
   // 自缚. slant: how far apart two of her roads have to lie to hold it; hold: how long they do; held: and once her seam is in it; tries: longer for one who has lost to it
   tie: { slant: 0.45, hold: 1.9, strict: 1.5, held: 0.85, tries: 0.2, low: 26 },
-  // ---- 挑战. link: between the two halves of one phrase; show: how long the line in the cook stays; roads: what comes before every 循痕; mild: from so many defeats on it is as it always was
+  // ---- 挑战. link: between the two halves of one phrase; show: how long the line in the cook stays; roads: what comes before every 循痕; mild: from so many defeats on it is as it always was, and the shapes come in the order of the road again
   hard: {
     moves: { ling: ['pu', 'xiu'], pao: ['zhi', 'pi'], fu: ['wei', 'li'] },
     link: 0.14,
@@ -136,6 +137,16 @@ const meet = (r, s) => {
   return t < 0.05 || t > 0.95 || u < 0.08 || u > 0.97 ? null : { u, x: s.a[0] + sx * u, y: s.a[1] + sy * u };
 };
 
+// what it takes up next: is it for one who keeps close or who keeps off; and which hand of hers does it ask for. She has just used the other one
+const SUITS = {
+  ling: ['far', 'J'],
+  pao: ['near', 'K'],
+  fu: ['far', 'K'],
+  lian: ['near', 'J'],
+  luo: ['near', 'K'],
+  die: ['far', ''],
+};
+
 const SHAPE_MOVES = Object.fromEntries(Object.entries(SHAPE).map(([k, q]) => [k, q.moves]));
 
 export class Ying extends Self {
@@ -161,7 +172,8 @@ export class Ying extends Self {
     super(g, { ...o, name: '影主 · 罔两' }, { ...N, guard: { ...N.guard, tell: SEEN } });
     this.hard = !!g.challenge;
     this.frayed = 0; // sleeves of the actor's that are torn already
-    this.phrase = 0; // which of her ways of driving comes next
+    this.came = {}; // how often each shape, and each way of driving, has come
+    this.answeredBy = ''; // how she met its last move first: J turned it, K went through it
     this.figs = Object.fromEntries(Object.entries(SHAPE).map(([k, q]) => [k, new Figure(...q.cast)]));
     for (const r of Object.values(this.figs)) r.tint = [0.17, 0.18, 0.26, 1];
     this.figs.die.tint = [0.84, 0.97, 1, 1];
@@ -263,6 +275,7 @@ export class Ying extends Self {
     this.force = null;
     this.last2 = this.last;
     this.last = m;
+    if (m !== 'xun') this.answeredBy = '';
     yield* this[m](1);
     this.next(!this.strict ? this.by(N.rest) : this.linked ? N.hard.link : N.hard.rest);
   }
@@ -291,26 +304,50 @@ export class Ying extends Self {
     return this.did === 1 && !this.torn_.has(this.shape);
   }
 
+  // of all these what has come least often; of those what suits where she stands and how she met the last one; and only between equals the dice
+  fitting(L) {
+    const came = (k) => this.came[k] || 0,
+      least = Math.min(...L.map(came)),
+      stands = Math.abs(this.g.player.x - this.x) < N.near ? 'near' : 'far',
+      fits = (k) => (SUITS[k][0] === stands) + (!!this.answeredBy && !!SUITS[k][1] && SUITS[k][1] !== this.answeredBy),
+      rest = L.filter((k) => came(k) === least),
+      best = Math.max(...rest.map(fits)),
+      same = rest.filter((k) => fits(k) === best),
+      k = same.length > 1 ? pick(same) : same[0];
+    this.came[k] = least + 1;
+    return k;
+  }
+
   choose() {
     if (this.phase > 1 && this.strict) {
-      if (!this.queue?.length) this.queue = [...N.hard.roads[this.phrase++ % N.hard.roads.length], 'xun'];
+      if (!this.queue?.length) {
+        const R = N.hard.roads,
+          k = this.fitting(R.map((r) => r[0]).filter((m) => m !== this.drove));
+        this.drove = k;
+        this.queue = [...R.find((r) => r[0] === k), 'xun'];
+      }
       return this.queue.shift();
     }
     if (this.phase > 1) {
       if (this.last !== 'xun' && (this.last2 !== 'xun' || rnd() < N.half)) return 'xun';
-      return pick(['lian', 'luo', 'die', 'lian'].filter((m) => m !== this.last));
+      return this.fitting(['lian', 'luo', 'die'].filter((m) => m !== this.last));
     }
     if (this.shape === 'die' || this.did >= N.each || this.torn_.has(this.shape)) this.other();
     return (this.strict ? N.hard.moves : SHAPE_MOVES)[this.turnsTo ?? this.shape][this.did++ % 2];
   }
 
-  // the next of the three that has not been seen through yet
+  // the next of the three that has not been seen through yet. In the order of the road here the first time round, and for whoever has lost to it too often
   other() {
     const L = ['ling', 'pao', 'fu'],
+      was = this.turnsTo,
+      tries = this.g.tries || 0,
       free = L.filter((k) => !this.torn_.has(k));
-    if (this.turnsTo && this.did >= N.each && !this.torn_.has(this.turnsTo)) this.fails[this.turnsTo]++;
-    const i = L.indexOf(this.turnsTo);
-    this.turnsTo = [1, 2, 3].map((n) => L[(i + n + 3) % 3]).find((k) => free.includes(k)) || L[0];
+    if (was && this.did >= N.each && !this.torn_.has(was)) this.fails[was]++;
+    if (tries >= N.hard.mild || (!tries && L.some((k) => !this.came[k])) || !free.length) {
+      const i = L.indexOf(was);
+      this.turnsTo = [1, 2, 3].map((n) => L[(i + n + 3) % 3]).find((k) => free.includes(k)) || L[0];
+      this.came[this.turnsTo] = (this.came[this.turnsTo] || 0) + 1;
+    } else this.turnsTo = this.fitting(free.length > 1 ? free.filter((k) => k !== was) : free);
     this.did = 0;
     this.tellOf(this.turnsTo);
   }
@@ -379,6 +416,7 @@ export class Ying extends Self {
 
   recover() {
     super.recover();
+    this.answeredBy = '';
     this.torn_.clear();
     this.frayed = 0;
     this.gather();
@@ -414,7 +452,18 @@ export class Ying extends Self {
     this.hook = 0;
   }
 
+  // her first answer to what it has just done. 循痕 has only the one, so that says nothing about her
+  meets(k) {
+    if (this.last !== 'xun') this.answeredBy ||= k;
+  }
+
+  onPass(p, a) {
+    this.meets('K');
+    return super.onPass(p, a);
+  }
+
   onParry(p, fine) {
+    this.meets('J');
     super.onParry(p, fine);
     // 挑战: one sleeve turned is a blow kept off. It tears when the other follows, or when the first was met to the point
     if (this.last === 'xiu') !this.strict || fine || ++this.frayed > 1 ? this.shed('ling') : this.fray();
@@ -460,6 +509,7 @@ export class Ying extends Self {
   crossed(s) {
     super.crossed(s);
     if (this.parting || this.over) return;
+    if (s.gap || s.hits.has(this)) this.meets('K');
     if (!s.gap) this.steps = this.steps.concat({ a: s.a.slice(), b: s.b.slice(), t: 0 }).slice(-3);
     // her seam is in it: there is time to press L
     if (this.tied && s.hits.has(this)) {
