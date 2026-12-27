@@ -3,6 +3,9 @@
 // A blade on his body gets nobody anywhere: it only hurts him more. A few cuts, and the hole nearest to them wakes at once, before its turn: so she can choose, and need not wait for him.
 // Whoever goes on and on gets all the open holes at the same time, and what he was just about to do is off.
 // Between two holes he does not lie still. A nail she has been through leaves him no rest on that side: he heaves himself over, down on the place where she stands (翻身), or the open holes spit after her (滴墨). Neither can be answered into a nail; one is only not to be there.
+// 一口气: after two nails, and again after five, he draws one long breath. It runs under his skin from the far end of him to the near one, and out of every hole that is still open some of it drops, straight down. Under a nail she has been through it stays dry: what she has done is where she can stand.
+// What is left of it sticks in the open hole nearest to her, and the gold is there without a question: so she picks the nail by where she stands. Whoever has been hit has let it go.
+// And whatever a hole does, all of him does: the breath is seen to run there first, he fills, leans or sinks with it, and falls in when it is out. That is for the eye. The nails that shine stand where they always stood.
 // 挑战 (g.challenge): he heaves himself over before the very first hole and before every one after it, sooner twice over, and spits as well once half of them are quiet. The gold is there for a shorter while.
 // With seven marks he stops, and waits for one sheath. There is no hurry any more.
 import { chance, clamp, damp, E, hash, hyp, lerp, PI, rnd, segDist, sign, TAU } from '../util.js';
@@ -47,6 +50,8 @@ const N = {
   stir: { every: [1, 1, 2, 4], first: 0.45, then: 0.5 }, // after every so many of his moves; so long before it, and so long after it before the next hole
   fan: { wind: 1.3, again: 1.1, crouch: 0.36, still: 0.8, d: 13, half: 250, top: 300, up: 300, room: 400, twice: 4 }, // still: so long before he comes down the place is settled; twice: with so many marks he turns over, and over again
   di: { n: 3, every: 0.34, wait: 0.85, d: 9, r: 62, ahead: 0.55, far: 320 }, // the middle one falls where she is running to
+  // at: after so many nails. deep: from so many on there are few holes left, and each wets the places beside its own as well; step: from place to place; stick: before it shines
+  guan: { at: [2, 5], deep: 5, wind: 1.15, every: 0.17, wait: 0.85, d: 9, r: 78, step: 150, stick: 0.34, reel: 0.75 },
   // ---- 挑战. twice, both: from so many marks he turns over twice, and lets the ink follow; shine: so long the gold is there; mild: from so many defeats on it is as it always was
   hard: { twice: 3, both: 3, shine: [2.3, 2.6, 3], mild: 3 },
 };
@@ -70,6 +75,9 @@ const TELL = { k: [['J'], '先答它这一招，再', ['K'], '顺着钉上的金
   ALONG = { k: [['K'], '顺着钉上的金缝穿'], big: '敲不出来' },
   ENOUGH = { k: ['看哪个窍亮，先答那一窍'], big: '别砍它' },
   HOME = { k: [['L'], '归鞘'] },
+  DRY = { k: ['站到干的地方去'], big: '钉住的窍底下是干的' },
+  STUCK = { k: [['K'], '顺着钉上的金缝穿'], big: '气都往这里来了' },
+  ROW = HOLES.map((q) => q.x).sort((u, v) => u - v),
   STIRS = ['fan', 'di'],
   WHITE = ['huan', 'bi', 'zhao'],
   RED = [1, 0.13, 0.05, 1],
@@ -80,8 +88,8 @@ const TELL = { k: [['J'], '先答它这一招，再', ['K'], '顺着钉上的金
 
 // 滴墨: a gout out of an open hole, in a high curve. The ground says where, from the moment it leaves him
 class Gout {
-  constructor(from, [x0, y0], x, wait) {
-    Object.assign(this, { from, x0, y0, x, wait, t: 0, r: N.di.r, dmg: N.di.d, sd: rnd(9) });
+  constructor(from, [x0, y0], x, wait, r = N.di.r) {
+    Object.assign(this, { from, x0, y0, x, wait, t: 0, r, dmg: N.di.d, sd: rnd(9) });
   }
 
   at(u) {
@@ -98,7 +106,8 @@ class Gout {
       g.sfx('splash');
       g.shake(4);
       g.fx.ink(this.x, 24, 9, 330);
-      if (Math.abs(p.x - this.x) < this.r && p.y < 70) p.hurt(this.dmg, sign(p.x - this.x || 1), this.from, true);
+      if (Math.abs(p.x - this.x) < this.r && p.y < 70)
+        this.met = p.hurt(this.dmg, sign(p.x - this.x || 1), this.from, true);
     }
     return this.t - this.wait < 0.45;
   }
@@ -135,6 +144,7 @@ export class Dun extends Keeper {
       xiao: ['口 长啸', '红'],
       fan: ['翻身', '红'],
       di: ['滴墨', '地'],
+      guan: ['一口气', '地'],
     },
   };
 
@@ -178,6 +188,13 @@ export class Dun extends Keeper {
     this.gush = null;
     this.roll = null; // where he will come down
     this.lift = this.press = 0; // off the ground; pressed flat
+    // the breath under his skin: where it is, how much of it (less than nothing: he has fallen in there), and where it is going
+    this.gas = { x: 0, k: 0, to: 0, on: 0 };
+    this.body = { full: 0, tilt: 0, sink: 0 }; // what he is about to be, and what he is
+    this.full = this.tilt = this.sink = 0;
+    this.reel = this.reelV = 0; // thrown over, and back
+    this.wet = null; // the places under him, while the long breath runs
+    this.blown = [];
     this.turns_ = 0; // so many holes have had their turn
     this.hard = !!g.challenge;
     this.shows = 0;
@@ -332,6 +349,8 @@ export class Dun extends Keeper {
       [x, y] = this.spot(q);
     q.done = true;
     q.lit = 0;
+    Object.assign(this.gas, { x: q.x, k: 1, on: 0 }); // from here it has to find another way out
+    this.reelV += (q.x > 0 ? 1 : -1) * 1.6;
     if (!Dun.got.includes(q.m)) Dun.got.push(q.m);
     this.pain = 1;
     g.sfx('perfect');
@@ -411,11 +430,12 @@ export class Dun extends Keeper {
     const g = this.g,
       p = g.player;
     this.rest_();
-    const stir = this.marks_ < 7 ? this.stirs() : null;
+    const due = this.due_();
+    const stir = this.marks_ < 7 && !(due && !this.strict) ? this.stirs() : null;
     if (stir) {
       yield Math.min(w, N.stir.first);
       if (!p.dead) yield* this.stirred(stir);
-      if (this.strict && !this.force && !p.dead && stir === 'fan' && this.marks_ >= N.hard.both) {
+      if (this.strict && !this.force && !due && !p.dead && stir === 'fan' && this.marks_ >= N.hard.both) {
         this.rest_();
         yield N.stir.first;
         yield* this.stirred('di');
@@ -428,6 +448,11 @@ export class Dun extends Keeper {
     if (!left.length) {
       yield* this.last();
       return;
+    }
+    if (due) {
+      if (!p.dead) yield* this.stirred('guan');
+      this.turns_++;
+      return void this.next(p.dead ? 1 : N.rest);
     }
     const q = this.force
       ? this.nails.find((v) => v.m === this.force)
@@ -466,6 +491,16 @@ export class Dun extends Keeper {
     }
     if ([TELL, ALONG, q.ask].includes(g.hintNow)) g.hintNow = null;
     this.next(p.dead ? 1 : Math.max(0.5, N.rest - N.less * Math.floor(this.marks_ / 2)));
+  }
+
+  // the long breath: once after two nails, once after five, and never first of all
+  due_() {
+    if (this.force) return this.force === 'guan';
+    if (this.woken || !this.turns_ || this.marks_ > 6) return false;
+    const n = N.guan.at.filter((m) => this.marks_ >= m).length;
+    if (!n || this.blown[n]) return false;
+    for (let i = 0; i <= n; i++) this.blown[i] = true;
+    return true;
   }
 
   // what he does before the next hole, if anything. One that a blade has woken comes at once
@@ -562,6 +597,8 @@ export class Dun extends Keeper {
       const q = open[i % open.length],
         x = p.x + (i % 2 ? clamp(p.vx * B.ahead, -B.far, B.far) : 0);
       this.swell = q.i;
+      Object.assign(this.gas, { to: q.x, k: 1 });
+      this.body.tilt = -Math.sign(q.x) * 0.4;
       this.pain = Math.max(this.pain, 0.6);
       g.haz.push(new Gout(this, this.spot(q), clamp(x, a + 30, b - 30), B.wait * this.k));
       g.sfx('drip');
@@ -573,10 +610,134 @@ export class Dun extends Keeper {
     yield 0.05;
   }
 
+  // the breath goes to that hole, under the skin, and so much of him with it
+  fills(q, full = 0, tilt = 0, sink = 0) {
+    this.gas.to = q.x;
+    this.gas.on = 1;
+    this.body = { full, tilt, sink };
+  }
+
+  // and is out
+  lets(q, n = 5) {
+    this.gas.x = this.gas.to = q.x;
+    this.gas.k = -0.9;
+    this.gas.on = 0;
+    this.full = Math.min(this.full, -0.5);
+    this.body = { full: 0, tilt: 0, sink: 0 };
+    if (n) this.g.fx.ink(...this.spot(q), n, 340);
+  }
+
+  // 一口气: from the far end to the near one; what drops, and where it sticks
+  *guan() {
+    const g = this.g,
+      p = g.player,
+      B = N.guan,
+      s = sign(p.x - this.x || -1),
+      T = B.wind * this.k,
+      far = (u, v) => (u.x - v.x) * s,
+      open = this.nails.filter((q) => !q.done).sort(far),
+      L = [];
+    this.shown_ = true;
+    // with next to nothing nailed yet it does not get as far as her
+    for (const q of open.slice(0, 5))
+      for (const d of this.marks_ >= B.deep ? [-s, 0, s] : [0]) {
+        const r = ROW.indexOf(q.x) - 3 + d;
+        if (Math.abs(r) < 4 && !L.some((w) => w.r === r)) L.push({ r, q, x: this.x + r * B.step });
+      }
+    const W = (this.wet = { t: 0, T, L, dry: [-3, -2, -1, 0, 1, 2, 3].filter((r) => !L.some((w) => w.r === r)) });
+    if (!g.tries && !this.toldDry) g.hintNow = DRY;
+    this.toldDry = 1;
+    g.sfx('breath');
+    g.sfx('whale');
+    this.fills({ x: -s * 330 }, 1);
+    this.tick = (dt) => {
+      W.t += dt;
+      this.rise = damp(this.rise, 0.42, 4, dt);
+      if (chance(dt * 46)) this.whiff(this.x - s * 330, -1);
+    };
+    yield T;
+    // on its way
+    this.body.full = 0.25;
+    this.tick = (dt) => {
+      W.t += dt;
+      this.rise = damp(this.rise, 0, 5, dt);
+    };
+    const drops = [];
+    for (const w of L) {
+      this.swell = w.q.i;
+      Object.assign(this.gas, { to: w.q.x, k: 1 });
+      this.body.tilt = -Math.sign(w.q.x) * 0.35;
+      const h = new Gout(this, this.spot(w.q), w.x, B.wait * this.k, B.r);
+      drops.push(h);
+      g.haz.push(h);
+      g.sfx('drip');
+      g.fx.ink(...this.spot(w.q), 6, 300);
+      yield B.every * this.k;
+    }
+    this.swell = -1;
+    while (drops.some((h) => !h.hit && g.haz.includes(h))) yield 0.03;
+    this.wet = null;
+    if (g.hintNow === DRY) g.hintNow = null;
+    // not in the fifth: that one is to be seen in the water only, and has to be learnt first
+    const left = this.nails.filter((q) => !q.done),
+      seen = left.filter((q) => q.i !== 4),
+      q = (seen.length ? seen : left).sort((u, v) => Math.abs(u.gap.x - p.x) - Math.abs(v.gap.x - p.x))[0];
+    if (!q || p.dead) return;
+    this.fills(q);
+    g.sfx('whale');
+    yield B.stick * this.k;
+    if (drops.some((h) => h.met === 'hit') && g.tries < N.hard.mild) return yield* this.gone_(q);
+    // stuck. The jade has nothing to say against that much of it
+    if (q.i === 1 && this.shell > 0) {
+      const [x, y] = this.spot(q);
+      this.shell = 0;
+      g.sfx('beng');
+      g.fx.petals(x, y, 22, [JADE, [1, 1, 1, 1]], 620, 0.4);
+    }
+    if (q.m === 'xiao') {
+      this.tick = (dt) => (this.rise = damp(this.rise, 1, 6, dt));
+      yield 0.4;
+    }
+    this.now = q;
+    this.answered = true;
+    this.won(q);
+    g.hintNow = STUCK;
+    while (q.lit > 0) yield 0.03;
+    if (g.hintNow === STUCK) g.hintNow = null;
+    this.answered = false;
+    if (!q.done) return yield* this.gone_(q);
+    // it had nowhere to go: over he goes
+    this.pain = 1;
+    this.reelV += (q.x > 0 ? 1 : -1) * 9;
+    this.full = -0.9;
+    g.sfx('whale');
+    g.sfx('slam');
+    g.shake(14, 0, -9);
+    for (const v of this.nails) if (!v.done) g.fx.ink(...this.spot(v), 7, 420);
+    for (const i of [-1, 1]) g.fx.dust(this.x + i * 240, 0, 9, i);
+    // down into the water with it, then: that is the one that wakes next
+    if (!this.nails[4].done) this.again = this.nails[4];
+    g.popAt(this.x, 440, '气路断了', { size: 9, color: '#e9fbff', glow: '0 0 22px #2c7f96', life: 900 });
+    yield B.reel;
+  }
+
+  // out where it stuck, and she has nothing of it
+  *gone_(q) {
+    const g = this.g,
+      [x, y] = this.spot(q);
+    this.lets(q, 9);
+    g.sfx('breath');
+    for (let i = 0; i < 12; i++) this.whiff(x, 1);
+    g.popAt(x, y + 120, '气走了', { size: 7, color: '#cfe2ee', glow: '0 0 16px #14303e', life: 800 });
+    yield 0.35;
+  }
+
   rest_() {
     const g = this.g;
-    this.arm = this.jet = this.look_ = this.roll = null;
+    this.arm = this.jet = this.look_ = this.roll = this.wet = null;
     this.swell = -1;
+    this.gas.on = 0;
+    this.body = { full: 0, tilt: 0, sink: 0 };
     this.tick = (dt) => {
       const p = g.player,
         to = clamp(p.x + 250, this.stage[0] + 620, this.stage[1] - 400);
@@ -604,6 +765,7 @@ export class Dun extends Keeper {
     // her eyes are on the blade, not on the foot of the screen
     g.popAt(p.x, p.cy + 150, '别砍', { size: 9, color: '#ffd9cf', glow: '0 0 20px #c01808', life: 1100 });
     const G = (this.gush = { t: 0, k: 0 });
+    this.body.full = 1.3;
     this.pain = 1;
     g.sfx('whale');
     this.tick = (dt) => {
@@ -615,6 +777,8 @@ export class Dun extends Keeper {
     g.sfx('glint');
     for (const v of this.nails) if (!v.done) g.fx.glint(...this.spot(v), RED, 1.4);
     yield 0.34;
+    this.full = -0.9;
+    this.body.full = 0;
     g.sfx('splash');
     g.sfx('roar');
     g.shake(13);
@@ -677,8 +841,10 @@ export class Dun extends Keeper {
       B = N.huan;
     g.sfx('whale');
     this.swell = q.i;
+    this.fills(q, 0.6, -0.4);
     yield B.wind * this.k;
     this.swell = -1;
+    this.lets(q);
     const dir = sign(p.x - this.x || -1),
       [a, b] = this.stage;
     let x = p.x - dir * clamp(Math.abs(p.x - this.x), B.near, B.far),
@@ -716,6 +882,7 @@ export class Dun extends Keeper {
       s = sign(p.x - this.x || -1);
     this.arm = { x: this.x + s * 210, y: 250, s, t: 0, up: 1 };
     const A = this.arm;
+    this.fills(q, 0.3, s * 0.9); // his weight goes the other way first
     this.tick = (dt) => {
       A.t += dt;
       A.x = damp(A.x, p.x + s * 40, 7, dt);
@@ -731,6 +898,8 @@ export class Dun extends Keeper {
     yield 0.34;
     g.sfx('swing', 4);
     g.shake(8);
+    this.lets(q, 0);
+    this.body.tilt = -s * 0.8;
     let t = 0,
       met = null;
     this.f = s;
@@ -787,6 +956,7 @@ export class Dun extends Keeper {
     g.sfx('breath');
     let t = 0;
     this.sniff = 1;
+    this.fills(q, 1.2);
     this.tick = (dt) => {
       t += dt;
       const [x] = this.spot(q),
@@ -804,6 +974,8 @@ export class Dun extends Keeper {
       if (J.t < B.then * this.k - 0.36) J.x = damp(J.x, p.x, 14, dt);
     };
     yield* this.flash(q, B.then * this.k, true);
+    this.lets(q);
+    this.full = -1;
     g.sfx('splash');
     g.sfx('roar');
     g.shake(12);
@@ -862,6 +1034,8 @@ export class Dun extends Keeper {
         }),
       );
       this.swell = 2 + i;
+      this.fills(this.nails[2 + i], 0.3, dir); // and leans to the side it comes from
+      g.after((i ? B.then : B.wind) * this.k, () => this.move === 'lang' && this.lets(this.nails[2 + i], 0));
       const w = (i ? B.then : B.wind) * this.k + Math.abs(x - p.x) / B.v + 0.16;
       yield w;
     }
@@ -882,6 +1056,7 @@ export class Dun extends Keeper {
     if (this.marks_ >= B.deep && !(g.tries > 1)) yield* this.feels(q);
     const C = (this.claw = { x: p.x, t: 0, k: 0 });
     g.sfx('drip');
+    this.fills(q, 0, 0, 1); // he bears down, and it comes up at her feet
     this.turned = false;
     this.tick = (dt) => {
       C.t += dt;
@@ -897,6 +1072,8 @@ export class Dun extends Keeper {
     g.fx.glint(C.x, 150, PALE, 1.8);
     yield 0.34;
     g.sfx('splash');
+    this.lets(q);
+    this.sink = -0.7;
     let met = null,
       t = 0;
     this.f = sign(p.x - this.x || -1);
@@ -915,12 +1092,13 @@ export class Dun extends Keeper {
   }
 
   // before it takes hold of her it feels about where she stood. Red: there is nothing to turn yet
-  *feels() {
+  *feels(q) {
     const g = this.g,
       p = g.player,
       B = N.zhao.feel,
       T = B.wind * this.k,
       C = (this.claw = { x: p.x, t: 0, k: 0, red: 1 });
+    this.fills(q, 0, 0, 0.6);
     g.sfx('drip');
     this.tick = (dt) => {
       C.t += dt;
@@ -953,7 +1131,9 @@ export class Dun extends Keeper {
       p = g.player,
       B = N.shi,
       L = (this.look_ = { t: 0, T: B.wind * this.k, x0: 0, y0: 0, x1: p.x, y1: p.cy, k: 0 });
+    const s = sign(p.x - this.x || -1);
     g.sfx('qing', 0);
+    this.fills(q, 0.3, -s * 0.7); // he bends over to look at her
     this.tick = (dt) => {
       L.t += dt;
       [L.x0, L.y0] = this.spot(q);
@@ -973,6 +1153,7 @@ export class Dun extends Keeper {
       g.fx.glint(L.x0, L.y0, RED, 1.8);
     }
     for (let t = 0; t < 0.34 && !L.cut; t += 1 / 60) yield 1 / 60;
+    this.lets(q);
     if (L.cut) {
       this.yes(q);
       yield 0.3;
@@ -981,6 +1162,7 @@ export class Dun extends Keeper {
     }
     g.sfx('shing');
     g.shake(8);
+    this.body.tilt = s * 0.5;
     let met = 0;
     this.tick = (dt) => {
       L.k += dt;
@@ -1013,9 +1195,12 @@ export class Dun extends Keeper {
       p = g.player,
       B = N.xiao;
     this.draught = B.wind * this.k + 0.7;
+    this.fills(q, 1.2);
     g.sfx('wind');
     this.tick = (dt) => (this.rise = damp(this.rise, 1, 5, dt));
     yield* this.flash(q, B.wind * this.k, true);
+    this.lets(q);
+    this.full = -1;
     g.sfx('whale');
     g.sfx('roar');
     g.shake(14);
@@ -1069,7 +1254,9 @@ export class Dun extends Keeper {
   }
 
   halt_() {
-    this.arm = this.jet = this.look_ = this.claw = this.howl = this.gush = this.roll = null;
+    this.arm = this.jet = this.look_ = this.claw = this.howl = this.gush = this.roll = this.wet = null;
+    this.gas.on = 0;
+    this.body = { full: 0, tilt: 0, sink: 0 };
     this.sniff = this.lift = this.press = 0;
     for (const e of this.g.foes) if (e.of === this) e.gone = true;
     this.draught = 0;
@@ -1137,6 +1324,18 @@ export class Dun extends Keeper {
     });
   }
 
+  // how he looks for it. A nail that shines has to be where it is: then he holds still
+  pose(dt) {
+    const G = this.gas,
+      still = !!this.lit || !!this.parting || !!this.loose;
+    G.x += clamp(G.to - G.x, -1500 * dt, 1500 * dt);
+    G.k = damp(G.k, G.on, G.on ? 10 : 5, dt);
+    for (const k of ['full', 'tilt', 'sink']) this[k] = damp(this[k], still ? 0 : this.body[k], still ? 18 : 7, dt);
+    this.reelV += (-this.reel * 90 - this.reelV * 7) * dt;
+    this.reel += this.reelV * dt;
+    if (still) this.reel = damp(this.reel, 0, 18, dt);
+  }
+
   update(dt) {
     const g = this.g,
       p = g.player;
@@ -1148,6 +1347,7 @@ export class Dun extends Keeper {
     this.pain = damp(this.pain, 0.5 * clamp(this.sore / this.bears), 1.6, dt);
     if ((this.soreT -= dt) < 0 && !this.gush) this.sore = Math.max(0, this.sore - N.sore.cool * dt);
     this.drive(dt);
+    this.pose(dt);
     // Keep the actual contact box with the airborne belly. A ground
     // swing below it must not cause hit stop, sparks or free qi.
     this.y = this.lift;
@@ -1258,11 +1458,23 @@ export class Dun extends Keeper {
         const a = u / width - 0.5,
           f = 1 - v / height;
         const X = a * 745 * (1 + swell * (1 - f) + 0.014 * Math.sin(t * 1.3 + f * 7));
-        const Y = (362 + up * 2 - calm * 55) * f * (1 + swell) + 42;
+        // the breath, on its way under it
+        const h = 1 + this.gas.k * 0.13 * Math.exp(-(((X - this.gas.x) / 135) ** 2));
+        const Y = (362 + up * 2 - calm * 55) * f * (1 + swell) * h + 42;
         return [x + X + this.rise * (Y - 200) * 0.045, Math.max(9, Y - this.lean * X * 0.19 + Math.cos(a * 8 + t) * 4)];
       },
       { tint: [0.84, 1, 1.08, 1], e: this.pain * 0.03 },
     );
+    if (this.gas.k > 0.03) {
+      const k = this.gas.k,
+        X = x + this.gas.x;
+      b.glow(X, 232 + up, 330, [0.42, 0.84, 1, 1], 0.5 * k);
+      b.glow(X, 232 + up, 150, [0.84, 0.98, 1, 1], 0.55 * k);
+      for (let i = 0; i < 3; i++) {
+        const u = (this.t * 0.9 + i / 3) % 1;
+        b.quad(X, 232 + up, 90 + 150 * u, 74 + 120 * u, i, [0.7, 0.95, 1, 0.34 * k * (1 - u)], M.RING, 0.8, 0.3);
+      }
+    }
     b.glow(x - 64, 254 + up, 354, [0.3, 0.66, 0.85, 1], 0.055 + 0.035 * Math.sin(t));
     // Subsurface washes drift in opposite directions. Breathing slows as
     // the holes close and a pale curl settles over the old face.
@@ -1360,12 +1572,20 @@ export class Dun extends Keeper {
     for (const q of this.nails) this.hole(o, q);
     // Off the ground, or flat upon it: the whole of him, nails and all.
     // Nothing shines and nothing can be gone through meanwhile, so the seams may stay where place() has them.
-    if (Math.abs(this.press) > 0.01 || this.lift > 0.5) {
-      const wide = 1 + this.press * 0.1,
-        high = 1 - this.press * 0.17;
+    // The same for how he fills, leans (more than nothing: to the left) and sinks. His feet stay down
+    const lean = this.tilt + this.reel * 2.2;
+    if (
+      Math.abs(this.press) > 0.01 ||
+      this.lift > 0.5 ||
+      Math.abs(this.full) + Math.abs(this.sink) + Math.abs(lean) > 0.01
+    ) {
+      const wide = 1 + this.press * 0.1 + this.full * 0.035 + this.sink * 0.04,
+        high = 1 - this.press * 0.17 + this.full * 0.06 - this.sink * 0.12;
       for (let i = 0, d = o.d; i < o.n * STRIDE; i += STRIDE) {
-        d[i] = this.x + (d[i] - this.x) * wide;
-        d[i + 1] = d[i + 1] * high + this.lift;
+        const dx = d[i] - this.x,
+          y = d[i + 1];
+        d[i] = this.x + dx * wide - y * lean * 0.16;
+        d[i + 1] = y * high + dx * lean * 0.1 * clamp(y / 120) + this.lift;
       }
     }
     b.d.set(o.d.subarray(0, o.n * STRIDE), b.n * STRIDE);
@@ -1436,6 +1656,30 @@ export class Dun extends Keeper {
     if (q.lit > 0) m.seam(x - 70, y, x + 70, y, 14, GOLD, M.SEAM, 1.2, 1, 4);
   }
 
+  // under him, while the long breath runs: where it will be wet, and where a nail keeps it dry
+  places(b) {
+    const { L, dry, t, T } = this.wet,
+      k = clamp((t / T) * 1.5),
+      step = N.guan.step;
+    for (const w of L) b.quad(w.x, 4, step * 1.05 * k, 20, 0, [0.02, 0.03, 0.05, 0.66 * k], M.INK, 0, w.r + 5);
+    for (const r of dry) {
+      const x = this.x + r * step,
+        q = this.nails.find((v) => v.x === ROW[r + 3]);
+      const c = [1, 0.9, 0.62, 1];
+      b.glow(x, 10, 170, GOLD, 0.5 * k);
+      b.quad(x, 5, step * 0.92 * k, 17, 0, [c[0], c[1], c[2], 0.55 * k], M.DISC, 0.7);
+      b.quad(x, 5, step * k, 22, 0, [c[0], c[1], c[2], 0.9 * k], M.RING, 0.9, 0.3);
+      for (let i = 0; i < 4; i++) {
+        // it is dry there: dust goes up from it
+        const u = (hash(i * 7.3 + r) + t * (0.35 + 0.2 * hash(i + r))) % 1;
+        b.glow(x + (hash(i * 3.1 + r) - 0.5) * step * 0.7, 10 + u * 130, 15, c, 0.75 * k * Math.sin(u * PI));
+      }
+      if (!q.done) continue;
+      const [X, Y] = this.spot(q);
+      b.seam(X, Y - 20, x, 8, 5, [c[0], c[1], c[2], 0.5 * k], M.SEAM, 0.7, 1, r + 4);
+    }
+  }
+
   overlay(b) {
     const g = this.g,
       p = g.player,
@@ -1492,6 +1736,7 @@ export class Dun extends Keeper {
       const k = clamp(this.gush.t / N.gush.wind);
       b.quad(this.x, 6, N.gush.reach * 2, 40, 0, [RED[0], RED[1], RED[2], 0.25 + 0.6 * k], M.RING, 1.5, 0.4);
     }
+    if (this.wet) this.places(b);
     const R = this.roll;
     if (R && !R.k) {
       const k = clamp(R.t / R.T),
