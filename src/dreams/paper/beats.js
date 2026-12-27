@@ -1,6 +1,6 @@
 // 齐物纸: nothing happens on the way. Then he kneels, they say what is left to say, and she chooses (half.js); what comes of it is in ends.js.
 import { paperDetail } from './detail.js';
-import { Zhu } from '../../people/zhu.js';
+import { ReturningLight } from './parting.js';
 import { damp, sign } from '../../util.js';
 import { Ends } from './ends.js';
 import { Half } from './half.js';
@@ -14,7 +14,7 @@ export default (S) => {
     page = g.rule(Page),
     half = g.rule(Half),
     wick = S.put(new Wick(g)),
-    zhu = S.cast('zhu', new Zhu(g, { alpha: 0, here: 0 })),
+    zhu = S.cast('zhu', new ReturningLight(g, { alpha: 0, here: 0 })),
     ends = new Ends(S, { page, wick, zhu });
 
   // he has knelt, and everything of the fight is off the picture

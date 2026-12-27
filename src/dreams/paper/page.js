@@ -11,6 +11,7 @@ import { BREAK, MOUTH as MOUTH_, SEAT } from './place.js';
 import { PaperScenery } from './scene.js';
 import { reflection } from './wash.js';
 import { Stride } from './stride.js';
+import { Transfer } from './parting.js';
 
 const STRIDE_ = 74, // from one step to the next
   INK = [0.1, 0.1, 0.13],
@@ -128,6 +129,10 @@ export class Page extends Rule {
     const holding = !p.ctl && this.mouth.a > 0.08 && (p.rig.fr === 'sh1' || p.rig.fr === 'sh2');
     S.grip = holding || this.bearing || this.closed ? this : null;
     if (holding && !this.bearing) this.lapel = [MOUTH_ - this.mouth.out - 83, 75];
+    if (this.walk && !p.ctl) {
+      if (this.transfer && !this.transfer.update()) this.transfer = null;
+      S.grip ||= this.transfer ? this : this.walk;
+    }
     for (const q of this.rings) q.t += dt;
     this.rings = this.rings.filter((q) => q.t < q.life);
     if (S.dawn > 0.3 || p.hide) return;
@@ -148,6 +153,11 @@ export class Page extends Rule {
   hold(x, y) {
     this.crack.x = x;
     this.crack.y = y;
+  }
+
+  changePose(kind) {
+    this.transfer = new Transfer(this, kind);
+    this.scene.grip = this;
   }
 
   // Her fist replaces his. Use the unarmed, kneeling reach on both the
@@ -218,7 +228,23 @@ export class Page extends Rule {
           0,
         );
     }
+    const start = b.n * STRIDE;
     this.line(b, x, hw, paper);
+    const talk = this.g.talk;
+    if (this.walk && this.mark && talk.on && talk.cur && talk.L[talk.i][1].length >= 8) {
+      // The seam is still there, only paler under the dialogue. Both
+      // measurements were taken by Talk when this column was placed.
+      const width = talk.cur.wide;
+      const center = parseFloat(talk.cur.style.left) * 0.01 + width * 0.5;
+      if (Number.isFinite(center)) {
+        const { cam, r } = this.g;
+        const scale = cam.zoom / (2 * r.halfW);
+        for (let i = start; i < b.n * STRIDE; i += STRIDE) {
+          const u = Math.abs((b.d[i] - cam.x) * scale + 0.5 - center) - width * 0.33;
+          b.d[i + 9] *= 0.12 + 0.88 * smooth(0, 0.022, u);
+        }
+      }
+    }
     this.blade(b);
   }
 
@@ -292,11 +318,23 @@ export class Page extends Rule {
   // The ordinary sheath pose includes a second blade. Here her glove meets
   // the moving hilt. Keep the knee planted while her arm reaches forward.
   take(b) {
-    if (this.closed) {
+    const motion = this.transfer;
+    if (motion?.gettingUp) motion.drawWeapon(b, false);
+    this.posture(b, motion);
+    if (motion?.gettingUp) motion.drawWeapon(b, true);
+  }
+
+  posture(b, motion) {
+    if (motion?.load.planted) {
+      motion.stance.draw(b, true, motion.load);
+      return;
+    }
+    if (this.closed && !motion) {
       const p = this.g.player;
       (this.scene.stride || (this.still ??= new Stride(p, p.x))).draw(b, true);
       return;
     }
+    const rise = motion?.load.rise || 0;
     if (this.bearing) {
       const q = frameOf('last', 'end.take');
       const { x } = this.crack, y = this.at(x);
@@ -304,10 +342,10 @@ export class Page extends Rule {
       stamp(b, 'last', 'end.take', (u, v, w) => {
         const sleeve = 1 - smooth(0.31, 0.76, u / q.r[2]);
         const gust = Math.sin(t * 2.25 + v * 0.019) * sleeve * w;
-        const wrist = smooth(0.53, 0.87, u / q.r[2]);
+        const wrist = smooth(0.56, 0.93, u / q.r[2]) * smooth(83, 121, v);
         return [
-          x - (u - q.t[0]) * q.s + 6 * gust,
-          (q.o[1] - v) * q.s + 3.5 * gust + (y - this.crack.y) * wrist,
+          x - (u - q.t[0]) * q.s + 6 * gust + rise * 1.72 * wrist,
+          (q.o[1] - v) * q.s + 3.5 * gust + (y - this.crack.y) * wrist + rise * (1 - smooth(182, 262, v)) * (1 - 0.72 * wrist),
         ];
       });
       // The returning light falls on the folds nearest the lamp. It is
@@ -323,20 +361,30 @@ export class Page extends Rule {
           b.d[k + 8] *= 1 - warm * 0.14;
         }
       }
-      b.glow(x, y, 20, [0.58, 0.82, 1, 1], 0.15 + 0.06 * Math.sin(t * 3));
+      const contact = 1 - smooth(2, 7, Math.abs(rise));
+      b.glow(x, y, 20, [0.58, 0.82, 1, 1], contact * (0.15 + 0.06 * Math.sin(t * 3)));
       return;
     }
     const { out } = this.mouth;
-    const n = out > 9 ? 'end.take' : 'end.push',
+    // In the slow final push the eye stays on the same hand. Her gaze
+    // lifts during the close view, when guard and sheath actually touch.
+    const n = out > (this.walk ? 0 : 9) ? 'end.take' : 'end.push',
       q = frameOf('last', n);
-    const tx = MOUTH_ - out - 26,
-      ty = this.at(MOUTH_);
+    const blade = motion?.gettingUp ? motion.sword() : null;
+    const tx = MOUTH_ - out - 26, ty = this.at(MOUTH_);
+    const hand = blade?.wrist || [tx, ty];
     stamp(b, 'last', n, (u, v, w) => {
-      const shoulder = 1 - smooth(0.13, 0.42, (q.t[0] - u) / q.r[2]);
+      // This row starts below the jaw in both paintings. Foreshortening
+      // belongs to the embroidered sleeve, never the face or the planted leg.
+      const arm = smooth(83, 121, v) * (1 - smooth(168, 250, v));
+      const reach = (q.t[0] - u) / q.r[2];
+      const shoulder = this.walk ? (1 - smooth(0.1, 0.49, reach)) * arm : 1 - smooth(0.13, 0.42, reach);
       const tail = w * (1 - shoulder) * Math.sin(2.8 * this.t - v * 0.019);
+      const lift = rise * (1 - smooth(171, 264, v));
+      const waist = tx + out - (n === 'end.take' ? 15 : 3) + lift * (blade ? 0.69 : 1.02);
       return [
-        tx + (u - q.t[0]) * q.s + (out - (n === 'end.take' ? 15 : 3)) * (1 - shoulder) + 5 * tail,
-        (q.o[1] - v) * q.s + (ty - (q.o[1] - q.t[1]) * q.s) * shoulder + 2.8 * tail,
+        lerp(waist, hand[0], shoulder) + (u - q.t[0]) * q.s + 5 * tail,
+        (q.o[1] - v) * q.s + (hand[1] - (q.o[1] - q.t[1]) * q.s) * shoulder + 2.8 * tail + lift * (1 - shoulder),
       ];
     });
   }

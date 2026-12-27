@@ -1,6 +1,7 @@
 // Her three unhurried walks on the bridge. The front boot stays planted
 // until the other has landed. Distance, including the last short step,
 // comes from the actor herself. Rendering never advances the choreography.
+import { STRIDE } from '../../batch.js';
 import { clamp, smooth } from '../../util.js';
 import { forearm, piece } from '../../drawings/standing.js';
 import { cutout } from '../../drawings/cutout.js';
@@ -23,6 +24,7 @@ const home = [
 ];
 // The underfolds are visible only when the foot that was in front of
 // one has lifted away. Take the lining from inside the same robe.
+const looseBlade = home.slice(6, -1).map(([y, edge]) => [y, 0, edge]);
 const lining = [[315, 241, 303], [354, 230, 305], [374, 225, 295], [386, 244, 278]];
 const legs = [
   {
@@ -58,16 +60,24 @@ export class Stride {
     };
   }
 
-  draw(b, closed = false) {
+  draw(b, closed = false, load = null) {
     const p = this.p;
     const feet = [this.foot(0), this.foot(1)];
+    if (load) {
+      // The rear knee folds under the coat. For the lower grip, plant
+      // the rear boot and bring the lead foot back before taking the weight.
+      const i = load.atTear ? 0 : 1;
+      const u = smooth(0.09, 0.94, load.reach);
+      feet[i].x += (load.atTear ? 29 : -59) * u;
+      feet[i].y += (load.atTear ? 5 : 10) * Math.sin(u * Math.PI);
+    }
     const rise = (feet[0].y + feet[1].y) * 0.28;
-    for (const dx of [-20, 21]) piece(b, p, lining, (x, y) => [x + dx, y + rise + 1]);
+    for (const dx of [-20, 21]) piece(b, p, lining, (x, y) => [x + dx + (load?.shift || 0), y + rise + 1]);
     for (const [i, leg] of legs.entries()) {
       const { x, y } = feet[i];
       // The knee travels under the skirt. Its distance from the ankle is
       // constant. The ankle can flex without rotating the boot into the floor.
-      const r = Math.atan2(x + 7, 63) + leg.angle;
+      const r = Math.atan2(x + 7 - (load?.shift || 0), 63 - (load?.drop || 0)) + leg.angle;
       const c = Math.cos(r), s = Math.sin(r);
       piece(b, p, leg.shin, (u, v) => [
         x + (u - leg.ankle) * c - (v - 15) * s,
@@ -75,15 +85,44 @@ export class Stride {
       ]);
       piece(b, p, leg.shoe, (u, v) => [x + u - leg.ankle, y + v]);
     }
+    if (load?.carry) {
+      // The blade from the standing drawing swings behind the descending
+      // coat. Hold its guard at the trailing wrist, not at the belt.
+      const start = b.n * STRIDE;
+      const tilt = load.lean - 0.58 * load.reach;
+      const c = Math.cos(tilt), s = Math.sin(tilt);
+      const tx = load.shift - 49 * Math.cos(load.lean) - 5 * Math.sin(load.lean);
+      const ty = 85 - load.drop - 49 * Math.sin(load.lean) + 5 * Math.cos(load.lean);
+      piece(b, p, looseBlade, (x, y) => [
+        tx + (x + 49) * c - (y - 90) * s,
+        ty + (y - 90) * c + (x + 49) * s,
+      ]);
+      const opacity = 1 - smooth(0.42, 0.98, load.reach);
+      for (let n = start; n < b.n * STRIDE; n += STRIDE) b.d[n + 9] *= opacity;
+    }
+    const first = b.n * STRIDE;
     const phase = (Math.abs(p.x - this.from) * 2 * Math.PI) / this.cycle;
     const atRest = this.length === 1;
-    const a = atRest ? 0.038 * Math.sin(p.rig.t * 2.3) : 0.074 * Math.sin(2 * phase - 0.4),
+    const sway = atRest ? 0.038 * Math.sin(p.rig.t * 2.3) : 0.074 * Math.sin(2 * phase - 0.4);
+    const a = sway + (load ? 0.48 * load.reach : 0),
       c = Math.cos(a),
       s = Math.sin(a);
-    forearm(b, p, atRest ? -0.62 : 0.29 * (Math.cos(phase) - 1), rise);
+    forearm(b, p, atRest ? load?.elbow ?? -0.62 : 0.29 * (Math.cos(phase) - 1), rise);
     piece(b, p, hair, (x, y) => [-7 + (x + 7) * c - (y - 148) * s, rise + 148 + (x + 7) * s + (y - 148) * c]);
     for (const fold of folds) piece(b, p, closed && fold === folds[0] ? home : fold, (x, y) => [x, y + rise]);
-    if (closed) {
+    if (load) {
+      // The upper body rotates as one piece. The skirt folds over the
+      // bending legs while both soles stay in their actual footprints.
+      const c = Math.cos(load.lean) - 1, s = Math.sin(load.lean);
+      for (let i = first; i < b.n * STRIDE; i += STRIDE) {
+        const x = (b.d[i] - p.x) * p.f, y = b.d[i + 1] - p.y;
+        if (y < 15) continue;
+        const coat = smooth(15, 78, y);
+        const fold = load.atTear ? coat : Math.max(coat, smooth(-48, 9, x));
+        b.d[i] += p.f * (fold * load.shift + coat * (x * c - (y - 85) * s));
+        b.d[i + 1] += coat * (-load.drop + x * s + (y - 85) * c);
+      }
+    } else if (closed) {
       const angle = 0.23 + 0.012 * Math.sin(p.rig.t * 2);
       const x = p.x + 14, y = p.y + 84 + rise;
       const part = (name, length, height, offset) =>

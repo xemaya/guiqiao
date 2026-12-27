@@ -17,7 +17,21 @@ const TICK = 0.008;
 export function falls(g, draw, x, y, blue = 0) {
   const departure = g.beats.put(new Depart(g, draw, x, y, blue));
   if (blue) g.scn.flock = departure;
-  else g.fx.ink(x, y, 12, 185);
+  else {
+    // Release ink from the silhouette, with a little upward drift. Starting
+    // every fleck over his face hid the instant he opened his hands.
+    const first = g.fx.p.length;
+    g.fx.ink(x, y, 12, 185);
+    for (let i = first; i < g.fx.p.length; ++i) {
+      const q = g.fx.p[i];
+      q.x += q.vx * 0.29;
+      q.y += q.vy * 0.32 - 24;
+      q.vy += 78;
+      q.size *= 0.37;
+      q.grow = 0.64;
+      q.c = [0.14, 0.13, 0.16, 0.51];
+    }
+  }
 }
 
 export class Ends {
@@ -30,12 +44,13 @@ export class Ends {
 
   // ---- what both of them need
   // she walks there; nobody else moves her
-  *goes(x, v = 250) {
+  *goes(x, v = 250, frame) {
     const p = this.p;
     this.g.scn.stride = new Stride(p, x);
     for (let n = 0; Math.abs(p.x - x) > 7 && n < 900; n++) {
       const d = x - p.x;
       p.f = sign(d);
+      if (frame) frame(Math.abs(d));
       p.vx = sign(d) * Math.min(v, Math.abs(d) * 5 + 50);
       yield TICK;
     }
@@ -110,6 +125,15 @@ export class Ends {
     g.ui.show(false);
     g.arena = null;
     page.shake = 0.2;
+    // The combat motes go quiet only after an ending has been chosen.
+    if (this.S.mute) return;
+    page.walk = {
+      take(b) {
+        if (page.scene.stride) page.scene.stride.draw(b);
+        else p.draw(b);
+      },
+    };
+    page.scene.grip = page.walk;
   }
 
   // ---- K. Her own seam lies across the break, and somebody has to hold it
@@ -143,7 +167,9 @@ export class Ends {
     him.free = 1;
     page.mouth.to = 0;
     him.fr = 'open';
-    g.cam.look = [SEAT + 60, 0.9];
+    const pairZoom = Math.min(1.12, g.r.halfW / (1.12 * (Math.abs(p.x - SEAT) * 0.5 + 124)));
+    g.cam.look = [(p.x + SEAT) * 0.5, 1, 5];
+    g.cam.tz = pairZoom;
     yield 0.23;
     him.fr = 'release';
     yield 0.29;
@@ -161,10 +187,14 @@ export class Ends {
     falls(g, (o) => him.rig.draw(o), him.x, him.y + 90);
     yield 1.5;
     // and she sits down where he has sat
-    yield* this.goes(SEAT + 20, 230);
+    yield* this.goes(SEAT + 20, 230, distance => {
+      g.cam.look = [(p.x + SEAT) * 0.5, 1, -10];
+      g.cam.tz = lerp(1.48, pairZoom, smooth(12, 548, distance));
+    });
     p.f = -1;
     p.vx = 0;
     this.sits();
+    page.changePose('stay');
     g.sfx('breath');
     yield 1.4;
     page.shake = 0;
@@ -185,7 +215,10 @@ export class Ends {
         }),
       ),
     );
-    yield* this.pan(SEAT, SEAT - 380, 2.2, 30);
+    const seatedZoom = g.cam.tz;
+    yield* this.pan(SEAT, SEAT - 380, 2.2, 30, t => {
+      g.cam.tz = lerp(seatedZoom, 1, smooth(0, 0.76, t));
+    });
     yield 1.6;
     g.sfx('silk');
     for (let t = 0; t < 1.6; t += TICK) {
@@ -252,7 +285,11 @@ export class Ends {
     yield 0.7;
     g.talk.hush();
     g.cam.tz = 1.56;
-    g.cam.look = [SEAT + 74, 1, -22];
+    g.cam.look = [SEAT + 74, 1, 8];
+    // The blue seam is to her right. Place the question in the space
+    // between them, even when the display is too narrow for a margin.
+    zhu.side = -1;
+    zhu.gap = 0.081;
     yield 1.5; // she sees the seam, and the hand
     yield* this.tell(this.words.said.sees, zhu);
     g.cam.tz = 1;
@@ -316,6 +353,7 @@ export class Ends {
       [0.4, 'sh1', {}, { x: 4 }],
       [600, 'sh1', { x: 4 }, { x: 4 }],
     ]);
+    page.changePose('reach');
     g.cam.look = [SEAT - 60, 0.9];
     g.cam.tz = 1.16;
     yield 0.9;
@@ -429,6 +467,7 @@ export class Ends {
     this.free();
     page.mouth.to = 0;
     page.closed = true;
+    page.changePose('rise');
     yield* this.writes('l', SEAT + 190);
     yield* this.morning(p);
   }
