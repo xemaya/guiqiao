@@ -255,8 +255,8 @@ export class Sound {
     this.o({ f: 415, f1: 230, d: 0.048, v: 0.055, wet: 0.15 });
   }
 
-  _step() {
-    this.n({ f: rnd(700, 1100), q: 1.2, a: 0.002, d: 0.045, v: 0.05 });
+  _step(first = false) {
+    this.n({ f: first ? 850 : rnd(700, 1100), q: 1.2, a: 0.002, d: 0.045, v: first ? 0.038 : 0.05 });
     this.o({ f: 120, f1: 70, d: 0.05, v: 0.09 });
   }
 

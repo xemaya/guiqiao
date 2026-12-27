@@ -228,3 +228,28 @@ test('四次挥刀的风声起落跟着刀向，第四刀前蓄得最久，音�
   assert.ok(tones.at(-2).a > tones[2].a);
   for (const o of tones) assert.ok(['v', 'a', 'd', 'f', 'f1', 'sw'].every((k) => Number.isFinite(o[k]) && o[k] > 0));
 });
+
+test('第一步就有落脚声，站着不响，之后每半个步幅只响一次', () => {
+  rehearsal();
+  const notes = [],
+    old = g.sfx;
+  g.sfx = function (n, v) {
+    if (n === 'step') notes.push([p.run, !!v]);
+    return old.call(this, n, v);
+  };
+  try {
+    advance(24);
+    assert.equal(notes.length, 0);
+    bot.set(1);
+    advance(2);
+    assert.ok(notes[0][1] && notes[0][0] < 0.01);
+    advance(112);
+    assert.equal(notes.filter((q) => q[1]).length, 1);
+    assert.deepEqual(
+      notes.map(([run]) => Math.floor(run * 2 + 0.1)),
+      [0, 1, 2, 3],
+    );
+  } finally {
+    g.sfx = old;
+  }
+});

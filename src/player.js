@@ -202,7 +202,7 @@ export class Player {
       inv: 0,
       hurtT: 0,
       run: 0,
-      stepN: 0,
+      stepN: -1,
       landT: 0,
       turnT: 0,
       jumpHeld: 0,
@@ -1294,10 +1294,14 @@ export class Player {
         k = 60;
         const s = Math.floor(this.run * 2 + 0.1);
         if (s !== this.stepN) {
+          const first = this.stepN < 0;
           this.stepN = s;
-          this.g.sfx('step');
-          if (this.g.dream.look.dust) this.g.fx.dust(this.x - this.f * 8, this.y, 1, -this.f);
-          this.g.ripple && this.g.ripple(this.x);
+          this.g.sfx('step', first);
+          // The first push is from the foot already on the ground.
+          if (!first) {
+            if (this.g.dream.look.dust) this.g.fx.dust(this.x - this.f * 8, this.y, 1, -this.f);
+            this.g.ripple && this.g.ripple(this.x);
+          }
         }
       }
       if (r.move === 'draw' && ax && sp > 0.1) r.stop();
