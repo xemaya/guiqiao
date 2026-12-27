@@ -123,7 +123,9 @@ RUNS.流程 = (G) => {
     t = 0;
     while (g.level.id === REST.id && t++ < 60)
       go(1, (i) => {
-        hold(g.exit ? 1 : 0, 0);
+        // The first step into a courtyard is part of play. A transition
+        // can finish on the final frame of go(1), before she has taken it.
+        hold(p.ctl ? 1 : 0, 0);
         if (i % 30 === 0) g.talk.press('atk');
       });
     hold(0, 0);

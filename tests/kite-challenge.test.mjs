@@ -150,3 +150,27 @@ test('普通纸鸢 · 原有穿鞘仍能拆掉绷紧的纸箍', () => {
   assert.equal(seg.onCut(3, [[seg.x, seg.cy, 0]], false, 0), true);
   assert.ok(seg.gone);
 });
+
+test('纸鸢 · 两侧的浪头都要真跳过，站着中一次，落到跟随的纸箍上不补伤', () => {
+  for (const side of [1, -1]) for (const rate of [30, 60, 120]) {
+    for (const evade of [false, true]) {
+      const b = fight();
+      const x = b.mid - side * 150;
+      p.reset(x, 0);
+      g.god = false;
+      const step = () => g.update(1 / rate);
+      for (let i=0; i<rate*5 && !(b.floor && b.floor.T-b.floor.t<.09); ++i) step();
+      assert.equal(b.floor?.from, side);
+      assert.equal(p.x,x,'起手不应被场外的风墙拖向左边');
+      if(evade){
+        bot.set(side,1);
+        g.key('dash');
+        step();
+        bot.set(0,0);
+      }
+      for(let i=0; i<rate*6 && b.last!=='dive'; ++i) step();
+      assert.equal(b.last,'dive');
+      assert.equal(p.hp, p.maxHp - (evade ? 0 : 15), side+' '+rate+' '+evade);
+    }
+  }
+});

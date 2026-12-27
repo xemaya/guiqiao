@@ -1137,7 +1137,7 @@ export class Dragon extends Keeper {
     this.py = 78;
     this.ang = s > 0 ? 0 : PI;
     this.spd = 0;
-    const F = (this.floor = { t: 0, T: N.sweep.wind * k });
+    const F = (this.floor = { t: 0, T: N.sweep.wind * k, from: s });
     this.want = 0.5;
     this.tick = (dt) => {
       F.t += dt;
@@ -1148,15 +1148,21 @@ export class Dragon extends Keeper {
     this.want = 1;
     g.sfx('wind');
     g.sfx('roar');
-    let passed = false;
+    // One moving danger front. A jump must actually clear the head
+    // before landing among the hoops. Changing direction behind it never
+    // re-arms this sweep, or a dash would be punished on its exit.
+    let passed = false, ahead = (g.player.x - this.x) * s;
     this.tick = (dt) => {
       this.jaw = 1;
       this.spd = damp(this.spd, N.sweep.v, 8, dt);
       this.ang = s > 0 ? 0 : PI;
       this.py = 78 + Math.sin(this.px * 0.011) * 10;
-      // One sweep has one cue. Clearing the jaw must also clear the
-      // trailing hoops, even if they arrive after the 0.5 s hit cooldown.
-      if (!passed) passed = this.touch(N.sweep.d) === 'pass' && g.challenge;
+      if (!passed) {
+        const p = g.player, gap = (p.x - this.x) * s;
+        if (ahead >= 0 && gap < 0 && (p.cy - this.py >= 92 || p.dashing || p.outT > 0)) passed = true;
+        else passed = !!this.touch(N.sweep.d);
+        ahead = gap;
+      }
       if (chance(dt * 60)) g.fx.dust(this.px, 0, 1, -s);
     };
     yield (this.lock[1] - this.lock[0] + 380) / N.sweep.v + 0.14;
@@ -1554,7 +1560,10 @@ export class Dragon extends Keeper {
       const lies = C.t > C.T - N.shun.still;
       if (!C.k && lies) b.seam(...this.mouth(), C.x, 4, lerp(3, 12, k), WARN(true, k), M.AIM, 0);
       this.strand(b, P, C.k ? 3.4 : 2.4);
-      if (!C.k) b.quad(C.x, 5, 74 + 30 * k, 18, 0, [1, 0.12, 0.05, lies ? 1 : 0.45], M.RING, 1.3, 0.42);
+      if (!C.k) {
+        const w=37+15*k;
+        b.seam(C.x-w,5,C.x+w,5,9,[1,.12,.05,lies?1:.45],M.AIM,.1);
+      }
       else if (C.k < 0.22) b.seam(...this.mouth(), C.x, 4, 24 * (1 - C.k / 0.22), [1, 0.2, 0.08, 1], M.BEAM, 1.2);
     }
     const taut = (x0, y0, x1, y1, bend, shake) => {
@@ -1985,8 +1994,17 @@ export class Dragon extends Keeper {
       );
     }
     if (this.floor) {
-      const k = clamp(this.floor.t / this.floor.T);
-      b.seam(this.lock[0] - 60, 78, this.lock[1] + 60, 78, lerp(3, 15, k), WARN(true, k), M.AIM, 0);
+      // The head starts outside the seal. The running brush pressure
+      // tells which side to watch well before it reaches the player.
+      const k = clamp(this.floor.t / this.floor.T), dir = this.floor.from;
+      const x = this.lock[dir > 0 ? 0 : 1] - dir * 60;
+      const end = this.lock[dir > 0 ? 1 : 0] + dir * 60;
+      b.seam(x, 78, end, 78, lerp(3, 12, k), WARN(true, k), M.AIM, 0);
+      for(let i=0;i<3;i++) {
+        const u=(i+1.15*k)/3,x1=lerp(x,end,u);
+        const a=clamp(6*u)*clamp(6*(1-u))*(.58+.4*k);
+        b.seam(x1-dir*182,76,x1,78,16,[.95,.113,.06,a],M.TRACE,.14,1,i+1);
+      }
     }
     if (this.eye) {
       const [x, y] = this.eye[0]();
