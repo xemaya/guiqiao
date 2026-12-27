@@ -27,13 +27,22 @@ export function silk(b, pts, o = {}) {
   j = clamp(j, 1, pts.length - 2);
   const up = o.up || (pts[pts.length - 1][0] >= pts[0][0] ? 1 : -1);
   const tn = o.tint || [0.86, 0.84, 0.88, 1];
-  ribbon(b, 'boss', 'sleeve', pts.slice(0, j + 1), { k: SK * (o.w || 1), kx: SK, up, fade: o.fade, tint: tn, e: o.e });
+  ribbon(b, 'boss', 'sleeve', pts.slice(0, j + 1), {
+    k: SK * (o.w || 1),
+    kx: SK,
+    up,
+    fade: o.fade,
+    alpha: o.alpha,
+    tint: tn,
+    e: o.e,
+  });
   ribbon(b, 'boss', 'sleevetip', pts.slice(j), {
     k: SK * (o.w || 1),
     kx: (L - len[j]) / TIP,
     u0: 940,
     up,
     tint: tn,
+    alpha: o.alpha,
     e: o.e,
   });
 }
@@ -149,6 +158,8 @@ export class Actor extends Keeper {
     super(g, { name: '伶人', hp: N.hp, w: 40, h: 226, need: N.need, ...o }, N.guard);
     this.turns = N.turn;
     this.costume = 0;
+    this.torn = 0;
+    this.paintedBreak = true;
     this.rig = new Figure('boss', 'actor', {
       scale: 1.1,
       hip: 100,
@@ -229,7 +240,9 @@ export class Actor extends Keeper {
 
   get challengeWindow() {
     const g = this.g;
-    if (!g.challenge || this.st !== 'fight' || this.over) return false;
+    if (!g.challenge || this.over) return false;
+    if (this.fold?.live) return true;
+    if (this.st !== 'fight') return false;
     if (this.faced || this.thrusting) return true;
     if (this.last === 'bind') return this.lash.some((q) => q.k >= 0.24);
     if (this.last === 'stab' || this.last === 'reel' || this.last === 'spear') {
@@ -243,6 +256,7 @@ export class Actor extends Keeper {
 
   get challengeCue() {
     if (this.g.player.seams.some((s) => s.silk === this.costume || s.faceCostume === this.costume)) return '按 L 归鞘';
+    if (this.fold?.live) return '斜穿折袖';
     if (this.drop) return '避开落点';
     if (this.floor) return '跳过低扫';
     if (this.faced) return '看水中倒影';
@@ -330,7 +344,8 @@ export class Actor extends Keeper {
       P = [];
     for (let i = 0; i <= n; i++) {
       const u = i / n,
-        wv = Math.sin(u * 9 - this.t * 24) * (1 - q.taut) * 40 * u + Math.sin(this.t * 30 + u * 5) * 3 * u;
+        wave = Math.sin(u * 9 - this.t * 24) * (1 - q.taut) * 40 * u + Math.sin(this.t * 30 + u * 5) * 3 * u,
+        wv = wave + (q.arc || 0) * Math.sin(PI * u) * (1 - q.taut * 0.84) * q.k;
       P.push([
         h[0] + c * l * u - s * wv,
         h[1] + s * l * u + c * wv,
@@ -363,17 +378,25 @@ export class Actor extends Keeper {
       n = this.by(N.stab.n);
     for (let i = 0; i < n; i++) {
       this.f = sign(p.x - this.x || 1);
+      // The first beat gathers high, the reply comes out of a low turn.
+      // Step into a distant target only while the audience sees the gather.
+      const T = (i ? N.stab.wind.then : N.stab.wind.first) * sl,
+        lift = T - 0.34;
+      const step = Math.min(95, Math.max(0, Math.abs(p.x - this.x) - 470));
+      const pose = i ? { x: -20, r: -0.1, sy: 0.9 } : { x: -10, r: 0.06, sy: 1.04 };
       this.rig.play('w', [
-        [0.16, 'wind', { x: 6 }, { x: -14, k: -0.05 }],
-        [1, 'wind', { x: -14, k: -0.05 }, { x: -30, k: -0.1 }],
+        [lift * 0.68, i ? 'wind' : 'gather', { x: 7, r: i ? 0.06 : -0.07 }, pose],
+        [T - lift * 0.68, 'wind', pose, { x: -30, k: -0.1, r: i ? -0.07 : 0.06 }],
       ]);
-      const A = (this.aimAt = { t: 0, T: (i ? N.stab.wind.then : N.stab.wind.first) * sl });
+      const A = (this.aimAt = { t: 0, T });
       this.tick = (dt) => {
         A.t += dt;
+        this.vx = A.t < lift ? this.f * Math.min(490, step / lift) : 0;
         if (!A.o || A.t < A.T - 0.34) {
           this.f = sign(p.x - this.x || 1);
           const sx = this.x + this.f * 20,
-            sy = this.y + 148;
+            sy = this.y + (i ? 128 : 148);
+          A.length = i ? N.stab.reach : clamp(Math.abs(p.x - sx) + 125, 440, N.stab.reach);
           A.a = clamp(Math.atan2(p.cy - 6 - sy, Math.max(30, (p.x + p.vx * 0.05 - sx) * this.f)), -0.95, 1.15);
           A.o = [sx, sy];
         }
@@ -389,7 +412,8 @@ export class Actor extends Keeper {
       g.sfx('silk');
       this.vx = f * 520;
       let t = 0;
-      const q = this.lashTo(a, N.stab.reach, {
+      const q = this.lashTo(a, A.length, {
+        arc: f * (i ? -30 : 44),
         from: A.o,
         at: () => {
           const j = this.rig.j.tip;
@@ -413,6 +437,7 @@ export class Actor extends Keeper {
         t += dt;
         q.k = k0 * (1 - E.io(clamp(t / 0.2)));
         q.taut = 1 - clamp(t / 0.1);
+        q.arc = f * (i ? 78 : -54);
       };
       yield 0.2;
       this.lash = [];
@@ -850,6 +875,9 @@ export class Actor extends Keeper {
   }
 
   onBreak() {
+    if (this.toldFold && this.g.hintNow === this.toldFold) this.g.hintNow = null;
+    this.releaseFold();
+    if (this.open && !this.over) this.torn = 0.62;
     if (this.g.challenge) this.thrusting = this.landing = false;
     this.lash = [];
     this.unface();
@@ -864,7 +892,7 @@ export class Actor extends Keeper {
   onCut(n, lines, ins, gold, L = []) {
     const g = this.g,
       silk = L.some((s) => s.silk === this.costume),
-      canCut = this.st !== 'stun' || (g.challenge && this.off && silk);
+      canCut = this.st !== 'stun' || (this.off && silk && (g.challenge || L.some((s) => s.folded)));
     if (!this.over && canCut && (this.lash.length || silk)) {
       for (const [x, y] of this.lash[0]?.pts || []) if (chance(0.7)) g.fx.petals(x, y, 1, BLUSH, 200, 0.2);
       this.poise += N.cut;
@@ -895,6 +923,18 @@ export class Actor extends Keeper {
   // not on the renderer: the actor can retract the silk before the click.
   crossed(s) {
     super.crossed(s);
+    // A turned sleeve hangs for the length of the parry recoil. A real
+    // crossing is remembered even when L comes after the cloth falls.
+    if (this.fold && (this.fold.crossing === this.g.player.dashN || (this.fold.live && this.across([s], this.fold)))) {
+      this.fold.live = false;
+      this.fold.crossing = null;
+      this.G.answer = '按 L 归鞘';
+      s.silk = this.costume;
+      s.folded = true;
+      s.hits.add(this);
+      this.g.sfx('silk');
+      return;
+    }
     if (this.g.challenge) {
       if (this.faced && s.hits.has(this)) s.faceCostume = this.costume;
       if (this.last !== 'bind' && this.last !== 'stab' && this.last !== 'reel') return;
@@ -916,10 +956,10 @@ export class Actor extends Keeper {
     this.tear(1);
   }
 
-  across(S) {
-    return this.lash.some((q) => {
+  across(S, fold) {
+    return (fold ? [fold] : this.lash).some((q) => {
       if (q.k < 0.24) return false;
-      const P = this.shape(q);
+      const P = fold ? this.foldPath() : this.shape(q);
       return S.some(
         (s) =>
           turn(Math.atan2(s.b[1] - s.a[1], s.b[0] - s.a[0]), q.a) > 0.5 &&
@@ -943,8 +983,43 @@ export class Actor extends Keeper {
     if (this.over || this.st === 'stun') return;
     // Capture contact before a precise parry clears the pose.
     const silk = !this.g.challenge || this.challengeWindow;
+    const turned = fine && this.lash.some((q) => q.from);
     super.onParry(p, fine);
     if (!this.over && silk) this.tear(fine || (this.g.challenge && this.g.tries >= 3) ? 1 : 0.5);
+    if (turned && !this.open && !this.over) {
+      this.fold = {
+        t: 0,
+        k: 1,
+        a: 0,
+        live: true,
+        f: this.f,
+        span: clamp(Math.abs(p.x - this.x) + 145, 280, 560),
+        rule: this.G,
+      };
+      this.G = { ...this.G, answer: '斜穿折袖' };
+    }
+  }
+
+  releaseFold() {
+    if (this.fold) this.G = this.fold.rule;
+    this.fold = null;
+  }
+
+  foldPath() {
+    const { t, f, span } = this.fold,
+      gather = E.out(clamp(t / 0.22)),
+      drop = E.io(clamp((t - 0.66) / 0.25)),
+      x = this.x + f * 25,
+      y = this.y + 134;
+    return Array.from({ length: 23 }, (_, i) => {
+      const u = i / 22,
+        roll = Math.sin(PI * u);
+      return [
+        x + f * span * u * (1 - 0.44 * drop),
+        y + roll * (115 * (1 - gather) - 62 * gather) + 32 * Math.sin(9 * u - 13 * t) * u - u * (30 + 100 * drop),
+        0.68 + 0.2 * roll,
+      ];
+    });
   }
 
   finish() {
@@ -1034,12 +1109,47 @@ export class Actor extends Keeper {
   update(dt) {
     const r = this.rig;
     this.base(dt);
+    this.torn = Math.max(0, this.torn - dt);
+    if (this.fold) {
+      this.fold.t += dt;
+      const p = this.g.player;
+      // The sleeve is falling while she is in motion. Keep the contact
+      // from the actual crossing, not just its position at the end of K.
+      if (
+        this.fold.live &&
+        p.dashing &&
+        this.fold.crossing !== p.dashN &&
+        this.across([{ a: p.da, b: [p.x, p.cy] }], this.fold)
+      )
+        this.fold.crossing = p.dashN;
+      if (this.fold.t > 0.66 && this.fold.live) {
+        this.fold.live = false;
+        this.G.answer = this.fold.rule.answer;
+        const g = this.g;
+        if (!this.toldFold && !this.fold.crossing && !g.hintNow) {
+          const h =
+            (this.toldFold =
+            g.hintNow =
+              {
+                big: '精格后，袖子会折回来',
+                k: [['W'], '加左右，按', ['K'], '斜穿折袖，再按', ['L']],
+              });
+          g.after(3.3, () => g.hintNow === h && (g.hintNow = null));
+        }
+      }
+      if (this.fold.t > 0.91 || this.st !== 'stun') this.releaseFold();
+    }
     r.heat = 0;
     r.air = !this.ground;
     if (this.st === 'stun') {
       this.stunT -= dt;
       this.vx = damp(this.vx, 0, 8, dt);
-      this.to_(this.off ? 'hurt' : 'kneel', { r: Math.sin(this.t * 9) * 0.015 }, 26);
+      const fall = this.open ? clamp(this.torn / 0.62) : 0;
+      this.to_(
+        this.off || fall > 0.68 ? 'hurt' : 'kneel',
+        { r: Math.sin(this.t * 9) * 0.015 + fall * 0.12, x: -14 * fall, sy: 1 - 0.12 * Math.sin(PI * fall) },
+        26,
+      );
       if (this.stunT <= 0) {
         if (!this.off) this.wrap();
         this.next(0.3);
@@ -1149,12 +1259,34 @@ export class Actor extends Keeper {
     }
   }
 
+  // The two turns of brocade leave the shoulders in opposite directions.
+  tornSilk(o) {
+    const t = 1 - this.torn / 0.62;
+    for (const side of [-1, 1]) {
+      const X = this.x + side * (28 + 180 * E.out(t)),
+        Y = this.y + 120 + side * 28 + 112 * Math.sin(PI * t) - 140 * t;
+      const P = Array.from({ length: 19 }, (_, i) => {
+        const u = i / 18,
+          v = PI * u,
+          a = v * 2.2 + side - t * 7;
+        return [
+          X + side * (u * 174 + 18 * Math.sin(a)),
+          Y + Math.sin(a) * 28 + (100 * u - 44) * Math.sin(PI * t) - u * Y * t,
+          0.42 + 0.15 * Math.sin(v),
+        ];
+      });
+      silk(o, P, { alpha: clamp(this.torn * 3.6), fade: 2, tint: [0.97, 0.87, 0.8, 1] });
+    }
+  }
+
   draw(b) {
     if (this.vanish) return;
     const o = this.own;
     o.reset();
     this.hoop(o, false);
     this.wound(o, false);
+    if (this.open && this.torn > 0) this.tornSilk(o);
+    if (this.fold) silk(o, this.foldPath(), { w: 1.05, fade: 2, alpha: clamp((0.91 - this.fold.t) / 0.25) });
     for (const q of this.lash) silk(o, this.shape(q), { w: q.w, fade: 3, tint: this.rig.tint });
     this.rig.draw(o);
     this.hoop(o, true);
@@ -1172,8 +1304,8 @@ export class Actor extends Keeper {
       b.seam(
         A.o[0],
         A.o[1],
-        A.o[0] + Math.cos(a) * 1150,
-        A.o[1] + Math.sin(a) * 1150,
+        A.o[0] + Math.cos(a) * (A.length + 150),
+        A.o[1] + Math.sin(a) * (A.length + 150),
         lerp(2, 6, k),
         WARN(false, k),
         M.AIM,

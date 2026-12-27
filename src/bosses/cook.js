@@ -1,5 +1,5 @@
 // 庖丁. The jade rule rests plain in his hand. Its loose silk follows the tip only during a stroke.
-import { clamp, lerp, damp, hyp, PI, E, rnd, sign, chance, pick } from '../util.js';
+import { clamp, lerp, damp, hyp, PI, E, rnd, sign, chance, pick, segDist } from '../util.js';
 import { Figure, stamp, frameOf } from '../figure.js';
 import { Batch, M } from '../batch.js';
 import { shatter, centre } from '../slice.js';
@@ -109,6 +109,7 @@ export class Cook extends Keeper {
     this.last1 = '';
     this.oxA = 0;
     this.vis = 0;
+    this.paintedBreak = true;
     this.rig.update(0.001, this.x, this.y, -1, 'wipe');
     this.run(this.enter());
   }
@@ -156,12 +157,21 @@ export class Cook extends Keeper {
   get challengeCue() {
     if (this.own_ && this.g.player.seams.some((s) => s.gap === this.own_)) return '按 L 归鞘';
     if (this.challengeWindow) return Math.abs(this.gapA) >= SLOPE ? '顺斜缝穿' : '顺横缝穿';
+    if (this.thread?.crossed) return '从背后入隙';
+    if (this.thread?.locked && (this.thread.past || 0) <= 0.15) return '穿到尺后';
   }
 
   *think(w) {
     const g = this.g,
       slow = this.by(N.slow);
     this.to_('stand');
+    if (this.vis > 0) {
+      // The hand follows the hanging thread back onto the ruler.
+      this.rig.play('fold', [
+        [w * 0.56, 'wipe', { x: 9, r: -0.06 }, { x: 1, r: 0.035 }],
+        [w * 0.44, 'home', { x: 0, r: 0.035 }, { x: -5, r: 0 }],
+      ]);
+    }
     const want = rnd(220, 306);
     this.tick = (dt) => {
       const p = g.player,
@@ -229,7 +239,13 @@ export class Cook extends Keeper {
     this.vis = this.g.challenge ? 1.12 + Math.min(this.g.tries, 5) * 0.15 : N.show;
     this.sets = (this.sets || 0) + 1;
     const L = this.by(N.slant);
-    this.gapA = this.slant(L[this.sets % L.length] * SLOPE * sign(this.x - this.g.player.x || 1));
+    const escaped = this.thread?.crossed;
+    this.gapA = this.slant((escaped ? 0 : L[this.sets % L.length]) * SLOPE * sign(this.x - this.g.player.x || 1));
+    if (escaped) {
+      this.vis += 0.26;
+      this.g.sfx('wipe');
+    }
+    this.thread = null;
     this.g.sfx('qing', 3);
     if (this.left === 1 && !this.toldSlant) {
       const g = this.g;
@@ -263,22 +279,130 @@ export class Cook extends Keeper {
     this.tick = (dt) => {
       t += dt;
       this.vx = damp(this.vx, 0, drag, dt);
-      if (t < T && !done && this.strike([this.x + this.f * box[0], this.y + box[1], box[2], box[3]], dmg, red))
-        done = 1;
+      if (t >= T || done) return;
+      done = this.strike([this.x + this.f * box[0], this.y + box[1], box[2], box[3]], dmg, red);
+      const g = this.g;
+      if (done === 'hit' && this.thread && !this.toldThread && !g.hintNow) {
+        this.toldThread = true;
+        const h = (this.threadHint = g.hintNow = { big: '等悬丝绷直', k: ['白光一起，按', ['K'], '穿到尺后'] });
+        g.after(3.1, () => g.hintNow === h && (g.hintNow = null));
+      }
     };
   }
 
   // Close an overlong reach before the silver flash, then commit to
   // the cut. The defender can still cross the ruler after the flash.
   measure(wind) {
-    const d = Math.abs(this.g.player.x - this.x);
-    if (d < 285) return;
-    const T = wind - 0.34;
-    const v = Math.min(530, (d - 240) / T);
-    let t = 0;
+    const d = Math.abs(this.g.player.x - this.x),
+      T = wind - 0.34;
+    const distance = d > 285 ? d - 240 : d < 135 ? d - 166 : 0;
+    const v = clamp(distance / T, -260, 530);
+    const line = (this.thread = { x: this.x + this.f * clamp(d, 85, 198), f: this.f, t: 0, wind });
     this.tick = (dt) => {
-      this.vx = (t += dt) < T ? this.f * v : 0;
+      line.t += dt;
+      line.locked = line.t >= T;
+      this.vx = line.locked ? 0 : this.f * v;
+      if (!line.locked) line.x = this.x + this.f * clamp(Math.abs(this.g.player.x - this.x), 85, 198);
     };
+  }
+
+  // The same suspended filament is sampled for the drawing and a dash.
+  // When she passes through it during the white flash, he has committed
+  // the return stroke to the empty side. L still needs the exposed joint.
+  plumb(line) {
+    const [x, y] = this.rig.j.tip,
+      slack = clamp(1 - line.t / (line.wind - 0.34));
+    return Array.from({ length: 17 }, (_, i) => {
+      const u = i / 16,
+        sag = Math.sin(u * PI);
+      return [lerp(x, line.x, u) - line.f * sag * (18 + 52 * slack), lerp(y, this.y + 10, u) - sag * (12 + 24 * slack)];
+    });
+  }
+
+  crossed(s) {
+    super.crossed(s);
+    const q = this.thread;
+    if (!q || this.parting || this.st !== 'fight' || s.gap || !q.locked || q.crossed || q.past > 0.15) return;
+    if ((s.a[0] - this.x) * q.f < 0 || (s.b[0] - this.x) * q.f > 0 || !s.hits.has(this)) return;
+    const P = q.commit || this.plumb(q);
+    const i = P.findIndex((pt) => segDist(...pt, ...s.a, ...s.b) < 24);
+    if (i === -1) return;
+    q.crossed = true;
+    this.clearThreadHint();
+    this.partSilk(P, i);
+    this.g.sfx('snip');
+  }
+
+  clearThreadHint() {
+    if (this.threadHint && this.g.hintNow === this.threadHint) this.g.hintNow = null;
+    this.threadHint = null;
+  }
+
+  liftThread() {
+    const q = this.thread;
+    if (!q || q.past) return;
+    q.commit = this.plumb(q);
+    q.past = 0.001;
+  }
+
+  partSilk(P, i) {
+    this.fray = { P, i, t: 0 };
+  }
+
+  splitJoint() {
+    const a = this.gapA || 0;
+    const c = Math.cos(a),
+      s = Math.sin(a);
+    // Loosen both halves along the angle of the cut, not the next stance.
+    const P = Array.from({ length: 25 }, (_, i) => {
+      const d = (i - 12) * 12;
+      return [this.x + d * c, this.y + 128 + d * s];
+    });
+    this.partSilk(P, 12);
+    this.fray.joint = true;
+  }
+
+  drawThread(b) {
+    const line = this.thread;
+    const lay = (P, strength) => {
+      if (P.length < 2 || strength < 0.01) return;
+      const edges = P.map((_, i) => 0.65 + 0.32 * Math.sin((PI * i) / (P.length - 1)));
+      b.tube(
+        P,
+        edges.map((w) => w * 2.9),
+        [0.014, 0.105, 0.13, 0.77 * strength],
+        M.GLOW,
+        0,
+      );
+      b.tube(
+        P,
+        edges.map((w) => w * 1.35),
+        [0.77, 1, 0.93, strength],
+        M.GLOW,
+        0.25,
+      );
+    };
+    if (line && !line.crossed)
+      lay(line.commit || this.plumb(line), line.past ? clamp(1 - line.past / 0.16) : clamp(line.t * 10));
+    if (!this.fray) return;
+    const { P, i, t } = this.fray;
+    for (const end of [-1, 1]) {
+      const part = end < 0 ? P.slice(0, i + 1) : P.slice(i);
+      const spread = this.fray.joint ? 3 : 1;
+      for (let j = 0; j < spread; j++) {
+        lay(
+          part.map(([x, y], n) => {
+            const u = (end < 0 ? n : part.length - n - 1) / Math.max(1, part.length - 1);
+            const wave = u * Math.sin(t * 14 + u * 2 + j * 0.66);
+            return [
+              x + end * (wave * 62 + (spread - 1) * t * 114),
+              y - end * u * 215 * t - 460 * t * t + (spread - 1) * wave * 22 + j * t * 38,
+            ];
+          }),
+          clamp(1 - t / 0.5),
+        );
+      }
+    }
   }
 
   // 奏刀: one cut, straight, with all the time in the world before it
@@ -297,6 +421,7 @@ export class Cook extends Keeper {
 
   down(dmg, sp = 900) {
     const g = this.g;
+    this.liftThread();
     this.rig.play('s', [
       [0.1, 'cut', { sx: 1.2, sy: 0.92, x: 34 }, { x: 12 }],
       [0.9, 'cut', { x: 12 }, { x: 4 }],
@@ -310,6 +435,7 @@ export class Cook extends Keeper {
 
   up(dmg, sp = 760) {
     const g = this.g;
+    this.liftThread();
     this.rig.play('s', [
       [0.1, 'rise', { sx: 0.94, sy: 1.1, x: 24 }, { x: 8 }],
       [0.9, 'rise', { x: 8 }, {}],
@@ -345,8 +471,12 @@ export class Cook extends Keeper {
     this.up(N.pi.d.first);
     yield 0.3;
     this.tick = null;
-    this.face();
-    this.rig.play('w', [[0.8, 'wind', { x: 0 }, { x: -22, r: 0.07 }]]);
+    if (!this.thread?.crossed) this.face();
+    this.rig.play('w', [
+      [0.14, 'rise', { x: 8, r: 0.04 }, { x: -8, r: -0.065 }],
+      [0.66, 'wind', { x: -8, r: -0.065 }, { x: -22, r: 0.07 }],
+    ]);
+    if (!this.thread?.crossed) this.measure(N.pi.wind.then * sl);
     yield* this.white(N.pi.wind.then * sl);
     this.down(N.pi.d.then, N.pi.v);
     yield 0.44;
@@ -571,7 +701,7 @@ export class Cook extends Keeper {
   }
 
   onParry(p, fine) {
-    const finish = this.g.challenge && this.st === 'fight' && this.closing && fine;
+    const finish = this.st === 'fight' && fine && (this.g.challenge ? this.closing : !!this.thread);
     super.onParry(p, fine);
     if (finish && this.off && !this.over) {
       // Turning his finishing stroke replaces its recovery with the same
@@ -583,6 +713,19 @@ export class Cook extends Keeper {
 
   onThread(p) {
     if (super.onThread(p)) return true;
+    this.clearThreadHint();
+    const q = this.own_;
+    if (q) {
+      const c = Math.cos(q.a),
+        s = Math.sin(q.a);
+      this.partSilk(
+        Array.from({ length: 17 }, (_, i) => {
+          const d = (i / 16 - 0.5) * q.len;
+          return [q.x + d * c, q.y + d * s];
+        }),
+        8,
+      );
+    }
     this.g.sfx('qing', 6);
     this.rig.flash = 0.05;
   }
@@ -621,7 +764,7 @@ export class Cook extends Keeper {
       this.vis = 0;
       if (this.g.challenge) this.own_ = null;
       this.g.sfx('jie', 5);
-      this.g.fx.ring(this.x, this.cy, 200, GOLD, 1.6, 0.4);
+      this.splitJoint();
       rubble(this.g, this.x, this.y + 130, 2);
       // A joint that already took him into the next act must not offer
       // a zero-damage opening against the phase floor.
@@ -640,6 +783,10 @@ export class Cook extends Keeper {
   }
 
   onBreak() {
+    this.clearThreadHint();
+    this.thread = null;
+    if (this.over) this.fray = null;
+    else if (this.open && !this.fray?.joint) this.splitJoint();
     if (this.g.challenge) {
       this.closing = false;
       if (this.open || this.over) {
@@ -862,10 +1009,17 @@ export class Cook extends Keeper {
     r.heat = 0;
     r.air = !this.ground;
     if (this.vis > 0) this.vis -= dt;
+    if (this.fray && (this.fray.t += dt) > 0.5) this.fray = null;
+    if (this.thread?.past) this.thread.past += dt;
     if (this.st === 'stun') {
       this.stunT -= dt;
       this.vx = damp(this.vx, 0, 8, dt);
-      this.to_(this.off ? 'hurt' : 'kneel', { r: Math.sin(this.t * 9) * 0.012 }, 26);
+      const slip = this.open && this.fray?.joint ? clamp(1 - this.fray.t / 0.35) : 0;
+      this.to_(
+        this.off || slip > 0.65 ? 'hurt' : 'kneel',
+        { r: Math.sin(this.t * 9) * 0.012 + slip * 0.14, x: -13 * slip, sy: 1 - 0.15 * Math.sin(slip * PI) },
+        26,
+      );
       if (this.stunT <= 0) {
         if (!this.off) this.recover();
         this.next(0.3);
@@ -955,6 +1109,7 @@ export class Cook extends Keeper {
 
   draw(b) {
     this.drawSilk(b);
+    this.drawThread(b);
     const o = this.own;
     o.reset();
     this.rig.tint = this.g.env && this.g.env.ink > 0.5 ? [0.96, 0.97, 1, 1] : [0.94, 0.95, 0.96, 1];

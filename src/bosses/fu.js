@@ -67,6 +67,7 @@ export class Fu extends Keeper {
     this.mid = (this.lock[0] + this.lock[1]) / 2;
     this.turns = N.turn;
     this.own = new Batch(26000);
+    this.paintedBreak = true;
     this.px = this.x;
     this.py = UNDER - 40;
     this.ang = PI;
@@ -254,6 +255,7 @@ export class Fu extends Keeper {
     this.halt();
     this.st = 'fight';
     this.move = null;
+    this.heave = null;
     this.lying = false;
     this.run(this.phase === 1 ? this.think(w) : this.swim(w));
   }
@@ -302,6 +304,7 @@ export class Fu extends Keeper {
 
   get challengeCue() {
     if (this.phase === 1) {
+      if (this.ridge?.bait) return '鱼已对准湿泥';
       if (this.veins.list.some((q) => q.st === 'wet')) return '站到泥后';
       return '穿脉归鞘';
     }
@@ -349,19 +352,37 @@ export class Fu extends Keeper {
     }
     yield* this.dive(x, f > 0 ? 0 : PI);
     this.dir = f;
-    this.ridge = { x, t: 0, T: N.li.wind };
+    // The fin picks a bank when he dives. Both the furrow and his
+    // stopping point commit at the red flash. Moving back across the mud
+    // before the flash can leave him short of it.
+    const lane = (this.ridge = { x, t: 0, T: N.li.wind, end: x });
+    // Keep the fin and the bank in a single shot even when she stands at
+    // the far end. Release the look immediately when the charge starts.
+    if (!g.cam.look && Math.abs(p.x - x) > g.r.halfW - 160) {
+      lane.look = g.cam.look = [(p.x + x) / 2, 0.9];
+    }
     this.tick = (dt) => {
-      this.ridge.t += dt;
-      this.fin = clamp(this.ridge.t * 1.8);
+      lane.t += dt;
+      if (lane.look) lane.look[0] = (x + p.x) / 2;
+      if (!lane.locked) {
+        const wet = this.veins.nearest(p.x);
+        const between = wet && (wet.x - x) * f > 70;
+        lane.bait = between && (p.x - wet.x) * f > 90 ? wet : null;
+        const reach = clamp((p.x - x) * f + (between ? 85 : 460), 135, 1200);
+        lane.end = clamp(x + f * reach, a - 40, b + 40);
+        lane.locked = lane.t >= lane.T - 0.34;
+      }
+      this.fin = clamp(lane.t * 1.8);
       this.px = x + Math.sin(this.t * 50) * 3;
       if (chance(dt * 50)) g.fx.dust(x + rnd(-50, 50), 0, 1, -f);
     };
     g.sfx('whale');
     yield* this.lead(N.li.wind, true);
+    if (g.cam.look === lane.look) g.cam.look = null;
     this.ridge = null;
     g.sfx('roar');
     g.shake(8);
-    const end = clamp(p.x + f * 560, a - 40, b + 40);
+    const end = lane.end;
     let done = 0,
       over = 0;
     this.py = -34;
@@ -379,6 +400,10 @@ export class Fu extends Keeper {
     };
     while (!over) yield 0.02;
     this.fin = 0;
+    if (!lane.bait && this.veins.nearest(p.x) && !g.hintNow) {
+      const h = (g.hintNow = { big: '鱼停在泥前', k: ['让湿泥隔在你和鱼鳍之间'] });
+      g.after(2.4, () => g.hintNow === h && (g.hintNow = null));
+    }
     yield* this.dive(this.px, this.ang);
     yield 0.25;
   }
@@ -429,7 +454,11 @@ export class Fu extends Keeper {
     const distance = Math.abs(g.player.x - this.x);
     const travel = this.phase === 2 ? clamp((distance - 310) / 560, 0, 0.92) : 0;
     this.stagger((this.left ? N.sunk : N.guard.open) + travel);
-    if (word) g.popAt(this.x, 300, word, { size: 9, color: '#ffe3ae', glow: '0 0 22px #6a3a10', life: 900 });
+    this.fl = 0;
+    this.heave = { t: 0, sea: this.phase === 2 };
+    // Keep the cause of the break beside the head and clear of the guard.
+    const offset = sign(g.cam.x - this.x || this.lie.f) * 225;
+    if (word) g.popAt(this.x + offset, 300, word, { size: 9, color: '#ffe3ae', glow: '0 0 22px #6a3a10', life: 900 });
   }
 
   // 跃砸: out of the sand in a bow, and down on the ring
@@ -582,7 +611,7 @@ export class Fu extends Keeper {
   gotBack(q) {
     const g = this.g;
     if (this.over) return;
-    this.fl = 0.08;
+    if (!this.heave) this.fl = 0.08;
     // A bubble sent back during the inhale can arrive as his jaw closes.
     // Other bubbles from that breath cannot break a newly recovered guard.
     const bubble = q instanceof Bubble && (!this.g.challenge || q.breath === this.breachCount);
@@ -731,6 +760,14 @@ export class Fu extends Keeper {
       this.hover(this.px, 128, f, dt);
       const [mx, my] = this.mouth,
         d = Math.abs(mx - p.x);
+      // Draw the outer bubbles down the actual current. Near her blade
+      // they keep their own trajectory, and only a real J can turn one.
+      for (const q of g.haz) {
+        if (q.from !== this || !(q instanceof Bubble) || q.back || q.gone || q.t < q.wait) continue;
+        const pull = clamp(this.inhale * 2) * clamp((hyp(q.x - p.x, q.y - p.cy) - 118) / 180);
+        q.x += clamp(mx - q.x, -450, 450) * pull * dt * 0.19;
+        q.y += clamp(my - q.y, -270, 270) * pull * dt * 0.42;
+      }
       if (p.ctl && p.st !== 'dash' && p.st !== 'sheath' && d > 70 && d < 900)
         p.x = clamp(p.x + sign(mx - p.x) * B.pull * clamp(this.inhale * 2) * dt, a + 20, b - 20);
       if (chance(dt * 60)) {
@@ -907,7 +944,8 @@ export class Fu extends Keeper {
   }
 
   onBreak() {
-    this.mark = this.ridge = this.wag = null;
+    if (this.ridge?.look && this.ridge.look === this.g.cam.look) this.g.cam.look = null;
+    this.mark = this.ridge = this.wag = this.heave = null;
     this.fin = this.tail = this.swing = this.inhale = this.out = 0;
     this.biting = false;
     this.jaw = 0;
@@ -924,6 +962,7 @@ export class Fu extends Keeper {
       this.jaw = Math.sin(this.t * 6) > 0 ? 1 : 0;
       if (this.phase === 1 && this.due(N.turn) === 2) this.stunT = Math.min(this.stunT, 0.3); // he does not wait any longer
       if (this.lie) this.py = 96 + Math.sin(this.t * 5) * 5;
+      if (this.heave) this.buck(dt);
       if (this.stunT <= 0) {
         if (!this.left) this.recover();
         this.next(0.2);
@@ -941,6 +980,31 @@ export class Fu extends Keeper {
     this.mast.step(dt);
     if (this.drop) this.drop.t += dt;
     this.place();
+  }
+
+  // Head stops first. The bend runs back through the spine as the tail
+  // lifts, then falls away. place() uses these same joints for the belly.
+  buck(dt) {
+    const { f, x } = this.lie,
+      q = this.heave;
+    q.t += dt;
+    const t = clamp(q.t / 0.78),
+      wave = Math.sin(t * PI * 2) * (1 - t);
+    this.px = x + f * (200 + wave * (q.sea ? -46 : 34));
+    this.py += 44 * wave;
+    const angle = 0.42 + (q.sea ? 0.36 : -0.29) * wave;
+    this.ang = f > 0 ? angle : PI - angle;
+    if (q.t < 0.32) this.jaw = 1;
+    for (let i = 0; i < this.path.length; i++) {
+      const u = i / (this.path.length - 1),
+        k = clamp(t * 1.7 - u * 0.7);
+      this.path[i][1] =
+        96 +
+        Math.sin(u * PI * 0.9) * 26 -
+        Math.pow(u, 2.2) * 210 * (1 - this.sea) +
+        Math.sin(k * PI * 2) * (1 - k) * (30 + 90 * u);
+    }
+    if (t === 1) this.heave = null;
   }
 
   // ---- down
@@ -1081,8 +1145,75 @@ export class Fu extends Keeper {
     sift(o);
     if (!this.rain || !this.g.beats) this.paint(b);
     if (this.drop) raindrop(b, this.drop);
+    if (!this.over) this.drawCurrent(b);
     const fin = this.fin * (1 - clamp((this.py + 100) / 85));
     if (fin > 0.02) cutout(b, 'delta', 'carp.fin', this.px - 48 * this.f, 52 * fin, -196 * this.f, 116 * fin);
+  }
+
+  drawCurrent(b) {
+    const f = this.dir;
+    if (this.ridge) {
+      const q = this.ridge,
+        k = clamp(q.t / q.T);
+      cutout(b, 'delta', 'water.spray', this.px - 48 * f, 22 * k, -f * (132 + 110 * k), 64 * k, {
+        tint: [1.03, 0.76, 0.45, 1],
+        alpha: 0.68 * k,
+      });
+      if (q.bait) {
+        const phase = (this.t * 2) % 1;
+        cutout(
+          b,
+          'delta',
+          'water.swell',
+          q.bait.x - f * (1 - phase) * 48,
+          11 + 8 * phase,
+          f * (170 + 120 * phase),
+          33 + 16 * phase,
+          { alpha: 0.85 * Math.sin(PI * phase) },
+        );
+      }
+    }
+    if (this.inhale) {
+      const [x, y] = this.mouth;
+      const strength = clamp(this.inhale * 3);
+      for (let i = 0; i < 4; i++) {
+        const u = (this.inhale * 1.2 + i * 0.25) % 1,
+          v = 1 - u;
+        const side = i % 2 ? 1 : -1,
+          dx = 440 * v * v,
+          dy = side * 118 * v + Math.sin(7 * u) * 21 * v;
+        cutout(b, 'delta', 'water.wing', x + f * dx, y + dy, f * (32 + 112 * v), 18 + v * 24, {
+          alpha: Math.sin(PI * u) * 0.6 * strength,
+          angle: side * f * (0.25 + u * 0.26),
+        });
+      }
+    }
+    if (this.heave) {
+      const { t, sea } = this.heave,
+        { f, x } = this.lie;
+      const u = clamp(t / 0.78),
+        a = clamp(8 * u) * (1 - u);
+      for (const s of [-1, 1]) {
+        const w = u * (1.05 - 0.4 * u);
+        cutout(
+          b,
+          'delta',
+          'water.spray',
+          x + s * (135 + 180 * w),
+          24 + 78 * Math.sin(PI * w),
+          s * (160 + 210 * w),
+          75 + 125 * Math.sin(PI * w),
+          { alpha: a, tint: sea ? [0.64, 1, 1, 1] : [0.8, 0.88, 0.74, 1], angle: s * w * 0.35 },
+        );
+      }
+      if (sea) {
+        const [mx, my] = this.mouth;
+        for (let i = 0; i < 6; i++) {
+          const d = (i + 1) / 6;
+          pearl(b, mx + f * (40 + 170 * d) * u, my + u * (250 + 100 * Math.sin(i * 3.2)) - 170 * u * u, 5 + 12 * d, a);
+        }
+      }
+    }
   }
 
   standing(b) {
@@ -1097,7 +1228,16 @@ export class Fu extends Keeper {
     if (this.mark) floorMark(b, this.mark, 0);
     if (this.ridge) {
       const k = clamp(this.ridge.t / this.ridge.T);
-      b.seam(this.px, 26, this.px + this.dir * 1100, 26, lerp(4, 18, k), [1, 0.13, 0.05, 0.25 + 0.6 * k], M.AIM, 0);
+      b.seam(
+        this.px,
+        26,
+        this.ridge.end + this.dir * 124,
+        26,
+        lerp(4, 18, k),
+        [1, 0.13, 0.05, 0.25 + 0.6 * k],
+        M.AIM,
+        0,
+      );
     }
     if (this.parting)
       this.mast.line(
@@ -1119,7 +1259,7 @@ export class Fu extends Keeper {
         this.t,
         this.g.env ? this.g.env.ink : 0,
       );
-    if (!this.hidden) this.pips(b, this.x, Math.min(this.y + this.h + 70, 520), 1.6);
+    if (!this.hidden && !this.open) this.pips(b, this.x, Math.min(this.y + this.h + 70, 520), 1.6);
   }
 }
 
