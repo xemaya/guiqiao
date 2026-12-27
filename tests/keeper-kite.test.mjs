@@ -148,18 +148,25 @@ test('挑战：第二轮是剑羽接顺线，两招都出完才露结', () => {
   assert.deepEqual(seen, ['sweep', 'dive', 'spit', 'shun']);
 });
 
-test('普通：掉下来再起飞，头一招就是顺线，原来的结一直露着；挑战里线收着，两招之后才露', () => {
+test('再起飞先收结，普通接一次顺线再露，挑战先用两招追打', () => {
   for (const challenge of [false, true]) {
     const b = kite({ challenge });
     assert.ok(until(() => b.knot.aim, 15));
     b.unstring();
     assert.ok(b.open);
     assert.ok(until(() => !b.open, 9));
-    assert.equal(b.knot.aim, !challenge);
+    assert.equal(b.knot.aim, false);
     const last = b.last;
     b.last = null;
     assert.ok(until(() => b.last, 6));
     assert.equal(b.last === 'shun', !challenge, `${last} ${b.last}`);
+    assert.ok(!b.knot.aim);
+    if (!challenge) {
+      assert.ok(until(() => b.cord, 3));
+      assert.ok(!b.knot.aim);
+      assert.ok(until(() => b.knot.aim, 4));
+      assert.ok(b.window.low);
+    }
   }
 });
 
@@ -232,4 +239,37 @@ test('新写的字，毛笔字体里都有', () => {
     words = [...src.matchAll(/(?:big: |popAt\([^']*|shun: \[)'([^']+)'/g)].map((m) => m[1]);
   for (const w of ['线滑走了', '它顺线下来以后，找红金线头', '顺线']) assert.ok(words.includes(w), w);
   assert.equal([...new Set(words.join(''))].filter((c) => !has.has(c)).join(''), '');
+});
+
+test('普通线结会收，最后穿中留出按 L 的时间，前一轮刀痕不能抢下一轮', () => {
+  const b = kite();
+  g.combat.hasButterfly = true;
+  g.combat.focus = 100;
+  assert(b.blocksUltimate);
+  assert.equal(g.combat.request(), false);
+  assert.equal(g.combat.focus, 100);
+  assert(until(() => b.knot.aim, 9));
+  const w = b.window;
+  assert.equal(w.duration, 4.6);
+  assert(!b.blocksUltimate);
+  assert(until(() => w.left < 0.1, 6));
+  const seam = p.freeSeam(b.knot.x - 90, b.knot.cy, b.knot.x + 90, b.knot.cy, [b.knot]) || p.seams.at(-1);
+  assert.equal(seam.kiteRound, w);
+  assert(w.left >= 0.9);
+  assert(until(() => !b.knot.aim, 3));
+  assert(b.blocksUltimate && !b.open);
+  assert(until(() => b.knot.aim, 10));
+  assert(!b.ownsEnd(seam));
+  assert.notEqual(b.window, w);
+});
+
+test('普通第三次重试保留长时间露结，挑战仍需等窗口', () => {
+  const b = kite({ tries: 3 });
+  assert(until(() => b.knot.aim, 9));
+  step(360);
+  assert.ok(b.knot.aim && !b.window);
+  b.unstring();
+  assert(b.open);
+  assert(until(() => !b.open, 9));
+  assert(b.knot.aim);
 });

@@ -152,25 +152,44 @@ test('普通纸鸢 · 原有穿鞘仍能拆掉绷紧的纸箍', () => {
 });
 
 test('纸鸢 · 两侧的浪头都要真跳过，站着中一次，落到跟随的纸箍上不补伤', () => {
-  for (const side of [1, -1]) for (const rate of [30, 60, 120]) {
-    for (const evade of [false, true]) {
-      const b = fight();
-      const x = b.mid - side * 150;
-      p.reset(x, 0);
-      g.god = false;
-      const step = () => g.update(1 / rate);
-      for (let i=0; i<rate*5 && !(b.floor && b.floor.T-b.floor.t<.09); ++i) step();
-      assert.equal(b.floor?.from, side);
-      assert.equal(p.x,x,'起手不应被场外的风墙拖向左边');
-      if(evade){
-        bot.set(side,1);
-        g.key('dash');
-        step();
-        bot.set(0,0);
+  for (const side of [1, -1])
+    for (const rate of [30, 60, 120]) {
+      for (const evade of [false, true]) {
+        const b = fight();
+        const x = b.mid - side * 150;
+        p.reset(x, 0);
+        g.god = false;
+        const step = () => g.update(1 / rate);
+        for (let i = 0; i < rate * 5 && !(b.floor && b.floor.T - b.floor.t < 0.09); ++i) step();
+        assert.equal(b.floor?.from, side);
+        assert.equal(p.x, x, '起手不应被场外的风墙拖向左边');
+        if (evade) {
+          bot.set(side, 1);
+          g.key('dash');
+          step();
+          bot.set(0, 0);
+        }
+        for (let i = 0; i < rate * 6 && b.last !== 'dive'; ++i) step();
+        assert.equal(b.last, 'dive');
+        assert.equal(p.hp, p.maxHp - (evade ? 0 : 15), side + ' ' + rate + ' ' + evade);
       }
-      for(let i=0; i<rate*6 && b.last!=='dive'; ++i) step();
-      assert.equal(b.last,'dive');
-      assert.equal(p.hp, p.maxHp - (evade ? 0 : 15), side+' '+rate+' '+evade);
     }
-  }
+});
+
+test('贴地冲的红光只报一个低处的浪头。跳起时，上一段飞行留在高处的纸箍无伤', () => {
+  for (const challenge of [false, true])
+    for (const off of [-660, -540, -370, 0, 370, 540, 660])
+      for (const delay of [0, 0.23]) {
+        seedWorld(20261224);
+        bot.set(0, 0, false);
+        const { boss: b } = ring.enter(g, { who: [['kun', 1]], move: { kun: 'sweep' }, challenge, dist: 420 });
+        p.reset(b.mid + off, 0);
+        until(() => b.floor && g.combat.tells.get(b)?.red, 5);
+        for (let n = 0; n < delay * 120; n++) tick();
+        bot.set(0, 0, true);
+        g.key('jump');
+        for (let n = 0; n < 217; n++) tick();
+        assert.equal(p.hp, p.maxHp, [challenge, off, delay].join(','));
+      }
+  bot.set(0, 0, false);
 });

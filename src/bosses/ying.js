@@ -48,7 +48,7 @@ const N = {
   drop: { wind: 0.34, d: 15, wave: 10 },
   behind: { gone: 0.62, wind: { first: 0.5, then: 0.34 } },
   guard: { school: '借相', answer: '识破旧招', bank: 0.14, opening: 0.13, n: 3, through: 0.32, open: 2.95, worth: 1.5 },
-  guard2: { school: '红路', answer: '斜穿红路', bank: 0.1, opening: 0.075, n: 1, through: 0.3, open: 2.9, worth: 1.5 },
+  guard2: { school: '红路', punishLimit: 0.34, answer: '斜穿红路', bank: 0.1, opening: 0.075, n: 1, through: 0.3, open: 2.9, worth: 1.5 },
   slant: 0.3,
   reach: 44,
   stall: 0.3,
@@ -332,7 +332,9 @@ export class Ying extends Self {
     this.torn_.add(k);
     this.fails[k] = 0;
     this.whole = true;
-    this.hurtBy(N.broke);
+    // In normal mode, pay for each shed skin when it comes off, leaving
+    // a third of the health bar for the first real opening.
+    this.hurtBy(N.broke * (this.hard ? 1 : 2));
     this.whole = false;
     if (this.over) return;
     // what it had put on comes off, cut the way its owner was

@@ -235,7 +235,6 @@ export class Combat {
   // Catch a tap near the end of K or L without cancelling either.
   request() {
     if (
-      this.g.challenge &&
       this.g.bossFoe?.blocksUltimate &&
       this.focus >= T.focus.max &&
       this.hasButterfly &&
@@ -281,7 +280,7 @@ export class Combat {
       !g.dying &&
       !g.lesson &&
       !this.armed &&
-      !(g.challenge && g.bossFoe?.blocksUltimate) &&
+      !g.bossFoe?.blocksUltimate &&
       !g.bossFoe?.over &&
       !g.bossFoe?.parting &&
       g.bossFoe?.st !== 'soar' &&

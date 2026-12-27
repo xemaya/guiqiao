@@ -71,7 +71,13 @@ export class Guarded extends Boss {
   breach() {
     if (!this.G.school) return;
     this.breachCount++;
-    if (this.g.challenge) this.breakFloor = Math.max(0, this.hp - this.maxHp * CHALLENGE.slice);
+    const eased = this.g.tries || 0;
+    const limit = this.g.challenge
+      ? CHALLENGE.slice
+      : this.G.punishLimit && eased < 3
+        ? this.G.punishLimit + eased * 0.04
+        : null;
+    this.breakFloor = limit ? Math.max(0, this.hp - this.maxHp * limit) : undefined;
     this.firstOpeningHit = true;
     this.hintAfter = 0;
   }
@@ -80,7 +86,7 @@ export class Guarded extends Boss {
     let loss = this.whole ? d : d * this.share;
     // Apply one budget per real opening, not per contact, body part, or
     // action. Boss.hurtBy still owns phase thresholds and the 1.35 stagger.
-    const limited = this.g.challenge && this.open && this.G.school && this.breakFloor !== undefined;
+    const limited = this.open && this.G.school && this.breakFloor !== undefined;
     if (limited) loss = Math.min(loss, Math.max(0, this.hp - this.breakFloor) / 1.35);
     super.hurtBy(loss);
     if (limited && !this.over && this.hp <= this.breakFloor + 1e-6)

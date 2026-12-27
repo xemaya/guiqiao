@@ -21,7 +21,7 @@ const N = {
   hp: 3900,
   need: 1e9,
   turn: [0.5],
-  guard: { school: '湿泥', answer: '引鱼入泥', bank: 0.13, opening: 0.09, n: 3, through: 0.34, open: 3.4, worth: 1.3 },
+  guard: { school: '湿泥', punishLimit: 0.34, answer: '引鱼入泥', bank: 0.13, opening: 0.09, n: 3, through: 0.34, open: 3.4, worth: 1.3 },
   slit: 150, // home through the line on his belly. Once each time he lies there
   sunk: 2.12, // so long he is stuck, or chokes; every third time as long as guard.open says
   rest: [0.46, 0.35],

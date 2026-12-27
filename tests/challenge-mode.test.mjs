@@ -132,3 +132,24 @@ test('挑战 · 护层外化蝶不跳过破防，完全不能命中的时段按 
   assert.equal(g.combat.focus, 100);
   assert.equal(g.combat.ultimate, null);
 });
+
+test('普通长破绽 · 鲋鱼与纸鸢在一轮约三分之一时起身，重试放宽，末档保留原来的阶段线', () => {
+  for (const [key, ratio] of [
+    ['ze', 0.34],
+    ['kun', 0.33],
+  ]) {
+    for (const tries of [0, 1, 2, 3]) {
+      const b = ring.enter(g, { who: [[key, 1]], challenge: false, tries }).boss;
+      const hp = b.maxHp;
+      b.expose();
+      assert(b.open);
+      b.bladeDamage(hp * 3);
+      b.onButterfly(1);
+      for (let i = 0; i < 10; i++) b.bladeDamage(hp);
+      if (tries < 3) {
+        close(hp - b.hp, hp * (ratio + 0.04 * tries));
+        assert(b.stunT <= 0.120001);
+      } else close(b.hp, b.turns[0] * hp - 0.5);
+    }
+  }
+});

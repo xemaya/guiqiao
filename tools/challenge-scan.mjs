@@ -86,7 +86,7 @@ export function openings({ g, b }, cap, first) {
     world = 0,
     lastHp,
     pending = false;
-  const floor = () => Math.max(0, (b.turns?.[b.phase - 1] || 0) * b.maxHp - 0.5, g.challenge ? b.breakFloor || 0 : 0);
+  const floor = () => Math.max(0, (b.turns?.[b.phase - 1] || 0) * b.maxHp - 0.5, b.breakFloor || 0);
   const gap = () => {
     const dist = (e) => Math.hypot(e.x - p.x, e.cy - p.cy);
     let d = dist(b);
