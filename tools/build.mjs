@@ -1,6 +1,8 @@
 // node tools/build.mjs            -> dist/ (minified, ready to open through any static server)
 // node tools/build.mjs --serve [port]  -> rebuilds on request, serves the project, saves POST /__shot?name=x into .shots/
 //                                          /try is 试招场 (tools/try), /at?four@15700 the game from that place on (tools/at.js): the same page with another script. Neither is ever built into dist/
+// --exhibit builds the Mac launch folder separately under .shots/. The
+// guest entrance reuses /at, never the player's personal save or server.
 // Ship with the clear profile. --classic keeps the smaller original sheets and render budget.
 import * as esbuild from 'esbuild';
 import { detailOptions, detailedSheet } from './detail-art.mjs';
@@ -48,6 +50,25 @@ if (at < 0) {
       filter: (f) => f.endsWith('detail') || replacement(f),
     });
   console.log(hd ? 'built dist/ (HD)' : 'built dist/');
+  if (process.argv.includes('--exhibit')) {
+    const folder = path.join(root, '.shots/展会试玩'),
+      app = path.join(folder, '游戏');
+    // Replace just the generated files. Don't include stale assets or
+    // give the guest launcher a second entry pointing at persistent saves.
+    await mkdir(app, { recursive: true });
+    await rm(path.join(app, 'assets'), { recursive: true, force: true });
+    await cp(path.join(root, 'dist/assets'), path.join(app, 'assets'), { recursive: true });
+    await esbuild.build({
+      ...opt,
+      entryPoints: [path.join(root, 'tools/at.js')],
+      minify: true,
+      outfile: path.join(app, 'at.js'),
+    });
+    const index = await readFile(path.join(root, 'dist/index.html'), 'utf8');
+    await writeFile(path.join(app, 'at.html'), index.replace('src="game.js"', 'src="at.js"'));
+    await cp(path.join(root, 'tools/exhibit'), folder, { recursive: true });
+    console.log('built .shots/展会试玩/');
+  }
 } else {
   const port = Number(process.argv[at + 1]) || 5240,
     types = {
