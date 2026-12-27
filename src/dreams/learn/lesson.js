@@ -11,7 +11,11 @@ import { SWORD } from './place.js';
 const GO = { k: [['D'], '往前走'] },
   LIGHT = [0.35, 0.9, 1, 1],
   SHADE = [0.05, 0.3, 0.38, 0], // the same figure where the world is as bright as she is: a shadow, it gives no light
-  LEAST = 34; // more than the hardest blow at the bridge
+  LEAST = 34, // more than the hardest blow at the bridge
+  BACK = 0.9, // seconds until those who fell lie there again
+  SAY = ['', '一', '两', '三'],
+  // the same keys on a pad. Up and down only ever stand beside another key there: they are which way she goes
+  PAD = { J: 'X', K: 'B', L: 'Y', W: 'A' };
 // show: [seconds, painting, x0, y0, x1, y1, which key lights up, seam it leaves, turn]
 const dummy = (Kind) =>
   class extends Kind {
@@ -100,7 +104,8 @@ const LESSONS = [
     at: 130, // past the tree
     name: '跳',
     keys: [['W'], '空中再按', ['W'], '按住滑翔'],
-    line: 'A D 走。跳两次，第二下按住不放，张翅滑过去',
+    line: 'A D 走，W 或空格跳。跳两次，第二下按住不放，张翅滑过去',
+    pad: { line: '左摇杆走，A 跳。跳两次，第二下按住不放，张翅滑过去' },
     goal: (L) => L.g.player.x > 1210 && L.g.player.ground,
     show: [
       [0.8, 'run', 180, 0, 500, 0, -1],
@@ -142,6 +147,8 @@ const LESSONS = [
       ['bow', 3300, 1],
       ['spear', 3420, 1],
     ],
+    least: 2, // of them at one stroke
+    fell: '断了',
     goal: (L) => L.cut >= 2,
     show: [
       [0.4, 'idle', 3000, 0, 3000, 0, -1],
@@ -156,8 +163,11 @@ const LESSONS = [
     lock: [3990, 5380],
     name: '界',
     keys: [['W', 'D', 'K'], '', ['S', 'D', 'K'], '', ['L'], '归鞘'],
-    line: '两道刀痕，加上你站的地方，圈成一个界。界里的一起断',
+    pad: { keys: [['↗', 'B'], '', ['↘', 'B'], '', ['Y'], '归鞘'] },
+    line: '两道刀痕，加上你站的地方，圈成一个界。一次圈断三个',
     ring: 1,
+    least: 3,
+    fell: '圈住',
     foes: [
       ['spear', 4600, 1],
       ['fan', 4690, 1],
@@ -225,6 +235,7 @@ export class Learn {
     this.i++;
     this.on_ = false;
     this.cut = this.ringed = this.n = this.miss = 0;
+    this.few = this.backT = 0;
     this.done = false;
     this.st = 0;
     this.k = 0;
@@ -241,7 +252,7 @@ export class Learn {
         e.gone = true;
         g.fx.ink(e.x, e.y + 80, 8, 240);
       }
-    g.ui.lesson(L, this.i, LESSONS.length);
+    this.sign();
     if (L.lock) {
       g.arena = { lock: L.lock, t: 0 };
       g.sfx('hull');
@@ -249,10 +260,31 @@ export class Learn {
     this.people();
   }
 
-  people() {
+  // what is written over the road, with the keys of whatever she is played with
+  sign() {
     const L = this.L,
       g = this.g;
-    this.foes = (L.foes || []).map(([k, x, f]) => {
+    this.device = g.input.device;
+    const pad = this.device === 'pad',
+      keys = L.keys.map((q) => (Array.isArray(q) ? q.map((k) => PAD[k] || k) : q));
+    g.ui.lesson(pad ? { ...L, keys, ...L.pad } : L, this.i, LESSONS.length);
+    if (this.n) g.ui.lessonDots(this.n);
+  }
+
+  // the one key the world is waiting for
+  ask(k) {
+    const { ui, input } = this.g;
+    ui.press(k); // red for K, whatever that key is called on a pad
+    if (input.device === 'pad') ui.prs.querySelector('kbd').textContent = PAD[k];
+  }
+
+  // whoever is still asleep stays where he is
+  people() {
+    const L = this.L,
+      g = this.g,
+      here = this.foes || [];
+    this.foes = (L.foes || []).map(([k, x, f], i) => {
+      if (here[i] && !here[i].gone) return here[i];
       const e = new (dummy(FOES[k]))(g, { kind: k, x, y: 0, f });
       e.ringOnly = L.ring;
       g.foes.push(e);
@@ -313,6 +345,7 @@ export class Learn {
     if (ev === 'sheath') {
       this.cut = Math.max(this.cut, d.kills);
       if (d.hull) this.ringed = Math.max(this.ringed, d.kills);
+      this.few = d.kills < this.L.least ? d.kills : 0;
     }
     if (ev === this.L.want) {
       this.n++;
@@ -342,7 +375,7 @@ export class Learn {
       // This frame can be held for a long time. Keep the weapon itself legible.
       this.g.v.ab = 0;
       if (w === 'parry') this.g.ui.lessonKey(0);
-      this.g.ui.press(w === 'parry' ? 'J' : 'K');
+      this.ask(w === 'parry' ? 'J' : 'K');
     }
     return true;
   }
@@ -402,9 +435,23 @@ export class Learn {
       this.finish();
       return;
     }
-    if (L.foes && !g.seq && this.foes.every((e) => e.gone)) {
-      this.backT = (this.backT || 0) + dt;
-      if (this.backT > 0.9) {
+    if (!g.seq && this.device !== g.input.device) this.sign();
+    // the ink is gone and it was not enough: how many it was, and how many it takes
+    if (this.few && !g.seq) {
+      g.sfx('empty');
+      // on the water, well below what the sheath itself has written
+      g.ui.pop(0.5, 0.75, `${L.fell}${SAY[this.few]}个，一次要${SAY[L.least]}个`, {
+        size: 6,
+        color: '#0b0a0c',
+        glow: '0 0 18px #fff',
+        life: 1800,
+      });
+      this.few = 0;
+    }
+    // too few of them left to do it with: the others lie down again
+    if (L.foes && !g.seq && this.foes.filter((e) => !e.gone).length < (L.least || 1)) {
+      this.backT += dt;
+      if (this.backT > BACK) {
         this.backT = 0;
         this.people();
       }
