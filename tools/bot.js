@@ -251,6 +251,8 @@ window.bot.tactics = (() => {
     },
     // 弄影: wait for the light, and turn it, whoever it is; in between go for the man himself, the one the water shows
     nong(a, b, n) {
+      // The man can be visible on the opposite bank but beyond targeting range.
+      if (!n && b.open) return (a.set(a.face(b), 0), true);
       if (!n) return false;
       if (b.open || b.st === 'stun') return burst(a, n);
       if (glance(a, n)) return true;

@@ -334,8 +334,12 @@ export async function boot({ seed = 20261224, store = {}, also = '', hd = proces
     write: false,
   });
   vm.runInThisContext(built.outputFiles[0].text, { filename: 'game.js' });
-  for (const f of ['bot', 'auto'])
-    vm.runInThisContext(await readFile(path.join(ROOT, 'tools', f + '.js'), 'utf8'), { filename: f + '.js' });
+  // Rebooting with a second save or difficulty in the same test process
+  // must not redeclare the first controller's script-local constants.
+  for (const f of ['bot', 'auto']) {
+    const source = await readFile(path.join(ROOT, 'tools', f + '.js'), 'utf8');
+    vm.runInThisContext(`{\n${source}\n}`, { filename: f + '.js' });
+  }
   await globalThis.bot.ready();
   const g = globalThis.__g,
     play = g.snd.play;

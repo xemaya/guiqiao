@@ -139,6 +139,14 @@ test('试招实跑沿用同一玩家与种子，首试/重试、特殊条例分�
   if (ring.BLANK.challenge === undefined) await assert.rejects(run('hou', { mode: 'challenge', max: 1 }), /未启用/);
   else {
     const hard = await run('shuang', { who: 'readU', seed: 20261225, mode: 'challenge' });
+    const across = await run('nong', { mode: 'challenge', tries: 3, seed: 20261224, every: 6 });
+    assert.ok(across.windows.some((w) => w.gap > 900));
+    assert.ok(
+      across.windows.every((w) => w.damage > 0),
+      '弄影远处露出破绽时也会追过去',
+    );
+    const lesson = await run('ge', { mode: 'challenge', who: 'idle', max: 50 });
+    assert(lesson.total.hero.regained > 0 && !lesson.won && lesson.hp > 0);
     assert.ok(hard.windows.length && hard.windows.every((w) => w.over < 1e-6 && w.usable <= w.world + 1e-6));
   }
 });

@@ -1,4 +1,4 @@
-// Run the same keyboard hands against a target checkout, with no browser, saves, flasks or invincibility.
+// Run the same keyboard hands against a target checkout, without a browser, persistent saves, manual drinks or an invincibility cheat.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -9,9 +9,10 @@ import { meter } from './tempo-meter.mjs';
 
 const usage = `node tools/challenge-scan.mjs [hou,shuang,niao] [--root 游戏树] [--mode normal,challenge]
     [--who idle,j,read,readU] [--tries 0,3] [--n 1] [--from 20261224] [--every 6] [--max 120] [--cap 50] [--out 报告.json]
-默认普通首试、全员、idle 站立 / j 贴近连按 / read 针对手，禁药。可另选 readU 开窗后有气按 U、kl 穿归、one 穿归夹 J。
+默认普通首试、全员、idle 站立 / j 贴近连按 / read 针对手，不按 H，保留游戏原有的拾药、击杀回血和序幕保底。可另选 readU 开窗后有气按 U、kl 穿归、one 穿归夹 J。
 每局全新试招，重试仅设失败次数，七窍不继承钉。--max 为模拟实秒。--cap 只设统计阈值（含等号），不改游戏。--out - 仅输出 JSON。`;
 const method = {
+  recovery: '未主动喝药。hero.regained 为逐帧玩家血量净增加之和（拾取、击杀、教学保底均计入，同帧受击回血可能抵消）。total.lost 是攻击实际扣除总量。',
   pre: '至第一次 breachCount 增长的世界步末，bossLost 截到开破前。未真破和特殊战统计到本局结束。首领出招、有效接触和位移沿用 tempo-meter。英雄 J 含重击，K 起穿，L 启动归鞘，U 成功起手。英雄 path 为实移路程，含击退，忽略单步跳变超过 70 的位移。steer 为给方向的战斗秒。',
   damage:
     '仅计首领本人总血的实际下降。开破之前同帧已扣的 before 另记，开破后同帧 same 和化蝶 u 均已包含在 damage 内。pct、excess 按本局首领满血计百分点。outside 为所有窗外净扣血。',
@@ -218,7 +219,7 @@ export async function scan(
   const control =
     who === 'idle' ? null : bot.tactics.hand({ key, who: who === 'readU' ? 'read' : who, every, drink: false });
   const m = meter(env, key, control, cast),
-    hero = { J: 0, heavy: 0, K: 0, L: 0, U: 0, path: 0, steer: 0 };
+    hero = { J: 0, heavy: 0, K: 0, L: 0, U: 0, path: 0, steer: 0, regained: 0 };
   observe(p, 'swing', ([a], go) => {
     hero.J++;
     if (a.heavy) hero.heavy++;
@@ -265,7 +266,9 @@ export async function scan(
   for (let f = 0; f < max * 60 && !b.over && !b.parting && !p.dead; f++) {
     log.tick(f, () => {
       if (who === 'readU' && b.open && g.combat.canPrepare()) g.key('ult');
+      const hp = p.hp;
       m.tick(f);
+      hero.regained += Math.max(0, p.hp - hp);
     });
   }
   const end = p.dead ? 'dead' : b.parting ? 'pillar' : b.over ? (key === 'paper' ? 'kneel' : 'win') : 'timeout';
