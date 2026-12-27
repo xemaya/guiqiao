@@ -1,6 +1,7 @@
 // Short-lived things: petals, sparks, crescents, seams' butterflies, ink, falling halves.
 import { rnd, clamp, damp, hyp, PI, TAU, wob, pick, chance, mix } from './util.js';
 import { M } from './batch.js';
+import { drawFracture } from './drawings/fracture.js';
 import { AIR } from './look.js';
 import { solid } from './figure.js';
 import { footing, impact, drawDust, drawImpact } from './drawings/impact.js';
@@ -13,6 +14,7 @@ export class FX {
     this.p = [];
     this.slashes = [];
     this.rings = [];
+    this.breaks = [];
     this.impacts = [];
     this.ghosts = [];
     this.debris = [];
@@ -35,7 +37,8 @@ export class FX {
   }
 
   clear() {
-    for (const k of ['p', 'slashes', 'rings', 'impacts', 'ghosts', 'debris', 'flies', 'air', 'texts']) this[k].length = 0;
+    for (const k of ['p', 'slashes', 'rings', 'breaks', 'impacts', 'ghosts', 'debris', 'flies', 'air', 'texts'])
+      this[k].length = 0;
     this.sky(null);
     this.airA = 1;
   }
@@ -97,6 +100,10 @@ export class FX {
 
   ring(x, y, r, c, e = 2, life = 0.35, sq = 1) {
     this.rings.push({ x, y, r, c, e, life, t: 0, sq });
+  }
+
+  fracture(x, y, side, heavy = false) {
+    this.breaks.push({ x, y, side: side || 1, heavy, t: 0, life: heavy ? 0.44 : 0.51, seed: this.g.t % 37 });
   }
 
   impact(x, y, reach, direction = 0, span = 0) {
@@ -357,6 +364,7 @@ export class FX {
     });
     upd(this.slashes, () => {});
     upd(this.rings, () => {});
+    upd(this.breaks, () => {});
     upd(this.impacts, () => {});
     upd(this.ghosts, () => {});
     upd(this.debris, (o) => {
@@ -446,6 +454,7 @@ export class FX {
       );
     }
     for (const q of this.impacts) drawImpact(b, q);
+    for (const q of this.breaks) drawFracture(b, q);
     for (const o of this.p) {
       if (o.foot) {
         drawDust(b, o, o.foot);

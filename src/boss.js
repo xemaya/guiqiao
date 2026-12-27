@@ -224,7 +224,7 @@ export class Boss extends Foe {
     this.st = 'stun';
     this.off = false;
     this.g.sfx('break');
-    this.g.fx.ring(this.x, this.cy, 260, [1, 0.8, 0.4, 1], 2, 0.5);
+    if (!this.paintedBreak) this.g.fx.fracture(this.x, this.cy, -this.f);
     this.g.stop(0.12);
     this.g.shake(14);
     this.onBreak && this.onBreak();

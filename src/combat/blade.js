@@ -32,7 +32,7 @@ export function bladeHit(b, a) {
     b.payoff = false;
     g.stop(0.125);
     g.shake(16);
-    g.fx.ring(b.x, b.cy, 220, [1, 0.82, 0.45, 1], 1.7, 0.38);
+    g.fx.fracture(b.x, b.cy, a.dir, true);
     g.popAt(b.x, b.cy + 118, '断刃', { size: 7, color: '#fff0be', glow: '0 1px 10px #572607', life: 540 });
   }
   b.bladeDamage(a.dmg);
