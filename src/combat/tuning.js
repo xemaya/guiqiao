@@ -80,7 +80,7 @@ export const progress = (raw) => ({
 });
 
 // The old standalone practice scenes have no chapter number. The story
-// reads real lesson flags, including those restored by Save for numbered saves.
+// reads real lesson flags, including those restored by Save for old campaigns.
 export function skills(dream, record) {
   const old = dream.chapter == null;
   return {

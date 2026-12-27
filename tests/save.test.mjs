@@ -61,3 +61,26 @@ test('旧简按梦分开，原来找到的一枚不少', () => {
   assert.equal(s.book.runs, 2);
   assert.ok(s.hasSlip('ding', 0) && s.hasSlip('ding', 2) && !s.hasSlip('ding', 1));
 });
+
+test('四梦用章名存档时还没有 combat，续到齐物纸和通关选章都能带回已学两招', () => {
+  // Captured from 6468e18 with bot.play(null, 'paper') and flow.store().
+  const old = {
+    id: 'paper',
+    x: -260,
+    y: 0,
+    wings: 3,
+    reach: 'paper',
+    learnt: 1,
+    sum: null,
+    stat: { t: 0, kills: 0, hurt: 0, silent: 0, best: 0, hulls: 0, deaths: 0 },
+  };
+  const combat = { heavy: true, butterfly: true };
+  assert.deepEqual(open(old).game, { ...old, combat });
+  assert.deepEqual(JSON.parse(store['guiqiao.v1']), old);
+  assert.deepEqual(open({ done: 1, reach: 'paper' }).game.combat, combat);
+  assert.deepEqual(open({ ...old, id: 'kun', reach: 'kun', x: -300 }).game.combat, { heavy: true });
+  assert.equal(open({ reach: 'paper' }).game.combat, undefined);
+  for (const record of [{}, { heavy: false }, { butterfly: false, vitality: 3 }]) {
+    assert.deepEqual(open({ ...old, combat: record }).game.combat, record);
+  }
+});
