@@ -160,7 +160,7 @@ export class Shade extends Soldier {
     if (this.st === 'wind' && this.act.red) {
       const k = clamp(this.t / this.act.wind),
         x = this.x + this.f * 470;
-      b.seam(this.x, this.y + 82, x, this.y + 82, 3 + k * 5, [1, 0.12, 0.05, 0.25 + 0.6 * k], M.SEAM, 0.5, 1, 3);
+      b.seam(this.x, this.y + 82, x, this.y + 82, 3 + k * 5, [1, 0.12, 0.05, 0.25 + 0.6 * k], M.AIM, 0.5, 1, 3);
     }
   }
 }

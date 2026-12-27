@@ -476,11 +476,10 @@ export class Nong extends Mid {
       k = clamp(Q.t / Q.T),
       m = (x0 + x1) / 2,
       w = ((x1 - x0) / 2) * (0.25 + 0.75 * k);
-    if (!Q.k) b.seam(m - w, Q.y, m + w, Q.y, lerp(2, 9, k), [1, 0.13, 0.05, 0.25 + 0.6 * k], M.SEAM, 0.3 + 0.6 * k);
+    if (!Q.k) b.seam(m - w, Q.y, m + w, Q.y, lerp(2, 9, k), [1, 0.13, 0.05, 0.25 + 0.6 * k], M.AIM, 0.3 + 0.6 * k);
     else {
       const a = clamp(1 - Q.k * 3);
-      b.seam(x0, Q.y, x1, Q.y, 34 * a, [0.02, 0.01, 0.02, a], M.INK, 0);
-      b.seam(x0, Q.y, x1, Q.y, 12 * a, [1, 0.16, 0.08, a], M.SEAM, 1.4);
+      b.seam(x0, Q.y, x1, Q.y, 22 * a, [1, 0.16, 0.08, a], M.BEAM, 1.4);
     }
   }
 }

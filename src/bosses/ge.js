@@ -371,7 +371,7 @@ export class Ge extends Mid {
       );
     if (this.aim) {
       const k = clamp(this.aim.t / this.aim.T);
-      b.seam(this.x, this.y + 96, this.x + this.f * 760, this.y + 96, lerp(2, 11, k), WARN(true, k), M.SEAM, 0);
+      b.seam(this.x, this.y + 96, this.x + this.f * 760, this.y + 96, lerp(2, 11, k), WARN(true, k), M.AIM, 0);
     }
     if (this.mark) floorMark(b, this.mark, this.y);
   }

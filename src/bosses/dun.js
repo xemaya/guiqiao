@@ -112,7 +112,7 @@ class Gout {
     }
     b.quad(this.x, 5, this.r * 2.2, 24, 0, [RED[0], RED[1], RED[2], 0.35 + 0.65 * u], M.RING, 1.5, 0.4);
     b.quad(this.x, 5, this.r * 1.9 * u, 16, 0, [0.02, 0.02, 0.04, 0.7], M.DISC, 0);
-    b.seam(this.x, 4, this.x, 330, 3, [RED[0], RED[1], RED[2], 0.2 + 0.5 * u], M.SEAM, 0.3);
+    b.seam(this.x, 4, this.x, 330, 3, [RED[0], RED[1], RED[2], 0.2 + 0.5 * u], M.FAN, 0.3);
     const [x, y] = this.at(u);
     b.glow(x, y, 74, RED, 0.42);
     for (let i = 5; i >= 0; i--) {
@@ -1470,7 +1470,7 @@ export class Dun extends Keeper {
         k = clamp(J.t / N.xi.then);
       if (!J.k) {
         b.quad(J.x, 6, N.xi.w * 2.3, 26, 0, [RED[0], RED[1], RED[2], 0.4 + 0.6 * k], M.RING, 1.5, 0.4);
-        b.seam(J.nx, J.ny, J.x, 8, 3 + k * 3, [RED[0], RED[1], RED[2], 0.2 + 0.5 * k], M.SEAM, 0.4);
+        b.seam(J.nx, J.ny, J.x, 8, 3 + k * 3, [RED[0], RED[1], RED[2], 0.2 + 0.5 * k], M.AIM, 0.4);
       } else {
         const a = clamp(1 - (J.k - 0.16) / 0.26);
         b.shape(
@@ -1505,7 +1505,7 @@ export class Dun extends Keeper {
       if (L.cut) {
         L.cut += 1 / 60;
         const a = clamp(1 - L.cut * 3);
-        b.seam(L.x0, L.y0, lerp(L.x0, L.cx, a), lerp(L.y0, L.cy, a), 5 * a, [RED[0], RED[1], RED[2], a], M.SEAM, 1);
+        b.seam(L.x0, L.y0, lerp(L.x0, L.cx, a), lerp(L.y0, L.cy, a), 5 * a, [RED[0], RED[1], RED[2], a], M.BEAM, 1);
       } else if (!L.k) {
         // thin as long as it follows her; it stands still, and there is something to cut
         const on = k > N.shi.still;
@@ -1516,13 +1516,12 @@ export class Dun extends Keeper {
           L.y1,
           on ? 4 + k * 4 : 2,
           [RED[0], RED[1], RED[2], on ? 1 : 0.4],
-          M.SEAM,
+          M.AIM,
           on ? 1 : 0.4,
         );
       } else {
         const a = clamp(1 - L.k * 3);
-        b.seam(L.x0, L.y0, L.x1, L.y1, 40 * a, [0.02, 0.01, 0.01, a], M.INK, 0);
-        b.seam(L.x0, L.y0, L.x1, L.y1, 16 * a, [1, 0.18, 0.08, a], M.SEAM, 1.5);
+        b.seam(L.x0, L.y0, L.x1, L.y1, 25 * a, [1, 0.18, 0.08, a], M.BEAM, 1.5);
       }
     }
     if (this.draught > 0) {

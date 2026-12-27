@@ -1209,7 +1209,7 @@ export class Hui extends Self {
       const A = this.aims,
         k = clamp(A.t / A.T);
       for (const [a, c] of A.L) {
-        b.seam(a[0], a[1], c[0], c[1], lerp(2, 7, k), [1, 0.13, 0.05, 0.3 + 0.6 * k], M.SEAM, 0);
+        b.seam(a[0], a[1], c[0], c[1], lerp(2, 7, k), [1, 0.13, 0.05, 0.3 + 0.6 * k], M.AIM, 0);
         for (const q of [a, c]) {
           b.glow(q[0], q[1], 40, [1, 0.5, 0.2, 1], 0.4);
           b.quad(q[0], q[1], 20, 20, 0, [1, 0.62, 0.3, 1], M.DISC, 1);

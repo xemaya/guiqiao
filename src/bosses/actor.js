@@ -1176,29 +1176,29 @@ export class Actor extends Keeper {
         A.o[1] + Math.sin(a) * 1150,
         lerp(2, 6, k),
         WARN(false, k),
-        M.SEAM,
+        M.AIM,
         0,
       );
     }
     if (this.floor) {
       const k = clamp(this.floor.t / this.floor.T);
-      b.seam(this.x - 1300, this.y + 22, this.x + 1300, this.y + 22, lerp(2, 11, k), WARN(true, k), M.SEAM, 0);
+      b.seam(this.x - 1300, this.y + 22, this.x + 1300, this.y + 22, lerp(2, 11, k), WARN(true, k), M.AIM, 0);
     }
     if (this.level_) {
       const k = clamp(this.level_.t / this.level_.T),
         y = this.y + N.bind.y;
-      b.seam(this.x, y, this.x + this.f * 1300, y, lerp(4, 16, k), WARN(true, k), M.SEAM, 0);
+      b.seam(this.x, y, this.x + this.f * 1300, y, lerp(4, 16, k), WARN(true, k), M.AIM, 0);
     }
     if (this.parting) this.pillar.line(b, this.road, this.went, this.t, this.g.env ? this.g.env.ink : 0);
     if (this.drop) {
       const k = clamp(this.drop.t / this.drop.T);
-      b.seam(this.drop.x, 0, this.drop.x, 900, lerp(3, 18, k), WARN(true, k), M.SEAM, 0);
+      b.seam(this.drop.x, 0, this.drop.x, 900, lerp(3, 18, k), WARN(true, k), M.AIM, 0);
       b.quad(this.drop.x, 5, 230, 30, 0, VER, M.RING, 1.6, 0.4);
     }
     for (const q of this.rains || []) {
       if (q.t < 0) {
         const k = clamp(1 + q.t / 0.68);
-        b.seam(q.x, -4, q.x, 800, lerp(3, 12, k), WARN(true, k), M.SEAM, 0);
+        b.seam(q.x, -4, q.x, 800, lerp(3, 12, k), WARN(true, k), M.FAN, 0);
         b.quad(q.x, 5, 110, 18, 0, VER, M.RING, 1.4, 0.4);
       } else {
         const k = E.out(clamp(q.t / 0.1)),
@@ -1226,7 +1226,18 @@ export class Actor extends Keeper {
       for (const a of FAN) {
         if (this.fan) {
           const k = clamp(this.fan.t / this.fan.T);
-          b.seam(x, 110, x + Math.cos(a) * 560, 110 + Math.sin(a) * 560, lerp(1, 6, k), WARN(true, k * k), M.SEAM, 0);
+          b.seam(
+            x,
+            110,
+            x + Math.cos(a) * 560,
+            110 + Math.sin(a) * 560,
+            lerp(1, 6, k),
+            WARN(true, k * k),
+            M.FAN,
+            0,
+            1,
+            a * 3.5 + x * 0.001,
+          );
         } else {
           const t = this.fanHit.t,
             k = E.out(clamp(t / 0.1)) * (1 - E.io(clamp((t - 0.26) / 0.26)));

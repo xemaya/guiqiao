@@ -394,7 +394,7 @@ export class Xian extends Soldier {
         const u0 = 1 - (2 * i) / n,
           u1 = 1 - (2 * (i + 1)) / n;
         if ((1 - u0) / 2 > A.k * 1.4) break;
-        b.seam(...at(u0), ...at(u1), 5 + 7 * A.k, [RED[0], RED[1], RED[2], 0.25 + 0.6 * A.k], M.SEAM, 0.4 + 0.5 * A.k);
+        b.seam(...at(u0), ...at(u1), 5 + 7 * A.k, [RED[0], RED[1], RED[2], 0.25 + 0.6 * A.k], M.AIM, 0.4 + 0.5 * A.k);
       }
     }
   }

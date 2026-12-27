@@ -935,7 +935,7 @@ export class Ying extends Self {
         if (u <= 0) return;
         const X = lerp(s.a[0], s.b[0], u),
           Y = lerp(s.a[1], s.b[1], u);
-        b.seam(...s.a, X, Y, 5 + 7 * k, [1, 0.12, 0.05, 0.5 + 0.45 * k], M.SEAM, 0.5 + k, 1, i + 2);
+        b.seam(...s.a, X, Y, 5 + 7 * k, [1, 0.12, 0.05, 0.5 + 0.45 * k], M.AIM, 0.5 + k, 1, i + 2);
         g.fx.butterfly(b, X, Y + 6, 12, t * 5 + i, 0.4, RED, 1);
       });
     }

@@ -328,7 +328,7 @@ export class Ci extends Soldier {
 
   line(b, R, y = 26, w = 1) {
     const X = R.x + R.f * R.len;
-    b.seam(R.x, y, X, y, (8 + 16 * R.k) * w, [1, 0.14, 0.05, (0.45 + 0.55 * R.k) * w], M.SEAM, 0.9 + R.k, 1, 3);
+    b.seam(R.x, y, X, y, (8 + 16 * R.k) * w, [1, 0.14, 0.05, (0.45 + 0.55 * R.k) * w], M.BEAM, 0.9 + R.k, 1, 3);
     for (let i = 0; i < 5; i++) b.glow(lerp(R.x, X, (i + 0.5) / 5), y, 60, RED, 0.35 * R.k * w);
   }
 
@@ -367,6 +367,6 @@ export class Ci extends Soldier {
           [x + f * 30 + f * 200 * u, this.y + 104 * u],
         ];
     b.tube([A, [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], B], [5, 4, 0.6], [0.5, 0.58, 0.66, 1], M.BLADE, 0.3);
-    b.seam(...A, ...B, 6, [1, 0.97, 0.9, 0.8 * u], M.SEAM, 0.9);
+    b.seam(...A, ...B, 6, [1, 0.97, 0.9, 0.8 * u], M.TRACE, 0.9);
   }
 }

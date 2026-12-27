@@ -645,7 +645,7 @@ class Cage extends Rule {
       for (const s of [-1, 1]) {
         const X = q.x + s * q.w;
         b.quad(X, this.y + 4, 96, 22, 0, RED, M.RING, 0.8 + k, 0.3);
-        b.seam(X, this.y, X, this.y + 60 + 380 * k, 3 + 5 * k, [1, 0.13, 0.05, 0.25 + 0.6 * k], M.SEAM, 0.4 + 0.5 * k);
+        b.seam(X, this.y, X, this.y + 60 + 380 * k, 3 + 5 * k, [1, 0.13, 0.05, 0.25 + 0.6 * k], M.AIM, 0.4 + 0.5 * k);
       }
     }
     if (!this.w) return;

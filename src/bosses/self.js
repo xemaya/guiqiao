@@ -878,10 +878,10 @@ export class Self extends Keeper {
     if (this.aim && this.aim.d) {
       const A = this.aim,
         k = clamp(A.t / A.T);
-      b.seam(this.x, this.cy, this.x + A.d[0] * A.l, this.cy + A.d[1] * A.l, lerp(2, 6, k), WARN(true, k), M.SEAM, 0);
+      b.seam(this.x, this.cy, this.x + A.d[0] * A.l, this.cy + A.d[1] * A.l, lerp(2, 6, k), WARN(true, k), M.AIM, 0);
     }
     if (this.mark) {
-      b.seam(this.x, 0, this.x, this.y + 60, 6, [1, 0.12, 0.05, 0.7], M.SEAM, 0);
+      b.seam(this.x, 0, this.x, this.y + 60, 6, [1, 0.12, 0.05, 0.7], M.AIM, 0);
       b.quad(this.x, 5, 270, 26, 0, RED, M.RING, 1.5, 0.4);
     }
     const hot = this.home ? clamp(this.home.t / this.home.T) : 0;
@@ -894,7 +894,7 @@ export class Self extends Keeper {
         s.b[1],
         10 + hot * 9 + Math.sin(t * 40) * hot * 3,
         [1, 0.1, 0.04, 0.95],
-        M.SEAM,
+        M.AIM,
         0.4 + hot * 2,
         1,
         s.sd,
@@ -916,7 +916,7 @@ export class Self extends Keeper {
           s.b[1] + (dy / l) * 80,
           26 * o,
           [1, 0.12, 0.05, o],
-          M.SEAM,
+          M.BEAM,
           3 * o,
           E.out(k),
           s.sd,

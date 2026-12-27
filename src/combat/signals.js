@@ -32,26 +32,16 @@ function stroke(b, x, y, len, w, r, c) {
   }
 }
 
-const circle = Array.from({ length: 25 }, (_, i) => [Math.cos((i * PI) / 12), Math.sin((i * PI) / 12)]);
-// A dark outline is essential on the bright reeds. An additive halo alone washes out.
-function projectile(b, x, y, radius) {
-  const pts = circle.map(([dx, dy]) => [x + dx * radius, y + dy * radius]);
-  b.tube(
-    pts,
-    circle.map(() => 3.4),
-    INK,
-    M.BODY,
-    0,
-    0,
-  );
-  b.tube(
-    pts,
-    circle.map(() => 1.65),
-    PEARL,
-    M.BODY,
-    0.35,
-    0,
-  );
+// A closed silver loop follows each returnable projectile. A narrow loop
+// aligned to the point of an arrow leaves room for its neighbours in a volley.
+function projectile(b, p, s, arrow) {
+  if (s.spent || s.back) return;
+  const d = hyp(s.x - p.x, s.y - p.cy);
+  if (d > 460) return;
+  const k = clamp((d - 85) / 375);
+  if (s.reflectCue) return s.reflectCue(b, 1 - k);
+  const width = arrow ? 36 + 13 * k : 48 + 42 * k;
+  b.quad(s.x, s.y, width, arrow ? width * 0.81 : width, arrow ? s.a : 0, PEARL, M.RETURN, 1 - k);
 }
 
 // White is read in two beats. Ink and two silver crescents gather around
@@ -148,15 +138,8 @@ export function drawSignals(combat, b) {
       }
     }
   }
-  for (const s of [...g.shots, ...g.haz.filter((h) => h.reflectable)]) {
-    if (s.spent || s.back) continue;
-    const d = hyp(s.x - p.x, s.y - p.cy);
-    if (d > 460) continue;
-    const k = clamp((d - 85) / 375),
-      w = 35 + 40 * k;
-    if (s.reflectCue) s.reflectCue(b, 1 - k);
-    else projectile(b, s.x, s.y, w / 2);
-  }
+  for (const s of g.shots) projectile(b, p, s, true);
+  for (const h of g.haz) if (h.reflectable) projectile(b, p, h, false);
 
   if (p.atk?.charging) {
     const [x, y] = p.rig.j.tip,

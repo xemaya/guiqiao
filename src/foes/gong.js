@@ -381,7 +381,7 @@ class Cord {
       Y + sh,
       w,
       hot || on ? [1, 0.2, 0.08, a] : [GOLD[0], GOLD[1], GOLD[2], a],
-      M.SEAM,
+      M.AIM,
       hot || on ? 1.2 : 0.7,
       1,
       i,

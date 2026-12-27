@@ -32,10 +32,10 @@ export class Fall {
       u = clamp(this.t / this.wait);
     if (k < 0) {
       b.quad(this.x, this.y + 4, lerp(130, 50, u), 16, 0, RED, M.RING, 1.4, 0.4);
-      b.seam(this.x, this.y, this.x, this.y + 520, 2.4, [1, 0.12, 0.05, 0.16 + 0.4 * u], M.SEAM, 0);
+      b.seam(this.x, this.y, this.x, this.y + 520, 2.4, [1, 0.12, 0.05, 0.16 + 0.4 * u], M.FAN, 0);
       const y = this.y + 60 + -k * 2600;
       if (y < this.y + 1100) {
-        b.seam(this.x, y, this.x, y + 190, 6, [1, 0.2, 0.08, 0.9], M.SEAM, 0.8);
+        b.seam(this.x, y, this.x, y + 190, 6, [1, 0.2, 0.08, 0.9], M.TRACE, 0.8);
         b.quad(this.x, y, 4, 60, 0, [0.05, 0.02, 0.02, 1], M.GLOW, 0);
       }
     } else
@@ -207,7 +207,7 @@ export class Moth {
       });
     } else g.fx.butterfly(b, this.x, this.y, s, this.t * 19 + this.ph, clamp(this.vx * 0.0008, -0.6, 0.6), c, 1.5);
     if (this.t > (this.wait || 0))
-      b.seam(this.x - this.vx * 0.09, this.y - this.vy * 0.09, this.x, this.y, 5, [c[0], c[1], c[2], 0.6], M.SEAM, 0.3);
+      b.seam(this.x - this.vx * 0.09, this.y - this.vy * 0.09, this.x, this.y, 5, [c[0], c[1], c[2], 0.6], M.TRACE, 0.3);
   }
 }
 

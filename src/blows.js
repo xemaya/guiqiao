@@ -123,9 +123,24 @@ export class Blows {
       const c = Math.cos(s.a),
         n = Math.sin(s.a),
         col = s.back ? [0.4, 0.95, 1, 1] : [1, 0.72, 0.42, 1];
-      b.seam(s.x - c * 190, s.y - n * 190, s.x, s.y, 7, [...col.slice(0, 3), 0.8], M.SEAM, 0.6);
-      b.quad(s.x - c * 26, s.y - n * 26, 58, 3.4, s.a, [0.05, 0.02, 0.02, 1], M.GLOW, 0);
-      b.glow(s.x, s.y, 26, col, 1.6);
+      b.seam(
+        s.x - c * 180,
+        s.y - n * 180,
+        s.x - 22 * c,
+        s.y - 22 * n,
+        6,
+        [col[0], col[1], col[2], 0.72],
+        M.TRACE,
+        0.55,
+      );
+      b.glow(s.x, s.y, 24, col, s.back ? 0.82 : 0.28);
+      // A forged point and two distinct barbs instead of a square bar.
+      const at = (u, v) => [s.x + c * u - n * v, s.y + n * u + c * v];
+      b.shape([at(8, 0), at(-15, 6.5), at(-11, 0), at(-15, -6.5)], [0.022, 0.016, 0.014, 1], M.GLOW, 0);
+      b.shape([at(4, 0), at(-11, 3.9), at(-8, 0)], col, M.GLOW, 0.26);
+      b.tube([at(-62, 0), at(-50, 0.15), at(-10, 0)], [0.28, 1.6, 1.5], [0.08, 0.055, 0.043, 0.92], M.GLOW, 0, 0);
+      for (const d of [-1, 1]) b.shape([at(-37, 0), at(-54, d * 5), at(-63, d * 4.2), at(-54, 0)], col, M.GLOW, 0.38);
+      b.glow(s.x, s.y, 7.5, [1, 0.98, 0.86, 1], s.back ? 1.25 : 0.43);
     }
     for (const w of this.g.waves) {
       const h = 62 * clamp(1 - w.t / w.life);

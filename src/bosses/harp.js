@@ -198,7 +198,7 @@ export class Harp extends Rule {
         C = [lerp(SILVER[0], RED[0], k), lerp(SILVER[1], RED[1], k), lerp(SILVER[2], RED[2], k)],
         a = q.cut ? clamp(1 - q.cut) : 0.62 + 0.38 * Math.max(k, q.lit);
       if (q.down > 0) {
-        b.seam(q.x, 0, q.x, 900, 16 * clamp(q.down / 0.2), [1, 0.3, 0.2, 1], M.SEAM, 1);
+        b.seam(q.x, 0, q.x, 900, 16 * clamp(q.down / 0.2), [1, 0.3, 0.2, 1], M.BEAM, 1);
         b.glow(q.x, 30, 120, RED, 0.7);
       }
       if (k) b.quad(q.x, 4, 60 + 40 * k, 16, 0, RED, M.RING, 0.6 + k, 0.3);

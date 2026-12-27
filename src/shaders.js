@@ -1,4 +1,5 @@
 import { SHEETS } from './figure.js';
+import { stroke } from './drawings/stroke.js';
 
 const NOISE = `
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -76,10 +77,12 @@ SH.batch = [
   `layout(location=0)in vec4 aP;layout(location=1)in vec2 aU;layout(location=2)in vec4 aC;layout(location=3)in vec2 aM;
 uniform float uFlipY,uT;${VIEW}out vec2 vN,vU,vW;out vec4 vC;flat out int vM;out float vE;
 void main(){vec2 w=aP.xy;vN=aP.zw;vW=w;if(uFlipY>-9000.){w.y=2.*uFlipY-w.y;float d=uFlipY-w.y;w.x+=sin(w.y*.11+uT*2.6)*(1.2+max(d,0.)*.018)+sin(w.y*.047-uT*1.7)*(max(d,0.)*.022);vN.y=-vN.y;}
- vU=aU;vC=aC;vM=int(aM.x+.5);vE=aM.y;vW=w;gl_Position=vec4(project(w),0,1);}`,
+ vU=aU;vC=aC;vM=int(floor(aM.x+.5));vE=aM.y;vW=w;gl_Position=vec4(project(w),0,1);}`,
   `in vec2 vN,vU,vW;in vec4 vC;flat in int vM;in float vE;out vec4 o;
 uniform vec3 uSun,uKeyC,uSkyC,uGndC,uRimC;uniform float uT,uFlipY,uInk;uniform vec2 uLose,uPaint;uniform sampler2D ${SHEETS.map((_, i) => 'uA' + i)};${NOISE}
+uniform int uBrush;
 vec4 art(int k,vec2 u,vec2 x,vec2 y){return ${SHEETS.map((_, i) => `${i < SHEETS.length - 1 ? `k==${i}?` : ''}textureGrad(uA${i},u,x,y)`).join(':')};}
+${stroke}
 vec3 pal(float t){return .5+.5*cos(6.2831*(t+vec3(.0,.18,.42)));}
 vec3 lit(vec3 base,float rimk){float r2=min(dot(vN,vN),1.);vec3 N=vec3(vN,sqrt(1.-r2));float d=max(dot(N,uSun),0.);vec3 amb=mix(uGndC,uSkyC,N.y*.5+.5);
  float e=length(vN);float s=dot(vN/max(e,.001),uSun.xy);float rim=smoothstep(.52,1.,e)*smoothstep(-.25,.75,s);
@@ -88,6 +91,8 @@ void main(){
  vec2 ux=dFdx(vU),uy=dFdy(vU);float px=max(length(dFdx(vW)),1e-4);
  if(uFlipY>-9000.&&vW.y>uFlipY)discard;
  vec4 c=vC;vec3 col=c.rgb;float a=c.a,add=0.;float red=smoothstep(.45,.75,c.r-max(c.g,c.b))*step(.6,c.r); // red = a warning; it must never burn out to white, nor vanish on paper
+ if(vM==-5){o=returnMark(vU,vE,max(length(ux),length(uy)));return;}
+ if(vM<0){o=brushed(vU,vN,vC,vE,ux,uy);return;}
  if(vM>15){ // a painted figure. vN.x = how much of the lamp (or of the wing's own light) sits here, vN.y = how red the lamp burns, e = struck
   int k=((vM-16)>>3)*4+(vM&3);vec4 s=art(k,vU,ux*uPaint.y,uy*uPaint.y);if(s.a<.004)discard;vec3 p=s.rgb/s.a;a=s.a*c.a;
   if(k==0&&uLose.x+uLose.y>.001){float l=dot(p,vec3(.3,.59,.11)),rd=smoothstep(1.7,2.6,p.r/max(max(p.g,p.b),.004))*uLose.x,bl=smoothstep(1.0,1.35,p.b/max(p.r,.004))*uLose.y;p=mix(p,vec3(pow(l*2.6,.8))*vec3(.62,.6,.57),rd);p=mix(p,vec3(l*1.25)*vec3(1.,.985,.96),bl);} // what the doors took: first the red, then the blue

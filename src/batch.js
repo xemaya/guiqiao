@@ -4,6 +4,12 @@ import { hyp, PI, TAU, clamp, lerp } from './util.js';
 
 export const STRIDE = 12; // numbers per corner: x y  nx ny  u v  r g b a  mat e
 export const M = {
+  // Negative IDs keep all sixteen painted figure slots available.
+  AIM: -1, // moving aim and ground warnings
+  BEAM: -2, // a released stroke
+  FAN: -3, // several warnings at once
+  TRACE: -4, // projectile wake
+  RETURN: -5, // the closed silver loop on returnable projectiles
   BODY: 0,
   GLOW: 1,
   WING: 2,
@@ -27,6 +33,7 @@ export class Batch {
     this.d = new Float32Array(max * STRIDE);
     this.max = max;
     this.omens = [];
+    this.brushed = false;
     this.n = 0;
     this.z = 1;
   }
@@ -34,6 +41,7 @@ export class Batch {
   reset() {
     this.n = 0;
     this.omens.length = 0;
+    this.brushed = false;
   }
 
   v(x, y, nx, ny, u, v, c, m, e) {
@@ -230,12 +238,18 @@ export class Batch {
 
   // thin lens from a to b
   seam(ax, ay, bx, by, w, c, m, e, t1 = 1, sd = 0) {
+    if (m < 0) {
+      if (!(w > 0) || c[3] <= 0 || t1 <= 0 || (ax === bx && ay === by)) return;
+      this.brushed = true;
+      // The extra margin holds the loose brush hairs, not the damage box.
+      w = m === M.BEAM ? w * 1.86 + 4 : m === M.TRACE ? w * 1.58 + 4 : m === M.FAN ? w * 1.26 + 5.2 : w * 1.56 + 7;
+    }
     const dx = bx - ax,
       dy = by - ay,
       l = hyp(dx, dy) || 1,
       nx = -dy / l,
       ny = dx / l,
-      k = 18;
+      k = m < 0 ? clamp(Math.ceil(l / 72), 3, 18) : 18;
     const P = (t, v) => {
       const q = t * t1;
       this.v(ax + dx * q + nx * v * w, ay + dy * q + ny * v * w, sd, l, t, v, c, m, e);
@@ -277,7 +291,8 @@ export class Batch {
       d[o] = ox + tx + x * cs - y * sn;
       d[o + 1] = oy + ty + x * sn + y * cs;
       const m = d[o + 10];
-      if (m < 5 || (m > 9.5 && m < 15.5)) {
+      if (m < 0 && m !== M.RETURN) this.brushed = true;
+      else if (m < 5 || (m > 9.5 && m < 15.5)) {
         d[o + 2] = a * cs - b * sn;
         d[o + 3] = a * sn + b * cs;
       }

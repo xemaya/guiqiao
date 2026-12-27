@@ -968,7 +968,7 @@ export class Cook extends Keeper {
     const L = this.line;
     if (L) {
       const k = clamp(L.t / L.T);
-      b.seam(this.x, this.y + 92, this.x + this.f * 900, this.y + 92, lerp(2, 12, k), WARN(true, k), M.SEAM, 0);
+      b.seam(this.x, this.y + 92, this.x + this.f * 900, this.y + 92, lerp(2, 12, k), WARN(true, k), M.AIM, 0);
     }
     if (this.vis > 0 && this.own_ && !this.over)
       joint(

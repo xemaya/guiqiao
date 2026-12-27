@@ -138,7 +138,7 @@ export class Bow extends Soldier {
 
   overlay(b) {
     super.overlay(b);
-    if (this.st === 'wind' && this.lastMove === 'volley' && this.aim) {
+    if (this.st === 'wind' && this.lastMove === 'volley' && Number.isFinite(this.aim)) {
       const x = this.x + this.f * 60,
         y = this.y + 128,
         k = clamp(this.t / this.act.wind);
@@ -149,7 +149,7 @@ export class Bow extends Soldier {
         y + Math.sin(this.aim) * 1100,
         this.t > 0.78 ? 4 : 2,
         [1, 0.9, 0.7, 0.2 + 0.5 * k],
-        M.SEAM,
+        M.AIM,
         0,
       );
     }

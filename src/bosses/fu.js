@@ -1094,7 +1094,7 @@ export class Fu extends Keeper {
     if (this.mark) floorMark(b, this.mark, 0);
     if (this.ridge) {
       const k = clamp(this.ridge.t / this.ridge.T);
-      b.seam(this.px, 26, this.px + this.dir * 1100, 26, lerp(4, 18, k), [1, 0.13, 0.05, 0.25 + 0.6 * k], M.SEAM, 0);
+      b.seam(this.px, 26, this.px + this.dir * 1100, 26, lerp(4, 18, k), [1, 0.13, 0.05, 0.25 + 0.6 * k], M.AIM, 0);
     }
     if (this.parting)
       this.mast.line(
@@ -1159,7 +1159,7 @@ function bead(b, q) {
   b.glow(q.x, q.y, 54, c, q.back ? 0.9 : 0.5);
   b.disc(q.x, q.y, 17, q.back ? c : hex(0xb08a54), M.BODY, 0.1, 16);
   b.disc(q.x - 4, q.y + 5, 7, [1, 0.95, 0.8, 0.9], M.BODY, 0.3, 10);
-  b.seam(q.x - q.vx * 0.06, q.y - q.vy * 0.06, q.x, q.y, 8, [c[0], c[1], c[2], 0.6], M.SEAM, 0.3);
+  b.seam(q.x - q.vx * 0.06, q.y - q.vy * 0.06, q.x, q.y, 8, [c[0], c[1], c[2], 0.6], M.TRACE, 0.3);
 }
 
 // ---- 干水脉: where there was water once. Through one and home, and there is some again, for a little while

@@ -6,6 +6,19 @@ import { SHEETS } from './figure.js';
 import { clamp } from './util.js';
 import { CLASSIC, bufferSize } from './detail.js';
 
+// A trial can preload all sixteen sheets. Only borrow a slot that no triangle
+// in this draw actually uses, including copied figures and their solid masks.
+// As in the vertex shader only the last vertex determines the flat material.
+function vacantSheet(b) {
+  let used = 0;
+  for (let i = 2 * STRIDE + 10; i < b.n * STRIDE; i += 3 * STRIDE) {
+    const mat = b.d[i];
+    if (mat >= 16) used |= 1 << (((mat - 16) >> 3) * 4 + (mat & 3));
+  }
+  for (let i = SHEETS.length - 1; i >= 0; i--) if (!(used & (1 << i))) return i;
+  return -1;
+}
+
 export const HALF_H = 376,
   CAM_Y = 116; // world units from the middle of the screen to its edge; camera height above the path
 export class Renderer {
@@ -93,8 +106,12 @@ export class Renderer {
   }
 
   // every painted person, for the shader that draws them
-  sheets() {
+  sheets(batch) {
     SHEETS.forEach((n, i) => (this.seats['uA' + i] = this.cast(n)));
+    const ink = this.tex.blade_ink;
+    const slot = ink && batch?.brushed ? vacantSheet(batch) : -1;
+    if (slot >= 0) this.seats['uA' + slot] = ink.tex;
+    this.seats.uBrush = slot;
     return this.seats;
   }
 
@@ -291,7 +308,7 @@ export class Renderer {
       uPaint: [this.detail.rim, this.detail.lod],
       uInk: env.ink || 0,
       uLose: this.lose || [0, 0],
-      ...this.sheets(),
+      ...this.sheets(b),
     });
     gl.drawArrays(gl.TRIANGLES, 0, b.n);
   }

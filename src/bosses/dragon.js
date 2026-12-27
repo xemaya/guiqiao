@@ -1679,13 +1679,13 @@ export class Dragon extends Keeper {
         this.py + Math.sin(this.line.a) * 1400,
         lerp(3, 10, k),
         WARN(false, k),
-        M.SEAM,
+        M.AIM,
         0,
       );
     }
     if (this.floor) {
       const k = clamp(this.floor.t / this.floor.T);
-      b.seam(this.lock[0] - 60, 78, this.lock[1] + 60, 78, lerp(3, 15, k), WARN(true, k), M.SEAM, 0);
+      b.seam(this.lock[0] - 60, 78, this.lock[1] + 60, 78, lerp(3, 15, k), WARN(true, k), M.AIM, 0);
     }
     if (this.eye) {
       const [x, y] = this.eye[0]();

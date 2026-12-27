@@ -528,7 +528,7 @@ export class Hai extends Mid {
     }
     if (this.aim) {
       const k = clamp(this.aim.t / this.aim.T);
-      b.seam(this.x, this.y + 90, this.x + this.f * 900, this.y + 90, lerp(3, 16, k), WARN(true, k), M.SEAM, 0);
+      b.seam(this.x, this.y + 90, this.x + this.f * 900, this.y + 90, lerp(3, 16, k), WARN(true, k), M.AIM, 0);
     }
     if (this.mark) floorMark(b, this.mark, this.y);
   }

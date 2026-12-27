@@ -311,5 +311,5 @@ function flame(b, q) {
       i + q.t,
     );
   b.quad(q.x, q.y, 40, 40, 0, [1, 1, 1, 0.9], M.RING, 0.9, 0.3);
-  b.seam(q.x - q.vx * 0.07, q.y - q.vy * 0.07, q.x, q.y, 8, [c[0], c[1], c[2], 0.6], M.SEAM, 0.4);
+  b.seam(q.x - q.vx * 0.07, q.y - q.vy * 0.07, q.x, q.y, 8, [c[0], c[1], c[2], 0.6], M.TRACE, 0.4);
 }
