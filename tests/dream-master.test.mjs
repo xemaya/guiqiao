@@ -233,3 +233,30 @@ test('竖穿截灯时始终看得到两人，破景不能把她的头顶推出�
     assert.ok(tracked > 5 && high > 300 && b.broken.has('deng'), [rate, tracked, high].join(' '));
   }
 });
+
+test('借名仍在，红光时给穿行提示，回身白锋才提示出剑', () => {
+  for (const m of ['guo', 'lang']) {
+    const b = practice(m, 1, 1, false);
+    cue(b);
+    assert.match(b.duelStatus.cue, /穿/);
+    assert.doesNotMatch(b.duelStatus.cue, /格/);
+    const tell = () => g.combat.tells.get(b);
+    assert(until(() => tell()?.melee && !tell()?.preparing, 6));
+    assert.match(b.duelStatus.cue, /格/);
+  }
+});
+
+test('挑战 · 卷地放过一轮不能磨穿，下一次金缝停得更久，三败不再强制', () => {
+  const b = practice('juan');
+  b.owedFold = true;
+  cue(b);
+  const first = b.fold.life;
+  assert(until(() => !b.fold, 3));
+  b.bladeDamage(1e5);
+  assert(b.owedFold && b.hp >= b.maxHp * 0.76 - 1e-6);
+  assert(until(() => b.fold, 13));
+  assert(b.fold.life > first && b.phase === 1);
+  g.tries = 3;
+  assert(until(() => !b.fold, 5));
+  assert.equal(b.owedFold, false);
+});

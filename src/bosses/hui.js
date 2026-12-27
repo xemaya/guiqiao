@@ -75,7 +75,7 @@ const N = {
   red: 0,
   // ---- 挑战. order: how he comes at her in his first age; proofs: so many of his own blades to be turned, each in another move; open: how long he reels; cut: and how much of his life that may cost him; mild: from so many defeats on it is as it always was
   hard: {
-    order: ['zheng', 'guo', 'zheng', 'lang', 'tui', 'ming'],
+    order: ['zheng', 'guo', 'zheng'],
     proofs: 2,
     open: 2.3,
     cut: 0.22,
@@ -118,7 +118,7 @@ const SCENES = ['tai', 'deng', 'yun'],
   BY = { tai: ['yu', 'sha'], deng: ['sha', 'cheng'], yun: ['cheng', 'yu'] }, // what goes by before it
   TELL = {
     tai: { k: [['白光', ''], ['J'], '格开，袖子就裂'], big: '你见过这一幕' },
-    deng: { k: [['W', 'K'], '斜穿他的红路，再归鞘'], big: '你见过这一幕' },
+    deng: { k: ['等红路连稳，', ['W', 'K'], '从交点往上穿'], big: '你见过这一幕' },
     yun: { k: [['K'], '斜着穿过去', ['L'], '归鞘'], big: '你见过这一幕' },
   },
   OWN = ['zheng', 'tui'], // his own sword, and nothing else about it
@@ -217,6 +217,7 @@ export class Hui extends Self {
     this.reeling = false;
     this.fold = null;
     this.folds = 0;
+    this.foldMisses = 0;
     this.replied = 0;
     this.foldWins = 0;
     this.answerAt = null;
@@ -268,21 +269,38 @@ export class Hui extends Self {
         ratio: f.shown || f.held ? clamp(f.left / f.life) : 0,
       };
     }
+    // The immediate cue wins over the objective. A new player following
+    // the name plate must never be asked to parry an incoming red move.
+    const tell = this.g.combat.tells.get(this);
+    const answer = this.bind
+      ? '架剑'
+      : this.returning
+        ? '回身格剑'
+        : tell?.melee
+          ? '格开白光'
+          : this.action === 'guo' || (tell?.red && this.last === 'guo')
+            ? '迎红穿'
+            : this.action === 'lang' || (tell?.red && this.last === 'lang')
+              ? '迎浪穿'
+              : this.action === 'ming'
+                ? '避开落字'
+                : '';
     if (!this.named) {
       const n = this.strict ? 2 : 1;
       return {
         name: this.proofs ? '借名已裂' : '借名',
-        cue: this.bind ? '架剑' : this.proofs ? '再格正剑' : '格开白光',
+        cue: answer || (this.proofs ? '再格正剑' : '格开白光'),
         parts: n,
         ratio: (n - this.proofs) / n,
       };
     }
     if (this.phase === 2 && this.broken.size < 3) {
       const name = { tai: '戏台', deng: '莲灯', yun: '云霞' }[this.scene] || '旧景';
-      const cue = { tai: '格袖', deng: '截红路', yun: '穿弦归鞘' }[this.scene] || '';
+      const cue =
+        { tai: '格袖', deng: this.roads.length ? '穿过交点' : '等红路连稳', yun: '穿弦归鞘' }[this.scene] || answer;
       return { name, cue, parts: 3, ratio: (3 - this.broken.size) / 3 };
     }
-    return { name: '', cue: this.returning && this.outflanked ? '格回剑' : '' };
+    return { name: '', cue: answer };
   }
 
   frameDuel(g) {
@@ -378,6 +396,13 @@ export class Hui extends Self {
       (t === undefined && (this.strict || this.fold || this.owes_))
     ) {
       this.poise = Math.min(this.poise, this.need * 0.9);
+      return;
+    }
+    if (this.owedFold && this.hp <= this.stopAt + 1) {
+      // No false "破" or U prompt over a protected threshold. A good
+      // counter earns the very next chance to catch the raised page.
+      this.foldAfter = this.turn_n;
+      this.poise = 0;
       return;
     }
     this.costs = this.hp - N.hard.cut * this.maxHp;
@@ -539,6 +564,7 @@ export class Hui extends Self {
     this.force = null;
     this.last2 = this.last;
     this.last = m;
+    this.action = m;
     this.scene = SCENES.includes(m) ? m : null;
     this.answerAt = null;
     this.used[m] = (this.used[m] || 0) + 1;
@@ -548,6 +574,7 @@ export class Hui extends Self {
     const action = this.co;
     yield* this[m](1);
     if (this.co !== action) return;
+    this.action = null;
     if (this.scene) this.missed(m);
     if (this.co === action && this.st === 'fight') this.next(this.by(N.rest));
   }
@@ -615,6 +642,7 @@ export class Hui extends Self {
 
   // the blow that comes after something else: he walks up, and it has its light like any other
   *turned() {
+    this.action = 'return';
     yield* this.close(230);
     yield* this.blow(N.turned.wind, 'strike', N.turned);
     yield 0.3;
@@ -625,7 +653,12 @@ export class Hui extends Self {
   get reply() {
     const count = this.broken.size;
     if (this.phase !== 2 || this.g.tries >= N.spare || this.replied >= count || count >= 3) return null;
-    return count === 1 ? 'ming' : this.strict ? 'juan' : 'lang';
+    if (!this.strict) return count === 1 ? 'ming' : 'lang';
+    // Refute a similar answer with a different distance. Never change
+    // the chosen reply once the tell starts.
+    const p = this.g.player;
+    if (count === 1) return Math.abs(this.x - p.x) < 120 && p.ground ? 'tui' : 'ming';
+    return p.y > 130 ? 'guo' : 'juan';
   }
 
   choose() {
@@ -633,7 +666,17 @@ export class Hui extends Self {
     if (this.phase === 3) return this.last === 'lan' ? 'zhua' : 'lan';
     if (this.owes_ && (!this.strict || this.turn_n >= (this.bindAgain || 4))) return 'jia';
     if (this.owedFold && this.turn_n >= this.foldAfter) return 'juan';
-    if (this.phase === 1 && this.strict) return N.hard.order[this.turn_n % N.hard.order.length];
+    if (this.phase === 1 && this.owedFold && this.foldMisses > 0)
+      return Math.abs(this.x - this.g.player.x) < 240 ? 'tui' : 'ming';
+    if (this.phase === 1 && this.strict) {
+      // Let her see the two chances at the name and the crossing between.
+      // Later, punish habitual spacing without changing a single tell.
+      if (this.turn_n < 3) return N.hard.order[this.turn_n];
+      const d = Math.abs(this.g.player.x - this.x);
+      if (this.proofs && !OWN.includes(this.last)) return d < 210 ? 'tui' : 'zheng';
+      const moves = d > 330 ? ['lang', 'guo', 'zheng'] : ['tui', 'ming', 'guo'];
+      return this.least(moves);
+    }
     if (!this.begun) {
       this.begun = 1;
       return this.g.tries < N.spare ? 'guo' : 'zheng';
@@ -1212,7 +1255,7 @@ export class Hui extends Self {
       advance: 0,
       length: Math.min(B.reach, dir > 0 ? r - x : x - l),
       gap: gapOf(this, x, 90, 0, 146),
-      left: B.show + (g.tries ? 0.2 : 0),
+      left: B.show + (g.tries ? 0.2 : 0) + Math.min(this.foldMisses, 3) * 0.25,
     });
     fold.life = fold.left;
     this.rig.play('brace', [
@@ -1261,7 +1304,12 @@ export class Hui extends Self {
       };
       while (fold.left > 0 && !p.dead) yield 0.008;
     }
-    this.owedFold = false;
+    if (this.strict && this.phase === 1 && this.owedFold) {
+      // Step away and try again after one reply. A successful jump
+      // spares her HP. Only a live crossing closed by L takes the sheet.
+      this.foldMisses++;
+      this.foldAfter = this.turn_n + 1;
+    } else this.owedFold = false;
     this.closeFold();
     this.tick = null;
     if (!p.dead && this.goesOn) yield* this.turned();
@@ -1483,6 +1531,7 @@ export class Hui extends Self {
   onBreak() {
     super.onBreak();
     this.revealing = this.reeling = false;
+    this.action = null;
     this.returning = this.outflanked = false;
     this.sweep = null;
     this.closeFold();
