@@ -956,7 +956,8 @@ export class Fu extends Keeper {
     this.base(dt);
     this.fl = Math.max(0, this.fl - dt);
     this.held = false;
-    const o = [this.px, this.py];
+    const o = [this.px, this.py],
+      path = this.path;
     if (this.st === 'stun') {
       this.stunT -= dt;
       this.jaw = Math.sin(this.t * 6) > 0 ? 1 : 0;
@@ -971,7 +972,15 @@ export class Fu extends Keeper {
       this.drive(dt);
       this.go(dt);
     }
-    if (this.st !== 'stun' && !this.held && !this.lying && hyp(this.px - o[0], this.py - o[1]) > 0.5) {
+    // lay() starts a fresh spine under the sand. Joining it to the old
+    // head would fold the body back above the surface during the dive.
+    if (
+      this.path === path &&
+      this.st !== 'stun' &&
+      !this.held &&
+      !this.lying &&
+      hyp(this.px - o[0], this.py - o[1]) > 0.5
+    ) {
       this.path.unshift(o);
       if (this.path.length > 170) this.path.length = 170;
     }

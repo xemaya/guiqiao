@@ -184,3 +184,13 @@ test('鲋鱼王 · 吸气时必须出刀，返泡后呛住，随后水花随它�
     assert.equal(b.heave, null);
   }
 });
+
+test('鲋鱼王 · 试招换到沙下新路线时，旧鱼头不再顶出一截折返的鱼身', () => {
+  const b = enter('ze', 'li');
+  const v = b.veins.list[1];
+  p.reset(v.x - 200, 0);
+  g.update(dt);
+  assert.ok(b.hidden && b.py < -150);
+  assert.ok(b.J.every(([, y]) => y < -150));
+  assert.ok(b.path[0][1] < -150);
+});
