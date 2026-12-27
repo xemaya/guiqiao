@@ -517,7 +517,9 @@ export class Shuang extends Mid {
     g.popAt(m, this.y + 290, '撞', { size: 9, color: '#ffe9b8', glow: '0 0 20px #a02a08', life: 760 });
     this.jolt = 1;
     this.whole = true;
-    this.hurtBy(60);
+    // Three successful collisions and a fully used opening take one third
+    // together. A clean third round should not lead to a near-empty fourth.
+    this.hurtBy(this.hard ? this.maxHp / (12 * N.guard.n) : 60);
     this.whole = false;
     if (this.over || this.wear(1)) return;
     if (this.knotted) this.cordHint(KNOT);

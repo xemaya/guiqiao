@@ -77,6 +77,35 @@ test('挑战 · 保留阶段阈值，普通模式没有新增血量上限', () =
   assert.ok(q.over);
 });
 
+test('挑战 · 影主最后一击的浮点余量不能换来一轮空血攻势', () => {
+  const b = enter('jing');
+  b.phase = 2;
+  b.hp = 100.9;
+  assert.ok(b.hp - (b.hp / 1.35) * 1.35 > 0);
+  b.expose();
+  b.hurtBy(b.maxHp);
+  assert.equal(b.hp, 0);
+  assert.ok(b.over);
+});
+
+test('挑战 · 双剑三撞带一轮追击，三轮打满收尾，普通档仍是每撞六十', () => {
+  for (const challenge of [false, true]) {
+    const b = enter('shuang', challenge);
+    const hp = b.hp;
+    for (let pass = 1; pass <= 3; pass++) {
+      b.st = 'fight';
+      b.pincer = b.loose = 0;
+      b.drawn = pass === 3;
+      b.met_ = null;
+      b.clash();
+      close(hp - b.hp, (challenge ? hp / 36 : 60) * pass);
+      assert.equal(b.open, pass === 3);
+    }
+    b.bladeDamage(hp);
+    close(b.hp, challenge ? (2 * hp) / 3 : 0);
+  }
+});
+
 test('挑战 · 断戈卫合鞘后起身时不结算下一片甲的伤害', () => {
   const b = enter('ge');
   for (let i = 0; i < 4; i++) {

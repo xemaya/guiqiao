@@ -133,7 +133,9 @@ export class Boss extends Foe {
     const floor = boundary ? Math.min(this.hp, boundary * this.maxHp - 0.5) : 0;
     this.hp = Math.max(floor, this.hp - d * (this.st === 'stun' ? 1.35 : 1));
     if (floor && this.hp === floor && this.open) this.stunT = Math.min(0.4, this.stunT);
-    if (this.hp <= 0) {
+    // Applying a fractional opening budget through the stagger multiplier can
+    // leave sub-pixel numerical residue. A real phase threshold still wins.
+    if (this.hp <= 0 || (!floor && this.hp < 1e-7)) {
       this.hp = 0;
       this.finish();
     }
