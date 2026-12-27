@@ -214,6 +214,24 @@ test('挑战 · 鲋鱼王两次前手中已经穿出的湿泥仍能接住犁沙'
   assert.equal(b.gap, b.belly);
 });
 
+test('挑战 · 吸气前把整串泡都打回去只能蓄伤，普通档仍可消耗血量', () => {
+  for (const challenge of [true, false]) {
+    const { b } = enter('ze', 2, 0, challenge);
+    const bubbles = () => g.haz.filter((q) => q.turnBack && !q.back);
+    until(() => !b.inhale && bubbles().length >= 3, 24);
+    const hp = b.hp;
+    for (const q of bubbles()) {
+      q.turnBack();
+      b.gotBack(q);
+    }
+    assert.ok(!b.open);
+    if (challenge) {
+      assert.equal(b.hp, hp);
+      assert(b.banked > 0 && b.banked <= b.bankLimit);
+    } else assert.ok(b.hp < hp);
+  }
+});
+
 test('挑战 · 幻海的返泡可以在合口后抵达，同一轮其余泡不能连破', () => {
   const { b, moves } = enter('ze', 2);
   until(() => b.inhale && g.combat.tells.get(b)?.left < 0.05, 24);

@@ -591,6 +591,9 @@ export class Fu extends Keeper {
       return this.choke();
     }
     g.sfx('hit');
+    // Swatting bubbles before the inhale is safe, but does not chew through
+    // a closed second act. Return credit pays out on the next real break.
+    if (g.challenge && q instanceof Bubble && !this.open) return this.bladeDamage(24);
     this.whole = true;
     this.hurtBy(24);
     this.whole = false;
