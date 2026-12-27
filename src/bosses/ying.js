@@ -2,6 +2,7 @@
 // First 借相: ink that takes the shape of those who kept the pillars before it, one after the other. What undid them undoes it too; nobody says so.
 // Then 墨蝶: it is her. Everything of 另一只 (self.js), only that his red roads are her own last three, walked once more. Across half of them before his blade is home (S or W and a side, K; L), and the scabbard is empty.
 // The water shows nothing where it stands: it is a shadow already.
+// 挑战 (g.challenge): every shape first does what has to be run from and goes straight on into what undoes it; and she, too, drives before she draws her roads.
 import { chance, clamp, damp, hash, lerp, PI, pick, rnd, sign, TAU } from '../util.js';
 import { Figure, frameOf, stamp } from '../figure.js';
 import { M, STRIDE } from '../batch.js';
@@ -48,6 +49,15 @@ const N = {
   slant: 0.3,
   reach: 44,
   stall: 0.3,
+  // ---- 挑战. link: between the two halves of one phrase; show: how long the line in the cook stays; roads: what comes before every 循痕; mild: from so many defeats on it is as it always was
+  hard: {
+    moves: { ling: ['pu', 'xiu'], pao: ['zhi', 'pi'], fu: ['wei', 'li'] },
+    link: 0.14,
+    rest: 0.3,
+    show: 1.8,
+    roads: [['luo', 'lian'], ['die'], ['lian']],
+    mild: 3,
+  },
 };
 const SEEN = { k: [], big: '你见过他们' },
   HER = { k: [['S'], '或', ['W'], '加左右，再按', ['K'], '斜穿他的红路', ['L'], '归鞘'], big: '他会你会的' },
@@ -103,6 +113,8 @@ const SEEN = { k: [], big: '你见过他们' },
     },
   };
 
+const SHAPE_MOVES = Object.fromEntries(Object.entries(SHAPE).map(([k, q]) => [k, q.moves]));
+
 export class Ying extends Self {
   static is = {
     name: '影主 · 罔两',
@@ -124,6 +136,9 @@ export class Ying extends Self {
 
   constructor(g, o) {
     super(g, { ...o, name: '影主 · 罔两' }, { ...N, guard: { ...N.guard, tell: SEEN } });
+    this.hard = !!g.challenge;
+    this.frayed = 0; // sleeves of the actor's that are torn already
+    this.phrase = 0; // which of her ways of driving comes next
     this.figs = Object.fromEntries(Object.entries(SHAPE).map(([k, q]) => [k, new Figure(...q.cast)]));
     for (const r of Object.values(this.figs)) r.tint = [0.17, 0.18, 0.26, 1];
     this.figs.die.tint = [0.84, 0.97, 1, 1];
@@ -224,16 +239,37 @@ export class Ying extends Self {
     this.last2 = this.last;
     this.last = m;
     yield* this[m](1);
-    this.next(this.by(N.rest));
+    this.next(!this.strict ? this.by(N.rest) : this.linked ? N.hard.link : N.hard.rest);
+  }
+
+  // 挑战, and she has not lost to it so often yet that it gives way
+  get strict() {
+    return this.hard && this.g.tries < N.hard.mild;
+  }
+
+  // 挑战: what undoes it can be done to it now
+  get challengeWindow() {
+    if (!this.hard || this.st !== 'fight') return false;
+    return !!(this.gap || this.charge || this.hook > 0 || this.home || (this.shape === 'ling' && this.last === 'xiu'));
+  }
+
+  // is what comes next the second half of this
+  get linked() {
+    if (this.phase > 1) return this.queue?.length > 0;
+    return this.did === 1 && !this.torn_.has(this.shape);
   }
 
   choose() {
+    if (this.phase > 1 && this.strict) {
+      if (!this.queue?.length) this.queue = [...N.hard.roads[this.phrase++ % N.hard.roads.length], 'xun'];
+      return this.queue.shift();
+    }
     if (this.phase > 1) {
       if (this.last !== 'xun' && (this.last2 !== 'xun' || rnd() < N.half)) return 'xun';
       return pick(['lian', 'luo', 'die', 'lian'].filter((m) => m !== this.last));
     }
     if (this.shape === 'die' || this.did >= N.each || this.torn_.has(this.shape)) this.other();
-    return SHAPE[this.turnsTo].moves[this.did++ % 2];
+    return (this.strict ? N.hard.moves : SHAPE_MOVES)[this.turnsTo ?? this.shape][this.did++ % 2];
   }
 
   // the next of the three that has not been seen through yet
@@ -294,6 +330,7 @@ export class Ying extends Self {
   recover() {
     super.recover();
     this.torn_.clear();
+    this.frayed = 0;
     if (this.phase === 1) this.did = N.each;
   }
 
@@ -306,7 +343,17 @@ export class Ying extends Self {
 
   onParry(p, fine) {
     super.onParry(p, fine);
-    if (this.last === 'xiu') this.shed('ling');
+    // 挑战: one sleeve turned is a blow kept off. It tears when the other follows, or when the first was met to the point
+    if (this.last === 'xiu') !this.strict || fine || ++this.frayed > 1 ? this.shed('ling') : this.fray();
+    if (this.strict && this.last === 'pi' && fine && !this.over) this.bare(); // thrown off, and the line lies open
+  }
+
+  // it has given, and still holds
+  fray() {
+    const g = this.g;
+    g.sfx('wipe');
+    g.fx.petals(this.x + this.f * 120, this.y + 112, 9, [INK, EDGE], 420, 0.1);
+    this.refuse('裂', this.h + 60, 0.4);
   }
 
   onCut(n, lines, ins, gold, L = []) {
@@ -320,7 +367,7 @@ export class Ying extends Self {
   }
 
   get answer() {
-    return this.phase > 1 ? 'xun' : null;
+    return this.phase > 1 && !this.strict ? 'xun' : null;
   }
 
   // a seam of hers: remembered, for later; or it has gone into the fish
@@ -343,7 +390,7 @@ export class Ying extends Self {
   get gap() {
     return this.parting
       ? super.gap
-      : this.shape === 'pao' && this.vis > 0 && !this.over && this.st !== 'stun'
+      : this.shape === 'pao' && this.vis > 0 && !this.over && (this.st !== 'stun' || (this.strict && this.off))
         ? this.gap_
         : null;
   }
@@ -356,7 +403,7 @@ export class Ying extends Self {
   }
 
   bare() {
-    this.vis = N.show;
+    this.vis = this.strict ? N.hard.show : N.show;
     this.gap_ = gapOf(this, this.x, this.cy, pick([0, 0, 0.5]) * -this.f, 104);
     this.g.sfx('qing', 3);
   }
@@ -452,6 +499,7 @@ export class Ying extends Self {
     this.arc(20, 90, 120, 280, { a0: 2.2, a1: -1.1, c: [1, 0.24, 0.14, 1] });
     yield* this.bite(0.14, 7, () => [this.x + this.f * 128, this.y + 110, 128, 110], B.d, true);
     this.vx = 0;
+    if (this.strict) return void (yield 0.16); // on, before anybody can look for the line
     this.bare();
     yield 0.8;
   }
@@ -470,6 +518,12 @@ export class Ying extends Self {
 
   // ---- 鲋鱼王
   *li() {
+    yield* this.plough();
+    // 挑战: from the wall it comes back once more, unless a seam of hers holds it
+    if (this.strict && !this.hook && !this.g.player.dead) yield* this.plough();
+  }
+
+  *plough() {
     yield* this.turnTo('fu');
     const g = this.g,
       p = g.player,
@@ -667,7 +721,8 @@ export class Ying extends Self {
     const h = (g.hintNow = HER);
     g.after(6, () => g.hintNow === h && (g.hintNow = null));
     yield 1.1;
-    this.force = 'xun';
+    this.force = this.strict ? null : 'xun';
+    this.queue = null;
     this.next(0.2);
   }
 
