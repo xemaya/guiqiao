@@ -2,7 +2,7 @@
 // Behind it is another place altogether: lower down, dark, and standing in water. Going through is a moment of black, and the last of the warm light goes out in the crack.
 import { clamp, damp, lerp, smooth } from '../../util.js';
 import { cutout } from '../../drawings/cutout.js';
-import { M } from '../../batch.js';
+import { M, STRIDE } from '../../batch.js';
 import { Rule } from '../../rules/rule.js';
 import { lapel, wick } from '../../people/wick.js';
 
@@ -21,6 +21,8 @@ export class Door extends Rule {
     this.crack = 0;
     this.carries = false; // the wick is with her
     this.going = null;
+    this.listen = 0;
+    this.cupped = 0;
   }
 
   enter(at) {
@@ -55,6 +57,11 @@ export class Door extends Rule {
       lv = this.level;
     this.t += dt;
     this.dim = damp(this.dim || 0, this.parting ? 1 : 0, 3.9, dt);
+    if (this.parting) {
+      const voice = g.talk.on && g.talk.L[g.talk.i][0];
+      this.listen = damp(this.listen, voice === 'zhu' ? 1 : 0, 5, dt);
+      this.cupped = damp(this.cupped, this.carries ? 1 : 0, 6, dt);
+    }
     this.k = damp(this.k, this.open ? 1 : 0, 2.4, dt);
     if (lv.inside) this.crack = Math.max(0, this.crack - dt / OUT);
     if (this.going) return this.pass(dt);
@@ -155,6 +162,27 @@ export class Door extends Rule {
       b.quad(X, HIGH / 2, w, HIGH - 8, 0, [WARM[0], WARM[1], WARM[2], clamp(k * 1.6)], M.GLOW, 1.6);
       b.glow(X, 170, 260 * k, WARM, 0.8 * k);
       b.seam(X, 4, X + 190 * k, 4, 9, [WARM[0], WARM[1], WARM[2], 0.6 * k], M.SEAM, 0.8);
+    }
+  }
+
+  // Put aside the combat motes while she listens. The painted jaw turns
+  // about the neck. Only her outstretched wrist moves with the next breath.
+  take(b) {
+    const p = this.g.player;
+    const from = b.n * STRIDE;
+    p.draw(b);
+    if (p.ctl || p.rig.fr !== 'idle') return;
+    const tilt = this.listen * 0.096 + Math.sin(this.t * 2) * 0.024;
+    const reach = 0.064 * Math.sin(this.t * 1.65) - this.cupped * 0.21;
+    for (let k = from; k < b.n * STRIDE; k += STRIDE) {
+      const x = (b.d[k] - p.x) * p.f, y = b.d[k + 1] - p.y;
+      const head = y > 120;
+      const angle = head ? tilt * smooth(120, 140, y) : reach * smooth(22, 40, x) * smooth(80, 96, y);
+      if (!angle) continue;
+      const dx = x - (head ? 15 : 23), dy = y - (head ? 128 : 106);
+      const c = Math.cos(angle) - 1, s = Math.sin(angle);
+      b.d[k] += p.f * (dx * c - dy * s);
+      b.d[k + 1] += dx * s + dy * c;
     }
   }
 

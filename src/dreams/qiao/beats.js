@@ -151,26 +151,40 @@ export default (S) => {
         zhu.side = 1;
         for (let t = 0; p.x < DOOR - 252 && t < 9; t += 0.05) yield 0.05;
         door.parting = true;
-        const frame = () => {
-          g.cam.tz = 1.76;
+        // One shot across all three pieces of speech. The normal dialogue
+        // setup still controls timing, facing, resume progress and skip.
+        // Hold both the bars and the lens through the half-second between
+        // each insert and the line that follows it.
+        const frame = function* (lines, lens) {
+          g.ui.show(false);
+          for (const wait of S.talk(lines)) {
+            if (!p.ctl) {
+              g.cam.look = [p.x + 57, 0.95, 8];
+              g.cam.tz = lens;
+              g.scn.grip = door;
+            }
+            yield wait;
+          }
+          g.ui.show(false);
+          g.talk.bars.classList.add('on');
         };
-        yield* S.talk(words.gate.slice(0, 3), frame);
+        yield* frame(words.gate.slice(0, 3), 1.67);
         p.ctl = false;
         p.vx = 0;
         p.f = 1;
         // a hand to the brow of the mask; what lies on it is snow
-        g.cam.look = [p.x + 40, 0.95, 40];
-        g.cam.tz = 1.45;
+        g.cam.look = [p.x + 57, 0.95, 8];
+        g.cam.tz = 1.73;
         zhu.come(p.x + 113, 18);
         yield* playDetail(g, 'brow', 3.26, 1.7, () => {
           spill(g, p.x + 6, p.y + 164, 10);
           g.sfx('drip');
         });
         p.ctl = true;
-        yield* S.talk(words.gate.slice(3, 5), frame);
+        yield* frame(words.gate.slice(3, 5), 1.73);
         p.ctl = false;
-        g.cam.look = [p.x + 40, 0.95, 30];
-        g.cam.tz = 1.45;
+        g.cam.look = [p.x + 57, 0.95, 8];
+        g.cam.tz = 1.79;
         zhu.want = 0.12;
         yield* playDetail(g, 'ember', 3.18, 1.72, () => {
           g.sfx('lamp');
@@ -183,9 +197,14 @@ export default (S) => {
         door.carries = true;
         zhu.pale = 0.97;
         p.ctl = true;
-        yield* S.talk(words.gate.slice(5), frame);
+        yield* frame(words.gate.slice(5), 1.79);
       },
       after(before) {
+        if (door.parting) {
+          if (g.scn.grip === door) g.scn.grip = null;
+          g.talk.bars.classList.remove('on');
+          g.ui.show(true);
+        }
         door.parting = false;
         door.open = !lv.inside;
         door.carries = true;
