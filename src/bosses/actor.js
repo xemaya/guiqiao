@@ -1,7 +1,8 @@
 // 伶人, the singer with the long sleeves. One night, four parts: 生 in spring, 旦 in summer, 净 in autumn, 丑 in winter.
+import { fighter, paint } from '../foes/gesture.js';
 import { AIR } from '../look.js';
 import { clamp, lerp, damp, hyp, PI, E, rnd, sign, chance, pick, segDist, segBox } from '../util.js';
-import { Figure, frameOf, ribbon } from '../figure.js';
+import { frameOf, ribbon } from '../figure.js';
 import { M, STRIDE } from '../batch.js';
 import { Foe } from '../foes/foe.js';
 import { WARN } from '../boss.js';
@@ -151,7 +152,7 @@ export class Actor extends Keeper {
     this.costume = 0;
     this.torn = 0;
     this.paintedBreak = true;
-    this.rig = new Figure('boss', 'actor', {
+    this.rig = fighter(this, 'boss', 'actor', {
       scale: 1.1,
       hip: 100,
       first: 'veil',
@@ -1279,7 +1280,7 @@ export class Actor extends Keeper {
     if (this.open && this.torn > 0) this.tornSilk(o);
     if (this.fold) silk(o, this.foldPath(), { w: 1.05, fade: 2, alpha: clamp((0.91 - this.fold.t) / 0.25) });
     for (const q of this.lash) silk(o, this.shape(q), { w: q.w, fade: 3, tint: this.rig.tint });
-    this.rig.draw(o);
+    paint(this, o);
     this.hoop(o, true);
     this.wound(o, true);
     this.paint(b);

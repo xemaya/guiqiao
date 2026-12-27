@@ -447,7 +447,7 @@ export class Lei extends Mid {
 
   // the drum on his back: two skins, and the studs that count
   back(o) {
-    const [hx, hy] = this.rig.j.head,
+    const [hx, hy] = this.rig.artHead || this.rig.j.head,
       x = lerp(this.x, hx, 0.22) - this.f * 81,
       y = lerp(this.y + 177, hy - 35, 0.37),
       beat = this.pulse,

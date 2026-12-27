@@ -1,6 +1,7 @@
 // 庖丁. The jade rule rests plain in his hand. Its loose silk follows the tip only during a stroke.
+import { fighter, paint } from '../foes/gesture.js';
 import { clamp, lerp, damp, hyp, PI, E, rnd, sign, chance, pick, segDist } from '../util.js';
-import { Figure, stamp, frameOf } from '../figure.js';
+import { stamp, frameOf } from '../figure.js';
 import { Batch, M } from '../batch.js';
 import { shatter, centre } from '../slice.js';
 import { WARN } from '../boss.js';
@@ -96,7 +97,7 @@ export class Cook extends Keeper {
   constructor(g, o) {
     super(g, { name: '庖丁', hp: N.hp, w: 42, h: 246, need: N.need, ...o }, N.guard);
     this.turns = N.turn;
-    this.rig = new Figure('carve', 'cook', { scale: 1.14, hip: 108, first: 'stand', lamp: 0.001 });
+    this.rig = fighter(this, 'carve', 'cook', { scale: 1.14, hip: 108, first: 'stand', lamp: 0.001 });
     this.rig.clean = true;
     this.silk = [];
     this.f = -1;
@@ -1113,7 +1114,7 @@ export class Cook extends Keeper {
     const o = this.own;
     o.reset();
     this.rig.tint = this.g.env && this.g.env.ink > 0.5 ? [0.96, 0.97, 1, 1] : [0.94, 0.95, 0.96, 1];
-    this.rig.draw(o, this.ghost ? 0.35 : 1);
+    paint(this, o, this.ghost ? 0.35 : 1);
     this.paint(b);
   }
 

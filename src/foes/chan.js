@@ -279,15 +279,17 @@ export class Chan extends Cicada {
     if (this.gone || !this.shell) return;
     const f = -this.f,
       worn = 1 - this.whole / SHELL.holds,
-      [hx, hy] = this.rig.j.head,
+      [hx, hy] = this.rig.artHead || this.rig.j.head,
       sx = hx * 0.7 + this.x * 0.3 + f * 12,
       sy = hy - 28,
-      hum = Math.sin(this.t * 22) * (0.022 + 0.03 * worn);
+      hum = Math.sin(this.t * 22) * (0.022 + 0.03 * worn),
+      // Both wings hinge back as the shoulder sinks, clearing the boards.
+      fan = this.rig.artHead ? Math.max(0, Math.acos(clamp((sy - this.y - 12) / 142)) - 0.365) : 0;
     for (const [L, a, light] of [
       [118, 0.69, 0.68],
       [142, 0.365, 0.88],
     ]) {
-      const angle = -PI / 2 + f * (a + hum),
+      const angle = -PI / 2 + f * (a + fan + hum),
         c = Math.cos(angle),
         s = Math.sin(angle),
         at = (x, y) => [sx + c * L * x - s * y * f, sy + s * L * x + c * y * f];

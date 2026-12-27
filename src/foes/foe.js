@@ -203,7 +203,8 @@ export class Foe {
     const r = this.rig,
       h = r.heat,
       e = 0.42 + h * 0.3 + Math.sin(r.t * 13) * 0.03;
-    b.glow(r.j.head[0], r.j.head[1], 84 * r.S, mix(AMBER, RED, h), e * (r.lampOff ? 0.2 : 1));
+    const [x, y] = r.artHead || r.j.head;
+    b.glow(x, y, 84 * r.S, mix(AMBER, RED, h), e * (r.lampOff ? 0.2 : 1));
   }
 
   // the pieces keep the painting, not the white of the blow

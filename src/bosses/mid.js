@@ -1,7 +1,7 @@
 // What the small ones on the way have in common: one fight without ages, painted with the lantern people's sheets, and a road that goes on behind them.
 // His own file brings: N, the moves, *think() (what comes next), *wakes() and *leaves() (what he does before and after), and stands(): the pose he has when nothing is played.
+import { fighter, paint } from '../foes/gesture.js';
 import { clamp, damp, sign } from '../util.js';
-import { Figure } from '../figure.js';
 import { STRIDE } from '../batch.js';
 import { Guarded } from './guard.js';
 import { blot } from './blot.js';
@@ -10,7 +10,7 @@ export class Mid extends Guarded {
   constructor(g, o, N) {
     super(g, { hp: N.hp, need: N.need, w: N.w, h: N.h, name: N.name, ...o }, N.guard);
     this.script = (g.dream.words.mid || {})[this.k] || {};
-    this.rig = new Figure(N.cast, N.as, { hip: 100, lamp: 40, first: 'sleep', ...N.fig });
+    this.rig = fighter(this, N.cast, N.as, { hip: 100, lamp: 40, first: 'sleep', ...N.fig });
     if (N.tint) this.rig.tint = N.tint;
     this.sub = N.sub;
     this.stage = [o.lock[0], o.lock[1]];
@@ -162,7 +162,7 @@ export class Mid extends Guarded {
     o.reset();
     this.back(o);
     this.glow(o);
-    this.rig.draw(o);
+    paint(this, o);
     this.front?.(o);
     b.d.set(o.d.subarray(0, o.n * STRIDE), b.n * STRIDE);
     b.n += o.n;

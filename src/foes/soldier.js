@@ -8,8 +8,8 @@
 //   blows  wind (the sign before it), time (the blow), rest (the opening after it), in seconds; red (cannot be turned); lead (the flash comes this long before it, 0.34 if not said)
 //          push (how fast he comes with it), add (damage on top of dmg), wave (damage of the wave along the ground)
 //   static is = { name, rank, moves: { method: [what the move is called, 白 红 弹 地] } }: nothing in the game reads it, the sandbox (tools/try) lists him by it
+import { fighter, paint } from './gesture.js';
 import { clamp, damp, PI, rnd, sign, pick } from '../util.js';
-import { Figure } from '../figure.js';
 import { M, STRIDE } from '../batch.js';
 import { Foe, RED } from './foe.js';
 
@@ -20,7 +20,7 @@ const FOOT = new Set(['spear', 'ji', 'fan', 'bow', 'she', 'nu', 'hook', 'chop'])
 export class Soldier extends Foe {
   constructor(g, o) {
     super(g, { ...COMMON, ...o });
-    this.rig = new Figure(this.cast, this.as || this.kind, { lamp: 32, hip: 78, first: 'sleep', ...this.fig });
+    this.rig = fighter(this, this.cast, this.as || this.kind, { lamp: 32, hip: 78, first: 'sleep', ...this.fig });
     if (this.tint) this.rig.tint = this.tint;
     if (this.poses) {
       const F = this.rig.frame;
@@ -461,7 +461,7 @@ export class Soldier extends Foe {
   draw(b) {
     this.own.reset();
     this.glow(this.own);
-    this.rig.draw(this.own);
+    paint(this, this.own);
     const n = this.own.n * STRIDE;
     b.d.set(this.own.d.subarray(0, n), b.n * STRIDE);
     b.n += this.own.n;
