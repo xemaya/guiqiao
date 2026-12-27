@@ -1,4 +1,5 @@
-// Keep the play plane clear. The white stroke is health, each celadon interval is one K.
+// Each full celadon interval pays for one ordinary crossing.
+import { vitals, vial } from './vitals.js';
 import { TUNE, isBroken } from './combat/tuning.js';
 import CSS from './ui.css';
 import OPENING from './opening/style.css';
@@ -14,14 +15,18 @@ export class UI {
     const st = document.createElement('style');
     st.textContent = CSS + OPENING;
     document.head.append(st);
-    this.el.innerHTML = `<div class="hp"><svg viewBox="0 0 330 26" preserveAspectRatio="none"><path d="M3 15 C60 7 180 20 327 11" stroke="#05060a" stroke-opacity=".55" stroke-width="13" fill="none" stroke-linecap="round"/><path class="lag" d="M3 15 C60 7 180 20 327 11" stroke="#e8573a" stroke-width="7" fill="none" pathLength="100"/><path class="now" d="M3 15 C60 7 180 20 327 11" stroke="#f6f1e4" stroke-width="7.5" fill="none" pathLength="100"/></svg>
-      <div class="qiTrack"><div class="qiNow"></div><div class="qiTicks"></div></div>
-      <div class="qiLabel">气</div>
-      <div class="transform"><div class="chargeRing"></div><div class="transformText">蝶</div><small>U</small></div>
-      </div><div class="yao"></div><div class="keys"></div><div class="combo"><b></b><span>斩</span></div><div class="hint"></div><div class="lesson"></div><div class="press"></div><div class="boss"><div class="bossTitle"><i class="wardName"></i><b></b><i class="wardCue"></i></div><div class="bar"><s></s><u></u><i class="banked"></i></div><div class="bladeTrack"><div class="bladeValue"></div><span></span></div></div><div class="pops"></div><div class="card"><section><div></div><p></p></section><blockquote></blockquote></div><div class="veil"></div><div class="nap"><img alt=""></div><div class="fin"></div><div class="title"></div><div class="stat"></div>`;
+    this.el.innerHTML = `${vitals}<div class="keys"></div><div class="combo"><b></b><span>斩</span></div><div class="hint"></div><div class="lesson"></div><div class="press"></div><div class="boss"><div class="bossTitle"><i class="wardName"></i><b></b><i class="wardCue"></i></div><div class="bar"><s></s><u></u><i class="banked"></i></div><div class="bladeTrack"><div class="bladeValue"></div><span></span></div></div><div class="pops"></div><div class="card"><section><div></div><p></p></section><blockquote></blockquote></div><div class="veil"></div><div class="nap"><img alt=""></div><div class="fin"></div><div class="title"></div><div class="stat"></div>`;
     const q = (s) => this.el.querySelector(s);
     this.hp = q('.hp');
+    this.lifeTrack = q('.lifeTrack');
+    this.breath = q('.breath');
     this.qi = q('.qiTrack');
+    this.qiFull = q('.qiFull');
+    this.dashKey = q('.dashCount kbd');
+    this.dashCount = q('.dashCount b');
+    this.ultKey = q('.transform kbd');
+    this.drinkKey = q('.yao kbd');
+    this.bottles = q('.bottles');
     this.qiNow = q('.qiNow');
     this.ticks = q('.qiTicks');
     this.qiLabel = q('.qiLabel');
@@ -31,7 +36,7 @@ export class UI {
     this.bladeValue = q('.bladeValue');
     this.bladeLabel = this.blade.querySelector('span');
     this.yao = q('.yao');
-    this.yk = '';
+    this.capacity = -1;
     this.now = q('.now');
     this.lag = q('.lag');
     this.hint = q('.hint');
@@ -54,25 +59,40 @@ export class UI {
       if (g.mode === 'play' && g.pro?.shaped && g.pro.n === 1) g.key('sheath');
     });
     this.lagV = 1;
+    this.lagWait = 0;
     this.pl = [];
   }
 
   life(v, dt) {
     if (v !== this.hv) {
+      // Let even a small hit register before the gold catches up. Healing
+      // never leaves a strip of apparent damage ahead of the new value.
+      this.lagWait = v < this.hv ? 0.14 : 0;
+      if (v > this.hv) {
+        this.lagV = v;
+        this.lag.style.transform = 'scaleX(' + v + ')';
+      }
       this.hv = v;
-      this.now.style.strokeDasharray = `${v * 100} 200`;
+      this.now.style.transform = 'scaleX(' + v + ')';
+      const percent = Math.ceil(v * 100 - 1e-6);
+      if (percent !== this.lifePercent) {
+        this.lifePercent = percent;
+        this.lifeTrack.setAttribute('aria-valuenow', percent);
+      }
     }
-    if (this.lagV > v) {
-      this.lagV = Math.max(v, this.lagV - dt * 0.35);
-      this.lag.style.strokeDasharray = `${this.lagV * 100} 200`;
-    } else if (this.lagV < v) {
-      this.lagV = v;
-      this.lag.style.strokeDasharray = `${v * 100} 200`;
+    if (this.lagWait > 0) this.lagWait -= dt;
+    else if (this.lagV > v && dt > 0) {
+      this.lagV = Math.max(v, this.lagV - dt * 0.54);
+      this.lag.style.transform = 'scaleX(' + this.lagV + ')';
     }
   }
 
   combat(p, combat) {
-    this.el.classList.toggle('metamorphosis', !!combat.ultimate);
+    const flying = !!combat.ultimate;
+    if (this.flying !== flying) {
+      this.flying = flying;
+      this.el.classList.toggle('metamorphosis', flying);
+    }
     if (this.encounter) {
       const { at, duration } = this.encounter,
         who = this.g.bossFoe;
@@ -90,27 +110,51 @@ export class UI {
         this.card.classList.remove('on');
       }
     }
-    if (p.maxMp !== this.lastCapacity) {
-      this.lastCapacity = p.maxMp;
-      this.ticks.style.backgroundSize = (TUNE.dash / p.maxMp) * 100 + '% 100%';
+    const pad = this.g.input.device === 'pad';
+    if (this.pad !== pad) {
+      this.pad = pad;
+      this.dashKey.textContent = pad ? 'B' : 'K';
+      this.drinkKey.textContent = pad ? 'LB' : 'H';
+      this.ultKey.textContent = pad ? 'RS' : 'U';
     }
-    if (p.mp !== this.lastMp || p.maxMp !== this.scaleMp) {
+    if (p.mp !== this.lastMp || p.maxMp !== this.lastCapacity) {
+      if (p.maxMp !== this.lastCapacity) {
+        this.qi.setAttribute('aria-valuemax', p.maxMp);
+        let dividers = '';
+        for (let cost = TUNE.dash; cost < p.maxMp; cost += TUNE.dash)
+          dividers += '<i style="left:' + (cost / p.maxMp) * 100 + '%"></i>';
+        this.ticks.innerHTML = dividers;
+      }
+      const n = Math.floor((p.mp + 1e-6) / TUNE.dash);
+      if (this.dashes !== n || p.maxMp !== this.lastCapacity) {
+        this.dashes = n;
+        this.breath.classList.toggle('dry', n === 0);
+        this.dashCount.textContent = '×' + n;
+        this.qiFull.style.transform = 'scaleX(' + (n * TUNE.dash / p.maxMp) + ')';
+      }
+      this.lastCapacity = p.maxMp;
       this.lastMp = p.mp;
-      this.scaleMp = p.maxMp;
       this.qiNow.style.transform = 'scaleX(' + Math.min(1, p.mp / p.maxMp) + ')';
-      this.qi.classList.toggle('dry', !p.canDash);
+      const points = Math.floor(p.mp + 1e-6);
+      if (points !== this.points) {
+        this.points = points;
+        this.qi.setAttribute('aria-valuenow', points);
+      }
     }
     const k = combat.hasButterfly;
     if (this.unlocked !== k) {
       this.unlocked = k;
       this.focus.style.display = k ? 'grid' : 'none';
+      this.iconWidth = undefined;
     }
     const knot = this.g.bossFoe?.knot;
     if (knot || this.coveringKnot) this.revealKnot(k && knot);
-    if (k) {
-      const value = combat.ultimate ? 1 - combat.ultimate.progress : combat.focus / TUNE.focus.max;
-      this.ring.style.setProperty('--full', value * 360 + 'deg');
-      this.focus.classList.toggle('ready', combat.focus >= TUNE.focus.max);
+    if (k && !flying && this.focusValue !== combat.focus) {
+      this.focusValue = combat.focus;
+      const value = (combat.focus * 100) / TUNE.focus.max;
+      this.ring.style.strokeDashoffset = 100 - value;
+      this.focus.setAttribute('aria-valuenow', value);
+      this.focus.classList.toggle('ready', value >= 100);
     }
     const b = this.g.bossFoe;
     if (b && !b.over && b.need) {
@@ -181,16 +225,28 @@ export class UI {
   }
 
   flasks(max, n, low) {
-    const k = max + '/' + n + (low && n ? '!' : '');
-    if (k === this.yk) return;
-    this.yk = k;
-    this.yao.innerHTML = max ? '<u></u>'.repeat(max) + '<kbd>H</kbd>' : '';
-    [...this.yao.querySelectorAll('u')].forEach((e, i) => e.classList.toggle('off', i >= n));
+    if (!max) n = 0;
+    if (this.capacity === max && this.flaskCount === n && this.low === low) return;
+    if (this.capacity !== max) {
+      this.capacity = max;
+      this.bottles.innerHTML = vial.repeat(max);
+      this.vials = [...this.bottles.querySelectorAll('u')];
+      this.yao.classList.toggle('packed', !!max);
+    }
+    this.low = low;
+    this.flaskCount = n;
+    this.hp.classList.toggle('low', low);
     this.yao.classList.toggle('need', !!(low && n));
+    this.yao.classList.toggle('spent', n === 0);
+    this.yao.setAttribute('aria-label', '药瓶 ' + n + ' / ' + max);
+    this.vials.forEach((e, i) => e.classList.toggle('off', i >= n));
   }
 
   gotFlask() {
-    this.yao.animate([{ transform: 'scale(1.3)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
+    this.vials?.[this.g.player.flask - 1]?.animate(
+      [{ transform: 'translateY(-24%) scale(1.2)' }, { transform: 'none' }],
+      { duration: 370, easing: 'ease-out' },
+    );
   }
 
   shakeFlask() {
