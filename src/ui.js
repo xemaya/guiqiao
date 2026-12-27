@@ -203,7 +203,7 @@ export class UI {
       const ratio = down ? b.stunT / (b.breakTime || 2.3) : rule ? b.left / rule.n : (duel?.ratio ?? b.poise / b.need);
       this.bladeValue.style.transform = 'scaleX(' + Math.max(0, Math.min(1, ratio)) + ')';
       this.blade.classList.toggle('broken', down);
-      const label = down ? (b.payoff && combat.hasHeavy ? '破刃　↓ J' : '破刃') : '';
+      const label = down ? (b.payoff && combat.hasHeavy ? (pad ? '破刃　↓ X' : '破刃　↓ J') : '破刃') : '';
       if (this.bladeLabel.textContent !== (rule || duel ? '' : label))
         this.bladeLabel.textContent = rule || duel ? '' : label;
       const part = rule && !down ? rule.n : duel?.parts || 1;
@@ -213,7 +213,7 @@ export class UI {
         this.blade.style.setProperty('--section', 100 / part + '%');
       }
       const name = rule ? (down ? '破刃' : rule.school + '　' + Math.ceil(b.left) + ' / ' + rule.n) : duel?.name || '';
-      const cue = rule
+      const instruction = rule
         ? down
           ? b.belly && b.gap === b.belly
             ? '穿腹归鞘'
@@ -222,6 +222,7 @@ export class UI {
               : '追击'
           : guardCue(b, rule)
         : duel?.cue || '';
+      const cue = pad && instruction ? instruction.replace(/\b[JKLUHWSAD]\b/g, (k) => buttons[k]) : instruction;
       if (this.wardName.textContent !== name) this.wardName.textContent = name;
       if (this.wardCue.textContent !== cue) this.wardCue.textContent = cue;
       this.boss.classList.toggle('openGuard', !!(rule || duel) && down);

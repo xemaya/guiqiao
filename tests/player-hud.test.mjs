@@ -188,3 +188,38 @@ test('一笔 · 宣纸转墨，回到苇岸即复原，画面和药瓶独立避�
     ui.iconWidth = undefined;
   }
 });
+
+test('切换输入设备时首领护层和蓄力提示同步换成手柄键，不改招式原文', () => {
+  bot.play(9100, 'ding');
+  const old = g.bossFoe,
+    device = g.input.device;
+  c.restore({ heavy: true });
+  const b = (g.bossFoe = { need: 3, st: 'fight', left: 2, hp: 80, maxHp: 100, banked: 0, G: { school: '水袖', n: 3 } });
+  try {
+    for (const [text, pad] of [
+      ['按 L 归鞘', '按 Y 归鞘'],
+      ['单按 J 返诏', '单按 X 返诏'],
+      ['单按 J 返环', '单按 X 返环'],
+    ]) {
+      b.G.answer = text;
+      for (const d of ['keys', 'pad', 'keys']) {
+        g.input.device = d;
+        ui.combat(p, c);
+        assert.equal(ui.wardCue.textContent, d === 'pad' ? pad : text);
+        assert.equal(b.G.answer, text);
+      }
+    }
+    g.input.device = 'pad';
+    b.st = 'stun';
+    b.stunT = 0.45;
+    b.payoff = true;
+    ui.combat(p, c);
+    assert.equal(ui.wardCue.textContent, '↓ X　蓄力');
+    b.G = null;
+    ui.combat(p, c);
+    assert.equal(ui.bladeLabel.textContent, '破刃　↓ X');
+  } finally {
+    g.bossFoe = old;
+    g.input.device = device;
+  }
+});
