@@ -23,251 +23,201 @@
   color: #ebeadc;
   margin-top: 1.1em;
 }
-/* One ink wash contains both resources. Use its em as a drawing unit. */
+/* 一笔. One unit follows the 417 x 108 drawing, including the space
+   between strokes. Each mark can give way independently to a warning. */
 #ui .hp,
 #ui .yao {
-  --unit: clamp(11px, min(1.31vw, 2.22vh), 28px);
-  --inset: max(2.25vw, 12px, env(safe-area-inset-left));
-  --start: max(2.35vh, 10px, env(safe-area-inset-top));
-  font-size: var(--unit);
-  position: absolute;
-  left: var(--inset);
-  top: var(--start);
-  color: #ffedcd;
-  opacity: 0;
-  transition: opacity .36s;
-  pointer-events: none;
+  --u: clamp(.64px, min(.07914vw, .13889vh), 1.56px);
+  --inset: max(1.4vw, 12px, env(safe-area-inset-left));
+  --start: max(2.75vh, 9px, env(safe-area-inset-top));
+  position:absolute;
+  left:var(--inset);
+  top:var(--start);
+  opacity:0;
+  transition:opacity .36s;
+  pointer-events:none;
 }
 #ui .hp {
-  width: 19.75em;
-  height: 3.85em;
+  width:calc(417 * var(--u));
+  height:calc(64 * var(--u));
 }
-#ui .hp svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
+#ui .hp svg {display:block;overflow:visible;}
+#ui .lifeTrack,
+#ui .breath,
+#ui .transform,
+#ui .yao > * {transition:opacity .12s;}
+#ui .lifeTrack, #ui .qiTrack {
+  position:absolute;
+  color:#fff5d6;
+  filter:drop-shadow(0 1px 1px #06121aa6);
 }
-#ui .hp .wash {
-  filter: drop-shadow(0 .11em .14em #040c1180);
+#ui .lifeTrack {
+  left:calc(9 * var(--u));
+  top:calc(7 * var(--u));
+  width:calc(340 * var(--u));
+  height:calc(33 * var(--u));
 }
-#ui .hp .lifeTrack {
-  inset: .65em 0 auto 2.46em;
-  width: 15.3em;
-  height: 1.18em;
-}
-#ui .hp :is(.lag, .now) {
-  transform-origin: left center;
-}
-#ui .hp.low #cinnabar stop:first-child {
-  stop-color: #ffebad;
-}
-#ui .hp.low #cinnabar stop:nth-child(2) {
-  stop-color: #ff8559;
-}
-#ui .hp.low #cinnabar stop:nth-child(3) {
-  stop-color: #fa241e;
-}
-#ui .hp .lifeLabel,
-#ui .hp .qiLabel {
-  position: absolute;
-  left: .46em;
-  top: .49em;
-  width: 1.2em;
-  font: 400 1.18em/1 MSZ, 'Kaiti SC', serif;
-  text-align: center;
-  color: #ffe2c5;
-}
-#ui .hp.low .lifeLabel {
-  color: #ff805e;
-}
-#ui .hp .qiLabel {
-  top: 1.7em;
-  color: #baf4e7;
+#ui .hp :is(.lag, .now, .qiNow, .qiFull) {transform-origin:0 0;}
+#ui .lifeTrack.whole .lifeFill {clip-path:none;}
+#ui .lifeTrack.whole .lifeEnd, #ui .lifeTrack.empty .lifeEnd {display:none;}
+#ui .lifeEnd {filter:drop-shadow(0 0 1px #ffcf77);}
+#ui .hp.low .lifeEnd {fill:#ed5a33;filter:drop-shadow(0 0 2px #ffbc7e);}
+#ui .hp.low .lifeFill {color:#ffe1c1;}
+#ui.pale .lifeShadow > path:first-child {opacity:.81;}
+#ui .hp.low #moonWhite stop:last-child {stop-color:#f3b88c;}
+/* In a white-paper cut, put dark ink exactly where the white brush was. */
+#ui.paperCut .lifeFill {color:#14282d;}
+#ui.paperCut .lifeFill > path:first-child {fill:#192c30;}
+#ui.paperCut .lifeShadow > path:first-child {fill:#8b887d;opacity:.44;}
+#ui.paperCut .lifeTrack {filter:none;}
+#ui .breath {
+  position:absolute;
+  left:calc(16 * var(--u));
+  top:calc(37 * var(--u));
+  width:calc(331 * var(--u));
+  height:calc(22 * var(--u));
+  color:#daf8eb;
 }
 #ui .qiTrack {
-  position: absolute;
-  left: 2.46em;
-  top: 2.34em;
-  width: 12.05em;
-  height: .55em;
-  background: #19343a;
-  box-shadow: 0 0 0 1px #719b91;
-  overflow: hidden;
-  border-radius: .08em;
+  width:100%;
+  height:100%;
+  color:#5aa0a4;
 }
-#ui .qiTrack > div {
-  position: absolute;
-  inset: 0;
-  transform-origin: left center;
+#ui .qiLabel {
+  position:absolute;
+  left:0;
+  top:calc(-1 * var(--u));
+  width:calc(20 * var(--u));
+  text-align:center;
+  font:400 max(13px, calc(17 * var(--u)))/1.15 MSZ, 'Kaiti SC', serif;
 }
-#ui .qiNow {
-  background: #548983;
+#ui .qiLabel, #ui .dashCount, #ui .hp kbd, #ui .yao kbd, #ui .yao small{
+  text-shadow:0 1px 1px #06171b,0 0 2px #06171b,0 0 4px #051418;
 }
-#ui .qiFull {
-  background: linear-gradient(#c7fff1, #76ead4 28%, #30b8ab 68%, #278579);
+#ui .qiTicks {
+  position:absolute;
+  left:calc(30 * var(--u));
+  top:calc(11 * var(--u));
+  width:calc(267 * var(--u));
+  height:calc(12 * var(--u));
 }
 #ui .qiTicks i {
-  position: absolute;
-  top: -.1em;
-  bottom: -.1em;
-  width: max(.19em, 2px);
-  background: #081d21;
-  transform: translateX(-50%) skewX(-11deg);
-  box-shadow: 1px 0 #baffeb73;
+  position:absolute;
+  width:max(1.4px,calc(2.3 * var(--u)));
+  height:calc(8.1 * var(--u));
+  background:#08222b;
+  box-shadow:calc(.68 * var(--u)) 0 #efdcb39c;
+  transform:translate(-50%,-50%) skew(-13deg);
+  border-radius:38% 5%;
 }
+#ui .qiTicks i:last-child.tail {height:calc(5 * var(--u));background:#e8c68b;box-shadow:none;}
 #ui .dashCount {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  gap: .23em;
-  left: 14.98em;
-  top: 2.02em;
-  height: 1.16em;
-  white-space: nowrap;
-  color: #c4f5e9;
+  display:none;
+  align-items:center;
+  justify-content:center;
+  position:absolute;
+  left:calc(301 * var(--u));
+  top:0;
+  height:calc(16 * var(--u));
+  gap:calc(3 * var(--u));
+  color:#edffe4;
+  white-space:nowrap;
+  font:600 max(10px,calc(13 * var(--u)))/1 Georgia,MSZ,serif;
 }
-#ui .dashCount b {
-  font: 600 .93em/1 Georgia, 'Songti SC', serif;
-  font-variant-numeric: tabular-nums;
-}
-#ui .hp kbd,
-#ui .yao kbd {
-  min-width: 1.55em;
-  padding: 0 .19em;
-  font: 600 .78em/1.4 Menlo, monospace;
-  text-align: center;
-  border: 1px solid #dabe8c;
-  border-radius: .23em;
-  background: #10242a;
-  color: #ffebc2;
-  box-shadow: inset 0 -.12em 0 #0005, 0 .07em .18em #0006;
-}
-#ui .breath.dry .qiNow {
-  background: #d58c4e;
-}
-#ui .hp .dry :is(.qiLabel,.dashCount,.dashCount kbd) {
-  color: #ffaf76;
+#ui .dashCount.on {display:flex}
+#ui .dashCount b{font:inherit;font-variant-numeric:tabular-nums;}
+#ui .breath.dry .qiTrack {color:#ffa762;}
+#ui .dry :is(.qiLabel,.dashCount,.dashCount kbd){color:#ffc785;}
+#ui .hp kbd, #ui .yao kbd{
+  font:600 max(10px,calc(12 * var(--u)))/1 Georgia,serif;
+  color:#faf1d4;
+  opacity:.78;
+  border:0;
+  min-width:0;
+  padding:0;
+  background:none;
+  box-shadow:none;
 }
 #ui .transform {
-  position: absolute;
-  top: .02em;
-  left: 18.87em;
-  width: 3.78em;
-  height: 3.78em;
-  display: none;
-  color: #9dad9f;
-  transition: opacity .12s;
-  filter: drop-shadow(0 .09em .15em #06131770);
+  position:absolute;
+  top:calc(5.3 * var(--u));
+  left:calc(347.3 * var(--u));
+  width:calc(53.4 * var(--u));
+  height:calc(53.4 * var(--u));
+  display:none;
+  filter:drop-shadow(0 1px 1px #071b24ad);
 }
-#ui .transform.behindKnot {
-  opacity: .15;
+#ui .transform svg {position:absolute;inset:0;width:100%;height:100%;}
+#ui .transform::after {
+  content:'';
+  position:absolute;
+  inset:3.33%;
+  background:url(assets/art/opening/wing.webp) center/contain no-repeat;
+  transform:rotate(-17deg);
+  filter:sepia(.63) saturate(.79) brightness(1.01) drop-shadow(0 .8px 1.16px #142425);
+  opacity:var(--wing,.67);
+}
+#ui .transform.ready::after {
+  filter:sepia(1) saturate(2) contrast(1.1) brightness(1.1) drop-shadow(0 0 4px #ffe69dcc);
 }
 #ui .transform kbd {
-  position: absolute;
-  bottom: -.17em;
-  right: -.04em;
+  position:absolute;
+  right:-1%;
+  bottom:9%;
+  z-index:1;
 }
-#ui .transform.ready {
-  color: #ffda83;
-}
-#ui .transform.ready kbd,
-#ui .yao.need kbd {
-  color: #202119;
-  background: #ffe2a1;
-  border-color: #fff3d5;
-  box-shadow: 0 0 .48em #b17a37;
+#ui .transform.ready kbd, #ui .yao.need kbd {
+  color:#ffe3a5;
+  opacity:1;
+  text-shadow:0 1px 2px #271706,0 0 3px #040d10,0 0 5px #ffac4c;
 }
 #ui .yao {
-  display: none;
-  top: calc(var(--start) + 3.8em);
-  margin-left: .54em;
-  align-items: center;
-  gap: .55em;
-  transform-origin: left center;
+  display:none;
+  top:calc(var(--start) + 61 * var(--u));
+  margin-left:calc(29 * var(--u));
+  align-items:center;
+  gap:calc(8 * var(--u));
+  transform-origin:left center;
 }
-#ui .yao.packed,
-#ui .yao .bottles {
-  display: flex;
-}
-#ui .yao .bottles {
-  gap: .32em;
-  position: relative;
-}
-#ui .bottles::before {
-  content: '';
-  position: absolute;
-  top: .44em;
-  left: .7em;
-  right: .7em;
-  height: 1px;
-  background: #d0a667b0;
-  box-shadow: 0 1px #2216069c;
-}
-#ui .yao::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: -.22em -1.5em -.4em -1.1em;
-  background: radial-gradient(ellipse farthest-side, #041215ba 5%, #07191994 55%, transparent);
-}
+#ui .yao.packed,#ui .yao .bottles {display:flex;}
+#ui .yao .bottles {gap:calc(5.5 * var(--u));}
 #ui .yao u {
-  width: 1.52em;
-  height: 2.17em;
-  position: relative;
-  filter: drop-shadow(0 .11em .1em #021317be);
+  width:calc(24.5 * var(--u));
+  height:calc(35 * var(--u));
+  position:relative;
+  filter:drop-shadow(0 1px 1px #021317bc);
 }
 #ui .yao u::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: url(assets/art/yao.webp) center/contain no-repeat;
-  transition: opacity .17s;
+  content:'';
+  position:absolute;
+  inset:0;
+  background:url(assets/art/yao.webp) center/contain no-repeat;
+  transition:opacity .17s;
 }
-#ui .yao u.off::before {
-  filter: grayscale(.92);
-  opacity: .31;
-}
-#ui .yao u svg {
-  position: absolute;
-  width: 100%;
-  inset: 0;
-  opacity: 0;
-}
-#ui .yao u.off svg {
-  opacity: .93;
-}
-#ui .yao.spent kbd {
-  border-color: #a3b2ab;
-  color: #dfebe9;
-}
-#ui .yao small {
-  display: none;
-}
+#ui .yao u.off::before {filter:grayscale(.9);opacity:.16;}
+#ui .yao u svg {position:absolute;width:92%;left:4%;top:8%;opacity:0;}
+#ui .yao u.off svg {opacity:.9;}
+#ui .yao.spent kbd {display:none;}
+#ui .yao small {display:none;}
 #ui .yao.spent small {
-  display: block;
-  font: 1em/1 MSZ, 'Kaiti SC', serif;
-  color: #fff0cf;
-  text-shadow: 0 1px 2px #131916, 0 0 .2em #160a05;
+  display:block;
+  font:400 max(12px,calc(15 * var(--u)))/1 MSZ,serif;
+  color:#f7efe1;
 }
-@media (max-width: 700px) {
-  #ui .hp, #ui .yao {
-    --unit: clamp(10px, min(3.1vw, 2.6vh), 13px);
-  }
+#ui .lifeTrack.behindKnot {opacity:.30}
+#ui .breath.behindKnot, #ui .transform.behindKnot, #ui .yao.behindKnot > * {opacity:.16}
+#ui :is(.lifeTrack,.breath,.transform).behindKnot, #ui .yao.behindKnot > * { transition-duration: .032s }
+@media(max-width:780px){
+  #ui .hp,#ui .yao {--u:clamp(.51px, min(.143vw, .158vh), .8px);--start:8px;--inset:max(8px,env(safe-area-inset-left));}
 }
-@media (max-width: 700px) and (max-height: 580px) {
-  #ui:has(> .lesson.on) > .hp {
-    --unit: clamp(9px, 1.67vw, 11px);
-  }
+@media(max-width:700px) and (max-height:580px) {
+  #ui:has(> .lesson.on) > .hp {--u:clamp(.43px,.09vw,.58px);}
 }
-/* On very short lesson screens the two lines of instruction own the top. */
-@media (max-width: 515px) and (max-height: 580px) {
-  #ui:has(> .lesson.on) > .hp {
-    top: auto;
-    bottom: max(4px, env(safe-area-inset-bottom));
-    --unit: 10px;
-  }
+@media(max-width:515px) and (max-height:580px) {
+  #ui:has(> .lesson.on) > .hp {top:auto;bottom:max(5px,env(safe-area-inset-bottom));--u:.5px;}
+}
+@media(prefers-reduced-motion:reduce) {
+  #ui :is(.lifeTrack,.breath,.transform),#ui .yao > * {transition-duration:0s;}
 }
 #ui .bladeTrack {
   position: absolute;

@@ -1,5 +1,5 @@
 // Each full celadon interval pays for one ordinary crossing.
-import { vitals, vial } from './vitals.js';
+import { vitals, vial, qiBrush, endAt } from './vitals.js';
 import { TUNE, isBroken } from './combat/tuning.js';
 import CSS from './ui.css';
 import OPENING from './opening/style.css';
@@ -19,6 +19,9 @@ export class UI {
     const q = (s) => this.el.querySelector(s);
     this.hp = q('.hp');
     this.lifeTrack = q('.lifeTrack');
+    this.lifeEnd = q('.lifeEnd');
+    this.qiBrush = q('.qiBrush');
+    this.readout = q('.dashCount');
     this.breath = q('.breath');
     this.qi = q('.qiTrack');
     this.qiFull = q('.qiFull');
@@ -36,6 +39,8 @@ export class UI {
     this.bladeValue = q('.bladeValue');
     this.bladeLabel = this.blade.querySelector('span');
     this.yao = q('.yao');
+    this.vitalParts = [this.lifeTrack, this.breath, this.focus, this.yao];
+    this.coveringKnot = 0;
     this.capacity = -1;
     this.now = q('.now');
     this.lag = q('.lag');
@@ -65,7 +70,7 @@ export class UI {
 
   life(v, dt) {
     if (v !== this.hv) {
-      // Let even a small hit register before the gold catches up. Healing
+      // Let even a small hit register before the red catches up. Healing
       // never leaves a strip of apparent damage ahead of the new value.
       this.lagWait = v < this.hv ? 0.14 : 0;
       if (v > this.hv) {
@@ -74,6 +79,9 @@ export class UI {
       }
       this.hv = v;
       this.now.style.transform = 'scaleX(' + v + ')';
+      this.lifeEnd.style.transform = endAt(v);
+      this.lifeTrack.classList.toggle('whole', v >= 1);
+      this.lifeTrack.classList.toggle('empty', v <= 0);
       const percent = Math.ceil(v * 100 - 1e-6);
       if (percent !== this.lifePercent) {
         this.lifePercent = percent;
@@ -113,24 +121,38 @@ export class UI {
     const pad = this.g.input.device === 'pad';
     if (this.pad !== pad) {
       this.pad = pad;
+      this.iconWidth = undefined;
       this.dashKey.textContent = pad ? 'B' : 'K';
       this.drinkKey.textContent = pad ? 'LB' : 'H';
       this.ultKey.textContent = pad ? 'RS' : 'U';
     }
-    if (p.mp !== this.lastMp || p.maxMp !== this.lastCapacity) {
+    const paper = (this.g.v?.ink || 0) > 0.5 || (this.g.dream?.id === 'paper' && (this.g.scn?.dawn || 0) < 0.5);
+    if (paper !== this.paper) {
+      this.paper = paper;
+      this.el.classList.toggle('paperCut', paper);
+    }
+    const showCount = this.g.book?.showDashes === true;
+    if (this.showCount !== showCount) {
+      this.showCount = showCount;
+      this.readout.classList.toggle('on', showCount);
+    }
+    const free = !!combat.armed?.gap?.freeQi;
+    if (p.mp !== this.lastMp || p.maxMp !== this.lastCapacity || this.free !== free) {
       if (p.maxMp !== this.lastCapacity) {
+        const { art, ticks } = qiBrush(p.maxMp);
         this.qi.setAttribute('aria-valuemax', p.maxMp);
-        let dividers = '';
-        for (let cost = TUNE.dash; cost < p.maxMp; cost += TUNE.dash)
-          dividers += '<i style="left:' + (cost / p.maxMp) * 100 + '%"></i>';
-        this.ticks.innerHTML = dividers;
+        this.qiBrush.innerHTML = art;
+        this.ticks.innerHTML = ticks;
       }
       const n = Math.floor((p.mp + 1e-6) / TUNE.dash);
-      if (this.dashes !== n || p.maxMp !== this.lastCapacity) {
+      if (this.dashes !== n || p.maxMp !== this.lastCapacity || this.free !== free) {
+        // The last crossing through an armed pillar costs nothing. A player
+        // with an empty reservoir must not be told to wait for qi here.
+        this.free = free;
         this.dashes = n;
-        this.breath.classList.toggle('dry', n === 0);
-        this.dashCount.textContent = '×' + n;
-        this.qiFull.style.transform = 'scaleX(' + (n * TUNE.dash / p.maxMp) + ')';
+        this.breath.classList.toggle('dry', n === 0 && !free);
+        this.dashCount.textContent = free ? '免' : '×' + n;
+        this.qiFull.style.transform = 'scaleX(' + (n * TUNE.dash) / p.maxMp + ')';
       }
       this.lastCapacity = p.maxMp;
       this.lastMp = p.mp;
@@ -148,11 +170,12 @@ export class UI {
       this.iconWidth = undefined;
     }
     const knot = this.g.bossFoe?.knot;
-    if (knot || this.coveringKnot) this.revealKnot(k && knot);
+    if (knot?.aim || combat.tells?.size || this.coveringKnot) this.revealKnot(knot, combat.tells);
     if (k && !flying && this.focusValue !== combat.focus) {
       this.focusValue = combat.focus;
       const value = (combat.focus * 100) / TUNE.focus.max;
       this.ring.style.strokeDashoffset = 100 - value;
+      this.focus.style.setProperty('--wing', 0.62 + 0.0038 * value);
       this.focus.setAttribute('aria-valuenow', value);
       this.focus.classList.toggle('ready', value >= 100);
     }
@@ -189,28 +212,43 @@ export class UI {
     }
   }
 
-  // The charge ring can hide the very knot the player needs to cut.
-  // Measure that icon once per viewport, leaving life and qi in place.
-  revealKnot(knot) {
-    let covered = false;
-    if (knot?.aim && this.focus.getBoundingClientRect) {
-      const { cam, r } = this.g;
-      if (this.iconWidth !== innerWidth || this.iconHeight !== innerHeight) {
+  // A knot or a weapon glint can pass under more than one stroke. Fade
+  // only those layers. Cache screen bounds until the layout changes.
+  revealKnot(knot, tells) {
+    let hidden = 0;
+    if ((knot?.aim || tells?.size) && this.focus.getBoundingClientRect) {
+      if (this.iconWidth !== innerWidth || this.iconHeight !== innerHeight || this.iconLesson !== this.lk) {
         this.iconWidth = innerWidth;
         this.iconHeight = innerHeight;
-        this.iconBox = this.focus.getBoundingClientRect();
+        this.iconLesson = this.lk;
+        this.vitalBounds = this.vitalParts.map((e) => e.getBoundingClientRect?.());
       }
-      const [u, v] = cam.project(r, knot.x, knot.cy);
-      const x = u * innerWidth,
-        y = (1 - v) * innerHeight;
-      const pad = (innerHeight * cam.zoom * 38) / (2 * r.halfH);
-      const { left, right, top, bottom } = this.iconBox;
-      covered = x > left - pad && x < right + pad && y > top - pad && y < bottom + pad;
+      const { cam, r } = this.g;
+      const cover = (x, y, radius) => {
+        if (!Number.isFinite(x + y)) return;
+        const [u, v] = cam.project(r, x, y);
+        const sx = u * innerWidth,
+          sy = (1 - v) * innerHeight;
+        const pad = (innerHeight * cam.zoom * radius) / (2 * r.halfH);
+        for (let i = 0; i < this.vitalBounds.length; i++) {
+          const rect = this.vitalBounds[i];
+          if (!rect || rect.width === 0) continue;
+          if (sx > rect.left - pad && sx < rect.right + pad && sy > rect.top - pad && sy < rect.bottom + pad)
+            hidden |= 1 << i;
+        }
+      };
+      if (knot?.aim) cover(knot.x, knot.cy, 39);
+      if (tells?.size)
+        for (const [e, tell] of tells) {
+          const tip = tell.point ? tell.point() : e.rig?.j?.tip;
+          if (tip) cover(tip[0], tip[1], tell.melee ? 44 : 31);
+        }
     }
-    if (this.coveringKnot !== covered) {
-      this.coveringKnot = covered;
-      this.focus.classList.toggle('behindKnot', covered);
-    }
+    if (hidden === this.coveringKnot) return;
+    for (let i = 0; i < this.vitalParts.length; i++)
+      if ((hidden ^ this.coveringKnot) & (1 << i))
+        this.vitalParts[i].classList.toggle('behindKnot', !!(hidden & (1 << i)));
+    this.coveringKnot = hidden;
   }
 
   shortBreath() {
@@ -227,6 +265,7 @@ export class UI {
   flasks(max, n, low) {
     if (!max) n = 0;
     if (this.capacity === max && this.flaskCount === n && this.low === low) return;
+    if (this.capacity !== max || Boolean(this.flaskCount) !== Boolean(n)) this.iconWidth = undefined;
     if (this.capacity !== max) {
       this.capacity = max;
       this.bottles.innerHTML = vial.repeat(max);

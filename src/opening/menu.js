@@ -84,6 +84,7 @@ export class Title {
     return (
       act('sound', '声音', '开') +
       act('quality', '画面', '清晰') +
+      act('counts', '穿行次数', this.g.book.showDashes ? '开' : '关') +
       act('challenge', '难度', this.g.challenge ? '挑战' : '普通') +
       '<div class="difficultyNote">' +
       (this.g.challenge ? '首领先攻，等收招露出破绽' : '破刃后，留有更长的追击时间') +
@@ -148,6 +149,7 @@ export class Title {
     if (this.page !== 'options') return;
     const state = {
       sound: this.g.snd.muted ? '关' : '开',
+      counts: this.g.book.showDashes ? '开' : '关',
       challenge: this.g.challenge ? '挑战' : '普通',
       quality: this.g.r.detail.native ? '清晰' : '原版',
       screen: document.fullscreenElement ? '开' : '关',
@@ -161,6 +163,10 @@ export class Title {
   toggle(kind) {
     const g = this.g;
     if (kind === 'sound') g.key('mute');
+    if (kind === 'counts') {
+      g.book.showDashes = !g.book.showDashes;
+      g.save.keep();
+    }
     if (kind === 'challenge') {
       g.book.challenge = g.challenge = !g.challenge;
       g.save.keep();

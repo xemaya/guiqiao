@@ -6,7 +6,7 @@ import { TUNE } from '../src/combat/tuning.js';
 const { g, bot } = await boot();
 const { ui, player: p, combat: c } = g;
 
-test('血槽立刻扣血，短暂停留的金色滞后随即回落，喝药不留一段假血', () => {
+test('血槽立刻扣血，短暂停留的朱砂余痕随即回落，喝药不留一段假血', () => {
   ui.life(1, 0);
   ui.life(0.65, 0.05);
   assert.equal(ui.now.style.transform, 'scaleX(0.65)');
@@ -25,13 +25,20 @@ test('成长后气量和整次穿行分开显示，不足一整格的尾段不�
   bot.play(9100, 'four');
   for (const max of [100, 110, 120, 130, 140, 150, 160]) {
     p.maxMp = max;
-    for (const [mp, count] of [[0, 0], [24.99, 0], [25 - 1e-7, 1], [49.99, 1], [50, 2], [max, Math.floor(max / 25)]]) {
+    for (const [mp, count] of [
+      [0, 0],
+      [24.99, 0],
+      [25 - 1e-7, 1],
+      [49.99, 1],
+      [50, 2],
+      [max, Math.floor(max / 25)],
+    ]) {
       p.mp = mp;
       ui.combat(p, c);
       assert.equal(ui.dashCount.textContent, '×' + count);
       assert.equal(ui.breath.classList.contains('dry'), !p.canDash);
-      assert.equal(ui.qiNow.style.transform, 'scaleX(' + (mp / max) + ')');
-      assert.equal(ui.qiFull.style.transform, 'scaleX(' + (count * TUNE.dash / max) + ')');
+      assert.equal(ui.qiNow.style.transform, 'scaleX(' + mp / max + ')');
+      assert.equal(ui.qiFull.style.transform, 'scaleX(' + (count * TUNE.dash) / max + ')');
       assert.equal(ui.ticks.innerHTML.match(/<i /g)?.length, Math.ceil(max / 25) - 1);
     }
   }
@@ -92,4 +99,92 @@ test('未学化蝶不露图标，满槽、手柄键、剧情隐藏与退出化�
   assert.equal(ui.yao.style.opacity, 0);
   ui.show(true);
   assert.equal(ui.hp.style.opacity, 1);
+});
+
+test('一笔 · 不足一次的尾段单独落笔，回气只移动断口，免费断柱不会报气尽', () => {
+  bot.play(9100, 'four');
+  const brush = ui.qiBrush;
+  for (let max = 100; max <= 160; max += 10) {
+    p.maxMp = p.mp = max;
+    ui.combat(p, c);
+    const shape = brush.innerHTML;
+    assert(!/NaN|Infinity|undefined/.test(shape));
+    assert.equal(/class="tail"/.test(ui.ticks.innerHTML), max % TUNE.dash !== 0);
+    for (let i = 0; i <= max; i++) {
+      p.mp = i;
+      ui.combat(p, c);
+      assert.equal(brush.innerHTML, shape);
+      assert.equal(ui.dashes, Math.floor(i / TUNE.dash));
+      assert.equal(ui.breath.classList.contains('dry'), i < TUNE.dash);
+    }
+  }
+  p.mp = 0;
+  ui.combat(p, { ...c, armed: { gap: { freeQi: true } } });
+  assert.equal(ui.dashCount.textContent, '免');
+  assert(!ui.breath.classList.contains('dry'));
+  ui.combat(p, c);
+  assert.equal(ui.dashCount.textContent, '×0');
+  assert(ui.breath.classList.contains('dry'));
+});
+
+test('一笔 · 计数初始关闭，选项持久化且不改战斗进度', () => {
+  const check = { id: 'kun', x: 11330, combat: { pillars: 15, heavy: true } };
+  g.save.put(check);
+  g.flow.home();
+  const go = (k) => g.menu.btns.find((b) => b.dataset.a === k).onclick();
+  go('options');
+  assert(!g.book.showDashes);
+  for (const value of [true, false]) {
+    go('counts');
+    ui.combat(p, c);
+    assert.equal(ui.readout.classList.contains('on'), value);
+    assert.equal(JSON.parse(localStorage.getItem('guiqiao.book')).showDashes, value);
+    assert.deepEqual(JSON.parse(localStorage.getItem('guiqiao.v1')), check);
+  }
+});
+
+test('一笔 · 宣纸转墨，回到苇岸即复原，画面和药瓶独立避让线结与红白光', () => {
+  bot.play(9100, 'four');
+  g.v.ink = 0.9;
+  ui.combat(p, c);
+  assert(ui.el.classList.contains('paperCut'));
+  g.v.ink = 0;
+  ui.combat(p, c);
+  assert(!ui.el.classList.contains('paperCut'));
+  let reads = 0;
+  const px = innerWidth * 0.5,
+    py = innerHeight * 0.5;
+  const boxes = [ui.lifeTrack, ui.breath, ui.focus, ui.yao];
+  const real = g.cam.project;
+  boxes.forEach((e, i) => {
+    e.getBoundingClientRect = () => {
+      reads++;
+      return {
+        left: px + i * 126 - 10,
+        right: px + i * 126 + 10,
+        top: py - 10,
+        bottom: py + 10,
+        width: 20,
+        height: 20,
+      };
+    };
+  });
+  g.cam.project = (_, x, y) => [x / innerWidth, 1 - y / innerHeight];
+  ui.iconWidth = undefined;
+  const covered = () => boxes.map((e) => e.classList.contains('behindKnot'));
+  try {
+    ui.revealKnot({ aim: true, x: px, cy: py }, new Map([[{}, { point: () => [px + 3 * 126, py], red: true }]]));
+    assert.deepEqual(covered(), [true, false, false, true]);
+    for (let i = 0; i < 50; i++) ui.revealKnot({ aim: true, x: px + 126, cy: py });
+    assert.deepEqual(covered(), [false, true, false, false]);
+    assert.equal(reads, 4);
+    ui.revealKnot(null, new Map([[{ rig: { j: { tip: [px + 126 * 2, py] } } }, { melee: true }]]));
+    assert.deepEqual(covered(), [false, false, true, false]);
+    ui.revealKnot(null);
+    assert(!covered().some(Boolean));
+  } finally {
+    for (const e of boxes) delete e.getBoundingClientRect;
+    g.cam.project = real;
+    ui.iconWidth = undefined;
+  }
 });
