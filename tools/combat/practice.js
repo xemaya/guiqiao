@@ -1,5 +1,6 @@
 // Harness for a single player. Only this entrypoint can pre-fill the ultimate or try rank presets.
 import { Game } from '../../src/game.js';
+import { Display } from '../../src/display.js';
 import dingLevel from '../../src/dreams/ding/level.js';
 import { CLASSIC, CLEAR } from '../../src/detail.js';
 import { seed } from '../../src/util.js';
@@ -18,6 +19,7 @@ const rooms = [
 class Practice extends Game {
   async boot() {
     this.fast = true;
+    this.challenge = false;
     this.mode = 'boot';
     this.hush = true;
     this.book = this.save.book = { seen: {}, slips: {}, drunk: 3 };
@@ -92,13 +94,14 @@ class Practice extends Game {
       if (e.code === 'KeyG') $('#levels').click();
     });
     this.room(START_BUTTERFLY || location.hash === '#butterfly' ? 5 : 0);
-    this.loop(performance.now());
+    this.display = new Display(this);
+    this.r.onResize = () => this.display.redraw();
   }
 
   // This rehearsal skips story waits, but should still respect a slow GPU.
-  tick(real) {
+  render(real) {
     if (this.fast && this.mode === 'play' && real > 0) this.pace.step(real);
-    super.tick(real);
+    super.render(real);
   }
 
   room(index) {

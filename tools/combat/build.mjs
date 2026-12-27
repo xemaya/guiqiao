@@ -14,6 +14,9 @@ const resources = [
   'cast_foes',
   'cast_ding',
   'cast_carve',
+  'cast_valley',
+  'close/omens',
+  'close/wards',
   'far_mulberry',
   'far_jade',
   'far_ribs',
@@ -27,6 +30,7 @@ const resources = [
   'mid_grove',
   'tree_sang',
   'yao',
+  'opening/wing',
 ];
 const files = {};
 for (const key of resources)
@@ -63,8 +67,8 @@ const result = await build({
         es.onLoad({ filter: /\.css$/ }, async ({ path }) => ({
           loader: 'text',
           contents: (await readFile(path, 'utf8')).replace(
-            'url(assets/art/yao.webp)',
-            'url(data:image/webp;base64,' + files.yao + ')',
+            /url\(assets\/art\/(yao|opening\/wing)\.webp\)/g,
+            (_, key) => 'url(data:image/webp;base64,' + files[key] + ')',
           ),
         }));
         es.onLoad({ filter: /src\/sound\.js$/ }, () => ({

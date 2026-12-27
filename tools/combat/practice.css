@@ -290,6 +290,6 @@
     top: 57px;
   }
   #ui .yao {
-    top: 97px;
+    top: calc(57px + 61 * var(--u));
   }
 }
