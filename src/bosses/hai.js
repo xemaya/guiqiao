@@ -71,6 +71,14 @@ export class Hai extends Mid {
     return this.lit_ && !this.over ? this.lines[this.lit_.k] : null;
   }
 
+  get challengeWindow() {
+    return !!this.g.challenge && !!this.lit_ && !this.over;
+  }
+
+  get blocksUltimate() {
+    return this.g.challenge && !this.lit_;
+  }
+
   get lost() {
     return PARTS.filter((k) => !this.has[k]).length;
   }
@@ -147,6 +155,7 @@ export class Hai extends Mid {
     if (this.has.neck) L.push('shuai');
     if (this.has.spine) L.push('ta');
     if (!this.has.leg) L.push('tuo');
+    if (this.g.challenge) return L[(L.indexOf(this.last) + 1) % L.length];
     this.did = this.did || {};
     // from far off it charges, if it did not just do that
     const far = this.has.leg && this.last !== 'chong' && Math.abs(this.g.player.x - this.x) > 560,
@@ -190,13 +199,13 @@ export class Hai extends Mid {
       this.vx = run ? f * N.chong.v : damp(this.vx, 0, this.foiled ? 13 : 7, dt);
       this.mod.body = Math.sin(t * 24) * 0.05;
       if (run && (t * 20) % 2 < 1) g.fx.dust(this.x - f * 130, this.y, 2, -f);
-      if (run && !done && this.strike([this.x + f * 130, this.y + 96, 130, 80], N.chong.d, true)) done = 1;
+      if (run && !done) done = this.strike([this.x + f * 130, this.y + 96, 130, 80], N.chong.d, true);
       this.going = run;
     };
     while (t < end + 0.28) yield 0.02;
     this.going = false;
     this.still();
-    if (this.foiled) yield* this.show('leg');
+    if (this.foiled || (g.challenge && (done !== 'hit' || g.tries >= 2))) yield* this.show('leg');
     else {
       this.to_('stand', { head: -0.2 }, 6);
       yield 0.27;
@@ -219,10 +228,11 @@ export class Hai extends Mid {
     this.tick = (dt) => {
       t += dt;
       this.vx = damp(this.vx, 0, 8, dt);
-      if (t < 0.13 && !done && this.strike([this.x + f * 250, this.y + 104, 150, 90], N.shuai.d, false)) done = 1;
+      if (t < 0.13 && !done) done = this.strike([this.x + f * 250, this.y + 104, 150, 90], N.shuai.d, false);
     };
     yield 0.44;
     this.still();
+    if (g.challenge && (done !== 'hit' || g.tries >= 2)) yield* this.show('neck');
   }
 
   // 踏地: up on its hind legs, and down where the ground has already said so
@@ -270,6 +280,11 @@ export class Hai extends Mid {
     };
     yield 0.46;
     this.still();
+    if (g.challenge && this.turned) {
+      const k = this.turned;
+      this.turned = null;
+      yield* this.show(k);
+    }
   }
 
   // ---- the lines
@@ -277,7 +292,10 @@ export class Hai extends Mid {
   *show(k) {
     if (!this.has[k]) return;
     const g = this.g,
-      T = N.open + (g.tries || 0) * 0.35;
+      T = g.challenge ? (k === 'leg' ? 1.45 : 1.75) + Math.min(g.tries, 5) * 0.22 : N.open + (g.tries || 0) * 0.35;
+    // The line itself is the receipt. It survives its glow going out; a
+    // later cut cannot spend the same joint twice.
+    if (g.challenge) this.lines[k].exposed = this.has[k];
     this.lit_ = { k, t: T, T };
     this.chips = 0;
     this.still();
@@ -307,7 +325,7 @@ export class Hai extends Mid {
 
   onBreak() {
     super.onBreak();
-    this.aim = this.lit_ = null;
+    this.aim = this.lit_ = this.turned = null;
     this.going = false;
   }
 
@@ -325,6 +343,10 @@ export class Hai extends Mid {
     if (this.over || this.st === 'stun' || this.lit_) return;
     this.met = fine ? 2 : 1;
     this.rig.squash(1.4);
+    if (this.g.challenge) {
+      if (this.move === 'tuo') this.turned = this.has.neck ? 'neck' : fine ? 'spine' : null;
+      return;
+    }
     if (this.has.neck) this.opens('neck');
     else if (fine) this.opens(this.has.leg ? 'leg' : 'spine');
   }
@@ -345,7 +367,7 @@ export class Hai extends Mid {
     this.rig.squash(heavy ? 1.2 : 0.4);
     g.sfx('qing', 1 + (this.chips % 5));
     this.spent(0.34 * k);
-    if (this.lit_ || this.st !== 'fight' || this.move) return;
+    if (g.challenge || this.lit_ || this.st !== 'fight' || this.move) return;
     this.chips += k;
     if (this.chips >= N.chip) this.opens(PARTS.find((n) => this.has[n]));
   }
@@ -367,7 +389,12 @@ export class Hai extends Mid {
 
   onCut(n, lines, ins, gold, L = []) {
     if (this.over) return false;
-    const S = L.filter((s) => s.gap && s.gap.src === this);
+    const S = L.filter(
+      ({ gap }) =>
+        gap &&
+        gap.src === this &&
+        (!this.g.challenge || (gap === this.lines[gap.part] && gap.exposed === this.has[gap.part])),
+    );
     this.marks.length = 0;
     if (!S.length) {
       // Keep the ordinary refusal cadence. Put the callout above the three jade markers.
@@ -392,8 +419,8 @@ export class Hai extends Mid {
 
   // 化蝶 finds a joint by itself: the one whose turn it is
   onButterfly() {
-    if (this.over) return false;
-    this.part(PARTS.find((k) => this.has[k]));
+    if (this.over || this.blocksUltimate) return false;
+    this.part(this.g.challenge ? this.lit_.k : PARTS.find((k) => this.has[k]));
     return true;
   }
 

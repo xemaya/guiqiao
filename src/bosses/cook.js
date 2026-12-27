@@ -46,6 +46,7 @@ const N = {
   },
   crushed: { hp: 230, poise: 5 }, // a stone on his head
   own: 170, // her sheath through his own line
+  jointShare: 0.045, // in challenge, two true threads plus a full opening cover a 34% act
   // 有间: he is put together like everything else in the hall. After every blow he settles, and the line between his joints shows, each time at another slant.
   // A dash along it and the sheath take one; so does a stone on his head. Across it her blade finds nothing but bone
   guard: {
@@ -68,6 +69,13 @@ const N = {
   ],
 };
 const SLOPE = 0.72;
+// Set the line of attack first, then finish the pair before wiping the blade.
+const PAIRS = [
+  null,
+  ['dao', 'pi', 'zu', 'zou'],
+  ['lian', 'pi', 'dao', 'you'],
+  ['dao', 'sang', 'zu', 'you', 'lian', 'pi'],
+];
 
 export class Cook extends Keeper {
   static is = {
@@ -141,6 +149,15 @@ export class Cook extends Keeper {
     this.run(this.think(w));
   }
 
+  get challengeWindow() {
+    return !!this.g.challenge && !this.over && !this.parting && !this.open && this.vis > 0;
+  }
+
+  get challengeCue() {
+    if (this.own_ && this.g.player.seams.some((s) => s.gap === this.own_)) return '按 L 归鞘';
+    if (this.challengeWindow) return Math.abs(this.gapA) >= SLOPE ? '顺斜缝穿' : '顺横缝穿';
+  }
+
   *think(w) {
     const g = this.g,
       slow = this.by(N.slow);
@@ -164,6 +181,27 @@ export class Cook extends Keeper {
       d = Math.abs(p.x - this.x),
       air = p.y > 150,
       S = hanging(p);
+    if (g.challenge) {
+      const order = PAIRS[this.phase],
+        i = this.stroke || 0;
+      let m = this.force || order[i];
+      this.force = null;
+      if (m === 'you' && !S.length) m = 'zou';
+      if (m === 'zu' && g.rule(Stones).list.some((q) => q.temp && !q.open)) m = 'dao';
+      this.stroke = (i + 1) % order.length;
+      this.last1 = m;
+      this.closing = i % 2 === 1;
+      yield* this[m](slow);
+      if (this.closing && this.left > 0) {
+        this.closing = false;
+        this.vx = 0;
+        this.to_('wipe', null, 9);
+        this.settle();
+        while (this.vis > 0) yield 0.02;
+      }
+      this.next(this.by(N.rest));
+      return;
+    }
     let set = this.by(N.moves).filter((m) => m !== this.last1 && m !== this.last2);
     if (g.rule(Stones).list.some((q) => q.temp && !q.open)) set = set.filter((m) => m !== 'zu');
     if (S.length < 1) set = set.filter((m) => m !== 'you');
@@ -188,7 +226,7 @@ export class Cook extends Keeper {
 
   // the blow is over and his joints come to rest: there is the line
   settle() {
-    this.vis = N.show;
+    this.vis = this.g.challenge ? 1.12 + Math.min(this.g.tries, 5) * 0.15 : N.show;
     this.sets = (this.sets || 0) + 1;
     const L = this.by(N.slant);
     this.gapA = this.slant(L[this.sets % L.length] * SLOPE * sign(this.x - this.g.player.x || 1));
@@ -506,8 +544,10 @@ export class Cook extends Keeper {
     }
     this.vx = 0;
     this.to_('wipe', null, 9);
-    this.bare(N.sang.bare);
-    yield 1.9;
+    if (!this.g.challenge) {
+      this.bare(N.sang.bare);
+      yield 1.9;
+    }
   }
 
   // he stands still, and the line through him shows
@@ -524,6 +564,23 @@ export class Cook extends Keeper {
         : null;
   }
 
+  recover() {
+    super.recover();
+    // One extra slant if she missed the follow-up. A new act has a fresh pair.
+    if (this.g.challenge && this.brokenPhase === this.phase) this.left = 1;
+  }
+
+  onParry(p, fine) {
+    const finish = this.g.challenge && this.st === 'fight' && this.closing && fine;
+    super.onParry(p, fine);
+    if (finish && this.off && !this.over) {
+      // Turning his finishing stroke replaces its recovery with the same
+      // visible joint. The parry itself has not broken a layer.
+      this.settle();
+      this.stunT = this.vis;
+    }
+  }
+
   onThread(p) {
     if (super.onThread(p)) return true;
     this.g.sfx('qing', 6);
@@ -538,9 +595,11 @@ export class Cook extends Keeper {
     this.rig.flash = 0.1;
     this.hurtBy(N.crushed.hp);
     g.sfx('hitBig');
-    if (this.over) return;
+    // A stone landing on a broken guard still does damage. Replacing the
+    // opening with a recoil would skip recover() and leave zero joints.
+    if (this.over || this.open) return;
     this.poise += N.crushed.poise;
-    this.vis = Math.max(this.vis, 1.6);
+    if (!g.challenge) this.vis = Math.max(this.vis, 1.6);
     if (this.wear(1)) return;
     this.gapA = this.slant(this.gapA);
     this.halt();
@@ -553,15 +612,20 @@ export class Cook extends Keeper {
   // on his knees he cannot be brought to his knees
   onCut(n, lines, ins, gold, L = []) {
     if (this.parting) return super.onCut(n, lines, ins, gold, L);
-    if (L.some((s) => s.gap && s.gap.src === this)) {
+    if (L.some((s) => s.gap?.src === this && (!this.g.challenge || s.gap === this.own_))) {
       this.whole = !this.open;
-      this.hurtBy(N.own);
+      // A perfect parry puts him briefly in 'stun'. Pay the same joint
+      // reward there as in a natural recovery, before the actual breach.
+      this.hurtBy(this.g.challenge ? (this.maxHp * N.jointShare) / (this.st === 'stun' ? 1.35 : 1) : N.own);
       this.whole = false;
       this.vis = 0;
+      if (this.g.challenge) this.own_ = null;
       this.g.sfx('jie', 5);
       this.g.fx.ring(this.x, this.cy, 200, GOLD, 1.6, 0.4);
       rubble(this.g, this.x, this.y + 130, 2);
-      if (this.over || this.wear(1)) return false;
+      // A joint that already took him into the next act must not offer
+      // a zero-damage opening against the phase floor.
+      if (this.over || (this.g.challenge && this.due(N.turn) > this.phase) || this.wear(1)) return false;
     }
     const down = this.st === 'stun',
       k = this.poise;
@@ -572,10 +636,18 @@ export class Cook extends Keeper {
   }
   stagger(t) {
     super.stagger(t);
-    if (t !== undefined) this.bare(2.4);
+    if (t !== undefined && !this.g.challenge) this.bare(2.4);
   }
 
   onBreak() {
+    if (this.g.challenge) {
+      this.closing = false;
+      if (this.open || this.over) {
+        if (this.open) this.brokenPhase = this.phase;
+        this.stroke = this.vis = 0;
+        this.own_ = null;
+      }
+    }
     this.line = null;
     this.ghost = 0;
     this.float = 0;
@@ -589,6 +661,10 @@ export class Cook extends Keeper {
       p = g.player;
     g.haz = g.haz.filter((h) => !h.curtain);
     this.recover();
+    if (g.challenge) {
+      this.stroke = this.vis = 0;
+      this.own_ = null;
+    }
     if (ph === 2) {
       p.ctl = false;
       p.vx = 0;
@@ -613,14 +689,14 @@ export class Cook extends Keeper {
       yield 1.15;
       g.cam.look = null;
       p.ctl = true;
-      this.force = 'lian';
+      if (!g.challenge) this.force = 'lian';
     } else {
       this.to_('dance', null, 14);
       g.sfx('gong');
       g.v.flash = 0.6;
       yield 0.5;
       this.bark(this.script.p3);
-      this.force = 'sang';
+      if (!g.challenge) this.force = 'sang';
       yield 0.5;
     }
     this.next(0.35);

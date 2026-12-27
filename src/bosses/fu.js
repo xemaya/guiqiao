@@ -295,7 +295,27 @@ export class Fu extends Keeper {
     yield* this.do_(this.force || this.choose());
   }
 
+  get challengeWindow() {
+    if (!this.g.challenge || this.over || this.st !== 'fight') return false;
+    return this.phase === 1 ? this.move === 'li' && !!(this.ridge || this.fin > 0.2) : !!(this.inhale || this.biting);
+  }
+
+  get challengeCue() {
+    if (this.phase === 1) {
+      if (this.veins.list.some((q) => q.st === 'wet')) return '站到泥后';
+      return '穿脉归鞘';
+    }
+    if (this.biting || (this.move === 'tun' && this.g.combat.tells.get(this)?.melee)) return '格开合口';
+    if (this.move === 'pao') return '留泡等吸气';
+  }
+
   choose() {
+    if (this.g.challenge) {
+      // The first tail can be parried and the beads turned. Only the
+      // subsequent plough can plant him in the mud.
+      const round = ['wei', 'zhu', 'li', 'yue', 'li'];
+      return round[this.n++ % round.length];
+    }
     // The leading fin lashes the bank once. There is still time for a
     // fresh patch of mud to catch the plough immediately afterwards.
     if (!this.last) return 'wei';
@@ -563,7 +583,10 @@ export class Fu extends Keeper {
     const g = this.g;
     if (this.over) return;
     this.fl = 0.08;
-    if (this.inhale && q instanceof Bubble && (q.inBreath || this.g.tries >= 2)) {
+    // A bubble sent back during the inhale can arrive as his jaw closes.
+    // Other bubbles from that breath cannot break a newly recovered guard.
+    const bubble = q instanceof Bubble && (!this.g.challenge || q.breath === this.breachCount);
+    if (bubble && ((this.inhale && (q.inBreath || this.g.tries >= 2)) || (this.g.challenge && q.inBreath))) {
       froth(g, ...this.mouth, 12);
       return this.choke();
     }
@@ -616,7 +639,10 @@ export class Fu extends Keeper {
       );
     };
     while (t < w + 0.15) yield 0.03;
-    yield* this.do_(this.force || ['lang', 'pao', 'tun', 'bai', 'pao', 'tun'][this.swum++ % 6]);
+    const waves = this.g.challenge
+      ? ['lang', 'bai', 'pao', 'tun', 'bai', 'pao', 'tun']
+      : ['lang', 'pao', 'tun', 'bai', 'pao', 'tun'];
+    yield* this.do_(this.force || waves[this.swum++ % waves.length]);
   }
 
   // he goes and stands d away from her, at this height, looking at her
@@ -672,6 +698,7 @@ export class Fu extends Keeper {
           v: 165,
           life: 9,
           r: 33,
+          breath: this.breachCount,
           dmg: N.pao.d,
           turn: 2.2,
         }),
@@ -753,7 +780,7 @@ export class Fu extends Keeper {
 
   onParry(p, fine) {
     if (this.over || this.st === 'stun') return;
-    if (this.biting && fine) {
+    if (this.biting && (fine || (this.g.challenge && this.g.tries >= 3))) {
       this.whole = true;
       this.hurtBy(52);
       this.whole = false;
@@ -1153,9 +1180,14 @@ export class Veins extends Rule {
     return this.o && !this.over && !this.o.over && this.o.st !== 'intro';
   }
 
-  // is there mud anywhere
+  // The drawing and the collision use the same lifetime. A vein opened
+  // at the first fin must still be visible through the extra attack.
+  get wetTime() {
+    return N.vein.wet + (this.g.challenge ? 2.5 + Math.min(this.g.tries, 4) * 0.45 : 0);
+  }
+
   get wet() {
-    return this.list.some((v) => v.st === 'wet' && v.t < N.vein.wet - 2.4);
+    return this.list.some((v) => v.st === 'wet' && v.t < this.wetTime - 2.4);
   }
 
   nearest(x) {
@@ -1183,8 +1215,9 @@ export class Veins extends Rule {
   step(dt) {
     if (!this.o) return;
     for (const v of this.list) v.t += dt;
-    if (this.o.move === 'li') for (const v of this.list) if (v.st === 'wet') v.t = Math.min(v.t, N.vein.wet - 0.7); // it holds as long as he is on his way
-    for (const v of this.list) if (v.st === 'wet' && v.t > N.vein.wet) v.spend();
+    const wet = this.wetTime;
+    if (this.o.move === 'li') for (const v of this.list) if (v.st === 'wet') v.t = Math.min(v.t, wet - 0.7);
+    for (const v of this.list) if (v.st === 'wet' && v.t > wet) v.spend();
     if (this.list.some((v) => v.st !== 'gone')) return;
     if (Math.min(...this.list.map((v) => v.t)) < N.vein.back) return;
     const v = this.list.slice().sort((a, b) => b.t - a.t)[0];
@@ -1249,7 +1282,7 @@ class Vein {
   }
 
   get coverage() {
-    return clamp(this.t * 3) * clamp((N.vein.wet - this.t) * 1.5);
+    return clamp(this.t * 3) * clamp((this.R.wetTime - this.t) * 1.5);
   }
 
   draw(b, on) {

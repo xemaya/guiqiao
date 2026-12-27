@@ -90,6 +90,16 @@ const ACTS = [
   { answer: '格袖或返花', tell: { big: '那两重水袖', k: [['J'], '格白袖，或把花打回去'] } },
 ];
 
+// In challenge each act has a lead-in and an answer. The actor keeps
+// his original wind-ups. Turning one stroke never skips the next act.
+const EXCHANGES = [
+  null,
+  ['leap', 'stab', 'leap', 'spear'],
+  ['sweep', 'bind', 'bloom', 'bind'],
+  ['leap', 'faces', 'whirl', 'faces'],
+  ['rain', 'reel', 'gust'],
+];
+
 const GIVES = ['stab', 'spear', 'bind', 'faces', 'reel'], // what she can take silk off him with
   COLUMN = 521, // from the middle of the stage to the red column on its right
   // what a part is called, what flies about when it begins, and its light
@@ -217,6 +227,28 @@ export class Actor extends Keeper {
     this.run(this.think(w));
   }
 
+  get challengeWindow() {
+    const g = this.g;
+    if (!g.challenge || this.st !== 'fight' || this.over) return false;
+    if (this.faced || this.thrusting) return true;
+    if (this.last === 'bind') return this.lash.some((q) => q.k >= 0.24);
+    if (this.last === 'stab' || this.last === 'reel' || this.last === 'spear') {
+      if (this.lash.length || g.combat.tells.get(this)?.melee) return true;
+    }
+    return (
+      this.phase === 4 &&
+      g.haz.some((h) => h.from === this && h.petal && h.fan?.costume === this.costume && !h.fan.torn && !h.back)
+    );
+  }
+
+  get challengeCue() {
+    if (this.g.player.seams.some((s) => s.silk === this.costume || s.faceCostume === this.costume)) return '按 L 归鞘';
+    if (this.drop) return '避开落点';
+    if (this.floor) return '跳过低扫';
+    if (this.faced) return '看水中倒影';
+    if (this.level_) return '等袖绷直';
+  }
+
   *think(w) {
     const g = this.g,
       slow = this.by(N.slow);
@@ -250,6 +282,21 @@ export class Actor extends Keeper {
     }
     const d = Math.abs(g.player.x - this.x),
       air = g.player.y > 150;
+    if (g.challenge && !this.force) {
+      const order = EXCHANGES[this.phase];
+      const i = this.exchange || 0;
+      let m = order[i];
+      this.exchange = (i + 1) % order.length;
+      if (d > N.far[0] || air) {
+        if (m === 'spear') m = 'stab';
+        if (m === 'whirl') m = 'leap';
+      }
+      this.met = 0;
+      this.last = m;
+      yield* this[m](slow);
+      this.next(this.by(N.rest));
+      return;
+    }
     const all = this.by(N.moves).filter((s) => s !== this.last);
     let set = all;
     if (d > N.far[0]) set = set.filter((s) => !N.far[1].includes(s));
@@ -487,6 +534,7 @@ export class Actor extends Keeper {
       this.tick = (dt) => {
         t += dt;
         this.vx = damp(this.vx, 0, last ? 7 : 10, dt);
+        if (g.challenge) this.thrusting = t < 0.14 && !done;
         if (
           t < 0.14 &&
           !done &&
@@ -777,7 +825,7 @@ export class Actor extends Keeper {
         if (q.done && p.hp < hp) p.vx = -f * B.pull;
       }
     };
-    yield 0.13 + B.hang;
+    yield 0.13 + B.hang + (g.challenge ? Math.min(g.tries, 4) * 0.15 : 0);
     t = 0;
     this.tick = (dt) => {
       t += dt;
@@ -802,6 +850,7 @@ export class Actor extends Keeper {
   }
 
   onBreak() {
+    if (this.g.challenge) this.thrusting = this.landing = false;
     this.lash = [];
     this.unface();
     this.aimAt = this.floor = this.level_ = this.drop = this.rains = this.wheel = null;
@@ -813,13 +862,18 @@ export class Actor extends Keeper {
   }
 
   onCut(n, lines, ins, gold, L = []) {
-    const g = this.g;
-    if (!this.over && this.st !== 'stun' && (this.lash.length || L.some((s) => s.silk === this.costume))) {
+    const g = this.g,
+      silk = L.some((s) => s.silk === this.costume),
+      canCut = this.st !== 'stun' || (g.challenge && this.off && silk);
+    if (!this.over && canCut && (this.lash.length || silk)) {
       for (const [x, y] of this.lash[0]?.pts || []) if (chance(0.7)) g.fx.petals(x, y, 1, BLUSH, 200, 0.2);
       this.poise += N.cut;
-      if (L.some((s) => s.silk === this.costume) || this.across(L)) this.tear(1);
+      if (silk || (!g.challenge && this.across(L))) this.tear(1);
     }
-    if (this.faced) this.found();
+    // A seam tied before the faces appeared cannot guess the real one.
+    // A genuine crossing still counts if his masks vanished before L.
+    if (g.challenge ? !this.over && !this.open && L.some((s) => s.faceCostume === this.costume) : this.faced)
+      this.found();
     return super.onCut(n, lines, ins, gold, L);
   }
 
@@ -841,6 +895,10 @@ export class Actor extends Keeper {
   // not on the renderer: the actor can retract the silk before the click.
   crossed(s) {
     super.crossed(s);
+    if (this.g.challenge) {
+      if (this.faced && s.hits.has(this)) s.faceCostume = this.costume;
+      if (this.last !== 'bind' && this.last !== 'stab' && this.last !== 'reel') return;
+    }
     if (this.parting || this.over || this.st !== 'fight' || !this.lash.length || !this.across([s])) return;
     s.silk = this.costume;
     s.hits.add(this);
@@ -883,8 +941,10 @@ export class Actor extends Keeper {
 
   onParry(p, fine) {
     if (this.over || this.st === 'stun') return;
+    // Capture contact before a precise parry clears the pose.
+    const silk = !this.g.challenge || this.challengeWindow;
     super.onParry(p, fine);
-    if (!this.over) this.tear(fine ? 1 : 0.5);
+    if (!this.over && silk) this.tear(fine || (this.g.challenge && this.g.tries >= 3) ? 1 : 0.5);
   }
 
   finish() {
@@ -1015,7 +1075,11 @@ export class Actor extends Keeper {
     this.costume++;
     this.recover();
     this.g.sfx('silk');
-    if (this.by(N.moves).includes('whirl')) this.force = 'whirl';
+    if (this.g.challenge) {
+      // A second opening in the same costume only needs one fresh tear.
+      this.exchange = 0;
+      this.left = 1;
+    } else if (this.by(N.moves).includes('whirl')) this.force = 'whirl';
   }
 
   *turn(ph) {
@@ -1038,7 +1102,8 @@ export class Actor extends Keeper {
     // Carry the change of costume across the stage, even when cornered.
     yield* glide(this, roomFor(this, 480, 325), 0.72);
     this.bark(this.script['p' + ph]);
-    this.force = N.first[ph];
+    if (g.challenge) this.exchange = 0;
+    else this.force = N.first[ph];
     this.sinceFaces = 9;
     this.next(0.3);
   }

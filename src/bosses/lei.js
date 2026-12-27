@@ -43,6 +43,13 @@ const N = {
   },
 };
 
+// After two defeats the same timing that deflects a ring also sends it home.
+class ForgivingRing extends Ring {
+  onParry(p) {
+    super.onParry(p, true);
+  }
+}
+
 export class Lei extends Mid {
   static is = {
     name: N.name,
@@ -53,8 +60,13 @@ export class Lei extends Mid {
 
   constructor(g, o) {
     super(g, o, N);
+    if (g.challenge)
+      this.G = {
+        ...N.guard,
+        tell: { big: '先避落点，再格横槌', k: ['等音环近身，单按', ['J'], '打回去'] },
+      };
     this.rig.clean = true;
-    this.beat = 3; // beats since the last great stroke, with the part of the one that is running. The first round is a short one
+    this.beat = g.challenge ? 0 : 3; // beats since the last great stroke, with the part of the one that is running. The first round is a short one
     this.studs = 0;
     this.pulse = 0;
     this.skin = N.guard.n;
@@ -110,9 +122,10 @@ export class Lei extends Mid {
     // Start the reading time after the dialogue and only on the first round.
     if (!this.taught && !g.tries) {
       this.taught = true;
-      g.hintNow = N.guard.tell;
-      g.after(9, () => g.hintNow === N.guard.tell && (g.hintNow = null));
+      const hint = (g.hintNow = this.G.tell);
+      g.after(9, () => g.hintNow === hint && (g.hintNow = null));
     }
+    if (g.challenge && !this.force) return yield* this.challengeBeat(w);
     this.pace(350, 520, 385);
     yield w;
     let m = null;
@@ -144,6 +157,53 @@ export class Lei extends Mid {
     yield* this[m]();
     this.move = null;
     this.next(0.2);
+  }
+
+  // Dodge the landing, then meet the side swing. A precise parry may
+  // interrupt the swing, but the next downbeat still belongs to the drum.
+  *challengeBeat(w) {
+    const p = this.g.player;
+    if (!this.drumDue) {
+      this.pace(350, 520, 385);
+      yield w;
+      this.still();
+      this.move = this.last = 'zhen';
+      yield* this.zhen();
+      this.drumDue = true;
+      this.move = this.last = 'lun';
+      this.f = sign(p.x - this.x || 1);
+      yield* this.lun();
+    }
+    this.drumDue = false;
+    this.move = null;
+    this.still();
+    while (this.beat < ROUND - N.ring.wind) yield 0.008;
+    // Once a skin has gone, alternate a single note and the full roll.
+    this.odd = !this.odd;
+    this.move = this.last = this.left === 1 && !this.odd ? 'dan' : 'san';
+    yield* this[this.move]();
+    // Let the last audible ring reach the far edge before the next jump.
+    while (this.g.haz.some((h) => h.from === this && !h.calm && !h.spent && !h.back && (p.x - h.x) * h.dir > 0))
+      yield 0.04;
+    this.next(0.2);
+  }
+
+  get challengeWindow() {
+    return (
+      !!this.g.challenge &&
+      !this.over &&
+      !this.open &&
+      this.g.haz.some(
+        (h) => h.from === this && h.lit && !h.back && !h.spent && !h.gone && (this.g.player.x - h.x) * h.dir >= -34,
+      )
+    );
+  }
+
+  get challengeCue() {
+    if (this.challengeWindow) return '单按 J 返环';
+    if (this.move === 'zhen') return '避开落点';
+    if (this.move === 'lun') return '格开横槌';
+    if (this.move === 'san' || this.move === 'dan') return '等环近身';
   }
 
   // which of them fits into so many seconds
@@ -234,7 +294,8 @@ export class Lei extends Mid {
     g.sfx('gong');
     g.sfx('slam');
     g.fx.ring(this.x, this.y + 8, 240, [1, 0.94, 0.8, 1], 1.8, 0.4, 0.25);
-    for (const s of [1, -1]) g.haz.push(new Ring(this, this.x + s * 30, this.y, s, N.ring.v, N.ring.d));
+    const Note = g.challenge && g.tries >= 2 ? ForgivingRing : Ring;
+    for (const s of [1, -1]) g.haz.push(new Note(this, this.x + s * 30, this.y, s, N.ring.v, N.ring.d));
   }
 
   // 抡槌: only at whoever stands in the calm eye
@@ -345,6 +406,10 @@ export class Lei extends Mid {
 
   up() {
     super.up();
+    if (this.g.challenge) {
+      this.left = 1;
+      this.drumDue = false;
+    }
     this.beat = 2;
   }
 
@@ -363,7 +428,12 @@ export class Lei extends Mid {
   update(dt) {
     const was = Math.floor(this.beat);
     if (this.fast && this.st !== 'stun') this.roused = 1;
-    if (this.st === 'fight') this.beat += dt / BEAT;
+    if (this.st === 'fight') {
+      this.beat += dt / BEAT;
+      // The last two studs always give the full two beats of warning.
+      if (this.g.challenge && this.move !== 'san' && this.move !== 'dan')
+        this.beat = Math.min(this.beat, ROUND - N.ring.wind);
+    }
     super.update(dt);
     if (this.st === 'fight') {
       const n = Math.floor(this.beat);

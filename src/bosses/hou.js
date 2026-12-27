@@ -104,7 +104,42 @@ export class Hou extends Mid {
     );
   }
 
+  get challengeWindow() {
+    const p = this.g.player;
+    return (
+      !!this.g.challenge &&
+      !this.over &&
+      !this.open &&
+      this.g.haz.some(
+        (h) =>
+          h.from === this &&
+          h.volley &&
+          !h.volley.one &&
+          !h.back &&
+          !h.spent &&
+          (p.x - h.x) * h.vx >= -h.r * Math.abs(h.vx) &&
+          Math.hypot(h.x - p.x, (h.y - p.cy) * 0.6) < 310,
+      )
+    );
+  }
+
+  get challengeCue() {
+    if (this.challengeWindow) return '单按 J 返诏';
+    if (this.move === 'yin' && this.mark) return '避开印记';
+    if (this.move === 'fu') return '格袖卡椅';
+    if (this.move === 'fei') return '等诏近身';
+    if (this.move === 'yu') return '避开诏雨';
+  }
+
   choose() {
+    if (this.g.challenge) {
+      // Each fan is earned with a dodge. If she closes in, turning the
+      // sleeve pins the chair for the next return.
+      const beat = this.n++ % 4;
+      if (beat === 0) return 'yin';
+      if (beat === 2) return Math.abs(this.g.player.x - this.x) < N.near ? 'fu' : 'yu';
+      return 'fei';
+    }
     if (Math.abs(this.g.player.x - this.x) < N.near) {
       // The blocked chair cannot roll, but he can stamp the boards.
       if (this.last === 'fu') return 'yin';
@@ -334,6 +369,13 @@ export class Hou extends Mid {
 
   recover() {
     super.recover();
+    if (this.g.challenge) {
+      // The wall never comes back whole. The already-seated edicts are
+      // drawn by pips() and the count stays in sync with the chair.
+      this.n = 0;
+      this.left = this.opened === 1 && this.g.tries < 2 ? 2 : 1;
+      this.G.tell = { ...TELL, big: this.left === 1 ? '还他一张诏书' : '还他两张诏书' };
+    }
     this.stuck = 0;
   }
 
