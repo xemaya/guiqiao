@@ -27,6 +27,7 @@ export const T = {
   dashOut: 560,
   aim: 0.55,
   aimR: 480,
+  turnAfterDash: 0.23, // one neutral follow-up, never a held attack
   seamLife: 9,
   wings: TUNE.trailSlots,
   hang: 0.42, // seconds the fall waits after a dash
@@ -207,6 +208,15 @@ export class Player {
       inv: 0,
       hurtT: 0,
       run: 0,
+      stepN: 0,
+      landT: 0,
+      turnT: 0,
+      jumpHeld: 0,
+      jumpCredit: 0,
+      rising: false,
+      airN: 0,
+      airUp: 1,
+      hurtFlag: false,
       plat: null,
       drop: 0,
       cd: 0,
@@ -251,6 +261,7 @@ export class Player {
   }
 
   press(k) {
+    if (k === 'jump') this.jumpHeld = 0;
     this.buf[k] = k === 'drink' ? 0.45 : T.buffer;
     if (k === 'atk') {
       this.freshAttack = T.buffer;
@@ -287,6 +298,7 @@ export class Player {
     this.cd -= dt;
     this.perfectT -= dt;
     this.outT -= dt;
+    this.turnT -= dt;
     this.drop -= dt;
     this.lastCut += dt;
     this.runT = (this.runT || 0) - dt;
@@ -354,7 +366,7 @@ export class Player {
     }
     this.holdT = inp.atk && this.ctl ? (this.holdT || 0) + dt : 0;
     if (!inp.atk) this.holdLock = false;
-    if (this.holdT > 0.2 && !this.holdLock && this.buf.atk <= 0) this.buf.atk = 0.02; // holding J keeps cutting
+    if (this.holdT > 0.2 && !this.holdLock && !(this.buf.atk > 0)) this.buf.atk = 0.02; // holding J keeps cutting
     // ---- choices, in order of urgency: dash and sheath cancel anything
     if (this.took('dash')) {
       if (this.startDash(ax, ay)) {
@@ -362,7 +374,14 @@ export class Player {
         return;
       }
     }
-    if (this.took('sheath') && this.ctl) {
+    // JJJJ → L can be faster than the last swing. Keep the intention only
+    // through a committed finisher (including its already queued J).
+    const cut = this.atk;
+    const marking = cut && !cut.swung && (cut.n === 'a4' || cut.n === 'j3');
+    const pending = this.buf.atk > 0 && (cut?.n === 'a3' || cut?.n === 'j2');
+    if (this.buf.sheath > 0 && !this.seams.length && (marking || pending)) {
+      this.buf.sheath = Math.max(this.buf.sheath, 2 * dt);
+    } else if (this.took('sheath') && this.ctl) {
       if (this.seams.length) {
         g.sheath(true);
         this.pose(dt, ax);
@@ -394,6 +413,7 @@ export class Player {
         this.jump(T.jump2, true);
       }
     }
+    if (this.buf.jump > 0 && inp.jump) this.jumpHeld += dt;
     if (this.buf.atk > 0) this.attack(ax, ay);
     if (this.buf.drink > 0 && this.ctl && (!this.atk || (!this.atk.sip && !this.atk.plunge && this.t > this.atk.t1)))
       this.drink();
@@ -446,7 +466,7 @@ export class Player {
           this.swing(a);
         }
         if (this.t >= a.t0 && this.t < a.t1) this.hitScan(a);
-        if (this.t >= a.end || (this.t >= a.next && Math.abs(ax) > 0.3 && this.buf.atk <= 0))
+        if (this.t >= a.end || (this.t >= a.next && Math.abs(ax) > 0.3 && !(this.buf.atk > 0)))
           this.to(this.ground ? 'idle' : 'air');
       }
     }
@@ -458,16 +478,20 @@ export class Player {
         this.vx = approach(this.vx, want, (this.ground ? 3000 : 1500) * dt); // dash momentum bleeds instead of snapping
       else this.vx = approach(this.vx, want, (ax ? (this.ground ? T.accel : T.air) : this.ground ? T.stop : 1800) * dt);
     }
-    this.gliding = !this.ground && !this.atk && inp.jump && this.vy < 0 && this.st === 'air';
+    // A second press just above a platform is a buffered jump. Starting
+    // a glide there would postpone touchdown until the press had expired.
+    this.gliding = !this.ground && !this.atk && inp.jump && this.vy < 0 && this.st === 'air' && !this.nearLanding();
     if (ay < -0.5 && !this.ground) this.hang = 0;
     if (!inp.jump && this.vy > 0 && this.rising && !this.atk) {
-      this.vy *= 1 - (1 - T.cut) * Math.min(1, dt * 30);
+      if (this.jumpCredit > 1e-6 && this.t < 0.06) this.jumpCredit -= dt;
+      else this.vy *= 1 - (1 - T.cut) * Math.min(1, dt * 30);
     }
     this.physics(dt, ax);
     this.pose(dt, ax);
   }
 
   to(st) {
+    this.turnT = 0;
     this.st = st;
     this.t = 0;
     this.atk = null;
@@ -475,7 +499,17 @@ export class Player {
     this.rig.hot = 0;
   }
 
+  nearLanding() {
+    const t = this.buf.jump;
+    if (!(t > 0) || this.jumps > 0) return false;
+    const y = this.g.level.floorAt(this.x, this.y + 4, this.drop);
+    return y != null && this.y - y <= -this.vy * t + 0.5 * T.gFall * t * t + 4;
+  }
+
   jump(v, twice) {
+    // Count the first few milliseconds of a buffered tap toward lift, so
+    // releasing before the landing produces the same small hop as on land.
+    this.jumpCredit = Math.min(this.jumpHeld, 0.06);
     this.buf.jump = 0;
     this.coy = 0;
     this.vy = v;
@@ -755,10 +789,10 @@ export class Player {
     this.vx = d[0] * T.dashOut;
     this.vy = d[1] > 0.2 ? d[1] * 380 : this.ground ? 0 : 40;
     this.hang = T.hang;
-    if (this.ground) this.rig.play('skid', MOVES.skid);
     this.rising = false;
     this.outT = T.after;
     this.to(this.ground ? 'idle' : 'air');
+    if (!w && this.passed.size && this.ground) this.turnT = T.turnAfterDash;
     this.flip = 1;
     this.inv = Math.max(this.inv, 0.07);
     this.syncWings();
@@ -827,13 +861,28 @@ export class Player {
     this.g.sfx('swing', 2);
   }
 
+  // A single, unsteered cut after crossing an opponent takes the back
+  // line only when the forward strike would meet nobody. Never home in.
+  backCut() {
+    if (this.turnT <= 0 || !this.ground || this.atk) return false;
+    let behind = false;
+    for (const e of this.g.targets()) {
+      const d = (e.x - this.x) * this.f;
+      if (e.lamp || e.aside || e.y > this.y + 155 || e.y + e.h < this.y + 8 || Math.abs(d) > 215 + e.w) continue;
+      if (d >= -e.w) return false;
+      if (this.passed.has(e)) behind = true;
+    }
+    return behind;
+  }
+
   // ---- 斩
   attack(ax, ay) {
     if (this.atk && this.t < this.atk.next) return;
     if (!this.ctl) return;
     let n;
-    if (ax) this.f = sign(ax);
     const fresh = this.freshAttack > 0;
+    if (ax) this.f = sign(ax);
+    else if (!ay && fresh && this.backCut()) this.f *= -1;
     if (this.ground && ay < -0.5 && fresh && this.g.combat.hasHeavy) {
       this.beginCharge();
       return;

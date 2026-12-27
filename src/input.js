@@ -27,11 +27,17 @@ const MAP = {
   KeyM: 'mute',
 };
 
+// Preserve the last physical direction across a brief overlap when turning.
+// A key bound twice (e.g. A and ←) stays down until both switches are up.
+const axis = (a, b) => (a && b ? Math.sign(a - b) : +!!a - +!!b);
+
 export class Input {
   constructor(on, menu = () => false) {
     this.menu = menu;
     this.device = 'keys';
     this.h = {};
+    this.order = 0;
+    this.down = new Map();
     this.on = on;
     this.pad = {};
     this.x = 0;
@@ -44,14 +50,20 @@ export class Input {
       e.preventDefault();
       if (e.repeat) return;
       this.device = 'keys';
-      this.h[k] = true;
+      this.down.set(e.code, ++this.order);
+      this.h[k] = this.order;
       this.fire(k);
     });
     addEventListener('keyup', (e) => {
       const k = MAP[e.code];
-      if (k) this.h[k] = false;
+      if (!k) return;
+      this.down.delete(e.code);
+      if (!this.h[k]) return;
+      this.h[k] = 0;
+      for (const [code, t] of this.down) if (MAP[code] === k) this.h[k] = Math.max(t, this.h[k]);
     });
     addEventListener('blur', () => {
+      this.down.clear();
       this.h = {};
       this.on('blur');
     });
@@ -64,9 +76,9 @@ export class Input {
 
   poll() {
     const h = this.h;
-    let x = (h.r ? 1 : 0) - (h.l ? 1 : 0),
-      y = (h.u ? 1 : 0) - (h.d ? 1 : 0),
-      j = !!(h.jump || h.u),
+    let x = axis(h.r, h.l),
+      y = axis(h.u, h.d),
+      j = !!h.jump || y > 0,
       hit = !!h.atk;
     const p = navigator.getGamepads ? [...navigator.getGamepads()].find((g) => g && g.connected) : null;
     if (p) {

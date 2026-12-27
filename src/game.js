@@ -239,8 +239,10 @@ export class Game {
       return;
     }
     if (this.combat.ultimate) return; // U is a single press. Other attacks do not queue behind it.
-    if ((this.bossFoe && this.bossFoe.key(k)) || (this.lesson && this.lesson.key(k, w)) || (k === 'jump' && this.seq))
-      return;
+    if (this.bossFoe?.key(k) || this.lesson?.key(k, w)) return;
+    // Once the blade clicks home, a jump can lead out of the cut. A second
+    // L in the same cut has nothing left to sheath.
+    if (this.seq && (k === 'sheath' || (k === 'jump' && !this.seq.done))) return;
     if (k === 'ult') this.combat.request();
     if (['jump', 'atk', 'dash', 'sheath', 'drink'].includes(k)) this.player.press(k);
   }
