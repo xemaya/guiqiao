@@ -204,6 +204,20 @@ export class Scenery {
         v0 = Math.max(0, v1 - H / th);
       const bare = g.tint || this.look.groundTint,
         tint = this.look.groundInk ? mix(bare, this.look.groundInk, env.ink) : bare;
+      // The spine is one long animal. Keep the walkable rim at its
+      // actual height while the underside curves back into the cloud.
+      // A single UV span gives the wash a continuous world coordinate.
+      if (g.t === 'kun') {
+        const width = g.x1 - g.x0,
+          depth = H * 1.94;
+        r.sprite(n, g.x0, g.y - depth, width, depth, 1, {
+          uv: [0, v0, width / tw, v1],
+          tint,
+          flank: true,
+          fog: [...env.fog.slice(0, 3), this.look.groundFog],
+        });
+        continue;
+      }
       for (let i = Math.floor(g.x0 / tw); i * tw < g.x1; i++) {
         const a = Math.max(g.x0, i * tw),
           b = Math.min(g.x1, (i + 1) * tw);
@@ -240,7 +254,7 @@ export class Scenery {
       if (x1 <= x0 || g.hide || g.skin) continue;
       const H = g.h || 62;
       // Flush sections (e.g. dry riverbed meeting the deck) have no projecting stone end.
-      if (!g.flush) {
+      if (!g.flush && g.t !== 'kun') {
         if (g.float || g.x0 > cam.x - hw) this.end(b, g.x0, g.y, H, -1, env, g.t === 'wood' || g.t === 'dock');
         if (g.float || g.x1 < cam.x + hw) this.end(b, g.x1, g.y, H, 1, env, g.t === 'wood' || g.t === 'dock');
       }

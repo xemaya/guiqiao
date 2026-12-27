@@ -32,10 +32,26 @@ SH.sprite = [
   `in vec2 vUv,vQ;out vec4 o;uniform sampler2D uTex;uniform vec4 uTint,uFog;uniform float uT,uSway,uBias,uAlpha,uBase,uEdge,uSeed,uGlow;${NOISE}
 void main(){vec2 uv=vUv;float h=vQ.y;uv.x+=uSway*(sin(uT*.9+uSeed+h*2.)*.012*h*h+(vn(vQ*vec2(26.,20.)+uT*vec2(1.3,.6)+uSeed)-.5)*.0075*smoothstep(.25,.7,h));
  uv.y+=uSway*(vn(vQ*vec2(22.,24.)-uT*vec2(.9,1.1)+uSeed)-.5)*.005*smoothstep(.25,.7,h);
+ // The scale painting tiles horizontally, but both tips belong to
+ // one arch. Keep the gold edge and lose the underside in a thin wash.
+ float flank=1., haze=0.;
+ if(uEdge<0.){
+   float d=1.-h;
+   uv.x=1.-abs(mod(uv.x,2.)-1.);
+   uv.y*=.52+.48*h;
+   float tip=clamp(min(vQ.x,1.-vQ.x)*6.,0.,1.);
+   float rim=.032+.97*sqrt(tip*(2.-tip));
+   vec2 p=vQ*vec2(32.,3.);
+   float curl=(vn(p)-.5)*.24+(vn(p*4.)-.5)*.055;
+   float k=rim-d+curl*smoothstep(.03,.45,d);
+   haze=smoothstep(.18,1.,d-curl)*.71;
+   flank=smoothstep(-.012,.036+.13*d,k)*(1.-smoothstep(.54,1.,d-curl*.8))*
+     smoothstep(0.,.0014,min(vQ.x,1.-vQ.x))*smoothstep(0.,.06,h);
+ }
  vec4 c=texture(uTex,uv,uBias);c.rgb*=pow(max(c.a,.004),-1.2);c.rgb=min(c.rgb,vec3(c.a));float lum=dot(c.rgb,vec3(.3,.6,.1));
  c.rgb*=uTint.rgb;c.rgb+=c.rgb*uGlow*smoothstep(.45,.9,lum);
- float f=clamp(uFog.a+uBase*pow(1.-h,1.8),0.,1.);c.rgb=mix(c.rgb,uFog.rgb*c.a,f);
- float a=uAlpha;if(uEdge>0.){vec2 q=min(vQ,1.-vQ);a*=smoothstep(0.,uEdge,q.x)*smoothstep(0.,uEdge,vQ.y);}o=vec4(c.rgb*a,c.a*a);}`,
+ float f=clamp(uFog.a+uBase*pow(1.-h,1.8)+haze,0.,1.);c.rgb=mix(c.rgb,uFog.rgb*c.a,f);
+ float a=uAlpha*flank;if(uEdge>0.){vec2 q=min(vQ,1.-vQ);a*=smoothstep(0.,uEdge,q.x)*smoothstep(0.,uEdge,vQ.y);}o=vec4(c.rgb*a,c.a*a);}`,
 ];
 SH.mist = [
   `uniform vec4 uRect;uniform vec4 uCamP;uniform vec2 uRes;out vec2 vQ;out vec2 vW;

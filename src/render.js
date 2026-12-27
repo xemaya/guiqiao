@@ -265,7 +265,7 @@ export class Renderer {
       uBias: o.blur || 0,
       uAlpha: o.alpha === undefined ? 1 : o.alpha,
       uBase: o.base || 0,
-      uEdge: o.edge || 0,
+      uEdge: o.flank ? -1 : o.edge || 0,
       uSeed: o.seed || 0,
       uGlow: o.glow || 0,
     });
