@@ -1,7 +1,7 @@
 // 宵烛一挑灯芯，十万盏灯齐亮. Played live: every shot is a function of the time, nothing is stored between two frames.
 import { clamp, lerp, inv, smooth, hash } from '../../util.js';
 import { Figure, place, mix3 } from '../../live/stage.js';
-import { LEAP_LIGHT, SWOOP, leapDepth, diveAt, diveTransform, expression, wickAction, WICK, FIRE, PIN, SOCKET } from './lamp-motion.js';
+import { LEAP_LIGHT, SWOOP, leapDepth, diveAt, diveTransform, braking, expression, wickAction, WICK, FIRE, PIN, SOCKET } from './lamp-motion.js';
 
 // figures that really move: a short take each, made from the one drawing of the figure
 const TAKES = ['dieWind', 'maskWind', 'zhuShout', 'zhuSwoop', 'zhuHover'];
@@ -257,51 +257,69 @@ class LampScene {
     st.end({ exp: 1.15, vig: 0.7, lift: [0, 0.02, 0.07] });
   }
 
+  // The dive and the moving take share the same roof tiles and drifting
+  // snow. A change of wind at the join would reset every flake's position.
+  roofs(L) {
+    const st = this.st;
+    const lit = { lamp: [L[0], L[1], L[2] - 1.4, 3.1], lampC: [1, 0.5, 0.18] };
+    st.hang('eave', 4.2, 1.2, -13.5, 7.5, { tint: [0.17, 0.22, 0.38], blur: 1.6, fade: 0.4, ...lit });
+    st.hang('eave', -5.6, -3.4, -10.5, 6.4, { flip: 1, tint: [0.13, 0.17, 0.3], blur: 1.9, fade: 0.4, ...lit });
+    st.snow({ n: 1100, wind: [-5, 3.4, 7], cold: 0.38, box: [20, 12, 16], size: 0.018, seed: 60, lamp: [...L, 0.24] });
+  }
+
+  // Keep the age and seed of every trailing ember across the cut. Before
+  // the brake, the original dive is its path. New sparks follow the hand.
+  afterglow(s, L) {
+    const ease = smooth(0, 0.85, s);
+    const now = s >= 0 ? braking(s) : null;
+    this.trail(s + 1.1, (age) => {
+      const born = s - age;
+      if (born < -1.1) return null;
+      if (born < 0) return diveAt(1 + born / 1.1);
+      const then = braking(born);
+      return [L[0] + then.x - now.x, L[1] + then.y - now.y, L[2]];
+    }, { n: 200, life: 0.9, k: 0.8 - 0.4 * ease, spread: 0.36 - 0.15 * ease, size: 0.013 - 0.004 * ease });
+  }
+
+  // The accent travels with the glass.
+  bank(L, t) {
+    const accent = Math.exp(-Math.abs(t) * 10);
+    this.halo(...L, 0.5 + 0.27 * accent, 0.42);
+    this.st.snow({ n: 380, wind: [-6, 4, 9], cold: 0.4, box: [7, 5, 4], size: 0.007, seed: 75, lamp: [...L, 0.11] });
+    this.st.end({ exp: 1.12, vig: 0.6, lift: [0, 0.015, 0.05], bloom: 0.37 });
+  }
+
   // ---- 3a she jumps: out of the depth, past the roofs, right up to the glass
   dive(t, p, s) {
     const st = this.st;
     st.wave = [0, 0, 0, -99];
-    const g = diveAt(p), follow = smooth(0, 1, p);
+    const follow = smooth(0, 1, p);
     st.begin({ x: lerp(0.5, 0.39 + 0.05 * Math.sin(t * 0.6), follow), y: lerp(0.9, 0.82, follow),
       z: lerp(0.35, 0.78, follow), yaw: 0.12 * follow, k: lerp(0.4, 0.42, follow), roll: lerp(0.05, -0.055, follow) }, t);
     this.swing = -0.25 * (1 - smooth(0.06, 0.81, p)) + 0.062 * Math.sin(p * 2 * Math.PI);
     const m = diveTransform(p),
-      L = this.leap.bend(t, 1.3).world(m, ...LEAP_LIGHT),
-      lit = { lamp: [L[0], L[1], L[2], 2.6], lampC: [1.5, 0.75, 0.27] };
-    st.hang('eave', 4.2, 1.2, -13.5, 7.5, { tint: [0.17, 0.22, 0.38], blur: 1.4, fade: 0.4, ...lit });
-    st.hang('eave', -5.6, -3.4, -10.5, 6.4, { flip: 1, tint: [0.13, 0.17, 0.3], blur: 1.8, fade: 0.4, ...lit });
-    st.snow({ n: 1300, wind: [-5, 3.4, 7], cold: 0.4, box: [20, 12, 16], size: 0.02, seed: 60, lamp: [...L, 0.3] });
-    this.trail(s, (q) => {
-      if (s - q < 0) return null;
-      const b = diveAt((s - q) / 1.1);
-      return [b[0] + L[0] - g[0], b[1] + L[1] - g[1], b[2] + L[2] - g[2]];
-    }, { n: 240, life: 0.9, spread: 0.4, size: 0.016 });
+      L = this.leap.bend(t, 1.3).world(m, ...LEAP_LIGHT);
+    this.roofs(L);
+    this.afterglow(t - 9.25, L);
     this.leap.draw(m, {
       round: 0.9, lamp: [...L, 0.85], lampC: [0.72, 0.45, 0.24], tint: [0.25, 0.24, 0.33], rim: [0.2, 0.32, 0.66], rimD: [0.8, 0.6],
     });
-    this.halo(...L, 0.5 + 1.2 * smooth(0.9, 1, p), 0.4 + 0.11 * smooth(0.85, 1, p));
-    st.snow({ n: 700, wind: [-6, 4, 9], cold: 0.5, box: [7, 5, 4], size: 0.009, seed: 75, lamp: [...L, 0.16] });
-    st.end({ exp: 1.12, vig: 0.6, lift: [0, 0.015, 0.05], flash: 0.95 * smooth(0.93, 1, p), flashC: [1, 0.95, 0.84] });
+    this.bank(L, t - 9.25);
   }
 
   // ---- 3b she brakes in the air: legs down, skirt up, and hangs there
   brake(t, p, s) {
     const st = this.st;
     st.wave = [0, 0, 0, -99];
-    const fall = Math.exp(-s * 1.5), // how much of the speed is left
-      y = 0.92 * fall - 0.05 * Math.sin(s * 1.9) * (1 - fall),
-      x = 0.12 + 0.55 * fall;
+    const { x, y, roll, coast: fall } = braking(s);
     st.begin({ x: 0.05 + 0.34 * fall + 0.05 * Math.sin(t * 0.6), y: 0.8 * fall + lerp(0.02, 0.06, p), z: lerp(0.78, 0.02, io(p)), yaw: lerp(0.12, -0.035, io(p)), k: 0.42, roll: lerp(-0.055, 0.014, io(p)) }, t);
     const take = st.takes.zhuSwoop,
       z = lerp(-2.05, -2.75, smooth(0, 0.8, p)),
-      picture = take.position(s * 1.04, x, y, z, { ...SWOOP, roll: -0.1 * fall + 0.02 * Math.sin(s * 1.3) }),
-      L = picture.light,
-      lit = { lamp: [L[0], L[1], L[2] - 3, 3.4], lampC: [0.7, 0.35, 0.12] };
-    st.hang('eave', 3.6, 0.1 + 0.9 * fall, -11, 7.5, { tint: [0.15, 0.19, 0.33], blur: 2.6, fade: 0.45, ...lit });
-    st.hang('eave', -4.8, -3.6 + 1.6 * fall, -9, 5.8, { flip: 1, tint: [0.12, 0.15, 0.27], blur: 3, fade: 0.45, ...lit });
-    st.snow({ n: 1200, wind: [3.2, 0.5 + 3 * fall, 0.4], cold: 0.4, box: [20, 12, 16], size: 0.022, seed: 60 });
+      picture = take.position(s * 1.04, x, y, z, { ...SWOOP, roll }),
+      L = picture.light;
+    this.roofs(L);
     // she stops, the snow around her does not: it is thrown out on all sides
-    for (let i = 0; i < 520; i++) {
+    for (let i = 0; i < 300; i++) {
       const a = h(i * 2.7) * 6.283,
         q = s - 0.04 - h(i * 4.9) * 0.3;
       if (q < 0) continue;
@@ -316,11 +334,16 @@ class LampScene {
       st.dot(x + 0.15 + ca * r, y + 0.2 + sa * r - 0.16 * q * q, z + 0.5 * (h(i * 9) - 0.45) * r, 0.006 + 0.011 * h(i * 8), [0.86, 0.84, 0.94], k * k * 0.55, 0.35, ca * w, sa * w, 0);
     }
     st.flush();
-    take.drawAt(picture, { near: 0.95, round: 0.85, tint: [0.27, 0.26, 0.35], lampC: [0.6, 0.38, 0.2], rim: [0.07, 0.13, 0.3], rimD: [1, 0.35] });
-    this.halo(...L, 0.5, 0.42);
-    this.trail(t, (q) => (s < q ? null : [L[0] + 0.55 * (Math.exp(-(s - q) * 1.5) - fall), L[1] + 0.92 * (Math.exp(-(s - q) * 1.5) - fall), z + 0.02]), { n: 130, life: 1.1, spread: 0.2, size: 0.0085, seed: 5 });
-    st.snow({ n: 800, wind: [3.6, 0.8 + 3.4 * fall, 0.8], cold: 0.5, box: [7, 5, 3.4], size: 0.011, seed: 75, lamp: [...L, 0.16] });
-    st.end({ exp: 1.12, vig: 0.6, lift: [0, 0.015, 0.05], flash: 0.95 * (1 - smooth(0, 0.2, s)), flashC: [1, 0.95, 0.84] });
+    this.afterglow(s, L);
+    const ease = smooth(0, 0.32, s);
+    take.drawAt(picture, {
+      near: lerp(0.85, 0.95, ease), round: lerp(0.9, 0.85, ease),
+      tint: mix3([0.25, 0.24, 0.33], [0.27, 0.26, 0.35], ease),
+      lampC: mix3([0.72, 0.45, 0.24], [0.6, 0.38, 0.2], ease),
+      rim: mix3([0.2, 0.32, 0.66], [0.07, 0.13, 0.3], ease),
+      rimD: [0.8 + 0.2 * ease, 0.6 - 0.25 * ease],
+    });
+    this.bank(L, s);
   }
 
   // ---- 4 the wick
@@ -330,9 +353,9 @@ class LampScene {
     const motion = this.touch = wickAction(s);
     const { lift, burst, heat, roll } = motion;
     st.begin({ x: lerp(-0.04, 0.03, io(p)), y: 0.03, z: lerp(-0.3, -0.62, io(p)), k: 0.42, roll: lerp(0.012, -0.01, p) }, t);
-    const big = 0.32 + 0.58 * lift + 1.4 * burst,
+    const big = 0.32 + 0.58 * lift + 0.84 * burst,
       fl = 1 + 0.08 * Math.sin(t * 13) + 0.05 * Math.sin(t * 23.7);
-    const glow = 0.32 + 0.68 * lift + 2.2 * burst + 0.14 * heat;
+    const glow = 0.32 + 0.68 * lift + 1.08 * burst + 0.14 * heat;
     this.lampFig ||= new Figure(st, 'lamp', {
       h: 1.36,
       foot: [0.503, 0.475],
@@ -350,7 +373,7 @@ class LampScene {
     this.lampFig.bend(t, 1 + 0.48 * lift);
     const contact = this.lampFig.world(mount, ...WICK);
     const G = this.lampFig.world(mount, ...FIRE);
-    this.halo(G[0], G[1], G[2], 0.19 + 0.42 * lift + 2.4 * burst, 0.55);
+    this.halo(G[0], G[1], G[2], 0.19 + 0.42 * lift + 1.08 * burst, 0.55);
     this.lampFig.draw(mount, { tint: [0.35, 0.42, 0.6], lamp: [...G, 0.34], lampC: [1.5 * glow, 0.85 * glow, 0.36 * glow], glow: 0.4 });
     // the flame itself
     for (let i = 0; i < 26; i++) {
@@ -376,7 +399,7 @@ class LampScene {
     }
     st.flush();
     st.snow({ n: 420, wind: [0.9, -0.35, 0.1], cold: 0.3, box: [5, 3, 2.6], size: 0.006, seed: 130, lamp: [G[0], G[1], G[2], 0.035 * glow] });
-    st.end({ exp: 1.1, vig: 0.65, flash: smooth(2.95, 3.28, s), flashC: [1, 0.965, 0.88] });
+    st.end({ exp: 1.1, vig: 0.65, flash: 0.065 * smooth(3.16, 3.3, s), flashC: [1, 0.965, 0.88] });
   }
 
   handAt([x, y, z], { dx, dy, wrist }, glow, G) {
@@ -409,7 +432,7 @@ class LampScene {
     if (melt < 1.5) this.ice({ tint: mix3([0.17, 0.23, 0.38], [0.62, 0.44, 0.42], lit), lamp: [G[0], G[1], -11, 4], lampC: [0.5, 0.25, 0.09], rim: mix3([0.1, 0.16, 0.3], [0.9, 0.42, 0.12], lit), rimD: [0, 1] }, smooth(0, 1.5, melt));
     if (after !== undefined) this.bridge(t, t - after + 0.6);
     const L = st.takes.zhuHover.draw(t, G[0], G[1], G[2], { h: 2.1, foot: [0.45, 0.92], loop: true, roll: 0.04 * Math.sin(t), near: 1.1, round: 0.6, tint: [0.72, 0.62, 0.56], lampC: [0.45, 0.27, 0.12], rim: [0.7, 0.32, 0.1], rimD: [0, 1] });
-    this.halo(...L, 0.75 + 2.6 * Math.exp(-s * 2.2), 0.75);
+    this.halo(...L, 0.75 + 1.25 * Math.exp(-s * 2.2), 0.75);
     st.snow({ n: 1700, wind: [2.6, -1.5, 0.4], cold: 0.34 * (1 - lit), warm: 0.62 * lit, box: [30, 16, 26], size: 0.024, seed: 40 });
     if (after !== undefined) this.sparks(t, t - after);
     this.frameLanterns(t, 1);
@@ -515,7 +538,7 @@ class LampScene {
     if (t < 18.9) {
       const [, p, s] = S(W, 18.9);
       this.lights(t, s, { x: lerp(-0.2, 0.05, io(p)), y: lerp(-0.1, 0.34, io(p)), z: lerp(-1.0, 0.55, io(p)), k: 0.5, roll: lerp(-0.012, 0.004, p) });
-      return this.st.end({ exp: 1.05, vig: 0.5, bloom: 0.38, flash: Math.exp(-s * 9) * (1 - smooth(0.3, 0.5, s)), flashC: [1, 0.965, 0.88] });
+      return this.st.end({ exp: 1.05, vig: 0.5, bloom: 0.38, flash: 0.065 * Math.exp(-s * 12) * (1 - smooth(0.3, 0.5, s)), flashC: [1, 0.965, 0.88] });
     }
     if (t < 21) return this.mask(...S(18.9, 21));
     if (t < 26.9) {

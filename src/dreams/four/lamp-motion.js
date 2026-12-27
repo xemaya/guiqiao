@@ -34,6 +34,19 @@ export function diveTransform(p) {
   });
 }
 
+// The lamp arrives first. The weight follows it through a short arc,
+// then settles into the hover. This is one rigid pose around the grip.
+export function braking(s) {
+  const coast = Math.exp(-1.5 * s);
+  const settle = Math.exp(-3.8 * s) * Math.sin(7.8 * s);
+  return {
+    x: 0.12 + 0.55 * coast - 0.082 * settle,
+    y: 0.92 * coast - 0.05 * Math.sin(s * 1.9) * (1 - coast) - 0.12 * settle,
+    roll: -0.1 * coast - 0.075 * settle + 0.02 * Math.sin(s * 1.3),
+    coast,
+  };
+}
+
 // The needle tip and the wick are on the same physical plane. The bell
 // sounds at 13.72, the oil catches at 14.95. Seconds here start at 12.60.
 export const PIN = [2169 / 2348, 764 / 1915];

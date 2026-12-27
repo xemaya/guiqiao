@@ -9,7 +9,10 @@ export const CONTACT = 0.18,
   REST = 57;
 export function stroke(n, t) {
   if (n === 0) return { gap: lerp(132, 252, smooth(0.94, 1.32, t)), kick: 0, heat: 0 };
-  const approach = smooth(0, CONTACT, t);
+  // Accelerate into the wooden stop. The rebound starts at the sound,
+  // without easing to a halt just before the two edges meet.
+  const u = clamp(t / CONTACT);
+  const approach = u * u * (1.8 - 0.8 * u);
   const dt = Math.max(0, t - CONTACT),
     stop = n === 1 ? 33 : 27;
   const kick = Math.exp(-dt * 17) * Math.sin(dt * 97);
@@ -94,7 +97,8 @@ void main(){
   o=vec4(rgb*alpha,alpha);
 }`;
 export function closeBlade(r, scene) {
-  const alpha = scene.close;
+  // Keep the axis change short: a long dissolve shows a second sword.
+  const alpha = scene.reduced ? scene.close : smooth(0.26, 0.74, scene.close);
   if (alpha <= 0.001 || !r.tex['opening/grip'] || !r.tex['haoliang/dawn']) return;
   const gl = r.gl;
   const { gap, kick, heat } = stroke(scene.n, scene.t);
