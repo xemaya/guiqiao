@@ -69,6 +69,19 @@ test('一窗共享本体血量，分清同帧开破前后、归鞘慢时钟与�
   assert.equal(w.real, 2);
 });
 
+test('开破后单独收紧阶段额度，区分纸鸢坠击与落地后追刀', () => {
+  const { g, b, log } = fixture();
+  log.tick(1, () => {
+    b.breach();
+    b.open = true;
+    b.breakFloor = 845;
+    b.hurtBy(55);
+  });
+  log.tick(20, () => g.world(0.25, () => b.hurtBy(100)));
+  const [w] = log.finish('timeout');
+  assert.deepEqual([w.same, w.damage, w.allowed, w.over, w.delay, w.follow], [55, 155, 155, 0, 0, 0.25]);
+});
+
 test('普通短停不算破守，开破前已到阶段地板的窗可用时间为零，下一相独立计超额', () => {
   const { g, b, log, first } = fixture();
   log.tick(0, () => {

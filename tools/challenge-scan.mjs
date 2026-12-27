@@ -18,7 +18,7 @@ const method = {
   summary:
     '按难度、预设失败次数、手法和机制分组。winReal 只对胜场计均值。empty 为零伤窗数，atCap 为达到 --cap 的窗数，over 为越过实际血线的窗数，longest 为最长 usable。',
   budget:
-    'allowed 为开破时扣除阶段线与本窗下限后的血量，over 为越过下限的实际血量。gap 和 nearest 取首领本体、纸鸢身段或双剑任一人的中心距离，分别记录开破瞬间和窗内最近值。delay 为首次实扣前经过的世界秒。largest 为单笔最大实扣。',
+    'allowed 为开破时扣除阶段线与本窗下限后的血量，over 为越过下限的实际血量。gap 和 nearest 取首领本体、纸鸢身段或双剑任一人的中心距离，分别记录开破瞬间和窗内最近值。delay 为首次实扣前经过的世界秒，follow 为开破帧过后第一次实扣距开破的世界秒。largest 为单笔最大实扣。',
   time: 'real 按 60Hz 模拟实秒。world 为实际 world(dt) 累计，含归鞘慢动作，停帧和化蝶不走。usable 为真破中可控且仍有可扣血量的世界秒，含走近与出招动作，排除归鞘演出、受伤、换相地板和挑战上限后的收势。',
 };
 const fields =
@@ -95,9 +95,12 @@ export function openings({ g, b }, cap, first) {
   };
   function settle(reason) {
     if (!w) return;
+    // Individual expose() implementations may tighten the shared limit after breach() and before their first hit.
+    if (w.phase === b.phase && reason !== 'next') w.allowed = Math.min(w.allowed, Math.max(0, w.hp - floor()));
     const drop = lastHp - b.hp;
     if (drop > 0) {
       if (f === w.frame) w.same += drop;
+      else w.follow ??= world - w.start;
       if (g.combat.ultimate) w.u += drop;
       w.delay ??= world - w.start;
       w.largest = Math.max(w.largest, drop);
