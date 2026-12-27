@@ -202,6 +202,19 @@ export class Game {
   key(k, w) {
     if (this.display) this.display.idle = 0;
     if (k !== 'blur') this.snd.unlock();
+    if (k === 'skipLesson') {
+      if (
+        this.mode === 'play' &&
+        !this.pro &&
+        !this.bossFoe &&
+        !this.dying &&
+        !this.talk.on &&
+        !this.talk.reading &&
+        !this.seq
+      )
+        this.lesson?.skip();
+      return;
+    }
     if (k === 'mute') {
       this.snd.toggle();
       this.ui.titleScreen?.sync();

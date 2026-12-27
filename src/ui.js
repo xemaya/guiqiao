@@ -343,7 +343,7 @@ export class UI {
     e.classList.toggle('on', !!L);
     this.lk = -1;
     if (!L) return;
-    e.innerHTML = `<h3>${L.name}</h3><div class="row">${L.keys.map((q) => (Array.isArray(q) ? `<span>${q.map((k) => `<kbd data-k="${k}">${k}</kbd>`).join('')}</span>` : `<i>${q}</i>`)).join('')}</div><p>${L.line}</p>${L.need ? '<p style="margin-top:1.4vh">' + '<b></b>'.repeat(L.need) + '</p>' : ''}<small>第${'一二三四五六'[i]}课，共${'一二三四五六'[n - 1]}课　按 Enter 跳过这一课</small>`;
+    e.innerHTML = `<h3>${L.name}</h3><div class="row">${L.keys.map((q) => (Array.isArray(q) ? `<span>${q.map((k) => `<kbd data-k="${k}">${k}</kbd>`).join('')}</span>` : `<i>${q}</i>`)).join('')}</div><p>${L.line}</p>${L.need ? '<p style="margin-top:1.4vh">' + '<b></b>'.repeat(L.need) + '</p>' : ''}<small>第${'一二三四五六'[i]}课，共${'一二三四五六'[n - 1]}课　按 ${this.g.input.device === 'pad' ? 'View / Select' : 'Enter'} 跳过这一课</small>`;
   }
 
   lessonKey(i) {

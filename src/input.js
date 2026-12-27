@@ -103,9 +103,9 @@ export class Input {
               : b(15) || ax > 0.58
                 ? 'r'
                 : '';
-      if (dir && dir !== this.dir && this.menu()) {
+      if (dir && dir !== this.dir) {
         this.device = 'pad';
-        this.on(dir, 'pad');
+        if (this.menu()) this.on(dir, 'pad');
       }
       this.dir = dir;
       const now = {
@@ -115,6 +115,7 @@ export class Input {
         sheath: b(3) || b(5),
         ult: b(11),
         drink: b(4) || b(6),
+        skipLesson: b(8),
         pause: b(9),
       };
       for (const k in now) {

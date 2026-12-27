@@ -74,7 +74,10 @@ test('第四课：只圈断两个，收完鞘说一声，倒下的两个回来�
     assert.equal(alive(L).length, 2);
     go(0.1);
     assert.deepEqual(said, [FEW]);
-    assert(go(2, () => alive(L).length === 4), '没有补齐');
+    assert(
+      go(2, () => alive(L).length === 4),
+      '没有补齐',
+    );
     assert.deepEqual(L.foes.slice(2), rest);
     assert.deepEqual(
       rest.map((e) => e.x),
@@ -198,4 +201,34 @@ test('新写的字，毛笔字体里都有', () => {
     .replace(/[A-Z↗↘ ]/g, '');
   assert.equal([...new Set(words)].filter((c) => !has.has(c)).join(''), '');
   assert.equal(L.i, 3);
+});
+
+test('格挡停帧中换设备也会更新等待的大字，手柄 View 可跳过，不会把跳误作跳过', () => {
+  const L = at(6015);
+  assert(go(12, () => L.frozen === 'parry'));
+  assert.match(g.ui.less.innerHTML, /Enter/);
+  const old = navigator.getGamepads;
+  const buttons = Array.from({ length: 16 }, () => ({ pressed: false })),
+    pad = { axes: [0, 0], buttons, connected: true };
+  const poll = g.input.poll;
+  try {
+    navigator.getGamepads = () => [pad];
+    delete g.input.poll;
+    pad.axes[0] = 1;
+    go(0.3);
+    assert.equal(g.input.device, 'pad');
+    assert.match(g.ui.less.innerHTML, /View/);
+    assert.equal(g.ui.prs.querySelector('kbd').textContent, 'X');
+    buttons[0].pressed = true;
+    go(0.06);
+    assert.equal(L.frozen, 'parry');
+    buttons[8].pressed = true;
+    go(0.15);
+    assert.ok(L.done && !L.frozen);
+    go(1.2);
+    assert.equal(L.i, 5);
+  } finally {
+    g.input.poll = poll;
+    navigator.getGamepads = old;
+  }
 });

@@ -265,9 +265,8 @@ export class Learn {
     const L = this.L,
       g = this.g;
     this.device = g.input.device;
-    const pad = this.device === 'pad',
-      keys = L.keys.map((q) => (Array.isArray(q) ? q.map((k) => PAD[k] || k) : q));
-    g.ui.lesson(pad ? { ...L, keys, ...L.pad } : L, this.i, LESSONS.length);
+    const keys = L.keys.map((q) => (Array.isArray(q) ? q.map((k) => PAD[k] || k) : q));
+    g.ui.lesson(this.device === 'pad' ? { ...L, keys, ...L.pad } : L, this.i, LESSONS.length);
     if (this.n) g.ui.lessonDots(this.n);
   }
 
@@ -397,7 +396,16 @@ export class Learn {
 
   scale() {
     const e = this.master;
-    if (this.frozen) return 0;
+    if (this.frozen) {
+      // With combat time stopped there may never be another step until
+      // the right button is pressed. Refresh the paused keycap here too.
+      if (this.device !== this.g.input.device) {
+        this.sign();
+        this.ask(this.frozen === 'parry' ? 'J' : 'K');
+        if (this.frozen === 'parry') this.g.ui.lessonKey(0);
+      }
+      return 0;
+    }
     return e && this.n > 0 && this.miss === 0 && e.st === 'wind' && e.t > e.act.wind - 0.36 ? 0.45 : 1;
   }
 
