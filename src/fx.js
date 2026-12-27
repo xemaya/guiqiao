@@ -3,14 +3,17 @@ import { rnd, clamp, damp, hyp, PI, TAU, wob, pick, chance, mix } from './util.j
 import { M } from './batch.js';
 import { AIR } from './look.js';
 import { solid } from './figure.js';
+import { footing, impact, drawDust, drawImpact } from './drawings/impact.js';
 
 const WHITE = [1, 1, 1, 1];
+const DUST = [0.8, 0.8, 0.85, 0.28];
 export class FX {
   constructor(g) {
     this.g = g;
     this.p = [];
     this.slashes = [];
     this.rings = [];
+    this.impacts = [];
     this.ghosts = [];
     this.debris = [];
     this.flies = [];
@@ -32,7 +35,7 @@ export class FX {
   }
 
   clear() {
-    for (const k of ['p', 'slashes', 'rings', 'ghosts', 'debris', 'flies', 'air', 'texts']) this[k].length = 0;
+    for (const k of ['p', 'slashes', 'rings', 'impacts', 'ghosts', 'debris', 'flies', 'air', 'texts']) this[k].length = 0;
     this.sky(null);
     this.airA = 1;
   }
@@ -96,6 +99,11 @@ export class FX {
     this.rings.push({ x, y, r, c, e, life, t: 0, sq });
   }
 
+  impact(x, y, reach, direction = 0, span = 0) {
+    const q = impact(this.g.level, x, y, reach, direction, span, this.g.t);
+    if (q) this.impacts.push(q);
+  }
+
   slash(o) {
     this.slashes.push({ t: 0, life: 0.2, sq: 1, rot: 0, rin: 40, rout: 130, c: [0.3, 0.85, 1, 1], sd: rnd(9), ...o });
   }
@@ -144,7 +152,14 @@ export class FX {
     }
   }
 
-  dust(x, y, n, dir = 0, c = [0.8, 0.8, 0.85, 0.28]) {
+  dust(x, y, n, dir = 0, c = DUST) {
+    // Leave the old particle budget, lifetimes and random draws intact.
+    const foot = footing(this.g.level, x, y);
+    if (foot) {
+      foot.weight = clamp(0.56 + n * 0.066, 0.62, 1.7);
+      foot.spread = Math.min(96, n * 4.8);
+      if (c !== DUST && !foot.wet) foot.tint = c;
+    }
     for (let i = 0; i < n; i++)
       this.add({
         x: x + rnd(-10, 10),
@@ -156,6 +171,7 @@ export class FX {
         size: rnd(9, 24),
         grow: 1.6,
         c,
+        foot,
         m: M.INK,
         u: rnd(9),
       });
@@ -341,6 +357,7 @@ export class FX {
     });
     upd(this.slashes, () => {});
     upd(this.rings, () => {});
+    upd(this.impacts, () => {});
     upd(this.ghosts, () => {});
     upd(this.debris, (o) => {
       if (o.t < o.wait) return;
@@ -428,7 +445,12 @@ export class FX {
           : null,
       );
     }
+    for (const q of this.impacts) drawImpact(b, q);
     for (const o of this.p) {
+      if (o.foot) {
+        drawDust(b, o, o.foot);
+        continue;
+      }
       const k = o.t / o.life,
         a = 1 - k,
         s = o.size * (o.grow ? 1 + o.grow * (1 - (1 - k) ** 3) : 1);

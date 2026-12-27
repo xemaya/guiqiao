@@ -507,7 +507,7 @@ export class Dun extends Keeper {
       g.sfx('slam');
       g.sfx('splash');
       g.shake(15, 0, -11);
-      g.fx.ring(this.x, 14, B.half * 1.2, RED, 1.6, 0.4, 0.14);
+      g.fx.impact(this.x, 0, B.half * 1.2, 0, B.half * 0.7);
       for (const s of [-1, 1]) g.fx.dust(this.x + s * B.half * 0.7, 0, 9, s);
       g.fx.ink(this.x, 40, 14, 520);
       let met = 0;

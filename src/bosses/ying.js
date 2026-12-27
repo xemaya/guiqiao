@@ -402,7 +402,7 @@ export class Ying extends Self {
     g.sfx('slam');
     g.sfx('splash');
     g.shake(13, 0, -10);
-    g.fx.ring(this.x, 6, 230, RED, 1.7, 0.4, 0.25);
+    g.fx.impact(this.x, 0, 230);
     this.strike([this.x, 40, B.r, 50], B.d, true);
     g.wave(this.x + 60, 0, 1, B.wave);
     g.wave(this.x - 60, 0, -1, B.wave);

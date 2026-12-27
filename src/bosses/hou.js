@@ -295,7 +295,7 @@ export class Hou extends Mid {
     g.sfx('gong');
     g.shake(17, 0, -14);
     g.fx.dust(x, this.y, 18, 0);
-    g.fx.ring(x, this.y + 8, 260, [1, 0.6, 0.3, 1], 1.8, 0.4, 0.25);
+    g.fx.impact(x, this.y, 260);
     const q = new Seal(this, x, this.y, B);
     this.seals.push(q);
     g.haz.push(q);

@@ -252,7 +252,7 @@ export class Hai extends Mid {
     g.shake(20, 0, -16);
     g.sfx('slam');
     g.sfx('beng');
-    g.fx.ring(x, this.y + 8, 330, [1, 0.55, 0.3, 1], 2, 0.45, 0.25);
+    g.fx.impact(x, this.y, 330, f);
     g.fx.dust(x, this.y, 24, 0);
     this.strike([x, this.y + 40, N.ta.r - 20, 60], N.ta.d, true);
     for (const s of [1, -1]) g.wave(x + s * 70, this.y, s, N.ta.wave, 0.62);

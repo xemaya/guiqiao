@@ -200,7 +200,7 @@ export class Ge extends Mid {
     ]);
     g.shake(18, 0, -14);
     g.sfx('slam');
-    g.fx.ring(x, this.y + 8, 300, [1, 0.55, 0.3, 1], 2, 0.45, 0.25);
+    g.fx.impact(x, this.y, 300, f);
     g.fx.dust(x, this.y, 20, 0);
     this.strike([x, this.y + 40, N.dun.r - 20, 60], N.dun.d, true);
     for (const s of [1, -1]) g.wave(x + s * 60, this.y, s, N.dun.wave, 0.5);

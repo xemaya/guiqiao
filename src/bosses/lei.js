@@ -293,7 +293,7 @@ export class Lei extends Mid {
     g.shake(9, 0, -8);
     g.sfx('gong');
     g.sfx('slam');
-    g.fx.ring(this.x, this.y + 8, 240, [1, 0.94, 0.8, 1], 1.8, 0.4, 0.25);
+    g.fx.impact(this.x, this.y, 155);
     const Note = g.challenge && g.tries >= 2 ? ForgivingRing : Ring;
     for (const s of [1, -1]) g.haz.push(new Note(this, this.x + s * 30, this.y, s, N.ring.v, N.ring.d));
   }
@@ -370,7 +370,7 @@ export class Lei extends Mid {
     ]);
     g.shake(20, 0, -16);
     g.sfx('slam');
-    g.fx.ring(x, y0 + 8, 320, [1, 0.55, 0.3, 1], 2, 0.45, 0.25);
+    g.fx.impact(x, y0, 320);
     g.fx.dust(x, y0, 20, 0);
     this.strike([x, y0 + 50, Z.r - 20, 80], Z.d, true);
     yield 0.43;

@@ -509,7 +509,7 @@ export class Self extends Keeper {
       [0.08, 'sh2', { sy: 0.74, sx: 1.18 }, {}],
       [0.3, 'sh2', {}, {}],
     ]);
-    g.fx.ring(this.x, this.y + 6, 190, RED, 1.6, 0.36, 0.25);
+    g.fx.impact(this.x, this.y, 190);
     g.fx.dust(this.x, this.y, 12, 0);
     this.strike([this.x, this.y + 40, 140, 50], this.N.drop.d, true);
     g.wave(this.x + 50, this.y, 1, this.N.drop.wave);

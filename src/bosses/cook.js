@@ -375,7 +375,7 @@ export class Cook extends Keeper {
     g.shake(19, 0, -15);
     g.sfx('slam');
     g.fx.dust(x, this.y, 18, 0);
-    g.fx.ring(x, this.y + 8, 260, [1, 0.6, 0.3, 1], 2, 0.4, 0.25);
+    g.fx.impact(x, this.y, 260, this.f);
     this.swingAt(true, N.zu.d, [120, 70, 120, 96], 0.12);
     g.wave(x, this.y, 1, N.zu.wave);
     g.wave(x, this.y, -1, N.zu.wave);

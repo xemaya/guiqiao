@@ -295,7 +295,7 @@ class Down {
       g.sfx('gong');
       g.sfx('slam');
       g.shake(11, 0, -9);
-      g.fx.ring(this.x, this.y + 6, 190, GOLD, 1.6, 0.4, 0.25);
+      g.fx.impact(this.x, this.y, 190);
       g.fx.dust(this.x, this.y, 12, 0);
       if (Math.abs(p.x - this.x) < this.r && p.y < this.y + 170 && p.y > this.y - 30)
         p.hurt(this.dmg, sign(p.x - this.x), this.from, true);

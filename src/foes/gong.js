@@ -6,7 +6,7 @@ import { cutout } from '../drawings/cutout.js';
 import { M } from '../batch.js';
 import { hard } from '../heavy.js';
 import { turn } from '../gap.js';
-import { HOT, RED } from './foe.js';
+import { RED } from './foe.js';
 import { Soldier } from './soldier.js';
 
 const N = {
@@ -282,7 +282,7 @@ export class Gong extends Soldier {
           this.arc(20, 130, 120, 270);
           g.shake(16, 0, -14);
           g.sfx('slam');
-          g.fx.ring(x, this.y + 8, 240, HOT, 2, 0.4, 0.25);
+          g.fx.impact(x, this.y, 240, this.f);
           g.fx.dust(x, this.y, 16, 0);
           for (const s of [-1, 1]) g.wave(x, this.y, s, B.wave, 0.3);
         }

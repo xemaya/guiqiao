@@ -474,7 +474,7 @@ export class Fu extends Keeper {
     g.sfx('beng');
     g.shake(20, 0, -16);
     g.fx.dust(M_.x, 0, 30, 0);
-    g.fx.ring(M_.x, 8, 320, [1, 0.7, 0.4, 1], 1.8, 0.45, 0.25);
+    g.fx.impact(M_.x, 0, 320, 0, 67);
     this.strike([M_.x, 60, N.yue.r - 16, 90], N.yue.d, true);
     for (const s of [1, -1]) g.wave(M_.x + s * 80, 0, s, N.yue.wave, 0.5);
     // flat on the sand for a moment

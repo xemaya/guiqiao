@@ -66,7 +66,7 @@ export class Brute extends Soldier {
           this.arc(20, 140, 130, 290);
           g.shake(20, 0, -16);
           g.sfx('slam');
-          g.fx.ring(x, this.y + 8, 280, HOT, 2, 0.4, 0.25);
+          g.fx.impact(x, this.y, 280, this.f);
           g.fx.dust(x, this.y, 20, 0);
           g.wave(x, this.y, 1, BLOW.slam.wave);
           g.wave(x, this.y, -1, BLOW.slam.wave);

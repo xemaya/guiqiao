@@ -629,7 +629,7 @@ export class Actor extends Keeper {
     ]);
     g.shake(20, 0, -16);
     g.sfx('slam');
-    g.fx.ring(this.x, this.y + 8, 320, [1, 0.55, 0.3, 1], 2, 0.45, 0.25);
+    g.fx.impact(this.x, this.y, 320);
     g.fx.petals(this.x, this.y + 40, 26, BLUSH, 760, 0.4);
     g.fx.dust(this.x, this.y, 20, 0);
     this.strike([this.x, this.y + 60, 110, 100], N.leap.d, true);

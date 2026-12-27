@@ -6,7 +6,7 @@ import { clamp, damp, E, lerp, PI, segBox, sign, pick } from '../util.js';
 import { Figure } from '../figure.js';
 import { M, STRIDE } from '../batch.js';
 import { bladeCut, bladeHit } from '../combat/blade.js';
-import { Foe, HOT } from '../foes/foe.js';
+import { Foe } from '../foes/foe.js';
 import { Burst } from '../hazards.js';
 import { Mid } from './mid.js';
 
@@ -281,7 +281,7 @@ export class Shuang extends Mid {
     g.shake(18, 0, -14);
     B.arc(20, 130, 130, N.pi.reach);
     const x = B.x + B.f * 170;
-    g.fx.ring(x, B.y + 8, 260, HOT, 2, 0.4, 0.25);
+    g.fx.impact(x, B.y, 260, B.f);
     g.fx.dust(x, B.y, 18, 0);
     let met = 0,
       t = 0;

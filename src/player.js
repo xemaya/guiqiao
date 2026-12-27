@@ -930,7 +930,7 @@ export class Player {
     if (a.heavy) {
       this.g.shake(7);
       this.g.fx.dust(this.x + f * 100, this.y, 9, f);
-      this.g.fx.ring(this.x + f * 105, this.y + 4, 120, [0.8, 0.95, 1, 1], 1, 0.3, 0.22);
+      this.g.fx.impact(this.x + f * 105, this.y, 120, f);
     }
     if (a.n === 'a4') this.freeSeam(this.x - f * 70, this.y + 190, this.x + f * 260, this.y + 26, []);
     if (a.n === 'j3') this.freeSeam(this.x - f * 120, this.cy - 26, this.x + f * 250, this.cy + 30, []);
@@ -1186,7 +1186,7 @@ export class Player {
     g.shake(13, 0, -10);
     g.stop(0.05);
     g.sfx('slam');
-    g.fx.ring(this.x, this.y + 6, 190, [0.7, 0.95, 1, 1], 1.6, 0.36, 0.25);
+    g.fx.impact(this.x, this.y, 190, 0, 30);
     g.fx.dust(this.x - 30, this.y, 8, -1);
     g.fx.dust(this.x + 30, this.y, 8, 1);
     const strike = { n: 'slam', dmg: 18, push: 230, lift: 620, launch: 1, stop: 0.06, heavy: 1 };
