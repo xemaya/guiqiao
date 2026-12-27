@@ -260,6 +260,10 @@ export class Player {
 
   press(k) {
     if (k === 'jump') this.jumpHeld = 0;
+    // Two distinct taps can fall inside the second cut's hitstop. Remember
+    // that fourth J just long enough to recognise JJJJL. Auto-repeat never
+    // calls press(), and this cannot create another parry opportunity.
+    if (k === 'atk' && this.atk?.n === 'a2' && this.buf.atk > 0 && this.freshAttack > 0) this.buf.fourth = T.buffer;
     this.buf[k] = k === 'drink' ? 0.45 : T.buffer;
     if (k === 'atk') {
       this.freshAttack = T.buffer;
@@ -379,6 +383,10 @@ export class Player {
     // JJJJ → L can be faster than the last swing. Keep the intention only
     // through a committed finisher (including its already queued J).
     const cut = this.atk;
+    if (this.buf.sheath > 0 && !this.seams.length && this.buf.fourth > 0 && cut?.n === 'a3' && this.ground && !ay) {
+      this.buf.atk = Math.max(this.buf.atk || 0, cut.next - this.t + 2 * dt);
+      this.buf.fourth = 0;
+    }
     const marking = cut && !cut.swung && (cut.n === 'a4' || cut.n === 'j3');
     const pending = this.buf.atk > 0 && (cut?.n === 'a3' || cut?.n === 'j2');
     if (this.buf.sheath > 0 && !this.seams.length && (marking || pending)) {
@@ -482,7 +490,8 @@ export class Player {
     }
     // A second press just above a platform is a buffered jump. Starting
     // a glide there would postpone touchdown until the press had expired.
-    this.gliding = !this.ground && !this.atk && inp.jump && this.vy < 0 && this.st === 'air' && !this.nearLanding();
+    this.gliding =
+      this.ctl && !this.ground && !this.atk && inp.jump && this.vy < 0 && this.st === 'air' && !this.nearLanding();
     if (ay < -0.5 && !this.ground) this.hang = 0;
     if (!inp.jump && this.vy > 0 && this.rising && !this.atk) {
       if (this.jumpCredit > 1e-6 && this.t < 0.06) this.jumpCredit -= dt;

@@ -259,6 +259,11 @@ export class Hui extends Self {
     return this.aims || this.roads?.length ? 2 : 0;
   }
 
+  get lotus() {
+    if (this.scene !== 'deng' || !this.fails.deng || this.roads.length < 2) return null;
+    return crossing(this.roads[0], this.roads[1]);
+  }
+
   get dimMarks() {
     return !!(this.bind || this.fold?.shown || this.fold?.held);
   }
@@ -725,7 +730,20 @@ export class Hui extends Self {
 
   // is it time for one of the pictures
   get due_() {
-    return this.phase === 2 && this.broken.size < 3 && (!SCENES.includes(this.last) || this.hp <= this.stopAt + 1);
+    if (this.phase !== 2 || this.broken.size >= 3) return false;
+    if (!SCENES.includes(this.last)) return true;
+    if (this.hp > this.stopAt + 1) return false;
+    // Give a second look at a missed picture straight away. If it is
+    // the only one left, break up consecutive pairs with a real reply.
+    // The eighth miss and the assistance after three defeats still stand.
+    const misses = this.fails[this.last];
+    return !(
+      this.broken.size === 2 &&
+      this.g.tries < N.spare &&
+      !this.broken.has(this.last) &&
+      misses > 0 &&
+      misses % 2 === 0
+    );
   }
 
   // she has never turned a blade of his, and has cut him so far all the same
@@ -842,10 +860,27 @@ export class Hui extends Self {
     const g = this.g,
       p = g.player;
     yield* this.close(118);
-    for (let i = 0; i < 60 && (!p.ground || g.seq || p.st === 'dash' || p.st === 'hurt'); i++) yield 0.03;
-    if (p.dead || this.named || !p.ground || g.seq || p.st === 'dash' || p.st === 'hurt') return;
-    this.f = sign(p.x - this.x || 1);
+    const ready = () => p.ground && !g.seq && !p.dashing && p.st !== 'hurt';
+    // Leave a natural opening for a jump or a real answer. Air slashes
+    // and repeated sheaths can otherwise keep restarting the hang time.
+    for (let i = 0; i < 60 && !ready() && !p.dead && !this.named; i++) yield 0.03;
+    if (p.dead || this.named) return;
+    this.approaching = true;
     p.ctl = false;
+    p.buf = {};
+    p.freshAttack = p.holdT = 0;
+    // Finish a dash or cut already in flight and let gravity bring her
+    // down. No teleport, no forced hit and no new jump in the middle.
+    for (let i = 0; i < 60 && !ready() && !p.dead && !this.named; i++) {
+      if (!g.seq && !p.dashing) p.hang = 0;
+      yield 0.03;
+    }
+    if (p.dead || this.named || !ready()) {
+      this.approaching = false;
+      p.ctl = !p.dead;
+      return;
+    }
+    this.f = sign(p.x - this.x || 1);
     p.vx = 0;
     p.f = -this.f;
     p.inv = 9;
@@ -855,12 +890,11 @@ export class Hui extends Self {
     if (dist < 100 || dist > 145) {
       let side = -this.f;
       if (p.x + side * 122 < this.lock[0] + 60 || p.x + side * 122 > this.lock[1] - 60) side = -side;
-      this.approaching = true;
       yield* this.goes(p.x + side * 122, clamp(Math.abs(p.x + side * 122 - this.x) / 1420, 0.12, 0.37));
-      this.approaching = false;
       this.f = sign(p.x - this.x);
       p.f = -this.f;
     }
+    this.approaching = false;
     p.rig.play('bind', [
       [0.085, 'guard', { x: 10, r: -0.073 }, { x: 5, y: -4, r: -0.03 }],
       [60, 'guard', { x: 5, y: -4, r: -0.03 }, { x: 6, y: 1, r: -0.056 }],

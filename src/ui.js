@@ -3,6 +3,8 @@ import { vitals, vial, qiBrush, endAt } from './vitals.js';
 import { TUNE, isBroken } from './combat/tuning.js';
 import CSS from './ui.css';
 import OPENING from './opening/style.css';
+const buttons = { J: 'X', K: 'B', L: 'Y', H: 'LB', U: 'RS', W: '↑', S: '↓', A: '←', D: '→', 'A/D': '←/→', Space: 'A' };
+
 function guardCue(b, rule) {
   if (!b.g?.challenge) return rule.answer;
   return b.challengeCue || (b.challengeWindow === false ? '等破绽' : rule.answer);
@@ -321,7 +323,9 @@ export class UI {
     // Stage asks again on every world step, even after Talk hid the hint.
     const talk = this.g.talk;
     if (talk?.on || (talk?.along && !h?.besideSpeech) || talk?.reading || this.g.bossFoe?.st === 'intro') h = null;
-    if (h === this.cur) return;
+    const pad = this.g.input?.device === 'pad';
+    if (h === this.cur && this.promptPad === pad) return;
+    this.promptPad = pad;
     this.cur = h;
     this.hint.classList.toggle('on', !!h);
     this.hint.classList.toggle('besideSpeech', !!h?.besideSpeech);
@@ -331,7 +335,7 @@ export class UI {
         s += Array.isArray(q)
           ? q.length === 2 && q[1] === ''
             ? `<span class="cue${q[0] === '红光' ? ' red' : q[0] === '白光' ? ' white' : ''}">${q[0]}</span>`
-            : q.map((k) => `<kbd>${k}</kbd>`).join('')
+            : q.map((k) => `<kbd>${pad ? buttons[k] || k : k}</kbd>`).join('')
           : `<i>${q}</i>`;
       this.hint.innerHTML = (h.big ? `<div class="big">${h.big}</div>` : '') + `<div class="row">${s}</div>`;
     }

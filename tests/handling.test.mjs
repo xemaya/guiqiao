@@ -84,10 +84,35 @@ test('第四刀出痕前可以先按 L，一次归鞘只响一次', () => {
     for (let i = 0; i < 20 && !g.seq; i++) frame();
     assert.ok(g.seq?.manual && g.seq.n === 1, '按键间隔 ' + gap);
     tap('L');
-    frame(45);
-    frame(3);
+    frame(48);
     assert.ok(!p.atk && p.st === 'idle');
   }
+});
+test('贴身四次实按再收鞘，命中停顿不会吃掉第四下，少按一下也不能补刀', () => {
+  for (const gap of [7, 8, 9, 10])
+    for (const count of [3, 4]) {
+      fresh([['spear', 134]]);
+      const target = g.foes.find((e) => !e.lamp);
+      target.hp = target.maxHp = 1e5;
+      const seen = new Set();
+      let cuts = 0,
+        marked = false;
+      for (let i = 0; i < 106; i++) {
+        if (i % gap === 0 && i < gap * count) key('J');
+        if (i % gap === 3 && i < gap * count) key('J', false);
+        if (i === count * gap) key('L');
+        if (i === count * gap + 3) key('L', false);
+        frame();
+        if (p.atk?.n) seen.add(p.atk.n);
+        if (g.seq?.manual && !marked) {
+          cuts++;
+          marked = true;
+        }
+        if (!g.seq) marked = false;
+      }
+      assert.equal(cuts, count === 4 ? 1 : 0, [count, gap, [...seen]].join('/'));
+      assert.equal(seen.has('a4'), count === 4);
+    }
 });
 test('原来已经有痕，L 仍可当即取消出刀', () => {
   fresh();
@@ -184,4 +209,32 @@ test('重生后从未挥刀也能走出空收鞘', () => {
   frame(10);
   assert.equal(p.st, 'idle');
   assert.ok(p.vx > 0);
+});
+
+test('战斗键帽随手柄换成方向与 X/B/Y，View 跳过对话且不会放招', () => {
+  fresh();
+  const old = navigator.getGamepads;
+  const pad = { axes: [0, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false })), connected: true };
+  const cue = { k: [['W', 'K'], '穿', ['J'], ['L'], ['H'], ['U']] };
+  try {
+    navigator.getGamepads = () => [pad];
+    g.ui.tell(cue);
+    assert.match(g.ui.hint.innerHTML, />K</);
+    pad.axes[0] = 1;
+    frame();
+    pad.axes[0] = 0;
+    g.ui.tell(cue);
+    for (const key of ['↑', 'B', 'X', 'Y', 'LB', 'RS']) assert.ok(g.ui.hint.innerHTML.includes('>' + key + '<'));
+    g.talk.start([['me', '我来。']]);
+    assert.match(g.talk.turn.innerHTML, /View/);
+    pad.buttons[8].pressed = true;
+    frame(3);
+    assert.ok(!g.talk.on && !p.atk && !g.seq && p.ground);
+    key('A');
+    key('A', false);
+    g.ui.tell(cue);
+    assert.match(g.ui.hint.innerHTML, />W</);
+  } finally {
+    navigator.getGamepads = old;
+  }
 });

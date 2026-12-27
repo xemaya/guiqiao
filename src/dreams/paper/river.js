@@ -196,6 +196,21 @@ export function oldRoads(b, h) {
       }
     }
   }
+  // On a retry the lantern settles at the actual crossing. Before the
+  // roads set it is absent. It goes out as soon as the answer lands.
+  const lamp = h.lotus;
+  if (lamp) {
+    const [x, y] = lamp,
+      age = h.roads[0].t;
+    const lit = smooth(0, 0.095, age),
+      rise = smooth(0, 0.56, age);
+    b.glow(x, y, 50, [1, 0.7, 0.28, 1], lit * 0.46);
+    cutout(b, 'last', 'light.lotus', x, y, 43, 35, { alpha: lit });
+    if (rise > 0 && rise < 1) {
+      const along = rise * 50;
+      b.seam(x, y + along - 3, x, y + along + 23, 7, [1, 0.78, 0.36, Math.sin(PI * rise)], M.TRACE, 0.53, 1, 2.1);
+    }
+  }
   const S = h.strings;
   if (!S) return;
   const on = clamp(S.t * 4);

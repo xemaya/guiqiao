@@ -100,6 +100,21 @@ test('莲灯·贴墙贴身横穿不被瞄准吸成斜线，手动向上仍然切
   }
 });
 
+test('莲灯·第一次没有额外指示，失手再来只在真实断口相交时亮灯', () => {
+  const h = start('deng', 1, 210, 2);
+  h.scene = 'deng';
+  h.roads = [];
+  assert.equal(h.lotus, null);
+  h.roads = [
+    { a: [3950, 12], b: [4450, 312] },
+    { a: [3950, 312], b: [4450, 12] },
+  ];
+  assert.equal(h.lotus, null);
+  h.fails.deng = 1;
+  assert.deepEqual(h.lotus, [4200, 162]);
+  h.roads.pop();
+  assert.equal(h.lotus, null);
+});
 test('命中停帧有剑意抵达，赤手拦人时墨落在手上，第三相仍不致死', () => {
   const h = start('zheng', 1, 226, 1, false);
   assert.ok(until(() => p.st === 'hurt'));
@@ -143,4 +158,64 @@ test('最后半寸·静待时手还在镡上，能随时离开，走到另一侧
   assert.equal(h.means('dash'), 'k');
   assert.equal(h.means('sheath'), null);
   assert.ok(Math.abs(p.x - HERE) > 210);
+});
+
+test('架剑·在空中连斩、反复跳或一路按住滑翔，都能落稳后相接，不带入旧按键', () => {
+  for (const challenge of [false, true])
+    for (const airborne of ['连斩', '跳', '滑翔']) {
+      const h = start('jia', 1, 195, 1, challenge);
+      h.bladeDamage(1e6);
+      assert.ok(h.owes_);
+      p.y = 470;
+      p.ground = false;
+      p.to('air');
+      p.hang = 1.15;
+      let requests = 0,
+        entered = 0;
+      const jia = h.jia;
+      h.jia = function* () {
+        requests++;
+        return yield* jia.call(this);
+      };
+      for (let f = 0; f < 840 && !h.bind; f++) {
+        bot.set(airborne === '跳' ? (Math.floor(f / 32) % 2 ? 1 : -1) : 0, 0, true);
+        if (!p.ctl) {
+          entered++;
+          if (f % 5 === 0) for (const k of ['jump', 'dash', 'sheath', 'atk']) g.key(k);
+        } else if (airborne === '连斩') {
+          if (f % 8 === 0) g.key('atk');
+          if (f % 21 === 0 && p.seams.length) g.key('sheath');
+        } else if (p.ground || (p.vy <= 0 && p.jumps > 0)) g.key('jump');
+        g.update(1 / 60);
+      }
+      const info = [challenge, airborne, requests, entered, p.y, p.st].join('/');
+      assert.ok(h.bind && !h.approaching && p.ground && !g.seq, info);
+      assert.equal(requests, 1, info);
+      assert.ok(!p.ctl && p.hp === 100);
+      if (airborne === '滑翔') assert.ok(entered > 0, info);
+      bot.set();
+      until(() => g.t - h.bind.t0 > 0.39, 70);
+      g.key('atk');
+      assert.ok(until(() => h.named && p.ctl, 180));
+      assert.equal(p.ground, true);
+      assert.equal(p.st, 'idle');
+    }
+});
+test('旧景·只剩一幕时允许立即重试，连续两次没答上换真招。三败后维持原来的放宽', () => {
+  for (const move of ['tai', 'deng', 'yun']) {
+    const h = start(move, 1, 230, 2);
+    h.phase = 2;
+    h.broken = new Set(['tai', 'deng', 'yun'].filter((v) => v !== move));
+    h.hp = h.stopAt;
+    h.last = move;
+    h.fails[move] = 1;
+    assert.equal(h.due_, true);
+    h.fails[move] = 2;
+    assert.equal(h.due_, false);
+    h.last = 'zheng';
+    assert.equal(h.due_, true);
+    h.last = move;
+    g.tries = 3;
+    assert.equal(h.due_, true);
+  }
 });

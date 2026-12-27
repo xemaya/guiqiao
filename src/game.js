@@ -202,18 +202,13 @@ export class Game {
   key(k, w) {
     if (this.display) this.display.idle = 0;
     if (k !== 'blur') this.snd.unlock();
-    if (k === 'skipLesson') {
-      if (
-        this.mode === 'play' &&
-        !this.pro &&
-        !this.bossFoe &&
-        !this.dying &&
-        !this.talk.on &&
-        !this.talk.reading &&
-        !this.seq
-      )
-        this.lesson?.skip();
-      return;
+    if (k === 'view') {
+      // Standard controller button 8 is separate from A (jump/accept).
+      // In a scene it follows Return, including hold-to-skip for a film.
+      if (this.mode !== 'play' && this.mode !== 'film') return;
+      if (this.seq) return;
+      k = 'ok';
+      w = 'view';
     }
     if (k === 'mute') {
       this.snd.toggle();
@@ -591,6 +586,7 @@ export class Game {
   tick(real) {
     if (this.mode === 'play' && !this.fast && real > 0) this.pace.step(real);
     if (this.mode === 'film') {
+      this.input.poll();
       this.film.tick(real);
       this.snd.update(real, this);
       if (this.mode === 'film') return;

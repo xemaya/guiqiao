@@ -71,7 +71,7 @@ export class Film {
     this.el.classList.toggle('live', !!F.live);
     this.skip = document.createElement('div');
     this.skip.className = 'skip';
-    this.skip.innerHTML = '按住<kbd>Enter</kbd>跳过';
+    this.skipDevice = null;
     this.el.append(this.skip);
     this.el.classList.add('on');
     if (F.music) g.snd.music(null);
@@ -130,7 +130,11 @@ export class Film {
     }
     this.key -= real;
     const h = g.input.h;
-    this.hold = h.ok || h.pause || g.input.pad.ok ? this.hold + real : 0;
+    if (this.skipDevice !== g.input.device) {
+      this.skipDevice = g.input.device;
+      this.skip.innerHTML = this.skipDevice === 'pad' ? '按住<kbd>View</kbd>跳过' : '按住<kbd>Enter</kbd>跳过';
+    }
+    this.hold = h.ok || h.pause || g.input.pad.view ? this.hold + real : 0;
     this.skip.classList.toggle('on', this.key > 0 || this.hold > 0);
     this.skip.style.setProperty('--p', Math.min(100, this.hold / 0.007) + '%');
     if (this.hold > 0.7) this.end(true);

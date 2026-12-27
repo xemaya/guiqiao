@@ -207,3 +207,29 @@ test('慢机器：画得少，时间不慢，声音跟得上', async () => {
   assert.ok(Math.abs(T.currentTime - t0 - 4) < 0.1, String(T.currentTime - t0));
   g.film.end(true);
 });
+
+test('手柄 View 长按可略过灯城，短按仍留在影片中', async () => {
+  await begin();
+  assert.ok(await go(12, film));
+  const original = navigator.getGamepads;
+  const poll = g.input.poll;
+  const pad = { axes: [0, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false })), connected: true };
+  try {
+    navigator.getGamepads = () => [pad];
+    delete g.input.poll;
+    pad.buttons[8].pressed = true;
+    await go(0.3);
+    assert.ok(film() && g.film.skip.innerHTML.includes('View'));
+    pad.buttons[8].pressed = false;
+    await go(0.5);
+    assert.ok(film());
+    pad.buttons[8].pressed = true;
+    assert.ok(await go(1.2, () => !film()));
+    pad.buttons[8].pressed = false;
+    await go(2);
+    assert.ok(deck() && p.ctl && !g.film.set);
+  } finally {
+    g.input.poll = poll;
+    navigator.getGamepads = original;
+  }
+});

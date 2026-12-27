@@ -115,7 +115,7 @@ export class Input {
         sheath: b(3) || b(5),
         ult: b(11),
         drink: b(4) || b(6),
-        skipLesson: b(8),
+        view: b(8),
         pause: b(9),
       };
       for (const k in now) {
