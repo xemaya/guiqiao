@@ -705,6 +705,7 @@ export class Player {
         this.g.combat.crossed(this, e);
         e.onPass(this, Math.atan2(this.d[1], this.d[0]));
       }
+    if (this.g.challenge) this.g.bossFoe?.onDashStep?.(this, ox, oy);
     if (this.dgone >= this.dl - 0.5) this.endDash();
   }
 

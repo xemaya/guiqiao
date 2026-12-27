@@ -50,8 +50,8 @@ test('挑战 · 每一轮真破共用四分之一总血量，单次重击、U、
     b.bladeDamage(full * 8);
     close(b.hp, full);
     assert.ok(b.banked > 0 && b.banked <= full * 0.045 + 1e-6, key);
-    b.expose();
     const before = b.hp;
+    b.expose();
     assert.ok(b.open, key);
     assert.ok(b.breakTime >= 0.48 && b.breakTime <= 3.01, key);
     b.onButterfly(1);
@@ -75,6 +75,20 @@ test('挑战 · 保留阶段阈值，普通模式没有新增血量上限', () =
   q.bladeDamage(q.maxHp);
   assert.equal(q.hp, 0);
   assert.ok(q.over);
+});
+
+test('挑战 · 断戈卫合鞘后起身时不结算下一片甲的伤害', () => {
+  const b = enter('ge');
+  for (let i = 0; i < 4; i++) {
+    b.drop('white');
+    b.drop('red');
+    assert.ok(b.open);
+    b.onCut(1, [], false, 0, [{ gap: b.gap }]);
+    b.hurtBy(b.maxHp);
+    close(b.hp, (b.maxHp * (3 - i)) / 4);
+    if (!b.over) b.up();
+  }
+  assert.ok(b.over);
 });
 
 test('挑战 · 护层外化蝶不跳过破防，完全不能命中的时段按 U 保留满槽', () => {

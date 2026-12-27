@@ -305,7 +305,7 @@ export class Ge extends Mid {
 
   // whatever else she does to him, that much of him stays on his feet
   hurtBy(d) {
-    if (this.over || (this.g.challenge && !this.open)) return;
+    if (this.over || (this.g.challenge && (!this.open || this.again))) return;
     const least = this.least;
     super.hurtBy(Math.min(d, Math.max(0, this.hp - least) / 2)); // nothing makes a blow more than twice what it is
     this.hp = Math.max(this.hp, least);

@@ -104,13 +104,27 @@ export class Harp extends Rule {
     g.shake(7);
   }
 
-  // ---- her roads through them
+  // An active K can cross a strand before it becomes a completed line.
+  // Keep the contacts made while it was visible, keyed by that dash.
+  track(p, x, y, window) {
+    if (this.travel?.hits !== p.passed || this.travel?.window !== window) this.travel = { hits: p.passed, window };
+    this.trace(this.travel, x, y, p.x, p.cy);
+    if (this.travel.harp) this.boss.claimEnd();
+  }
+
   crossed(s) {
     if (!this.boss || this.boss.open || this.boss.phase < 3) return;
-    const [x0, y0] = s.a,
-      [x1, y1] = s.b;
+    if (this.g.challenge) {
+      if (this.boss.challengeWindow && this.travel?.hits === s.hits && this.travel.window === this.boss.window)
+        s.harp = this.travel.harp;
+      return;
+    }
+    this.trace(s, ...s.a, ...s.b);
+  }
+
+  trace(s, x0, y0, x1, y1) {
     for (const q of this.L) {
-      if (q.cut || q.k < 0.6 || (q.x - x0) * (q.x - x1) > 0 || Math.abs(x1 - x0) < 1) continue;
+      if (q.cut || s.harp?.includes(q) || q.k < 0.6 || (q.x - x0) * (q.x - x1) > 0 || Math.abs(x1 - x0) < 1) continue;
       const y = lerp(y0, y1, (q.x - x0) / (x1 - x0));
       if (y < tip(q) - 10) continue;
       (s.harp || (s.harp = [])).push(q);
@@ -122,7 +136,9 @@ export class Harp extends Rule {
   }
 
   sheath(S) {
-    const L = [...new Set(S.flatMap((s) => s.harp || []))].filter((q) => !q.cut);
+    const L = [...new Set(S.flatMap((s) => (this.g.challenge && !this.boss?.ownsEnd(s) ? [] : s.harp || [])))].filter(
+      (q) => !q.cut,
+    );
     return L.length && !this.boss.over ? L : null;
   }
 
@@ -163,6 +179,7 @@ export class Harp extends Rule {
 
   overlay(b, x, hw) {
     for (const q of this.L) {
+      if (this.g.challenge && !this.boss?.challengeWindow && !q.hum && !(q.down > 0) && !q.cut) continue;
       if (q.cut > 1.4 || q.k < 0.01 || Math.abs(q.x - x) > hw + 60) continue;
       const c = q.cut * q.cut * 2600,
         end = tip(q),

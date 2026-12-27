@@ -585,10 +585,27 @@ window.bot.tactics = (() => {
       const { p, g } = a,
         k = b.knot,
         S = p.seams.length;
+      if (g.challenge && !b.open && !b.challengeWindow) {
+        // Wait for the tell rather than chasing an invisible cord. Keep
+        // enough qi for the loose end and step out of the marked strings.
+        const red = b.harp.L.find((q) => !q.cut && q.hum && Math.abs(q.x - p.x) < 70);
+        if (red) return a.set(Math.sign(p.x - red.x) || 1, 0), true;
+        if (b.floor && b.floor.T - b.floor.t < 0.15 && p.ground) return a.jump(), true;
+        if (clear(a)) return true;
+        if (n && glance(a, n)) return true;
+        const shot = g.shots.find((s) => !s.back && !s.spent && Math.hypot(p.x - s.x, p.cy - s.y) < 160);
+        if (shot) {
+          a.turn(Math.sign(shot.x - p.x) || p.f);
+          a.press('atk');
+          return true;
+        }
+        if (Math.abs(p.x - b.mid) > 500) a.set(Math.sign(b.mid - p.x), 0);
+        return true;
+      }
       if (b.phase > 2 && !b.open && b.st !== 'stun') {
         // nine strings: from the ground, up and across, as many as lie that way
         const L = b.harp.L.filter((q) => !q.cut && q.k > 0.6),
-          mine = p.seams.flatMap((s) => s.harp || []).filter((q) => !q.cut).length;
+          mine = p.seams.flatMap((s) => (g.challenge && !b.ownsEnd(s) ? [] : s.harp || [])).filter((q) => !q.cut).length;
         if (mine && (mine >= 2 || !p.canDash || b.left <= mine)) return (a.press('sheath'), true);
         const red = L.find((q) => q.hum > 0.55 && Math.abs(q.x - p.x) < 60);
         if (red) return (a.soon(), a.set(Math.sign(p.x - red.x) || 1, 0), true);
@@ -601,6 +618,13 @@ window.bot.tactics = (() => {
         return true;
       }
       if (b.open) {
+        if (g.challenge && !p.ground && p.y > 95 && p.st !== 'plunge') {
+          const target = n?.e || b;
+          a.set(Math.sign(target.x - p.x), -1);
+          if (Math.abs(target.x - p.x) > 210 && p.canDash) a.press('dash');
+          else a.press('atk');
+          return true;
+        }
         if (b.segs.length < 4) return n ? burst(a, n) : false;
         if (S >= 2 || (S && !p.canDash)) a.press('sheath');
         else if (n && p.canDash) {
