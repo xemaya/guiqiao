@@ -13,7 +13,7 @@ const step = (n = 1) => {
 };
 const until = (f, sec = 9) => {
   let n = 0;
-  while (n < sec * 60 && !f()) (step(), n++);
+  while (n < sec * 60 && !f()) step(), n++;
   return f() ? n * dt : null;
 };
 const X = [
@@ -164,4 +164,49 @@ test('新写的字，毛笔字体里都有', () => {
     words = [...src.matchAll(/(?:big: |popAt\([^']*)'([^']+)'/g)].map((m) => m[1]);
   assert.ok(words.includes('缠住了') && words.includes('自断') && words.includes('走出两道交叉的痕'));
   assert.equal([...new Set(words.join(''))].filter((c) => !has.has(c)).join(''), '');
+});
+
+test('借鲋鱼王 · 同一次迎红 K，无论先成痕还是先撞上鱼身，金痕都能在 L 时破相', () => {
+  for (const challenge of [false, true])
+    for (const dir of [-1, 1])
+      for (const dist of [100, 240, 400, 500, 700])
+        for (const delay of [14, 16, 18]) {
+          bot.set(0, 0);
+          seedWorld(20261224);
+          const { boss: b } = ring.enter(g, { who: [['jing', 1]], dist, challenge, move: { jing: 'li' } });
+          b.halt();
+          b.st = 'fight';
+          b.x = b.mid + (dir * dist) / 2;
+          p.reset(b.mid - (dir * dist) / 2, 0);
+          b.next(0.02);
+          const detail = [challenge, dir, dist, delay].join(' ');
+          assert(until(() => g.combat.tells.get(b)?.red));
+          step(delay);
+          bot.set(dir, 0);
+          g.key('dash');
+          step(18);
+          const s = p.seams.find((q) => q.gold);
+          assert(s && s.hits.has(b) && b.hook > 0, detail);
+          assert(b.catchLine === s);
+          assert(!b.torn_.has('fu'));
+          assert.equal(p.hp, p.maxHp);
+          bot.set(0, 0);
+          g.key('sheath');
+          assert(
+            until(() => b.torn_.has('fu'), 2),
+            detail,
+          );
+          assert.notEqual(g.hintNow?.big, '鱼已上钩');
+        }
+});
+
+test('借鲋鱼王 · 只按 J 留下的免费痕不能假装迎穿', () => {
+  const { boss: b } = ring.enter(g, { who: [['jing', 1]], dist: 300, move: { jing: 'li' } });
+  assert(until(() => b.charge));
+  p.freeSeam(b.x + b.f * 80, b.cy, b.x - b.f * 160, b.cy, [b]);
+  step(1);
+  assert.equal(b.hook, 0);
+  g.key('sheath');
+  step(48);
+  assert(!b.torn_.has('fu'));
 });

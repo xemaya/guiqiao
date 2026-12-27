@@ -49,7 +49,17 @@ const N = {
   drop: { wind: 0.34, d: 15, wave: 10 },
   behind: { gone: 0.62, wind: { first: 0.5, then: 0.34 } },
   guard: { school: '借相', answer: '识破旧招', bank: 0.14, opening: 0.13, n: 3, through: 0.32, open: 2.95, worth: 1.5 },
-  guard2: { school: '红路', punishLimit: 0.34, answer: '斜穿红路', bank: 0.1, opening: 0.075, n: 1, through: 0.3, open: 2.9, worth: 1.5 },
+  guard2: {
+    school: '红路',
+    punishLimit: 0.34,
+    answer: '斜穿红路',
+    bank: 0.1,
+    opening: 0.075,
+    n: 1,
+    through: 0.3,
+    open: 2.9,
+    worth: 1.5,
+  },
   slant: 0.3,
   reach: 44,
   stall: 0.3,
@@ -138,6 +148,7 @@ const meet = (r, s) => {
 };
 
 // what it takes up next: is it for one who keeps close or who keeps off; and which hand of hers does it ask for. She has just used the other one
+const HOOKED = { big: '鱼已上钩', k: [['L'], '归鞘'] };
 const SUITS = {
   ling: ['far', 'J'],
   pao: ['near', 'K'],
@@ -201,6 +212,9 @@ export class Ying extends Self {
     this.w = q.w;
     this.h = q.h;
     this.vis = this.hook = 0;
+    this.catchLine = null;
+    this.swam = null;
+    if (this.g.hintNow === HOOKED) this.g.hintNow = null;
     this.gap_ = null;
     this.rig.update(0.001, this.x, this.y, this.f, 'stand');
   }
@@ -447,7 +461,10 @@ export class Ying extends Self {
   onBreak() {
     super.onBreak();
     this.spot = this.trace = this.sleeve = this.tied = null;
-    if ([CROSS, TIED].includes(this.g.hintNow)) this.g.hintNow = null;
+    if ([CROSS, TIED, HOOKED].includes(this.g.hintNow)) this.g.hintNow = null;
+    this.catchLine = null;
+    this.swam = null;
+    this.rear = 0;
     this.charge = 0;
     this.hook = 0;
   }
@@ -493,7 +510,7 @@ export class Ying extends Self {
   onCut(n, lines, ins, gold, L = []) {
     if (this.parting) return super.onCut(n, lines, ins, gold, L);
     const own = this.shape === 'pao' && L.some((s) => s.gap && s.gap.src === this),
-      in_ = this.shape === 'fu' && this.hook > 0,
+      in_ = this.shape === 'fu' && this.hook > 0 && L.includes(this.catchLine),
       r = super.onCut(n, lines, ins, gold, L);
     if (!this.over && own) this.shed('pao');
     if (!this.over && in_) this.shed('fu');
@@ -516,12 +533,31 @@ export class Ying extends Self {
       this.tied.T = Math.max(this.tied.T, this.tied.t + N.tie.held);
       this.g.sfx('qing', 5);
     }
-    if (this.shape !== 'fu' || !(this.charge > 0)) return;
+    if (this.shape !== 'fu' || s.free) return;
+    if (s.gold && s.hits === this.swam) return this.hooked(s);
+    if (!(this.charge > 0)) return;
     const x = (s.a[0] + s.b[0]) / 2;
     // against the way it swims, somewhere along what it has swum
     if ((s.b[0] - s.a[0]) * this.f > 0) return;
     if (x < Math.min(this.ran, this.x) - 240 || x > Math.max(this.ran, this.x) + 240) return;
+    if (s.hits.has(this)) this.hooked(s);
+  }
+
+  // The dash and the moving fish can meet on either side of endDash().
+  // The perfect counter knows which paid dash really crossed the charge.
+  onFoiled() {
+    if (this.shape !== 'fu' || !(this.rear || this.charge)) return;
+    const p = this.g.player;
+    this.swam = p.passed;
+    if (!p.dashing && p.recentLine?.hits === this.swam && p.recentLine.gold) this.hooked(p.recentLine);
+  }
+
+  hooked(s) {
+    if (s.free || this.catchLine === s) return;
     this.hook = N.hold;
+    this.catchLine = s;
+    s.hits.add(this);
+    if (!this.g.hintNow || this.g.hintNow === SHAPE.fu.tell || this.g.hintNow === SEEN) this.g.hintNow = HOOKED;
     this.g.sfx('snag');
     this.g.fx.spark(this.x, this.cy, 0, 16, [0.6, 0.95, 1, 1], 900, 1.4);
     s.t = 0;
@@ -1078,6 +1114,11 @@ export class Ying extends Self {
     if (this.slack && (this.slack.t += dt) > 0.7) this.slack = null;
     this.vis = Math.max(0, this.vis - dt);
     this.hook = Math.max(0, this.hook - dt);
+    if (this.catchLine && !this.g.seq && (!this.hook || !this.g.player.seams.includes(this.catchLine))) {
+      this.hook = 0;
+      this.catchLine = null;
+      if (this.g.hintNow === HOOKED) this.g.hintNow = null;
+    }
     if (this.gap_) {
       this.gap_.x = this.x;
       this.gap_.y = this.cy;
