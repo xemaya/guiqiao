@@ -496,3 +496,26 @@ test('风墙只在迎风面推人，跳进纸鸢试招场身后没有暗流', ()
   wind.step(1/60);
   assert(p.x<wind.edge-65);
 });
+
+test('斜穿在第一帧撞风墙时，同样守住天空上界，松手能落回岸上', () => {
+  for (const hz of [30,60,120]) {
+    begin(18720);
+    const { edge, top } = g.level;
+    // Use the bounds from the live crowd so the arrival scene cannot
+    // capture the input before the first diagonal crossing.
+    g.arena={lock:g.groups.find(q=>q.cliff).lock,t:0};
+    p.reset(edge-21,top-161);
+    p.ground=false;
+    bot.set(1,1,true);
+    g.key('dash');
+    let frames=0;
+    do {
+      g.update(1/hz);
+      assert.ok(p.y<=top-160+1e-6,'撞墙时越过天空 '+p.y);
+    } while(p.dashing&&++frames<30);
+    assert.ok(!p.dashing && p.mp<p.maxMp,JSON.stringify([hz,p.st,p.x,p.y,p.ctl,p.mp,g.mode,g.talk.on]));
+    assert(p.x<=edge-20);
+    bot.set(0,0,false);
+    assert.ok(go(3,null,()=>p.ground && !p.dead));
+  }
+});

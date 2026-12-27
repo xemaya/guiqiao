@@ -206,3 +206,30 @@ test('灯路和云弦从实际交点退墨，换幕不能拿旧线冒充新线',
   b.onCut(1, [], false, 0, [cut]);
   assert(!b.broken.has('yun'));
 });
+
+test('竖穿截灯时始终看得到两人，破景不能把她的头顶推出画外', () => {
+  for (const rate of [30, 60, 120]) {
+    const b = practice('deng', 1, 2);
+    let high = 0,
+      sent = false,
+      tracked = 0;
+    const frames = rate * 7;
+    for (let i = 0; i < frames; i++) {
+      if (!sent && b.home && b.home.t > 0.18) {
+        sent = true;
+        bot.set(0, 1);
+        g.key('dash');
+      } else if (sent) bot.set(0, 0);
+      g.update(1 / rate);
+      if (sent && p.y > 120) {
+        high = Math.max(high, p.y);
+        const [, top] = g.cam.project(g.r, p.x, p.y + 163),
+          [, feet] = g.cam.project(g.r, b.x, b.y);
+        assert.ok(top <= 0.975 && feet >= 0.105, [rate, p.y, top, feet].join(' '));
+        tracked++;
+      }
+      if (sent && b.broken.has('deng') && p.ground) break;
+    }
+    assert.ok(tracked > 5 && high > 300 && b.broken.has('deng'), [rate, tracked, high].join(' '));
+  }
+});

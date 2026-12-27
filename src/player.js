@@ -679,6 +679,9 @@ export class Player {
       const q = this.g.block(ox, this.x, this.y);
       if (q !== null) {
         this.x = q;
+        // A wall ends the dash before the usual vertical clamp. Without
+        // it, each diagonal collision can buy another jump above the sky.
+        this.y = Math.min(this.y, this.g.level.top - 160);
         this.bonk();
         return;
       }
@@ -724,6 +727,7 @@ export class Player {
     g.fx.spark(this.x + f * 18, this.cy, f > 0 ? PI : 0, 14, [1, 0.86, 0.6, 1], 800, 0.9);
     w && w.onBonk();
     this.endDash();
+    if (this.y >= this.g.level.top - 160) this.vy = Math.min(0, this.vy);
     this.vx = -f * 230;
     this.x -= f * 2;
     g.teach('bonk');
