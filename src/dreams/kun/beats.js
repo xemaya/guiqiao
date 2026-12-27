@@ -246,10 +246,11 @@ export default (S) => {
         const crowd = g.groups.find((q) => q.cliff);
         crowd.at = p.x - 1;
         const say = { k: [['U'], '按一下，剩下的她自己来'], big: '左上角的蝶亮了' };
-        let used = false;
-        for (let t = 0; t < 120 && crowd.st !== 'done'; t += 0.05) {
-          if (g.combat.ultimate) used = true;
-          g.hintNow = used ? null : say;
+        g.hintNow = say;
+        // The wind belongs to the fight, even if she takes her time. World
+        // updates pause during U, so its spent focus tells us she used it.
+        while (crowd.st !== 'done') {
+          if (g.hintNow === say && g.combat.focus < 100) g.hintNow = null;
           yield 0.05;
         }
         g.hintNow = null;

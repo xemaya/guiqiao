@@ -145,7 +145,7 @@ export default function level() {
       {
         at: 1e7,
         cliff: 1,
-        lock: [EDGE - 1000, EDGE + 40],
+        lock: [EDGE - 1000, EDGE - 20], // threaded dashes obey the same limit as the wind
         awake: 1,
         waves: [
           [

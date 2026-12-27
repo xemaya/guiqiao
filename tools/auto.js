@@ -442,8 +442,10 @@ window.auto = (
         }
       }
       // the road: jump at edges, go up to lamps when the next ground is far
-      const y = p.y + 12;
-      if (gw !== 'stay' && !(n && n.d < 500 && fl(p.x, y) !== null && n.e.awake)) {
+      // The old slip across this cliff is beyond a closed wind wall until the crowd is gone.
+      const y = p.y + 12,
+        cliff = id === 'kun' && g.arena && g.groups.some((q) => q.cliff && q.st === 'on');
+      if (!cliff && gw !== 'stay' && !(n && n.d < 500 && fl(p.x, y) !== null && n.e.awake)) {
         if (p.ground && fl(p.x + 70, y) === null) {
           ax = 1;
           p.press('jump');
