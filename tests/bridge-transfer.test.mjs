@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Batch, STRIDE } from '../src/batch.js';
+import { paperDetail } from '../src/dreams/paper/detail.js';
 import { Transfer } from '../src/dreams/paper/parting.js';
 import { HERE } from '../src/dreams/paper/half.js';
 import { MOUTH, SEAT } from '../src/dreams/paper/place.js';
@@ -95,4 +96,40 @@ test('桥头重看两路，选择后才开始移交，灯先落再坐且不再�
     assert.equal(JSON.stringify(g.save.game), saved);
     assert(!page.transfer);
   }
+});
+
+test('切入合鞘时对准全景的铜口，原位合拢并跟着镜头退出', () => {
+  const page = { at: x => x === MOUTH ? 59 : NaN };
+  const g = { scn: { page }, mode: 'play', t: 0 };
+  const detail = paperDetail(g, 'home', 1.2);
+  const plate = { tex: {} }, shader = {};
+  let anchor, gap, view = [0.46, 0.39];
+  const r = {
+    tex: { insert_palm: plate, 'opening/grip': plate, 'haoliang/sword': plate },
+    bg: plate,
+    asp: 16 / 9,
+    paperDetails: { close: shader },
+    cam: {
+      project(_, x, y) {
+        assert.deepEqual([x, y], [MOUTH, 59]);
+        return view;
+      },
+    },
+    full(current, params) {
+      assert.equal(current, shader);
+      anchor = params.uAnchor;
+      gap = params.uAction[0];
+    },
+  };
+  g.scn.insert.draw(r, 0.15);
+  assert.deepEqual(anchor, [0.46, 0.61]);
+  assert(gap > 0);
+  g.t = 0.27;
+  detail.touch();
+  view = [0.48, 0.42];
+  g.scn.insert.draw(r, 0.75);
+  assert.deepEqual(anchor, [0.48, 1 - 0.42]);
+  assert.equal(gap, 0);
+  detail.end();
+  assert(!g.scn.insert);
 });

@@ -3,6 +3,7 @@
 import { program } from '../../gl.js';
 import { SH } from '../../shaders.js';
 import { lerp, smooth } from '../../util.js';
+import { MOUTH } from './place.js';
 import { gloveSource } from '../../drawings/knocks.js';
 
 export function paperDetail(g, key, duration) {
@@ -10,7 +11,7 @@ export function paperDetail(g, key, duration) {
   let struck = null;
   const shot = {
     key, begin: g.t, duration,
-    draw: (r, t) => draw(r, key, t, duration, struck),
+    draw: (r, t) => draw(r, key, t, duration, struck, room.page),
     touch: () => { struck = g.t - shot.begin; },
     end: () => { if (room.insert === shot) room.insert = null; },
   };
@@ -109,15 +110,20 @@ void main(){
 }`;
 
 const close = base + `
+uniform vec2 uAnchor;
 void main(){
  float t=uClock.x,aspect=uClock.y,alpha=uClock.z;
  vec2 screen=vec2(vUv.x,1.-vUv.y)-.5;
- float span=min(1780.,aspect*940.);
- vec2 q=rotate(-.084)*(screen*vec2(span,span/aspect));
- q+=vec2(-31.+uAction.y*.36,8.+uAction.y);
+ // The wide shot centres the brass just left of the lens. Keep that
+ // point fixed through the cut and let the approach stop with the click.
+ float span=min(1436.,aspect*788.)-42.*smoothstep(.03,.29,t);
+ vec2 q=rotate(-.017*(1.-smoothstep(.01,.28,t)))*((screen+.5-uAnchor)*vec2(span,span/aspect));
+ q+=vec2(uAction.y*.36,uAction.y);
  vec2 l=q+vec2(1142.+uAction.x,333.);
- vec2 r=q+vec2(32.,814.);
- // No etched bands on the final morning. The same wood as the prologue.
+ vec2 r=q+vec2(42.,814.);
+ // He has already opened his bare hand. The other glove in the prologue
+ // painting starts at x=509. Continue the wood grain to the edge instead.
+ r.x=482.-abs(r.x-482.);
  vec4 hilt=hand(l,false);
  vec4 sheath=hand(r,true);
  vec3 color=mix(vec3(.72,.72,.69),outOfFocus(vUv),.38);
@@ -158,7 +164,7 @@ void main(){
  o=vec4(color*alpha,alpha);
 }`;
 
-function draw(r, key, t, duration, at) {
+function draw(r, key, t, duration, at, page) {
   const tex = r.tex;
   const lapel = key === 'empty-lapel', shut = key === 'home', open = key === 'release';
   const robe = tex['close/farewell'], grip = tex['opening/grip'], sword = tex['haoliang/sword'];
@@ -167,7 +173,9 @@ function draw(r, key, t, duration, at) {
   const shaders = (r.paperDetails ??= {});
   const shader = (shaders[which] ??= program(r.gl, SH.blit[0], lapel ? collar : shut ? close : palm, which));
   const alpha = smooth(0, 0.13, t) * (1 - smooth(duration - 0.21, duration, t));
+  const anchor = shut && page ? r.cam.project(r, MOUTH, page.at(MOUTH)) : null;
   r.full(shader, {
+    uAnchor: anchor ? [anchor[0], 1 - anchor[1]] : [0.5, 0.5],
     uClock: [t, r.asp, alpha, open ? 1 : 0],
     uAction: open ? [0, 0, 0, 0] : shut ? lastInch(t, at) : bearing(t, at),
     uPalm: tex.insert_palm.tex,
