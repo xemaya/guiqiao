@@ -73,7 +73,7 @@ test('水花、石屑不画闭合光圈，重击朝出手方向散开，常规�
   }
 });
 
-test('七窍魔落地前留红圈，触水后由双足激起水花；雷公敲鼓仍送出可弹音环', async () => {
+test('七窍魔落地前标出朱砂裂口，触水后由双足激起水花；雷公敲鼓仍送出可弹音环', async () => {
   const { g, bot, seedWorld } = await boot({ also: RING });
   const enter = (who, move, dist) => {
     seedWorld(20261227);
@@ -86,7 +86,8 @@ test('七窍魔落地前留红圈，触水后由双足激起水花；雷公敲�
     if (!warning && demon.roll && !demon.roll.k && demon.lift > 200) {
       const batch = new Batch(4000);
       demon.overlay(batch);
-      warning = materials(batch.copy(0, batch.n)).has(M.RING);
+      const mats = materials(batch.copy(0,batch.n));
+      warning = batch.stamped && mats.has(M.STRIKE) && !mats.has(M.RING);
     }
   }
   assert(warning);

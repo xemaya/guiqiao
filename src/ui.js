@@ -6,6 +6,7 @@ import OPENING from './opening/style.css';
 import { labels } from './controller.js';
 
 function guardCue(b, rule) {
+  if (b.guardCue) return b.guardCue;
   if (!b.g?.challenge) return rule.answer;
   return b.challengeCue || (b.challengeWindow === false ? '等破绽' : rule.answer);
 }

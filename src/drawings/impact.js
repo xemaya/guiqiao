@@ -1,5 +1,6 @@
 // Loose pigment, splinters and spray. All distances are in world space.
 // Pigments run from the colour of the contact to the light on a torn edge.
+import { mark } from './strikes.js';
 import { clamp, hash, smooth } from '../util.js';
 import { M } from '../batch.js';
 
@@ -106,11 +107,24 @@ export function drawImpact(b, q) {
   const shade = 1 - smooth(0.05, 0.39, t);
   if (shade > 0) {
     b.quad(q.x, q.y + 2, q.span * 2 + power * 147, 16 * power, 0, tone(dark, shade * 0.52), M.INK, 0, 5);
+    // Leave the foot readable while the two fans lift independently.
+    // Keep the source and edge of each wash on the actual platform.
+    for(const f of [-1,1]){
+      const start=q.x+f*q.span;
+      const room=f>0?q.right-start:start-q.left;
+      if(room<12)continue;
+      const p=power*(f>0?.97:1.03);
+      const w=Math.min(room, (48+165*push)*p);
+      const h=(24+92*push)*p*(wet?1.13:.79)*(1-.17*t);
+      const cold=q.pigment===SNOW||q.pigment===JADE;
+      mark(b,wet?'spray':'dust',start,q.y,f*w,h,0,shade*.82,.04,cold?[.72,.89,1.08]:null,0,.08);
+      if(!wet && t<.19)mark(b,'sparks',start,q.y,f*w*.82,h*.9,0,(1-t/.19)*.71,.23,null,0,.09);
+    }
     for (const s of q.strokes) {
       const age = t / s.life;
       if (age >= 1) continue;
       const dx = s.dx * (0.2 + 0.8 * push), dy = s.h * push * (wet ? 1 - age * age : 1);
-      const a = (1 - age) * (s.light ? 0.94 : 0.66);
+      const a = (1 - age) * (s.light ? 0.52 : 0.4);
       const drift = 0.54 * age;
       stroke(b, s.start + dx * drift, q.y + s.w * 0.29 + dy * drift, dx * (1 - drift),
         dy * (1 - drift), s.arc * dy, s.w * (1 + age), tone(s.light ? rim : earth, a), s.seed);

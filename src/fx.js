@@ -1,6 +1,7 @@
 // Short-lived things: petals, sparks, crescents, seams' butterflies, ink, falling halves.
 import { rnd, clamp, damp, hyp, PI, TAU, wob, pick, chance, mix } from './util.js';
 import { M } from './batch.js';
+import { mark, sweep } from './drawings/strikes.js';
 import { drawFracture } from './drawings/fracture.js';
 import { AIR } from './look.js';
 import { drawEdge, followEdge, feather } from './motion/edge.js';
@@ -90,13 +91,21 @@ export class FX {
     this.add({ x, y, size: r, c, e, life, grow: 1.4 });
   }
 
-  glint(x, y, c, r = 1) {
-    for (const [a, l] of [
-      [0.12, 96],
-      [1.69, 60],
-    ])
-      this.add({ x, y, w: l * r, size: 3.2 * r, r: a, c, e: 3.4, life: 0.2, star: 1, m: M.GLOW });
-    this.add({ x, y, size: 26 * r, c, e: 1.6, life: 0.18 });
+  // A glint is also the timing event heard by the sparring tools.
+  // Tracked attacks already own a moving tell. Do not leave a second
+  // stationary star behind at the position of the previous frame.
+  glint(x, y, c, r = 1, tracked = false) {
+    // Keep the same three random samples as the former two rays + core;
+    // changing a painted effect must not select the next attack for the boss.
+    const tilt = rnd(-0.09, 0.09),
+      scale = rnd(0.95, 1.05);
+    if (tracked) {
+      rnd(6);
+      return;
+    }
+    const red = c[0] - c[1] > 0.53,
+      gold = c[1] < 0.84;
+    this.add({ x, y, size: r * scale, r: tilt, c, life: 0.2, stamp: red ? 'scarlet' : gold ? 'sparks' : 'clang' });
   }
 
   ring(x, y, r, c, e = 2, life = 0.35, sq = 1) {
@@ -476,19 +485,22 @@ export class FX {
       else if (o.streak) {
         const l = hyp(o.vx, o.vy);
         b.quad(o.x, o.y, Math.max(3, l * 0.032), o.size * a, Math.atan2(o.vy, o.vx), o.c, M.GLOW, o.e);
-      } else if (o.star) {
-        const q = Math.sin(PI * Math.min(1, k * 1.15 + 0.12));
-        b.shape(
-          [
-            [o.x + Math.cos(o.r) * o.w * q, o.y + Math.sin(o.r) * o.w * q],
-            [o.x - Math.sin(o.r) * o.size, o.y + Math.cos(o.r) * o.size],
-            [o.x - Math.cos(o.r) * o.w * q, o.y - Math.sin(o.r) * o.w * q],
-            [o.x + Math.sin(o.r) * o.size, o.y - Math.cos(o.r) * o.size],
-          ],
-          o.c,
-          M.GLOW,
-          o.e * q,
-          1,
+      } else if (o.stamp) {
+        const pulse = Math.sin(PI * clamp(k * 0.87 + 0.13));
+        const r = o.size * (0.65 + 0.47 * pulse);
+        mark(
+          b,
+          o.stamp,
+          o.x,
+          o.y,
+          98 * r,
+          (o.stamp === 'scarlet' ? 32 : 38) * r,
+          o.r || 0.07,
+          clamp(a * 2.2),
+          0.18 + 0.31 * pulse,
+          null,
+          o.stamp === 'sparks' ? 0.07 : 0.5,
+          o.stamp === 'clang' ? 0.32 : o.stamp === 'sparks' ? 0.16 : 0.5,
         );
       } else if (o.m === M.DISC) b.glow(o.x, o.y, s, o.c, o.e * a * a);
       else if (o.m === M.PETAL)
@@ -504,8 +516,7 @@ export class FX {
         r = o.r * (1 - (1 - k) ** 3) + 6;
       b.quad(o.x, o.y, r * 2, r * 2 * o.sq, 0, [o.c[0], o.c[1], o.c[2], 1 - k], M.RING, o.e, k);
     }
-    for (const o of this.slashes)
-      if (!o.stroke) b.arc(o.x, o.y, o.rin, o.rout, o.a0, o.a1, o.sq, o.rot, o.c, 0.12 + 0.88 * (o.t / o.life), o.sd);
+    for (const o of this.slashes) if (!o.stroke) sweep(b, o);
     for (const o of this.flies) {
       const k = Math.min(1, (o.life - o.t) * 3, o.t * 12 + 0.3);
       this.butterfly(b, o.x, o.y, o.size * k, o.ph, clamp(o.vx * 0.0016, -0.6, 0.6), o.c, o.e);

@@ -207,10 +207,10 @@ test('银弦从天而降，真正落到刀痕高度才能剪，没落下的部�
     q = harp.L[4],
     s = { a: [q.x - 60, 220], b: [q.x + 60, 220] };
   q.k = 0.67;
-  harp.crossed(s);
+  harp.trace(s, ...s.a, ...s.b);
   assert.ok(!s.harp);
   q.k = 1;
-  harp.crossed(s);
+  harp.trace(s, ...s.a, ...s.b);
   assert.deepEqual(s.harp, [q]);
 });
 
@@ -218,6 +218,7 @@ test('纸鸢贴近高空目标时，白光到俯冲也有反应时间。翻飞�
   const b = enter('kun');
   b.halt();
   b.onBreak();
+  b.window = { x: b.lock[1] - 120, y: 265, left: 1.8, duration: 2 };
   b.payOut();
   const anchor = b.knot.on;
   anchor.x = b.lock[1] + 550;
@@ -255,7 +256,7 @@ test('纸鸢断掉纸箍不会误报破刃，也不取消已经扬起的剑羽',
   assert.equal(b.st, 'fight');
   assert.ok(!b.open && !b.knot.aim);
   until(() => b.segs.length > 0);
-  until(() => b.knot.aim);
+  until(() => b.knot.aim, 10);
   assert.equal(b.left, 1);
 });
 

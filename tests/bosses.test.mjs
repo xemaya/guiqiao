@@ -38,7 +38,10 @@ for (const { id } of ORDER.filter((d) => d.boss)) {
       if (!special) assert.ok(r.breaches > 0, JSON.stringify(r));
     }
     const t = time(read);
-    assert.ok(t < (id === 'paper' ? 85 : ['four', 'ze', 'jing'].includes(id) ? 62 : 50), `读懂了还要 ${t} 秒`);
+    assert.ok(
+      t < (id === 'paper' ? 85 : id === 'kun' ? 82 : ['four', 'ze', 'jing'].includes(id) ? 62 : 50),
+      `读懂了还要 ${t} 秒`,
+    );
     assert.ok(mid(read.map((r) => r.opens)) >= 1, '没有一次可见开窗');
     for (const who of ['two', 'chopL']) {
       const sample = of(who);
@@ -122,8 +125,13 @@ test('纸鸢：断了线就掉下来，过一阵换一节再系上', () => {
   assert.equal(b.knot.aim, false, '还没出剑羽就露出了结');
   b.unstring();
   assert.ok(!b.open, '还没放出的结不能被斩断');
-  for (let i = 0; i < 180 && !b.knot.aim; i++) g.update(1 / 60);
-  assert.ok(b.knot.aim && b.last === 'spit', '剑羽带出线结');
+  const moves = [];
+  for (let i = 0; i < 600 && !b.knot.aim; i++) {
+    g.update(1 / 60);
+    if (b.last && b.last !== moves.at(-1)) moves.push(b.last);
+  }
+  assert.deepEqual(moves, ['spit', 'dive']);
+  assert.ok(b.knot.aim && b.challengeWindow, '两式收招才露结');
   b.unstring();
   assert.ok(b.open);
   go(1);

@@ -3,7 +3,8 @@
 // What it asks: do not run after it. Under the sand nobody reaches it, it has to be fetched.
 //   白沙  three dry veins of water lie in the sand. Through one and home (K, L), and that stretch turns to mud for a while: stand behind it, and let him plough into it.
 //   幻海  a sea that is not there comes up, and he swims. He is thirsty: while he draws breath send his own bubbles into his mouth (J), or turn his bite cleanly.
-import { chance, clamp, damp, E, hash, hex, hyp, lerp, PI, rnd, sign } from '../util.js';
+import { mark, ICE } from '../drawings/strikes.js';
+import { chance, clamp, damp, E, hash, hyp, lerp, PI, rnd, sign } from '../util.js';
 import { Batch, M, STRIDE } from '../batch.js';
 import { phantomSea, wetSand } from '../dreams/ze/water.js';
 import { paintCarp, tailAboveSand } from '../drawings/carp.js';
@@ -21,7 +22,17 @@ const N = {
   hp: 3900,
   need: 1e9,
   turn: [0.5],
-  guard: { school: '湿泥', punishLimit: 0.34, answer: '引鱼入泥', bank: 0.13, opening: 0.09, n: 3, through: 0.34, open: 3.4, worth: 1.3 },
+  guard: {
+    school: '湿泥',
+    punishLimit: 0.34,
+    answer: '引鱼入泥',
+    bank: 0.13,
+    opening: 0.09,
+    n: 3,
+    through: 0.34,
+    open: 3.4,
+    worth: 1.3,
+  },
   slit: 150, // home through the line on his belly. Once each time he lies there
   sunk: 2.12, // so long he is stuck, or chokes; every third time as long as guard.open says
   rest: [0.46, 0.35],
@@ -298,8 +309,14 @@ export class Fu extends Keeper {
   }
 
   get challengeWindow() {
-    if (!this.g.challenge || this.over || this.st !== 'fight') return false;
+    if (this.over || this.st !== 'fight') return false;
     return this.phase === 1 ? this.move === 'li' && !!(this.ridge || this.fin > 0.2) : !!(this.inhale || this.biting);
+  }
+
+  get guardCue() {
+    if (this.phase === 1 && this.ridge && !this.ridge.locked && !this.ridge.bait && this.veins.nearest(this.g.player.x))
+      return '站到泥后';
+    return this.challengeCue || this.G.answer;
   }
 
   get challengeCue() {
@@ -369,7 +386,11 @@ export class Fu extends Keeper {
         const between = wet && (wet.x - x) * f > 70;
         lane.bait = between && (p.x - wet.x) * f > 90 ? wet : null;
         const reach = clamp((p.x - x) * f + (between ? 85 : 460), 135, 1200);
-        lane.end = clamp(x + f * reach, a - 40, b + 40);
+        // His fin commits at the red flash. If she is on the near bank,
+        // stop in front of the wet ground; touching the lip is not a trap.
+        const short = between && !lane.bait && g.tries < 2;
+        const limit = short ? Math.max(0, (wet.x - x) * f - 95) : reach;
+        lane.end = clamp(x + f * Math.min(reach, limit), a - 40, b + 40);
         lane.locked = lane.t >= lane.T - 0.34;
       }
       this.fin = clamp(lane.t * 1.8);
@@ -394,7 +415,7 @@ export class Fu extends Keeper {
       this.fin = 1;
       for (let i = 0; i < 2; i++) g.fx.dust(this.px + f * 30, 4, 2, -f);
       const m = this.veins.under(o, this.px);
-      if (m) return this.sink(m, f);
+      if (m && (lane.bait === m || g.tries >= 2)) return this.sink(m, f);
       if (!done && this.strike([this.px + f * 40, 62, 84, 66], N.li.d, true)) done = 1;
       if ((this.px - end) * f > 0) over = 1;
     };
@@ -540,6 +561,7 @@ export class Fu extends Keeper {
     g.sfx('swing', 4);
     this.f = sign(p.x - this.tx || f);
     g.fx.slash({
+      brush: 'foam',
       x: this.tx,
       y: 60,
       a0: this.f > 0 ? 2.2 : PI - 2.2,
@@ -614,7 +636,7 @@ export class Fu extends Keeper {
     if (!this.heave) this.fl = 0.08;
     // A bubble sent back during the inhale can arrive as his jaw closes.
     // Other bubbles from that breath cannot break a newly recovered guard.
-    const bubble = q instanceof Bubble && (!this.g.challenge || q.breath === this.breachCount);
+    const bubble = q instanceof Bubble && q.breath === this.breachCount;
     if (bubble && ((this.inhale && (q.inBreath || this.g.tries >= 2)) || (this.g.challenge && q.inBreath))) {
       froth(g, ...this.mouth, 12);
       return this.choke();
@@ -902,6 +924,7 @@ export class Fu extends Keeper {
       g.sfx('swing', 4);
       this.wag = null;
       g.fx.slash({
+        brush: 'foam',
         x: this.px,
         y: this.py,
         a0: f > 0 ? 2.3 : PI - 2.3,
@@ -935,7 +958,7 @@ export class Fu extends Keeper {
     this.g.combat.signal(this, red, lead, at);
     const q = at();
     this.g.sfx('glint');
-    this.g.fx.glint(q[0], q[1], red ? VER : PALE, 1.8);
+    this.g.fx.glint(q[0], q[1], red ? VER : PALE, 1.8, true);
   }
 
   onHit(a) {
@@ -1308,10 +1331,9 @@ function sift(o) {
 
 function bead(b, q) {
   const c = q.back ? [0.4, 0.95, 1, 1] : [0.98, 0.86, 0.6, 1];
-  b.glow(q.x, q.y, 54, c, q.back ? 0.9 : 0.5);
-  b.disc(q.x, q.y, 17, q.back ? c : hex(0xb08a54), M.BODY, 0.1, 16);
-  b.disc(q.x - 4, q.y + 5, 7, [1, 0.95, 0.8, 0.9], M.BODY, 0.3, 10);
+
   b.seam(q.x - q.vx * 0.06, q.y - q.vy * 0.06, q.x, q.y, 8, [c[0], c[1], c[2], 0.6], M.TRACE, 0.3);
+  mark(b, 'sand', q.x, q.y, 43, 43, q.t * 0.65, 1, q.back ? 0.4 : 0.18, q.back ? ICE : null);
 }
 
 // ---- 干水脉: where there was water once. Through one and home, and there is some again, for a little while

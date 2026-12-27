@@ -58,13 +58,14 @@ test('挑战 · 每一轮真破共用四分之一总血量，单次重击、U、
     b.onHit({ move: 'charged', committed: true, charged: true, heavy: 1, from: g.player, dmg: 78, dir: 1 });
     if (key === 'kun') for (const s of b.segs) s.onPass(g.player, 0);
     for (let i = 0; i < 24; i++) b.bladeDamage(full);
-    close(before - b.hp, full / 4);
+    // 纸鸢第一相分三轮，含击落的追刀奖励在内共 45%。
+    close(before - b.hp, key === 'kun' ? (full * 0.45 + 0.5) / 3 : full / 4);
     assert.ok(b.stunT <= 0.12 + 1e-8, key);
     assert.ok(b.hp > 0 && !b.over, key);
   }
 });
 
-test('挑战 · 保留阶段阈值，普通模式没有新增血量上限', () => {
+test('挑战 · 保留阶段阈值，监河侯普通档首破不能直接清空血条', () => {
   const b = enter('kun');
   b.hp = b.maxHp * 0.61;
   b.expose();
@@ -73,8 +74,8 @@ test('挑战 · 保留阶段阈值，普通模式没有新增血量上限', () =
   const q = enter('hou', false);
   q.expose();
   q.bladeDamage(q.maxHp);
-  assert.equal(q.hp, 0);
-  assert.ok(q.over);
+  close(q.hp, q.maxHp * 0.66);
+  assert.ok(!q.over);
 });
 
 test('挑战 · 影主最后一击的浮点余量不能换来一轮空血攻势', () => {
@@ -102,7 +103,7 @@ test('挑战 · 双剑三撞带一轮追击，三轮打满收尾，普通档仍�
       assert.equal(b.open, pass === 3);
     }
     b.bladeDamage(hp);
-    close(b.hp, challenge ? (2 * hp) / 3 : 0);
+    close(b.hp, challenge ? (2 * hp) / 3 : hp * (1 - 0.292) - 180);
   }
 });
 
@@ -133,10 +134,10 @@ test('挑战 · 护层外化蝶不跳过破防，完全不能命中的时段按 
   assert.equal(g.combat.ultimate, null);
 });
 
-test('普通长破绽 · 鲋鱼与纸鸢在一轮约三分之一时起身，重试放宽，末档保留原来的阶段线', () => {
+test('普通破绽 · 鲋鱼按重试次数放宽，纸鸢第一相至少拆两回，末档保留原来的阶段线', () => {
   for (const [key, ratio] of [
     ['ze', 0.34],
-    ['kun', 0.33],
+    ['kun', 0.225],
   ]) {
     for (const tries of [0, 1, 2, 3]) {
       const b = ring.enter(g, { who: [[key, 1]], challenge: false, tries }).boss;
@@ -147,7 +148,7 @@ test('普通长破绽 · 鲋鱼与纸鸢在一轮约三分之一时起身，重�
       b.onButterfly(1);
       for (let i = 0; i < 10; i++) b.bladeDamage(hp);
       if (tries < 3) {
-        close(hp - b.hp, hp * (ratio + 0.04 * tries));
+        close(hp - b.hp, key === 'kun' ? hp * ratio + 0.25 : hp * (ratio + 0.04 * tries));
         assert(b.stunT <= 0.120001);
       } else close(b.hp, b.turns[0] * hp - 0.5);
     }

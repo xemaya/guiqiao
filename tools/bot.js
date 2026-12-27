@@ -164,7 +164,7 @@ window.bot.tactics = (() => {
     else {
       const f = a.face(b),
         w = p.canDash && p.thread(f, 0);
-      if (w && w.q === b.gap) (a.set(f, 0), a.press('dash'));
+      if (w && w.q === b.gap) a.set(f, 0), a.press('dash');
       else if (Math.abs(b.x - p.x) > 260) a.set(f, 0);
       else if (Math.abs(b.x - p.x) < 60) a.set(-f, 0);
       else a.cut(n.e);
@@ -218,7 +218,7 @@ window.bot.tactics = (() => {
     if (!L.length || ok(p.x)) return false;
     for (let d = 12; d < 260; d += 12)
       for (const s of [1, -1])
-        if (p.x + s * d > l + 30 && p.x + s * d < r - 30 && ok(p.x + s * d)) return (a.soon(), a.set(s, 0), true);
+        if (p.x + s * d > l + 30 && p.x + s * d < r - 30 && ok(p.x + s * d)) return a.soon(), a.set(s, 0), true;
     return false;
   }
   // what each boss is afraid of
@@ -227,8 +227,8 @@ window.bot.tactics = (() => {
     hou(a, b, n) {
       const { p } = a;
       if (b.open) {
-        if (!n) return (a.set(a.face(b), 0), true);
-        if (n.d > 200 && n.d < 440 && p.canDash) return (a.toward(b), true);
+        if (!n) return a.set(a.face(b), 0), true;
+        if (n.d > 200 && n.d < 440 && p.canDash) return a.toward(b), true;
         return burst(a, n);
       }
       if (send(a, 90) || clear(a)) return true;
@@ -252,11 +252,11 @@ window.bot.tactics = (() => {
     // 弄影: wait for the light, and turn it, whoever it is; in between go for the man himself, the one the water shows
     nong(a, b, n) {
       // The man can be visible on the opposite bank but beyond targeting range.
-      if (!n && b.open) return (a.set(a.face(b), 0), true);
+      if (!n && b.open) return a.set(a.face(b), 0), true;
       if (!n) return false;
       if (b.open || b.st === 'stun') return burst(a, n);
       if (glance(a, n)) return true;
-      if (b.move === 'lun' || b.line) return (a.set(0, 0), a.soon(), true);
+      if (b.move === 'lun' || b.line) return a.set(0, 0), a.soon(), true;
       return false;
     },
     // 鲁侯: along the gold line in the nearer bars, and home; three cages, and the roof comes down on him
@@ -264,18 +264,36 @@ window.bot.tactics = (() => {
       const { p } = a,
         c = b.cage;
       if (b.open || b.st === 'stun') return n ? burst(a, n) : false;
-      if (p.seams.some((s) => s.gap && s.gap.src === c)) return (a.press('sheath'), true);
+      if (p.seams.some((s) => s.gap && s.gap.src === c)) return a.press('sheath'), true;
       const m = c.next && c.sides.map((q) => c.next.x + q.s * c.next.w).find((x) => Math.abs(x - p.x) < 80);
-      if (m !== undefined && c.next && c.next.t > c.next.T - 0.6)
-        return (a.set(Math.sign(c.next.x - p.x) || 1, 0), true);
-      if (send(a) || (n && glance(a, n))) return true;
+      if (m !== undefined && c.next && c.next.t > c.next.T - 0.6) return a.set(Math.sign(c.next.x - p.x) || 1, 0), true;
+      // An edict or dish is still in the air when the hand flashes.
+      // React to the arriving dish. Wait for the seat to travel rather
+      // than spending the dash while the chair is still over his head.
+      const chair = a.g.haz.find(
+        (h) =>
+          h.from === b &&
+          h.go &&
+          !h.spent &&
+          !h.gone &&
+          (p.x - h.x) * h.dir > 0 &&
+          Math.abs(h.x - p.x) < h.v * 0.22 + h.w,
+      );
+      if (chair && p.y < chair.h) {
+        if (p.canDash) {
+          a.set(-chair.dir, 0);
+          a.press('dash');
+        } else if (p.ground) a.jump();
+        return true;
+      }
+      if (send(a) || (b.move === 'fu' && n && glance(a, n))) return true;
       if (c.w && !c.from) {
         const q = c.sides.map((k) => k.gap).sort((u, v) => Math.abs(u.x - p.x) - Math.abs(v.x - p.x))[0],
           s = Math.sign(q.x - p.x) || 1,
           v = Math.abs(q.a) > 0.55 ? Math.sign(q.a) * s : 0,
           length = v ? Math.SQRT2 : 1,
           w = p.canDash && p.thread(s / length, v / length);
-        if (w && w.q === q) (a.set(s, v), a.press('dash'));
+        if (w && w.q === q) a.set(s, v), a.press('dash');
         else a.set(Math.abs(q.x - p.x) < 60 ? -s : s, 0);
         return true;
       }
@@ -291,13 +309,13 @@ window.bot.tactics = (() => {
         if (n) glance(a, n);
         return true; // let a sword come first, then go through both
       }
-      if (both) return (a.press('sheath'), true);
+      if (both) return a.press('sheath'), true;
       if (n && glance(a, n)) return true;
       if (b.st === 'stun') return n ? burst(a, n) : false;
       const u = b.x - p.x,
         v = B.x - p.x;
       if (p.canDash && u * v > 0 && Math.max(Math.abs(u), Math.abs(v)) < 330)
-        return (a.set(Math.sign(u), 0), a.press('dash'), true);
+        return a.set(Math.sign(u), 0), a.press('dash'), true;
       if (b.move) return true;
       return false;
     },
@@ -307,7 +325,7 @@ window.bot.tactics = (() => {
         into = (q) => {
           const f = Math.sign(q.x - p.x) || p.f,
             w = p.canDash && p.thread(f, 0);
-          if (w && w.q === q) (a.set(f, 0), a.press('dash'));
+          if (w && w.q === q) a.set(f, 0), a.press('dash');
           else {
             a.set(Math.abs(q.x - p.x) < 50 ? -f : f, 0);
             if (q.y - p.cy > 140 && p.ground) a.jump();
@@ -341,7 +359,7 @@ window.bot.tactics = (() => {
         return true;
       }
       if (m === 'shi' && b.look_ && !b.look_.cut) {
-        if (b.look_.t > 0.62 && p.canDash) (a.set(a.face(b), 1), a.press('dash'));
+        if (b.look_.t > 0.62 && p.canDash) a.set(a.face(b), 1), a.press('dash');
         a.soon();
         return true;
       }
@@ -359,7 +377,7 @@ window.bot.tactics = (() => {
           if (!off(p.x))
             for (let d = 30; d < 500; d += 30)
               for (const s of [1, -1])
-                if (off(p.x + s * d) && Math.abs(p.x + s * d - b.mid) < 700) return (a.set(s, 0), a.soon(), true);
+                if (off(p.x + s * d) && Math.abs(p.x + s * d - b.mid) < 700) return a.set(s, 0), a.soon(), true;
           return true;
         }
         return KNOW.self(a, b, n);
@@ -370,13 +388,13 @@ window.bot.tactics = (() => {
         return true;
       }
       const w = a.g.waves.find((u) => Math.sign(p.x - u.x) === u.dir && Math.abs(p.x - u.x) < 190);
-      if (w && p.ground) return (a.jump(), true);
+      if (w && p.ground) return a.jump(), true;
       if (!n) return true;
       if (b.shape === 'pao' && (b.gap || p.seams.some((s) => s.gap && s.gap.src === b))) return along(a, b, n);
       if (b.shape === 'fu') {
-        if (b.hook > 0 && p.seams.length) return (a.press('sheath'), true);
+        if (b.hook > 0 && p.seams.length) return a.press('sheath'), true;
         if (b.charge) {
-          if (Math.abs(b.x - p.x) < 420 && (p.x - b.x) * b.f > 0 && p.canDash) (a.set(a.face(b), 0), a.press('dash'));
+          if (Math.abs(b.x - p.x) < 420 && (p.x - b.x) * b.f > 0 && p.canDash) a.set(a.face(b), 0), a.press('dash');
           a.soon();
           return true;
         }
@@ -400,9 +418,9 @@ window.bot.tactics = (() => {
         return true;
       }
       const w = g.waves.find((u) => Math.sign(p.x - u.x) === u.dir && Math.abs(p.x - u.x) < 190);
-      if (w && p.ground) return (a.jump(), true);
+      if (w && p.ground) return a.jump(), true;
       if (b.phase === 1) {
-        if (p.seams.some((s) => s.gap && s.gap.src.R)) return (a.press('sheath'), true);
+        if (p.seams.some((s) => s.gap && s.gap.src.R)) return a.press('sheath'), true;
         if (b.move !== 'li' && send(a)) return true;
         const V = b.veins.list,
           wet = V.find((v) => v.st === 'wet');
@@ -452,13 +470,13 @@ window.bot.tactics = (() => {
       const { p } = a,
         q = b.gap,
         held = p.seams.some((s) => s.gap && s.gap.src === b);
-      if (held) return (a.press('sheath'), true);
+      if (held) return a.press('sheath'), true;
       if (q) {
         a.soon();
         if (q.part === 'leg') {
           const f = Math.sign(q.x - p.x) || 1,
             w = p.thread(f, 0);
-          if (w && w.q === q) (a.set(f, 0), a.press('dash'));
+          if (w && w.q === q) a.set(f, 0), a.press('dash');
           else a.set(f, 0);
           return true;
         }
@@ -471,20 +489,20 @@ window.bot.tactics = (() => {
           } else if (Math.abs(p.cy - q.y) < 110) {
             const f = Math.sign(q.x - p.x) || p.f,
               w = p.thread(f, 0);
-            if (w && w.q === q) (a.set(f, 0), a.press('dash'));
+            if (w && w.q === q) a.set(f, 0), a.press('dash');
             else a.set(f, 0);
           } else a.set(Math.sign(q.x - p.x), 0);
           return true;
         }
         const w = p.thread(0, 1);
-        if (w && w.q === q) (a.set(0, 1), a.press('dash'));
-        else if (!p.ground && (() => ((v) => v && v.q === q)(p.thread(0, -1)))()) (a.set(0, -1), a.press('dash'));
+        if (w && w.q === q) a.set(0, 1), a.press('dash');
+        else if (!p.ground && (() => ((v) => v && v.q === q)(p.thread(0, -1)))()) a.set(0, -1), a.press('dash');
         else a.set(Math.sign(q.x + (Math.cos(q.a) > 0 ? -1 : 1) * 30 - p.x), 0);
         return true;
       }
       // over what runs along the floor
       const v = a.g.waves.find((u) => Math.sign(p.x - u.x) === u.dir && Math.abs(p.x - u.x) < 190);
-      if (v && p.ground) return (a.jump(), true);
+      if (v && p.ground) return a.jump(), true;
       if (b.move === 'ta' && b.mark && Math.abs(p.x - b.mark.x) < b.mark.r + 40) {
         a.set(Math.sign(p.x - b.mark.x) || -b.f, 0);
         return true;
@@ -553,8 +571,7 @@ window.bot.tactics = (() => {
       if (glance(a, n)) return true;
       if (b.faced) {
         if (S && p.seams.some((s) => s.hits.has(b))) a.press('sheath');
-        else if (p.canDash && Math.abs(b.x - p.x) < 440 && b.fan && b.fan.t > 0.5)
-          (a.set(a.face(b), 0), a.press('dash'));
+        else if (p.canDash && Math.abs(b.x - p.x) < 440 && b.fan && b.fan.t > 0.5) a.set(a.face(b), 0), a.press('dash');
         else a.set(Math.abs(b.x - p.x) > 260 ? a.face(b) : 0, 0);
         return true;
       }
@@ -572,7 +589,7 @@ window.bot.tactics = (() => {
       const { p } = a,
         q = b.gap,
         held = p.seams.some((s) => s.gap && s.gap.src === b);
-      if (held) return (a.press('sheath'), true);
+      if (held) return a.press('sheath'), true;
       if (q && b.vis > 0.15) {
         for (const e of [1, -1]) {
           const c = Math.cos(q.a) * e,
@@ -581,10 +598,15 @@ window.bot.tactics = (() => {
             y = Math.abs(v) > 0.38 ? Math.sign(v) : 0,
             l = Math.hypot(x, y),
             w = p.thread(x / l, y / l);
-          if (w && w.q === q) return (a.set(x, y), a.press('dash'), true);
+          if (w && w.q === q) return a.set(x, y), a.press('dash'), true;
         }
         if (!b.open && b.st !== 'stun') {
-          if (n.d > 300) a.set(a.face(b), 0);
+          // A sloping joint has a near end as well as a far end.
+          // Take a step out of his sleeve or close the last body length
+          // instead of waiting at a distance a diagonal cannot reach.
+          const d = Math.abs(p.x - b.x);
+          if (d > 158) a.set(a.face(b), 0);
+          else if (d < 106) a.set(-a.face(b), 0);
           return glance(a, n) || true;
         }
       }
@@ -596,7 +618,7 @@ window.bot.tactics = (() => {
       const { p, g } = a,
         k = b.knot,
         S = p.seams.length;
-      if (g.challenge && !b.open && !b.challengeWindow) {
+      if (!b.open && !b.challengeWindow) {
         // Wait for the tell rather than chasing an invisible cord. Keep
         // enough qi for the loose end and step out of the marked strings.
         const red = b.harp.L.find((q) => !q.cut && q.hum && Math.abs(q.x - p.x) < 70);
@@ -616,20 +638,20 @@ window.bot.tactics = (() => {
       if (b.phase > 2 && !b.open && b.st !== 'stun') {
         // nine strings: from the ground, up and across, as many as lie that way
         const L = b.harp.L.filter((q) => !q.cut && q.k > 0.6),
-          mine = p.seams.flatMap((s) => (g.challenge && !b.ownsEnd(s) ? [] : s.harp || [])).filter((q) => !q.cut).length;
-        if (mine && (mine >= 2 || !p.canDash || b.left <= mine)) return (a.press('sheath'), true);
+          mine = p.seams.flatMap((s) => (!b.ownsEnd(s) ? [] : s.harp || [])).filter((q) => !q.cut).length;
+        if (mine && (mine >= 2 || !p.canDash || b.left <= mine)) return a.press('sheath'), true;
         const red = L.find((q) => q.hum > 0.55 && Math.abs(q.x - p.x) < 60);
-        if (red) return (a.soon(), a.set(Math.sign(p.x - red.x) || 1, 0), true);
+        if (red) return a.soon(), a.set(Math.sign(p.x - red.x) || 1, 0), true;
         if (n && glance(a, n)) return true;
         if (!p.canDash) return mine ? (a.press('sheath'), true) : false;
         const on = (s) => L.filter((q) => (q.x - p.x) * s > q.y - p.cy + 14 && (q.x - p.x) * s < 285).length,
           s = on(1) >= on(-1) ? 1 : -1;
-        if (on(s) && p.cy > 60) return (a.set(s, 1), a.press('dash'), true);
+        if (on(s) && p.cy > 60) return a.set(s, 1), a.press('dash'), true;
         a.set(Math.sign(b.mid - p.x) || 1, 0);
         return true;
       }
       if (b.open) {
-        if (g.challenge && !p.ground && p.y > 95 && p.st !== 'plunge') {
+        if (!p.ground && p.y > 95 && p.st !== 'plunge') {
           const target = n?.e || b;
           a.set(Math.sign(target.x - p.x), -1);
           if (Math.abs(target.x - p.x) > 210 && p.canDash) a.press('dash');
@@ -646,7 +668,7 @@ window.bot.tactics = (() => {
         } else if (n) a.cut(n.e);
         return true;
       }
-      if (k.aim && p.seams.some((s) => s.hits.has(k))) return (a.press('sheath'), true);
+      if (k.aim && p.seams.some((s) => s.hits.has(k) && b.ownsEnd(s))) return a.press('sheath'), true;
       if (n && glance(a, n)) return true;
       if (!k.aim) return false;
       const dx = k.x - p.x,
@@ -679,7 +701,7 @@ window.bot.tactics = (() => {
               q = e;
             }
           }
-          if (q === k) return (a.set(x, y), a.press('dash'), true);
+          if (q === k) return a.set(x, y), a.press('dash'), true;
         }
       }
       if (Math.abs(dx) > 200) a.set(Math.sign(dx), 0);
@@ -753,7 +775,7 @@ window.bot.tactics = (() => {
             q = [x, y];
           }
         }
-        if (q) return (a.set(...q), a.press('dash'), true);
+        if (q) return a.set(...q), a.press('dash'), true;
         const r = b.roads[0];
         a.set(Math.sign((r.a[0] + r.b[0]) / 2 - p.x) || 1, 0);
         return true;

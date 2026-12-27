@@ -311,7 +311,11 @@ test('鲋鱼王：穿过干水脉归鞘，那一段化成湿泥；他犁过来�
   );
   p.press('sheath');
   assert.ok(go(2, null, () => v.st === 'wet'));
-  p.reset(v.x + 260, 0);
+  // The fin chooses its bank before this first vein finishes opening.
+  // Wait for that real cue and stand with the wet ground between them.
+  assert.ok(go(3, null, () => b.ridge && !b.ridge.locked));
+  p.reset(v.x + 260 * Math.sign(v.x - b.ridge.x), 0);
+  assert.ok(go(2,null,()=>b.ridge?.locked && b.ridge.bait===v));
   assert.ok(
     go(9, null, () => b.open),
     '他没有陷住',

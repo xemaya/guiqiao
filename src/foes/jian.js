@@ -329,7 +329,8 @@ export class Jian extends Soldier {
       hit: [
         [0.1, 'thrust', { sx: 1.16, x: 22 }, { x: 10 }],
         [0.12, 'thrust', { x: 10 }, { x: 4 }],
-        [0.22, 'wind', { sx: -1, x: 0 }, { sx: 1, x: -16, r: 0.05 }],
+        // Turn the shoulder into the second cut without folding the body through zero width.
+        [0.22, 'wind', { x: 4, r: -0.12, k: 0.08 }, { x: -16, r: 0.05 }],
         [0.1, 'slam', { sx: 1.2, x: 30 }, { x: 12 }],
         [0.6, 'slam', { x: 12 }, {}],
       ],
@@ -370,25 +371,25 @@ export class Jian extends Soldier {
         [0.8, 'leap', { y: 4, r: 0.06, sy: 1.05 }, { y: 6, x: -10, r: 0.12, sy: 1.08 }],
       ],
       hit: [
-        [0.07, 'leap', { r: 0.1 }, { r: -0.28, x: 24 }],
-        [0.1, 'slam', { sy: 0.84, sx: 1.16, x: 26 }, { x: 14 }],
+        // This blow is live immediately. Do not hold the raised sword through hit stop.
+        [0.17, 'slam', { sy: 0.84, sx: 1.16, x: 26 }, { x: 14 }],
         [0.9, 'slam', { x: 14 }, { x: 8 }],
       ],
       aim: () => this.t < 0.6 && this.look(),
       go: () => {
         this.vx = this.f * B.push;
         g.sfx('swing', 4);
-        this.arc(10, 110, 110, 290, { a0: 2.2, a1: -1.1, life: 0.28 });
       },
       tick: (dt) => {
         this.vx = damp(this.vx, 0, 9, dt);
-        if (this.t < 0.14) this.hitbox(120, 100, 130, 96, this.dmg + B.add);
-        if (this.t > 0.07 && !this.fired) {
+        if (!this.fired) {
           this.fired = 1;
+          this.arc(10, 110, 110, 290, { a0: 2.2, a1: -1.1, life: 0.28 });
           g.shake(8, 0, -8);
           g.sfx('slam');
           g.fx.dust(this.x + this.f * 150, this.y, 9, this.f);
         }
+        if (this.t < 0.14) this.hitbox(120, 100, 130, 96, this.dmg + B.add);
       },
     });
   }

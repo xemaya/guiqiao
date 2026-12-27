@@ -24,7 +24,17 @@ const N = {
     lamp: 0,
     names: { sleep: 'stand', side: 'wind', walk0: 'stand', walk1: 'stand', kneel: 'hurt', crush: 'dance' },
   },
-  guard: { school: '诏书', answer: '弹回飞诏', bank: 0.19, opening: 0.17, n: 3, through: 0.4, open: 3, worth: 1.7 },
+  guard: {
+    school: '诏书',
+    answer: '弹回飞诏',
+    punishLimit: 0.34,
+    bank: 0.055,
+    opening: 0.068,
+    n: 3,
+    through: 0.4,
+    open: 3,
+    worth: 1.7,
+  },
   rest: 0.35,
   near: 235, // closer than this, and he is off to the other end
   slide: 1570,
@@ -369,7 +379,7 @@ export class Hou extends Mid {
 
   recover() {
     super.recover();
-    if (this.g.challenge) {
+    if (this.opened) {
       // The wall never comes back whole. The already-seated edicts are
       // drawn by pips() and the count stays in sync with the chair.
       this.n = 0;

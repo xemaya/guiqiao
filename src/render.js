@@ -9,14 +9,16 @@ import { CLASSIC, bufferSize } from './detail.js';
 // A trial can preload all sixteen sheets. Only borrow a slot that no triangle
 // in this draw actually uses, including copied figures and their solid masks.
 // As in the vertex shader only the last vertex determines the flat material.
-function vacantSheet(b) {
+function usedSheets(b) {
   let used = 0;
   for (let i = 2 * STRIDE + 10; i < b.n * STRIDE; i += 3 * STRIDE) {
     const mat = b.d[i];
     if (mat >= 16) used |= 1 << (((mat - 16) >> 3) * 4 + (mat & 3));
   }
-  for (let i = SHEETS.length - 1; i >= 0; i--) if (!(used & (1 << i))) return i;
-  return -1;
+  return used;
+}
+function lastFree(used) {
+  return 31 - Math.clz32(~used & ((1 << SHEETS.length) - 1));
 }
 
 export const HALF_H = 376,
@@ -108,8 +110,16 @@ export class Renderer {
   // every painted person, for the shader that draws them
   sheets(batch) {
     SHEETS.forEach((n, i) => (this.seats['uA' + i] = this.cast(n)));
-    const ink = this.tex.blade_ink;
-    const slot = ink && batch?.brushed ? vacantSheet(batch) : -1;
+    const marks = batch?.stamped && this.tex['close/strikes'];
+    const ink = batch?.brushed && this.tex.blade_ink;
+    let used = marks || ink ? usedSheets(batch) : 0;
+    const strike = marks ? lastFree(used) : -1;
+    if (strike >= 0) {
+      used |= 1 << strike;
+      this.seats['uA' + strike] = marks.tex;
+    }
+    this.seats.uStrike = strike;
+    const slot = ink ? lastFree(used) : -1;
     if (slot >= 0) this.seats['uA' + slot] = ink.tex;
     this.seats.uBrush = slot;
     return this.seats;
@@ -315,7 +325,22 @@ export class Renderer {
           }
         : this.sheets(b)),
     });
-    gl.drawArrays(gl.TRIANGLES, 0, b.n);
+    if (P === this.P.batch && b.stamped && this.seats.uStrike < 0 && this.tex['close/strikes']) {
+      // A debug stage can actually draw all sixteen casts in one pass.
+      // Temporarily share slot 0 for the spans of attack art only. Keep
+      // the triangle order and the single VBO upload unchanged.
+      let start = 0,
+        marks = false;
+      for (let i = 0; i < b.n; i += 3) {
+        const paint = b.d[(i + 2) * STRIDE + 10] <= -5;
+        if (paint === marks) continue;
+        if (i > start) gl.drawArrays(gl.TRIANGLES, start, i - start);
+        marks = paint;
+        start = i;
+        P.set({ uA0: marks ? this.tex['close/strikes'].tex : this.seats.uA0, uStrike: marks ? 0 : -1 });
+      }
+      if (b.n > start) gl.drawArrays(gl.TRIANGLES, start, b.n - start);
+    } else gl.drawArrays(gl.TRIANGLES, 0, b.n);
   }
 
   // f: { cam, t, env, scene(r) paints background, near(r) paints things right behind the actors, fore(r) in front, fx{} }

@@ -93,7 +93,7 @@ window.duel = (
     if (!this.mute && reader) reader.flash(x, y, c);
     if (!this.mute) eye.unshift({ t: now, red: c[1] < 0.5, x, y });
     if (eye.length > 6) eye.pop();
-    return G0.call(this, x, y, c, r);
+    return G0.apply(this, arguments);
   };
   p.parried = function (d, q, fine) {
     out.foils++;
@@ -218,7 +218,7 @@ window.duel = (
       }
       if (!reader) {
         if (!p.atk || !p.atk.charging) g.input.atk = g.input.atk && p.freshAttack > 0;
-        else ((ax = 0), (ay = -1));
+        else (ax = 0), (ay = -1);
         set(ax, ay, !p.ground && p.vy > 0 ? true : !!hold);
       }
       if (watch) watch(f, g, act);
@@ -263,36 +263,36 @@ const { glance, burst, heavy, send, through, clear } = bot.tactics,
       if (e.st === 'hurt') return burst(a, n);
       if (q) {
         const [, y] = q.at(p.x);
-        if (p.canDash && q.t > 0.2) (a.set(a.face(e), y > p.cy - 30 ? 1 : -1), p.press('dash'));
+        if (p.canDash && q.t > 0.2) a.set(a.face(e), y > p.cy - 30 ? 1 : -1), p.press('dash');
         a.soon();
         return true;
       }
       if (glance(a, n)) return true;
-      if (n.d > 420) return (a.set(a.face(e), 0), true);
+      if (n.d > 420) return a.set(a.face(e), 0), true;
       return true;
     },
     // 相府玉卫: turn all of the white ones. He says himself when it is over
     wei(a, e, n) {
       if (e.st === 'hurt') return burst(a, n);
       if (glance(a, n)) return true;
-      if (e.st === 'wind' || e.st === 'hit') return (a.soon(), true);
-      if (n.d > 300) return (a.set(a.face(e), 0), true);
+      if (e.st === 'wind' || e.st === 'hit') return a.soon(), true;
+      if (n.d > 300) return a.set(a.face(e), 0), true;
       return true;
     },
     // 提线飞仙: over her head, slantwise, and home. When she lies there, flat will do
     xian(a, e, n) {
       const { p } = a,
         dx = Math.abs(e.x - p.x);
-      if (p.seams.some((s) => e.nicked.has(s))) return (p.press('sheath'), true);
+      if (p.seams.some((s) => e.nicked.has(s))) return p.press('sheath'), true;
       if (glance(a, n)) return true;
       if (!p.canDash) return p.seams.length ? (p.press('sheath'), true) : (a.cut(e), true);
       if (e.low) {
-        if (dx < 300) (a.set(a.face(e), 0), p.press('dash'));
+        if (dx < 300) a.set(a.face(e), 0), p.press('dash');
         else a.set(a.face(e), 0);
         return true;
       }
       if (dx < 70) a.set(-a.face(e), 0);
-      else if (dx < 270 && p.ground) (a.set(a.face(e), 1), p.press('dash'));
+      else if (dx < 270 && p.ground) a.set(a.face(e), 1), p.press('dash');
       else a.set(a.face(e), 0);
       return true;
     },
@@ -303,7 +303,7 @@ const { glance, burst, heavy, send, through, clear } = bot.tactics,
       if (e.st === 'hurt') return burst(a, n);
       if (clear(a)) return true;
       if (glance(a, n)) return true;
-      if (q) return (a.soon(), true);
+      if (q) return a.soon(), true;
       if (e.st === 'wind') return true;
       a.cut(e);
       return true;
@@ -313,7 +313,7 @@ const { glance, burst, heavy, send, through, clear } = bot.tactics,
       if (glance(a, n)) return true;
       if (e.solid || e.fake) return burst(a, n);
       const q = T.find((o) => o.solid && o !== e && Math.abs(o.x - a.p.x) < 220);
-      if (q) return (a.cut(q), true);
+      if (q) return a.cut(q), true;
       return true;
     },
     // 影刺: across the red line, S and to one side; white as always. When he is out of the water, everything
@@ -321,7 +321,7 @@ const { glance, burst, heavy, send, through, clear } = bot.tactics,
       const { p, eye } = a;
       if (!e.below) return burst(a, n);
       if (e.road) {
-        if (e.road.k > 0.35 && p.canDash) (a.set(a.face(e), -1), p.press('dash'));
+        if (e.road.k > 0.35 && p.canDash) a.set(a.face(e), -1), p.press('dash');
         a.soon();
         return true;
       }
@@ -340,7 +340,7 @@ const { glance, burst, heavy, send, through, clear } = bot.tactics,
       if (send(a) || glance(a, n)) return true;
       if (e.down > 0) {
         if (p.seams.length) p.press('sheath');
-        else if (p.canDash && n.d < 440) (a.set(a.face(e), 0), p.press('dash'));
+        else if (p.canDash && n.d < 440) a.set(a.face(e), 0), p.press('dash');
         return true;
       }
       a.cut(e);
@@ -351,7 +351,7 @@ const { glance, burst, heavy, send, through, clear } = bot.tactics,
       if (e.agape) return burst(a, n);
       if (send(a, 125) || glance(a, n)) return true;
       if (a.g.haz.some((h) => h.from === e && h.turnBack && !h.back)) return true;
-      if (n.d < 200) return (a.cut(e), true);
+      if (n.d < 200) return a.cut(e), true;
       a.set(n.d > 520 ? a.face(e) : 0, 0);
       return true;
     },
@@ -359,11 +359,11 @@ const { glance, burst, heavy, send, through, clear } = bot.tactics,
     shi(a, e, n) {
       const { p } = a;
       if (e.low && (e.st === 'hurt' || e.agape)) return burst(a, n);
-      if (p.seams.filter((s) => s.crest === e).length >= 2) return (p.press('sheath'), true);
+      if (p.seams.filter((s) => s.crest === e).length >= 2) return p.press('sheath'), true;
       if (through(a)) return true;
       if (a.g.haz.some((h) => h.crash && !h.down && !h.met) || (e.tide && a.g.haz.some((h) => h.crash))) return true;
       if (send(a) || glance(a, n)) return true;
-      if (n.d < 220) return (a.cut(e), true);
+      if (n.d < 220) return a.cut(e), true;
       return true;
     },
     // 蝉侍: the blade while the shell is on her, then through and home
@@ -372,7 +372,7 @@ const { glance, burst, heavy, send, through, clear } = bot.tactics,
       if (glance(a, n)) return true;
       if (e.shell && !(e.st === 'hurt' && e.stun > 0)) a.cut(e);
       else if (p.seams.length) p.press('sheath');
-      else if (p.canDash && n.d < 440) (a.set(a.face(e), 0), p.press('dash'));
+      else if (p.canDash && n.d < 440) a.set(a.face(e), 0), p.press('dash');
       else a.cut(e);
       return true;
     },
@@ -427,7 +427,7 @@ const { glance, burst, heavy, send, through, clear } = bot.tactics,
         return true;
       }
       if (T.length > 1 && T.some((o) => o !== e && Math.abs(o.x - p.x) < 200)) return false;
-      if (e.st === 'rest' && n.d < 300) return (a.cut(e), true);
+      if (e.st === 'rest' && n.d < 300) return a.cut(e), true;
       if (n.d < 230) a.set(-a.face(e), 0);
       return true;
     },

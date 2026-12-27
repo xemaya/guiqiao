@@ -1,6 +1,7 @@
 // 断戈卫: the first who bars her way, and the last lesson of the first road. He still keeps a ford nobody relieved him from.
 // One thing at a time: turn the white blade (J) and one plate of him falls; go through the red one (K) and the other falls; then he kneels, a gold line
 // shows in his chest, through it and home (K, L). Nothing else ends him, and he cannot end her.
+import { split } from '../drawings/strikes.js';
 import { clamp, damp, lerp, PI, sign } from '../util.js';
 import { M } from '../batch.js';
 import { WARN } from '../boss.js';
@@ -380,7 +381,5 @@ export class Ge extends Mid {
 // where the ground is about to be struck: a rim as wide as the blow, and what fills it
 export function floorMark(b, m, y) {
   const k = clamp(m.t / m.T);
-  b.quad(m.x, y + 5, m.r * 2, 34, 0, [1, 0.12, 0.05, 1], M.RING, 1.7, 0.3);
-  b.quad(m.x, y + 5, m.r * 2 * k, 26, 0, [1, 0.12, 0.05, 0.8], M.RING, 1.2, 0.5);
-  b.seam(m.x - m.r, y + 6, m.x + m.r, y + 6, lerp(2, 9, k), WARN(true, k), M.SEAM, 0);
+  split(b, m.x, y, m.r * 2, k);
 }

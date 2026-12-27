@@ -1,4 +1,5 @@
 // 弓: stands far off, often high up, and lets go of three at once. Come close and he hops away.
+import { mark } from '../drawings/strikes.js';
 import { clamp, rnd, sign } from '../util.js';
 import { M } from '../batch.js';
 import { Soldier } from './soldier.js';
@@ -142,16 +143,16 @@ export class Bow extends Soldier {
       const x = this.x + this.f * 60,
         y = this.y + 128,
         k = clamp(this.t / this.act.wind);
-      b.seam(
-        x,
-        y,
-        x + Math.cos(this.aim) * 1100,
-        y + Math.sin(this.aim) * 1100,
-        this.t > 0.78 ? 4 : 2,
-        [1, 0.9, 0.7, 0.2 + 0.5 * k],
-        M.AIM,
-        0,
-      );
+      // Show the actual fan at the bow. The three white tips gather
+      // as he draws; there is no solid beam through the player's body.
+      const n = this.arrows;
+      for (let i = 0; i < n; i++) {
+        const a = this.aim + (i - (n - 1) / 2) * BLOW.volley.fan;
+        const center = Math.abs(i - (n - 1) / 2) < 0.5;
+        const size = (center ? 212 : 142) * (0.52 + 0.48 * k);
+        const f = clamp(k * 1.7 - 0.32);
+        mark(b, 'dart', x, y, size, center ? 23 : 16, a, f * (center ? 0.82 : 0.64), 0.16, null, 0.02, 0.5);
+      }
     }
   }
 }

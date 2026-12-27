@@ -1,11 +1,11 @@
 // 御风: 列子 rode the wind and had nothing of his own to stand on. A dash goes by and takes him with it.
 // What he asks: which side of him to start from. Blown over the edge he falls out of the sky; blown against a wall he sticks to it and can be cut.
 // Or send his own wind back at him (J).
+import { mark, ICE } from '../drawings/strikes.js';
 import { clamp, damp, PI, rnd, sign } from '../util.js';
 import { M } from '../batch.js';
 import { Sent } from '../hazards.js';
 import { Soldier } from './soldier.js';
-import { PALE } from './foe.js';
 
 // drift: how fast a dash carries him off; pinned: how long he sticks to a wall, or lies after his own wind has hit him,
 // and stuck: what is left of him then
@@ -29,8 +29,7 @@ const N = {
 const BLOW = {
   gust: { wind: 0.66, time: 0.4, rest: 0.8, d: 11, v: 760 }, // the blade of wind: what it costs her, how fast it comes
 };
-const AIR = [0.75, 0.95, 1, 1],
-  CYAN = [0.35, 0.9, 1, 1];
+const AIR = [0.75, 0.95, 1, 1];
 
 export class Gale extends Soldier {
   static is = { name: '御风', moves: { gust: ['风刃', '弹'] } };
@@ -190,41 +189,37 @@ export class Gale extends Soldier {
   overlay(b) {
     super.overlay(b);
     if (this.gone || !this.riding) return;
-    // the wind he stands on: it leans the way he would go
-    for (let i = 0; i < 3; i++) {
-      const u = (this.t * 1.3 + i / 3) % 1,
-        s = 0.35 * Math.sin(u * PI);
-      b.quad(this.x, this.y + 8 + u * 26, 150 - u * 70, 16, 0, [AIR[0], AIR[1], AIR[2], s], M.RING, 0.8, 0.3);
-    }
+    mark(
+      b,
+      'wind',
+      this.x,
+      this.y - 20,
+      this.f * (148 + Math.sin(this.t * 4) * 22),
+      69,
+      0.04 * Math.sin(this.t * 5),
+      0.63,
+      0.15,
+    );
   }
 }
 
-// the blade of wind: three thin crescents, one behind the other
+// A fan of thin silver blades gathered tightly enough to read as one.
 function crescent(b, q) {
   const s = sign(q.vx),
-    c = q.back ? CYAN : PALE,
     k = clamp(q.t * 8);
-  for (let i = 0; i < 3; i++) {
-    const r = (70 - i * 14) * k,
-      P = [];
-    for (let j = 0; j <= 8; j++) {
-      const u = (j / 8 - 0.5) * 2.2 + Math.sin(q.t * 20 + i) * 0.08;
-      P.push([q.x - s * i * 26 + Math.cos(u) * r * 0.7 * s, q.y + Math.sin(u) * r]);
-    }
-    b.tube(
-      P,
-      P.map((_, j) => Math.sin((j / 8) * PI) * (12 - i * 2)),
-      [0.02, 0.07, 0.14, 0.7 - i * 0.2],
-      M.GLOW,
-      0,
-    ); // over white cloud it needs a dark edge
-    b.tube(
-      P,
-      P.map((_, j) => Math.sin((j / 8) * PI) * (7 - i * 1.6)),
-      [c[0], c[1], c[2], 0.95 - i * 0.25],
-      M.GLOW,
-      1.1 - i * 0.3,
+  for (let i = 2; i >= 0; i--) {
+    const h = (139 - i * 27) * k;
+    mark(
+      b,
+      'brow',
+      q.x - s * i * 20,
+      q.y,
+      h,
+      h * 0.35,
+      (-s * PI) / 2 + 0.08 * Math.sin(q.t * 20 + i),
+      1 - i * 0.35,
+      0.18,
+      q.back ? ICE : null,
     );
   }
-  b.glow(q.x, q.y, 60, c, 0.5);
 }

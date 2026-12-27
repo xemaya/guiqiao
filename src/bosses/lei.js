@@ -32,8 +32,9 @@ const N = {
   guard: {
     school: '鼓皮',
     answer: '弹回音环',
-    bank: 0.18,
-    opening: 0.17,
+    punishLimit: 0.315,
+    bank: 0.064,
+    opening: 0.064,
     n: 2,
     through: 0.28,
     hand: 0.4,
@@ -234,7 +235,12 @@ export class Lei extends Mid {
     this.rig.play('l', [[0.33, 'crush', {}, { sy: 0.8, sx: 1.1 }]]);
     yield 0.33;
     const x0 = this.x,
-      x = roomFor(this, 740, 610),
+      // Once the player has sent back a note, the next roll keeps the
+      // full eight-beat count but travels farther than the single stroke.
+      // Pick that landing before leaving the ground.
+      changed = g.challenge && this.opened && g.tries < 2,
+      distance = changed ? (this.move === 'dan' ? 636 : 885) : 740,
+      x = roomFor(this, distance, 610),
       across = (x - g.player.x) * this.f > 0;
     const T = 0.55,
       high = across ? 255 : 86;
@@ -406,7 +412,7 @@ export class Lei extends Mid {
 
   up() {
     super.up();
-    if (this.g.challenge) {
+    if (this.g.challenge || this.opened >= 1) {
       this.left = 1;
       this.drumDue = false;
     }

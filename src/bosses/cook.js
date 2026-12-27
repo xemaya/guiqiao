@@ -38,12 +38,11 @@ const N = {
   you: { chance: 0.5, wind: 0.5, d: 13 },
   // step: between two curtains; give: what going through one takes out of him
   lian: { n: [1, 1, 2], v: [500, 520, 540], d: 13, step: 0.95, give: 2 },
-  // five beats, not phases; bare: how long his line shows afterwards
+  // Five beats share the same recovery as his other closing strokes.
   sang: {
     wind: [0.66, 0.4, 0.4, 0.4, 0.72],
     blow: ['down', 'up', 'round', 'up', 'down'],
     d: { then: 10, last: 17 },
-    bare: 2.2,
   },
   crushed: { hp: 230, poise: 5 }, // a stone on his head
   own: 170, // her sheath through his own line
@@ -62,7 +61,7 @@ const N = {
     tell: { k: [['K'], '顺着他身上的金线', ['L'], '归鞘'], big: '砍不进去，就顺着来' },
   },
   // show: how long the line stays; slant: which way it may lie, for each phase. 1 rises away from her (up and forward), 0 is level, -1 comes down toward her
-  show: 1.9,
+  show: 1.48,
   slant: [
     [1, 0, 1],
     [1, 1, 0, -1],
@@ -152,7 +151,11 @@ export class Cook extends Keeper {
   }
 
   get challengeWindow() {
-    return !!this.g.challenge && !this.over && !this.parting && !this.open && this.vis > 0;
+    return !this.over && !this.parting && !this.open && this.vis > 0;
+  }
+
+  get guardCue() {
+    return this.challengeCue || '等收招';
   }
 
   get challengeCue() {
@@ -223,9 +226,20 @@ export class Cook extends Keeper {
     this.force = null;
     this.last2 = this.last1;
     this.last1 = m;
+    // The opening joint teaches the angle. Thereafter a quick stroke
+    // leads into the next one. Long combinations already contain the lead.
+    this.closing = !this.sets || this.followThrough || m==='sang' || m==='lian' || m==='zu' || m==='you' || g.tries>=2;
+    this.followThrough = !this.closing;
     yield* this[m](slow);
-    if (this.left > 0) this.settle();
-    this.next(this.by(N.rest));
+    if(this.left>0 && this.closing) {
+      this.vx=0;
+      this.tick=null;
+      this.to_('wipe',null,9);
+      this.settle();
+      while(this.vis>0) yield .02;
+    }
+    this.closing=false;
+    this.next(this.followThrough?.16:this.by(N.rest));
   }
 
   // Once one joint is undone the next line always slants. Repeating
@@ -237,7 +251,8 @@ export class Cook extends Keeper {
 
   // the blow is over and his joints come to rest: there is the line
   settle() {
-    this.vis = this.g.challenge ? 1.12 + Math.min(this.g.tries, 5) * 0.15 : N.show;
+    this.own_ = null;
+    this.vis = (this.g.challenge ? 1.12 : N.show) + Math.min(this.g.tries, 5) * 0.15;
     this.sets = (this.sets || 0) + 1;
     const L = this.by(N.slant);
     const escaped = this.thread?.crossed;
@@ -675,22 +690,12 @@ export class Cook extends Keeper {
     }
     this.vx = 0;
     this.to_('wipe', null, 9);
-    if (!this.g.challenge) {
-      this.bare(N.sang.bare);
-      yield 1.9;
-    }
-  }
-
-  // he stands still, and the line through him shows
-  bare(t = 2) {
-    this.vis = t;
-    this.gapA = this.slant(pick([0.5, -0.5, 0]));
   }
 
   get gap() {
     return this.parting
       ? super.gap
-      : this.vis > 0 && !this.over
+      : this.vis > 0 && !this.over && !this.open
         ? this.own_ || (this.own_ = gapOf(this, 0, 0, 0, 100))
         : null;
   }
@@ -702,7 +707,7 @@ export class Cook extends Keeper {
   }
 
   onParry(p, fine) {
-    const finish = this.st === 'fight' && fine && (this.g.challenge ? this.closing : !!this.thread);
+    const finish = this.st === 'fight' && fine && (this.closing || (!this.g.challenge && !!this.thread));
     super.onParry(p, fine);
     if (finish && this.off && !this.over) {
       // Turning his finishing stroke replaces its recovery with the same
@@ -714,6 +719,8 @@ export class Cook extends Keeper {
 
   onThread(p) {
     if (super.onThread(p)) return true;
+    this.vis=Math.max(this.vis,.86);
+    if(this.off) this.stunT=Math.max(this.stunT,this.vis);
     this.clearThreadHint();
     const q = this.own_;
     if (q) {
@@ -732,7 +739,9 @@ export class Cook extends Keeper {
   }
 
   crush(src) {
-    if (this.st === 'intro') return;
+    // Debris from the previous hall can arrive during the wipe. The
+    // turn owns the camera and her controls until the cut finishes.
+    if (this.st === 'intro' || this.st==='turn' || this.over) return;
     const g = this.g;
     g.stop(0.12);
     g.shake(18);
@@ -756,14 +765,16 @@ export class Cook extends Keeper {
   // on his knees he cannot be brought to his knees
   onCut(n, lines, ins, gold, L = []) {
     if (this.parting) return super.onCut(n, lines, ins, gold, L);
-    if (L.some((s) => s.gap?.src === this && (!this.g.challenge || s.gap === this.own_))) {
+    // The physical cut may land on the very last tick. Keep the identity
+    // for that crossing until the next joint opens; never reuse it twice.
+    if (!this.open && this.own_ && L.some((s) => s.gap === this.own_)) {
       this.whole = !this.open;
       // A perfect parry puts him briefly in 'stun'. Pay the same joint
       // reward there as in a natural recovery, before the actual breach.
       this.hurtBy(this.g.challenge ? (this.maxHp * N.jointShare) / (this.st === 'stun' ? 1.35 : 1) : N.own);
       this.whole = false;
       this.vis = 0;
-      if (this.g.challenge) this.own_ = null;
+      this.own_ = null;
       this.g.sfx('jie', 5);
       this.splitJoint();
       rubble(this.g, this.x, this.y + 130, 2);
@@ -778,23 +789,18 @@ export class Cook extends Keeper {
     if (down) this.poise = k;
     return r;
   }
-  stagger(t) {
-    super.stagger(t);
-    if (t !== undefined && !this.g.challenge) this.bare(2.4);
-  }
 
   onBreak() {
     this.clearThreadHint();
     this.thread = null;
     if (this.over) this.fray = null;
     else if (this.open && !this.fray?.joint) this.splitJoint();
-    if (this.g.challenge) {
-      this.closing = false;
-      if (this.open || this.over) {
-        if (this.open) this.brokenPhase = this.phase;
-        this.stroke = this.vis = 0;
-        this.own_ = null;
-      }
+    this.closing = false;
+    if (this.open || this.over) {
+      if(this.open)this.brokenPhase=this.phase;
+      this.stroke=this.vis=0;
+      this.followThrough=false;
+      this.own_=null;
     }
     this.line = null;
     this.ghost = 0;
@@ -809,11 +815,11 @@ export class Cook extends Keeper {
       p = g.player;
     g.haz = g.haz.filter((h) => !h.curtain);
     this.recover();
-    if (g.challenge) {
-      this.stroke = this.vis = 0;
-      this.own_ = null;
-    }
+    this.stroke = this.vis = 0;
+    this.own_ = null;
+    this.followThrough=false;
     if (ph === 2) {
+      this.st='turn';
       p.ctl = false;
       p.vx = 0;
       g.cam.look = [this.mid, 0.5];
@@ -1009,7 +1015,7 @@ export class Cook extends Keeper {
     this.base(dt);
     r.heat = 0;
     r.air = !this.ground;
-    if (this.vis > 0) this.vis -= dt;
+    if(this.vis>0) this.vis-=dt;
     if (this.fray && (this.fray.t += dt) > 0.5) this.fray = null;
     if (this.thread?.past) this.thread.past += dt;
     if (this.st === 'stun') {

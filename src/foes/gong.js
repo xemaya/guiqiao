@@ -258,15 +258,16 @@ export class Gong extends Soldier {
 
   chui() {
     const g = this.g,
-      B = BLOW.chui;
+      B = BLOW.chui,
+      contact = 0.05;
     this.do(B, {
       w: [
         [0.4, 'over', { y: 0 }, { x: -10, r: 0.05 }],
         [0.6, 'over', { x: -10, r: 0.05 }, { x: -18, r: 0.1, sy: 1.04 }],
       ],
       hit: [
-        [0.07, 'over', { r: 0 }, { r: -0.35, x: 30 }],
-        [0.09, 'crush', { sy: 0.8, sx: 1.14, x: 26 }, { x: 14 }],
+        [contact, 'over', { r: 0 }, { r: -0.35, x: 30 }],
+        [0.16 - contact, 'crush', { sy: 0.8, sx: 1.14, x: 26 }, { x: 14 }],
         [1, 'crush', { x: 14 }, { x: 10 }],
       ],
       aim: () => this.t < 0.6 && this.look(),
@@ -276,7 +277,7 @@ export class Gong extends Soldier {
       },
       tick: (dt) => {
         this.vx = damp(this.vx, 0, 9, dt);
-        if (this.t > 0.07 && !this.fired) {
+        if (this.t > contact && !this.fired) {
           this.fired = 1;
           const x = this.x + this.f * 130;
           this.arc(20, 130, 120, 270);
@@ -284,9 +285,14 @@ export class Gong extends Soldier {
           g.sfx('slam');
           g.fx.impact(x, this.y, 240, this.f);
           g.fx.dust(x, this.y, 16, 0);
+        }
+        // The ground wave follows the hammer, still on its original beat.
+        if (this.t > 0.07 && this.fired === 1) {
+          this.fired = 2;
+          const x = this.x + this.f * 130;
           for (const s of [-1, 1]) g.wave(x, this.y, s, B.wave, 0.3);
         }
-        if (this.t < 0.18 && this.t > 0.05) this.hitbox(124, 70, 104, 90, this.dmg + B.add);
+        if (this.t < 0.18 && this.t > contact) this.hitbox(124, 70, 104, 90, this.dmg + B.add);
       },
     });
   }
@@ -347,7 +353,7 @@ class Cord {
       const [x, y] = this.at(p.x);
       g.combat.signal(o, true, Math.max(left, 0.02), () => this.at(p.x));
       g.sfx('glint');
-      g.fx.glint(x, y, RED, 1.35);
+      g.fx.glint(x, y, RED, 1.35, true);
     }
     if (left <= 0 && !this.done) {
       const [x, y] = this.at(p.x);

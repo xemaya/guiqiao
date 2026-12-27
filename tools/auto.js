@@ -71,7 +71,7 @@ window.auto = (
     if (!this.mute && reader) reader.flash(x, y, c);
     if (!this.mute) eye.unshift({ t: now, red: c[1] < 0.5 });
     if (eye.length > 6) eye.pop();
-    return G0.call(this, x, y, c, r);
+    return G0.apply(this, arguments);
   };
   p.parried = function (d, q, fine) {
     foils++;
@@ -150,8 +150,8 @@ window.auto = (
       return true;
     }
     // 满天的线: up and across
-    if (B && B.harp && B.phase > 2 && !B.over && !B.open) {
-      if (p.seams.some((k) => (k.harp || []).some((q) => !q.cut))) {
+    if (B && B.harp && B.phase > 2 && B.challengeWindow) {
+      if (p.seams.some((k) => B.ownsEnd(k) && (k.harp || []).some((q) => !q.cut))) {
         go = [0, 0];
         p.press('sheath');
         return true;
@@ -359,7 +359,9 @@ window.auto = (
       next = t + 0.05 + (1 - skill) * 0.16 * R();
       const T0 = g.targets().filter((e) => !e.lamp && !e.husk),
         // nobody within sight of targets(): in a shut arena the last of them may stand at its far end
-        T = T0.length ? T0 : g.foes.filter((e) => !e.gone && (e.below || (g.arena && !g.bossFoe && e.awake && !e.lamp))),
+        T = T0.length
+          ? T0
+          : g.foes.filter((e) => !e.gone && (e.below || (g.arena && !g.bossFoe && e.awake && !e.lamp))),
         near = T.map((e) => ({ e, d: Math.hypot(e.x - p.x, e.cy - p.cy) })).sort((a, b) => a.d - b.d),
         n = near[0];
       ax = 1;
@@ -470,13 +472,18 @@ window.auto = (
     }
     if (!reader) {
       if (!p.atk || !p.atk.charging) g.input.atk = g.input.atk && p.freshAttack > 0;
-      else ((ax = 0), (ay = -1));
+      else (ax = 0), (ay = -1);
       set(ax, ay, !p.ground && p.vy > 0 ? true : !!jumpT);
     }
     try {
       g.update(1 / 60);
     } catch (e) {
       log.push('崩溃 ' + e.message + ' ' + (e.stack || '').split('\n')[1]);
+      break;
+    }
+    const lostActor = g.foes.find((e) => !e.gone && !Number.isFinite(e.x + e.cy));
+    if (lostActor && lostActor !== g.bossFoe) {
+      log.push('敌人坐标坏了 ' + (lostActor.kind || lostActor.name) + ' ' + lostActor.st + ' ' + t.toFixed(1) + 's');
       break;
     }
     if (g.bossFoe && !isFinite(g.bossFoe.x + g.bossFoe.cy)) {

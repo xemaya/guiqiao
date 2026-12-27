@@ -1,4 +1,5 @@
 // 扇: a dancer behind a fan. It turns every cut from the front until it is thrown, or broken, or gone around.
+import { incoming } from '../drawings/strikes.js';
 import { clamp, damp, hyp, E, rnd, sign, chance } from '../util.js';
 import { Figure } from '../figure.js';
 import { Soldier } from './soldier.js';
@@ -168,7 +169,8 @@ class FanBlade {
     const f = this.fig;
     f.update(1 / 60, this.x, this.y, 1, 'disc', { r: this.t * (this.down ? 9 : 22) }, 999);
     f.m.r = this.t * 22;
-    b.glow(this.x, this.y, 90, PALE, 0.25);
+    b.glow(this.x, this.y, 54, PALE, 0.17);
+    if (this.t - this.hit > 0.45) incoming(b, this, g.player, 255);
     f.draw(b, this.down ? clamp(2 - this.t * 2) : 1);
   }
 }

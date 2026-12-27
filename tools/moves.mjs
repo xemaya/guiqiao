@@ -16,7 +16,7 @@ export async function measure({ foes: HOME, bosses: MOVES } = {}) {
     glint = Fx.glint;
   Fx.glint = function (x, y, c, r) {
     log.push({ t: now, k: 'glint', red: c[1] < 0.5 });
-    return glint.call(this, x, y, c, r);
+    return glint.apply(this, arguments);
   };
   function listen(p) {
     p.hurt = function (d, dir, src, red) {

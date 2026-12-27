@@ -1,5 +1,6 @@
 // 九韶钟官: while the bell rings everybody dances, and if it stopped they would stop, so he has not dared to stop for a hundred years. One arm has grown longer than the other.
 // What he asks: do not forget who stands at the back. He strikes, and those in front stand under golden bells no blade goes into. Send his ring home (J) and all the bells break at once.
+import { split } from '../drawings/strikes.js';
 import { clamp, damp, PI, sign, TAU } from '../util.js';
 import { cutout } from '../drawings/cutout.js';
 import { M } from '../batch.js';
@@ -308,7 +309,7 @@ class Down {
       u = clamp(this.t / this.wait);
     if (k < 0) {
       b.quad(this.x, this.y + 4, this.r * (1.2 + 0.8 * u), 20, 0, [0, 0, 0, 0.2 + 0.4 * u], M.DISC, 0);
-      b.quad(this.x, this.y + 4, this.r * 2.1, 24, 0, RED, M.RING, 0.8 + u, 0.3);
+      split(b, this.x, this.y, this.r * 2, u);
       bellOf(b, this.x, this.y + 40 + -k * 1900, 1.35, { t: this.t });
     } else
       bellOf(b, this.x, this.y + 4, 1.35, {

@@ -91,13 +91,13 @@ export class Soldier extends Foe {
       this.f = -a.dir;
       this.stun = a.launch ? 0.75 : 0.42;
       this.to('hurt');
-      this.vx = a.push;
+      this.vx = a.push ?? 0;
       if (slip) this.breakAway(a.dir);
       if (a.lift && (a.launch || !this.ground)) {
         this.vy = a.lift;
         this.ground = false;
       }
-    } else if (this.st !== 'wind' && this.st !== 'hit' && this.st !== 'hurt') this.vx = a.push * 0.2;
+    } else if (this.st !== 'wind' && this.st !== 'hit' && this.st !== 'hurt') this.vx = (a.push ?? 0) * 0.2;
     return true;
   }
 

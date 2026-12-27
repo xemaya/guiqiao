@@ -1,5 +1,6 @@
-// The sky full of strings: nine of them, from one end of the place to the other, and none of them reaches the ground. Any road that goes up through one marks it; sheathed, it is gone.
+// The nine strings are a trap during a pluck. Only the hanging silver ends after it can be cut.
 // She plucks them too: three of them shiver and turn red, and then they come all the way down. Whoever goes through them is not cut.
+import { mark, split } from '../drawings/strikes.js';
 import { clamp, damp, hash, lerp, rnd, sign, PI } from '../util.js';
 import { M } from '../batch.js';
 import { Rule } from '../rules/rule.js';
@@ -65,12 +66,15 @@ export class Harp extends Rule {
     return true;
   }
 
-  // whoever does not go one by one
-  all() {
-    const n = this.L.filter((q) => this.snip(q)).length;
-    this.g.sfx('snip');
-    this.g.sfx('beng');
-    if (n) this.boss.plucked(n);
+  // A finisher can seize one exposed strand, never all nine.
+  catchOne() {
+    const w = this.boss.window;
+    if (!this.boss.challengeWindow || w.taken >= w.limit) return;
+    const p = this.g.player;
+    const q = this.L.filter((a) => !a.cut && !a.hum && !(a.down > 0)).sort(
+      (a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x),
+    )[0];
+    if (q) this.click(null, [q]);
   }
 
   // ---- she plays on them
@@ -114,17 +118,22 @@ export class Harp extends Rule {
 
   crossed(s) {
     if (!this.boss || this.boss.open || this.boss.phase < 3) return;
-    if (this.g.challenge) {
-      if (this.boss.challengeWindow && this.travel?.hits === s.hits && this.travel.window === this.boss.window)
-        s.harp = this.travel.harp;
-      return;
-    }
-    this.trace(s, ...s.a, ...s.b);
+    if (this.boss.challengeWindow && this.travel?.hits === s.hits && this.travel.window === this.boss.window)
+      s.harp = this.travel.harp;
   }
 
   trace(s, x0, y0, x1, y1) {
     for (const q of this.L) {
-      if (q.cut || s.harp?.includes(q) || q.k < 0.6 || (q.x - x0) * (q.x - x1) > 0 || Math.abs(x1 - x0) < 1) continue;
+      if (
+        q.cut ||
+        q.hum ||
+        q.down > 0 ||
+        s.harp?.includes(q) ||
+        q.k < 0.6 ||
+        (q.x - x0) * (q.x - x1) > 0 ||
+        Math.abs(x1 - x0) < 1
+      )
+        continue;
       const y = lerp(y0, y1, (q.x - x0) / (x1 - x0));
       if (y < tip(q) - 10) continue;
       (s.harp || (s.harp = [])).push(q);
@@ -136,14 +145,17 @@ export class Harp extends Rule {
   }
 
   sheath(S) {
-    const L = [...new Set(S.flatMap((s) => (this.g.challenge && !this.boss?.ownsEnd(s) ? [] : s.harp || [])))].filter(
-      (q) => !q.cut,
-    );
-    return L.length && !this.boss.over ? L : null;
+    const d = this.boss;
+    if (!d?.challengeWindow || d.phase !== 3) return null;
+    const w = d.window;
+    const L = [...new Set(S.flatMap((s) => (d.ownsEnd(s) ? s.harp || [] : [])))]
+      .filter((q) => !q.cut)
+      .slice(0, Math.min(d.left, w.limit - w.taken));
+    return L.length ? L : null;
   }
 
   click(seq, mine) {
-    if (!mine) return;
+    if (!mine || !this.boss?.challengeWindow) return;
     const g = this.g,
       n = mine.filter((q) => this.snip(q)).length;
     if (!n) return;
@@ -179,7 +191,7 @@ export class Harp extends Rule {
 
   overlay(b, x, hw) {
     for (const q of this.L) {
-      if (this.g.challenge && !this.boss?.challengeWindow && !q.hum && !(q.down > 0) && !q.cut) continue;
+      if (!this.boss?.challengeWindow && !q.hum && !(q.down > 0) && !q.cut) continue;
       if (q.cut > 1.4 || q.k < 0.01 || Math.abs(q.x - x) > hw + 60) continue;
       const c = q.cut * q.cut * 2600,
         end = tip(q),
@@ -201,19 +213,44 @@ export class Harp extends Rule {
         b.seam(q.x, 0, q.x, 900, 16 * clamp(q.down / 0.2), [1, 0.3, 0.2, 1], M.BEAM, 1);
         b.glow(q.x, 30, 120, RED, 0.7);
       }
-      if (k) b.quad(q.x, 4, 60 + 40 * k, 16, 0, RED, M.RING, 0.6 + k, 0.3);
+      if (k) split(b, q.x, 0, 83, k);
+      const safe = !k && !(q.down > 0);
+      // Fine dark binding under the warm metal stays legible against sky.
       b.tube(
         P,
-        P.map(() => 1.7 + k * 1.2 + q.lit),
+        P.map(() => 2.12 + k * 1.26 + q.lit),
+        safe ? [0.066, 0.112, 0.22, a] : [0.33, 0.017, 0.007, a],
+        M.GLOW,
+        0,
+        0,
+      );
+      b.tube(
+        P,
+        P.map(() => 1.01 + k * 0.57 + q.lit * 0.5),
         [...C, a],
         M.GLOW,
-        0.9 + k,
+        safe ? 0.1 : 0.41,
         0,
       );
       if (q.cut) continue;
-      // a bead of silver at the end: that is how far down it hangs
-      b.quad(q.x, end - 5, 13, 20, 0, [...C, 1], M.PETAL, 1);
-      b.glow(q.x, end, 34 + 30 * k, [...C, 1], 0.5 + 0.5 * k + q.lit * 0.6);
+      const t = q.x * 0.028 + this.t * 2.6;
+      if (safe) {
+        mark(
+          b,
+          'chime',
+          q.x,
+          end + 5,
+          30 + 8 * q.lit,
+          55 + 12 * q.lit,
+          0.1 * Math.sin(t),
+          0.97,
+          0.2 + 0.18 * q.lit,
+          null,
+          0.5,
+          0.48,
+        );
+        if (q.lit > 0.4) mark(b, 'clang', q.x, end, 59, 26, 0, q.lit, 0.37, null, 0.5, 0.36);
+      } else if (k) mark(b, 'scarlet', q.x, end, 82, 21, -PI / 2, 1, 0.38, null, 0.87, 0.5);
     }
   }
 }

@@ -755,7 +755,7 @@ export class Player {
         this.g.combat.crossed(this, e);
         e.onPass(this, Math.atan2(this.d[1], this.d[0]));
       }
-    if (this.g.challenge) this.g.bossFoe?.onDashStep?.(this, ox, oy);
+    this.g.bossFoe?.onDashStep?.(this, ox, oy);
     if (this.dgone >= this.dl - 0.5) this.endDash();
   }
 
@@ -1104,7 +1104,7 @@ export class Player {
       !this.atk.committed &&
       (reply || (this.t < T.parry && (!this.atk.linked || (this.t >= this.atk.t0 && this.t < this.atk.t1)))) &&
       !this.safe &&
-      (Math.sign(-dir) === this.f || this.atk.both || !this.ground)
+      (Math.sign(-dir) === this.f || this.atk.both || !this.ground || src?.act?.fromBelow)
     ) {
       if (reply) {
         this.replyTo = null;

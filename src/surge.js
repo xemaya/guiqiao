@@ -1,6 +1,7 @@
 // 浪: one wave, as high as a house, that crosses the ground from one side to the other. Red: it cannot be turned, only gone through, against the way it runs.
 // The ground on the side it comes from says so first; the wave itself shows its light when it is a third of a second away from her.
-import { clamp, lerp, PI, rnd } from './util.js';
+import { mark, split } from './drawings/strikes.js';
+import { clamp, PI, rnd } from './util.js';
 import { tide } from './drawings/marsh.js';
 import { M } from './batch.js';
 
@@ -77,7 +78,7 @@ export class Surge {
       // where it is going to come from
       const u = clamp(t / Math.max(this.wait, 0.01)),
         e = (0.4 + 0.6 * u) * (1 - this.k * 0.8);
-      b.quad(this.x0, y + 5, 230, 26, 0, [RED[0], RED[1], RED[2], e], M.RING, 1.5, 0.4);
+      split(b, this.x0, y, 230, u, e);
       for (let i = 0; i < 3; i++) {
         const v = (t * 1.6 + i / 3) % 1;
         b.seam(
@@ -94,63 +95,15 @@ export class Surge {
       if (t < this.wait) return;
     }
     if (this.from.g?.level?.id === 'ze') return tide(b, this);
-    const k = this.k * (this.down ? 1 - clamp(this.down / 0.4) : 1),
-      H = h * k,
-      fall = this.down ? 1.5 : 1,
-      n = 12,
-      front = [],
-      rear = [];
-    for (let i = 0; i <= n; i++) {
-      const u = i / n,
-        curl = Math.pow(u, 3) * 62;
-      front.push([
-        x + f * (26 - 34 * Math.sin(u * PI) + curl) * fall,
-        y + u * H + Math.sin(u * 9 + t * 14 + this.sd) * 3,
-      ]);
-      rear.push([x - f * (150 * Math.pow(1 - u, 1.7) + 16 - curl * 0.55) * fall, y + u * H * 0.97]);
-    }
-    b.shape(
-      [...front, ...rear.slice().reverse()],
-      [c[0], c[1], c[2], 0.6 * k + 0.1],
-      M.BODY,
-      0.28,
-      5,
-      x - f * 14,
-      y + H * 0.36,
-    );
-    for (let i = 0; i < 4; i++) {
-      // the lines a painter puts into water
-      const s = 0.18 + i * 0.2,
-        P = front.map(([u, v], j) => [lerp(u, rear[j][0], s), lerp(v, rear[j][1], s)]);
-      b.tube(
-        P.slice(0, n - 1),
-        Array.from({ length: n - 1 }, (_, j) => 1 + j * 0.12),
-        [0.9, 0.99, 1, 0.5 * k],
-        M.GLOW,
-        0.3,
-        0,
-      );
-    }
-    b.tube(
-      front,
-      front.map((_, i) => 2.4 + i * 0.34),
-      RED,
-      M.GLOW,
-      0.95,
-      0,
-    );
-    const [tx, ty] = front[n];
-    for (let i = 0; i < 7; i++)
-      b.quad(
-        tx - f * i * 9,
-        ty - 5 + Math.sin(t * 12 + i * 2) * 6,
-        26 - i,
-        22 - i,
-        i,
-        [...FOAM.slice(0, 3), k],
-        M.DISC,
-        0.7,
-      );
-    b.glow(x, y + H * 0.7, 120, RED, 0.34 * k);
+    const k = this.k * (this.down ? 1 - clamp(this.down / 0.4) : 1);
+    const H = h * k,
+      move = Math.sin(t * 16 + this.sd);
+    // Contact remains under the forward curl. The second crest catches
+    // up as it breaks, while the base spreads backwards on the floor.
+    const w = Math.min(414, 186 + h * 0.71) * (this.down ? 1.15 : 1);
+    mark(b, 'surge', x - f * 52, y, f * w * 0.84, H * 0.71, 0.035 * move, k * 0.64, 0.06, c, 0.78, 0.06);
+    mark(b, 'surge', x, y, f * w, H * (1.12 + 0.04 * move), 0, clamp(k * 2), 0.12, null, 0.81, 0.065);
+    mark(b, 'spray', x - f * 38, y + H * 0.26, f * 152, H * 0.7, -f * 0.13, k * 0.88, 0.09, null, 0.12, 0.09);
+    mark(b, 'scarlet', x + f * 10, y + H * 0.48, H * 0.91, 17, -f * PI * 0.5, k * 0.89, 0.28);
   }
 }

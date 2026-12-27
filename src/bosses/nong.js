@@ -28,8 +28,9 @@ const N = {
   guard: {
     school: '皮影',
     answer: '辨影格刀',
-    bank: 0.18,
-    opening: 0.16,
+    punishLimit: 0.34,
+    bank: 0.06,
+    opening: 0.066,
     n: 6,
     through: 0.24,
     hand: 0.5,
@@ -341,7 +342,7 @@ export class Nong extends Mid {
     // A fresh J in the normal window counts. It needn't be frame-perfect.
     if (fine || p.fine || this.g.tries >= 3) this.recognised = true;
     super.onParry(p, fine);
-    if (!this.over && !this.open) this.shred(this.hard ? N.hard.tears : 2);
+    if (!this.over && !this.open) this.shred(this.hard || this.opened ? N.hard.tears : 2);
     if (this.recognised && this.g.hintNow === LAST) this.g.hintNow = null;
   }
 
@@ -359,7 +360,10 @@ export class Nong extends Mid {
   recover() {
     super.recover();
     this.deal();
-    if (this.hard) this.n = this.hits = 0; // and again the stroke first
+    // After the first full dance she has learnt the true shadow. One
+    // return to the real wrist now tears three silhouettes at a time.
+    this.hits = 0;
+    if (this.hard) this.n = 0; // and again the stroke first
   }
 
   onBreak() {
@@ -513,7 +517,7 @@ class Paper extends Foe {
     if (red) blot(this.g, x, y);
     this.g.combat.signal(this, red, 0.34);
     this.g.sfx('glint');
-    this.g.fx.glint(x, y, red ? [1, 0.12, 0.05, 1] : [1, 0.93, 0.78, 1], 1.5);
+    this.g.fx.glint(x, y, red ? [1, 0.12, 0.05, 1] : [1, 0.93, 0.78, 1], 1.5, true);
   }
 
   tear() {

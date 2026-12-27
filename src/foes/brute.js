@@ -43,15 +43,16 @@ export class Brute extends Soldier {
   }
 
   slam() {
-    const g = this.g;
+    const g = this.g,
+      contact = 0.05; // show the weight landing before the first hit can freeze it
     this.do(BLOW.slam, {
       w: [
         [0.35, 'over', { y: 0 }, { x: -10, r: 0.05 }],
         [0.6, 'over', { x: -10, r: 0.05 }, { x: -18, r: 0.1, sy: 1.04 }],
       ],
       hit: [
-        [0.07, 'over', { r: 0 }, { r: -0.35, x: 30 }, E.in],
-        [0.09, 'crush', { sy: 0.78, sx: 1.16, x: 26 }, { x: 14 }],
+        [contact, 'over', { r: 0 }, { r: -0.35, x: 30 }, E.in],
+        [0.16 - contact, 'crush', { sy: 0.78, sx: 1.16, x: 26 }, { x: 14 }],
         [1, 'crush', { x: 14 }, { x: 10 }],
       ],
       go: () => {
@@ -60,7 +61,7 @@ export class Brute extends Soldier {
       },
       tick: (dt) => {
         this.vx = damp(this.vx, 0, 9, dt);
-        if (this.t > 0.07 && !this.fired) {
+        if (this.t > contact && !this.fired) {
           this.fired = 1;
           const x = this.x + this.f * 140;
           this.arc(20, 140, 130, 290);
@@ -68,6 +69,11 @@ export class Brute extends Soldier {
           g.sfx('slam');
           g.fx.impact(x, this.y, 280, this.f);
           g.fx.dust(x, this.y, 20, 0);
+        }
+        // Keep the secondary hazards at their old time and position.
+        if (this.t > 0.07 && this.fired === 1) {
+          this.fired = 2;
+          const x = this.x + this.f * 140;
           g.wave(x, this.y, 1, BLOW.slam.wave);
           g.wave(x, this.y, -1, BLOW.slam.wave);
           const arena = g.arena;
@@ -76,7 +82,7 @@ export class Brute extends Soldier {
               if (g.arena === arena) g.burstUp(x + this.f * i * 105, this.y, BLOW.slam.fire);
             });
         }
-        if (this.t < 0.18 && this.t > 0.05) this.hitbox(130, 70, 110, 90, this.dmg + BLOW.slam.add);
+        if (this.t < 0.18 && this.t > contact) this.hitbox(130, 70, 110, 90, this.dmg + BLOW.slam.add);
       },
     });
   }
@@ -125,7 +131,8 @@ export class Brute extends Soldier {
   }
 
   antiair() {
-    const g = this.g;
+    const g = this.g,
+      contact = 0.04;
     this.do(BLOW.antiair, {
       w: [[0.7, 'side', { x: 0, sy: 1 }, { sy: 0.84, sx: 1.08 }]],
       hit: [
@@ -136,7 +143,7 @@ export class Brute extends Soldier {
         g.sfx('swing', 4);
       },
       tick: () => {
-        if (this.t > 0.06 && !this.fired) {
+        if (this.t > contact && !this.fired) {
           this.fired = 1;
           const y = this.y + 300;
           g.shake(15, 0, 12);
@@ -144,7 +151,7 @@ export class Brute extends Soldier {
           g.fx.ring(this.x, y, 230, HOT, 2, 0.35, 0.4);
           g.fx.spark(this.x, y, PI / 2, 22, [1, 0.6, 0.25, 1], 900, 0.7);
         }
-        if (this.t > 0.04 && this.t < 0.2) this.hitbox(0, 320, 150, 90);
+        if (this.t > contact && this.t < 0.2) this.hitbox(0, 320, 150, 90);
       },
     });
   }

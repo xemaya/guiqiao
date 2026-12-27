@@ -149,7 +149,9 @@ export class Boss extends Foe {
     this.rig && ((this.rig.flash = 0.05), this.rig.squash && this.rig.squash(0.9));
     g.sfx(a.heavy ? 'hitBig' : 'hit');
     g.fx.spark(this.x - a.dir * 10, this.cy + rnd(-30, 40), a.dir > 0 ? 0.3 : PI - 0.3, a.heavy ? 16 : 9);
-    g.fx.burst(this.x, this.cy, 84, [1, 0.62, 0.3, 1], 0.55, 0.11);
+    if (a.reflected) {
+      g.fx.add({ x: this.x, y: this.cy, r: -a.dir * 0.21, size: 1.03, life: 0.14, stamp: 'clang' });
+    } else g.fx.burst(this.x, this.cy, 64, [1, 0.62, 0.3, 1], 0.4, 0.11);
     return true;
   }
 
@@ -263,7 +265,7 @@ export class Boss extends Foe {
     this.g.combat.signal(this, red, lead);
     const t = this.rig.j.tip;
     this.g.sfx('glint');
-    this.g.fx.glint(t[0], t[1], red ? VER : PALE, 1.5);
+    this.g.fx.glint(t[0], t[1], red ? VER : PALE, 1.5, true);
   }
 
   paint(b) {

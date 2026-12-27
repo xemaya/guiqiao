@@ -1,6 +1,7 @@
 // 提线飞仙: she smiles at eight, dances at noon and smiles again at six; the smile is painted on. From the middle of her back a thread goes straight up into the sky.
 // What she asks: do not go through her, go over her head (W and a side, K). Cut down she is only pulled up again; without the thread she sits on the ground and wonders at it.
 // Turned out of a dive (J) she lies there for two seconds, and then the thread hangs low enough for anybody.
+import { mark, ICE } from '../drawings/strikes.js';
 import { clamp, damp, lerp, PI, rnd, sign } from '../util.js';
 import { M } from '../batch.js';
 import { Sent } from '../hazards.js';
@@ -40,14 +41,8 @@ const TELL = { k: [['W'], '加左右，再按', ['K'], '往上斜着穿', ['L'],
   ];
 // a feather with a point to it
 const needle = (b, q) => {
-  const a = Math.atan2(q.vy, q.vx),
-    c = Math.cos(a),
-    s = Math.sin(a),
-    at = (u, v) => [q.x + c * u - s * v, q.y + s * u + c * v],
-    P = [at(34, 0), at(-6, 7), at(-34, 3), at(-34, -3), at(-6, -7)];
-  b.shape(P, [0.08, 0.16, 0.28, 0.8], M.GLOW, 0, 0); // over white cloud it needs a dark edge
-  b.tube([at(-34, 0), at(0, 0), at(34, 0)], [2, 5, 0.6], q.back ? [0.4, 0.95, 1, 1] : SILK, M.GLOW, 0.7);
-  b.glow(q.x, q.y, 30, q.back ? [0.4, 0.95, 1, 1] : SILK, 0.22);
+  const a = Math.atan2(q.vy, q.vx);
+  mark(b, 'plume', q.x, q.y, 92, 25, a, 0.98, 0.23, q.back ? ICE : null, 0.59, 0.5);
 };
 const cross = (a, b, c, d) => {
   const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
@@ -329,7 +324,10 @@ export class Xian extends Soldier {
     if (this.gone) return;
     g.sfx('hit');
     g.fx.spark(q.x, q.y, rnd(6), 9, SILK, 700, 1.4);
-    this.onHit({ dmg: 26, dir: sign(q.vx) || 1, move: 'back' });
+    // A returned needle is not a player swing. Give its recoil explicitly
+    // so the hanging figure stays in the arena after the first hit.
+    const dir = sign(q.vx) || 1;
+    this.onHit({ dmg: 26, dir, push: 120 * dir, lift: 0, reflected: true, move: 'back' });
   }
 
   glow() {}

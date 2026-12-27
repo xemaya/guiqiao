@@ -25,7 +25,7 @@ export class Signs {
     this.wipe();
     g.fx.glint = function (x, y, col, r) {
       if (!this.mute) me.light(x, y, col[1] < 0.5);
-      return glint.call(this, x, y, col, r);
+      return glint.apply(this, arguments);
     };
   }
 

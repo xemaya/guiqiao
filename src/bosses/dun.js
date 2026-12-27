@@ -8,6 +8,7 @@
 // And whatever a hole does, all of him does: the breath is seen to run there first, he fills, leans or sinks with it, and falls in when it is out. That is for the eye. The nails that shine stand where they always stood.
 // 挑战 (g.challenge): he heaves himself over before the very first hole and before every one after it, sooner twice over, and spits as well once half of them are quiet. The gold is there for a shorter while.
 // With seven marks he stops, and waits for one sheath. There is no hurry any more.
+import { split,mark } from '../drawings/strikes.js';
 import { chance, clamp, damp, E, hash, hyp, lerp, PI, pick, rnd, segDist, sign, TAU } from '../util.js';
 import { Batch, M, STRIDE } from '../batch.js';
 import { cutout } from '../drawings/cutout.js';
@@ -121,15 +122,11 @@ class Gout {
       b.quad(this.x, 5, this.r * 2.4 * (0.7 + 0.4 * k), 26, 0, [0.02, 0.02, 0.04, 0.85 * (1 - k)], M.INK, 0, this.sd);
       return;
     }
-    b.quad(this.x, 5, this.r * 2.2, 24, 0, [RED[0], RED[1], RED[2], 0.35 + 0.65 * u], M.RING, 1.5, 0.4);
-    b.quad(this.x, 5, this.r * 1.9 * u, 16, 0, [0.02, 0.02, 0.04, 0.7], M.DISC, 0);
+    split(b,this.x,0,this.r*2,u);
     b.seam(this.x, 4, this.x, 330, 3, [RED[0], RED[1], RED[2], 0.2 + 0.5 * u], M.FAN, 0.3);
     const [x, y] = this.at(u);
-    b.glow(x, y, 74, RED, 0.42);
-    for (let i = 5; i >= 0; i--) {
-      const [X, Y] = this.at(Math.max(0, u - i * 0.035));
-      b.quad(X, Y, 46 - i * 6, 46 - i * 6, this.sd + i, INK, M.INK, 0, this.sd + i);
-    }
+    const [ox,oy]=this.at(Math.max(0,u-.03));
+    mark(b,'drop',x,y,58,96,Math.atan2(y-oy,x-ox)+PI/2,.99,.12,null,.39,.25);
   }
 }
 
@@ -578,7 +575,7 @@ export class Dun extends Keeper {
       yield T - B.crouch - 0.34;
       g.combat.signal(this, true, 0.34, at);
       g.sfx('glint');
-      g.fx.glint(...at(), RED, 2);
+      g.fx.glint(...at(), RED, 2,true);
       yield 0.34;
       this.lift = 0;
       this.x = R.x;
@@ -849,7 +846,7 @@ export class Dun extends Keeper {
     this.shown_ = true;
     g.combat.signal(this, red, 0.34, at);
     g.sfx('glint');
-    g.fx.glint(...at(), red ? RED : PALE, 1.8);
+    g.fx.glint(...at(), red ? RED : PALE, 1.8,true);
     yield 0.34;
   }
 
@@ -913,7 +910,7 @@ export class Dun extends Keeper {
     this.shown_ = true;
     g.combat.signal(this, false, 0.34, point);
     g.sfx('glint');
-    g.fx.glint(A.x, A.y, PALE, 1.8);
+    g.fx.glint(A.x, A.y, PALE, 1.8,true);
     yield 0.34;
     g.sfx('swing', 4);
     g.shake(8);
@@ -1088,7 +1085,7 @@ export class Dun extends Keeper {
     this.shown_ = true;
     g.combat.signal(this, false, 0.34, point);
     g.sfx('glint');
-    g.fx.glint(C.x, 150, PALE, 1.8);
+    g.fx.glint(C.x, 150, PALE, 1.8,true);
     yield 0.34;
     g.sfx('splash');
     this.lets(q);
@@ -1129,7 +1126,7 @@ export class Dun extends Keeper {
     this.shown_ = true;
     g.combat.signal(this, true, 0.34, at);
     g.sfx('glint');
-    g.fx.glint(...at(), RED, 1.8);
+    g.fx.glint(...at(), RED, 1.8,true);
     yield 0.34;
     g.sfx('splash');
     let met = null,
@@ -1643,18 +1640,7 @@ export class Dun extends Keeper {
     const C = this.claw,
       k = clamp(C.k);
     b.quad(C.x, 4, 300, 22, 0, [0.01, 0.01, 0.02, 0.9], M.INK, 0, 3);
-    if (C.red)
-      b.quad(
-        C.x,
-        6,
-        N.zhao.feel.r * 2.2,
-        24,
-        0,
-        [RED[0], RED[1], RED[2], C.red * (0.4 + 0.6 * clamp(C.t))],
-        M.RING,
-        1.5,
-        0.4,
-      );
+    if(C.red)split(b,C.x,0,N.zhao.feel.r*2,clamp(C.t),C.red);
     for (let i = 0; i < 4; i++) {
       const u = (i - 1.5) * 52,
         h = (180 - Math.abs(u) * 0.5) * k;
@@ -1685,9 +1671,8 @@ export class Dun extends Keeper {
       const x = this.x + r * step,
         q = this.nails.find((v) => v.x === ROW[r + 3]);
       const c = [1, 0.9, 0.62, 1];
-      b.glow(x, 10, 170, GOLD, 0.5 * k);
-      b.quad(x, 5, step * 0.92 * k, 17, 0, [c[0], c[1], c[2], 0.55 * k], M.DISC, 0.7);
-      b.quad(x, 5, step * k, 22, 0, [c[0], c[1], c[2], 0.9 * k], M.RING, 0.9, 0.3);
+      mark(b,'ore',x,6,step*1.07,27,0,.86*k,.24);
+      b.glow(x,12,68,GOLD,.29*k);
       for (let i = 0; i < 4; i++) {
         // it is dry there: dust goes up from it
         const u = (hash(i * 7.3 + r) + t * (0.35 + 0.2 * hash(i + r))) % 1;
@@ -1732,28 +1717,18 @@ export class Dun extends Keeper {
       const J = this.jet,
         k = clamp(J.t / N.xi.then);
       if (!J.k) {
-        b.quad(J.x, 6, N.xi.w * 2.3, 26, 0, [RED[0], RED[1], RED[2], 0.4 + 0.6 * k], M.RING, 1.5, 0.4);
+        split(b,J.x,0,N.xi.w*2,k);
         b.seam(J.nx, J.ny, J.x, 8, 3 + k * 3, [RED[0], RED[1], RED[2], 0.2 + 0.5 * k], M.AIM, 0.4);
       } else {
         const a = clamp(1 - (J.k - 0.16) / 0.26);
-        b.shape(
-          [
-            [J.nx - 18, J.ny],
-            [J.nx + 18, J.ny],
-            [J.x + N.xi.w * 0.95, 0],
-            [J.x - N.xi.w * 0.95, 0],
-          ],
-          [0.05, 0.055, 0.09, 0.9 * a],
-          M.PAPER,
-          0,
-          14,
-        );
-        b.glow(J.x, 30, 160 * a, RED, 0.5 * a);
+        const dx=J.nx-J.x, len=hyp(dx,J.ny);
+        mark(b,'jet',J.x,0,N.xi.w*2.9,len*1.06,-Math.atan2(dx,J.ny),a,.03,null,.5,.03);
+        for(const dir of [-1,1])mark(b,'spray',J.x,0,dir*114,65,0,a*.78,.09,null,.04,.084);
       }
     }
     if (this.gush && !this.gush.k) {
       const k = clamp(this.gush.t / N.gush.wind);
-      b.quad(this.x, 6, N.gush.reach * 2, 40, 0, [RED[0], RED[1], RED[2], 0.25 + 0.6 * k], M.RING, 1.5, 0.4);
+      split(b,this.x,0,N.gush.reach*2,k);
     }
     if (this.wet) this.places(b);
     const R = this.roll;
@@ -1761,7 +1736,7 @@ export class Dun extends Keeper {
       const k = clamp(R.t / R.T),
         W = N.fan.half * 2;
       b.quad(R.x, 4, W * (0.3 + 0.7 * k), 30, 0, [0.01, 0.01, 0.02, 0.25 + 0.5 * k], M.INK, 0, 5);
-      b.quad(R.x, 6, W, 40, 0, [RED[0], RED[1], RED[2], 0.25 + 0.65 * k], M.RING, 1.5, 0.4);
+      split(b,R.x,0,W,k);
     }
     const L = this.look_;
     if (L) {

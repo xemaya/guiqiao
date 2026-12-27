@@ -48,7 +48,7 @@ const N = {
   pass: { n: [[3], [3]], wind: { first: 1, then: 0.38 }, d: 11, home: [0.95, 0.95], click: 21 },
   drop: { wind: 0.34, d: 15, wave: 10 },
   behind: { gone: 0.62, wind: { first: 0.5, then: 0.34 } },
-  guard: { school: '借相', answer: '识破旧招', bank: 0.14, opening: 0.13, n: 3, through: 0.32, open: 2.95, worth: 1.5 },
+  guard: { school: '借相', answer: '识破旧招', punishLimit: 0.34, bank: 0.10, opening: 0.075, n: 3, through: 0.32, open: 2.95, worth: 1.5 },
   guard2: {
     school: '红路',
     punishLimit: 0.34,
@@ -182,6 +182,7 @@ export class Ying extends Self {
   constructor(g, o) {
     super(g, { ...o, name: '影主 · 罔两' }, { ...N, guard: { ...N.guard, tell: SEEN } });
     this.hard = !!g.challenge;
+    this.quickSilver=true;
     this.frayed = 0; // sleeves of the actor's that are torn already
     this.came = {}; // how often each shape, and each way of driving, has come
     this.answeredBy = ''; // how she met its last move first: J turned it, K went through it

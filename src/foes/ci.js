@@ -1,6 +1,7 @@
 // 镜水影刺: the shadow that used to take the blade for its master. He lies at the bottom now, and it still stands guard above him, on the wrong side of the water.
 // Over the water there is nothing but a ring, a petal pushed aside, and at the very end a flash. Under it one sees all of him, walking upside down, and he lifts his blade a third of a second sooner.
 // What he asks: look down. White is turned as always, three times and he is out. Red is a line under the surface: go across it (S and to one side, K) and it is cut, and so is what he stands on.
+import { mark } from '../drawings/strikes.js';
 import { chance, clamp, damp, lerp, rnd, sign, PI } from '../util.js';
 import { M } from '../batch.js';
 import { turn } from '../gap.js';
@@ -187,7 +188,7 @@ export class Ci extends Soldier {
         : [this.spot ? this.spot.x : this.x + this.f * 60, this.y + 22];
     g.combat.signal(this, red, 0.34, () => [x, y]);
     g.sfx('glint');
-    g.fx.glint(x, y, red ? RED : [1, 0.93, 0.78, 1], 1.4);
+    g.fx.glint(x, y, red ? RED : [1, 0.93, 0.78, 1], 1.4, true);
     ripple(g, x, this.y, 70);
     this.rig.hot = 2;
   }
@@ -272,6 +273,9 @@ export class Ci extends Soldier {
     this.melee(
       { wind: B.wind[n], time: B.time, rest: n < 2 ? 0.01 : B.rest },
       {
+        // The white tell is directly underneath her. A forward step
+        // with the guard must not turn that vertical stab into a backstab.
+        fromBelow: true,
         point: () => [q.x, this.y + 22],
         w: [[0.6, 'wind', { sy: 0.94 }, { sy: 0.86, x: -6 }]],
         hit: [[0.3, 'hover', { sy: 1.2, sx: 0.9 }, {}]],
@@ -339,23 +343,10 @@ export class Ci extends Soldier {
     if (this.road) this.line(b, this.road, this.y + 1, 0.4);
     if (this.spot && this.st === 'wind') {
       const k = clamp(this.t / this.act.wind);
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * PI * 2 + k;
-        b.quad(
-          this.spot.x + Math.cos(a) * 15,
-          this.y + 3 + Math.sin(a) * 3 + k * 9,
-          22,
-          11,
-          a * 0.4,
-          [1, 0.72, 0.8, 1],
-          M.PETAL,
-          0.2,
-          i,
-        );
-      }
+      mark(b, 'silk', this.spot.x, this.y + 8, 68 + 25 * k, 22 + 10 * k, 0.1 * Math.sin(6 * k), 0.9, 0.08);
     }
     if (this.st !== 'hit' || this.act.red) return;
-    const u = clamp(this.t * 12) * clamp((0.26 - this.t) * 9);
+    const u = (0.76 + 0.24 * clamp(this.t * 19)) * clamp((0.26 - this.t) * 9);
     if (u < 0.02) return;
     const [A, B] = this.spot
       ? [
@@ -366,7 +357,9 @@ export class Ci extends Soldier {
           [x + f * 30, this.y - 6],
           [x + f * 30 + f * 200 * u, this.y + 104 * u],
         ];
-    b.tube([A, [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], B], [5, 4, 0.6], [0.5, 0.58, 0.66, 1], M.BLADE, 0.3);
-    b.seam(...A, ...B, 6, [1, 0.97, 0.9, 0.8 * u], M.TRACE, 0.9);
+    const dx = B[0] - A[0],
+      dy = B[1] - A[1];
+    mark(b, 'silver', A[0], A[1], Math.hypot(dx, dy), 44, Math.atan2(dy, dx), clamp(u * 3), 0.34, null, 0.02, 0.5);
+    mark(b, 'spray', A[0], this.y, f * 72, 51 * u, 0, 0.73 * u, 0, null, 0.1, 0.1);
   }
 }

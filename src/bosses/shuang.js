@@ -29,8 +29,9 @@ const N = {
   guard: {
     school: '连索',
     answer: '一穿双剑',
-    bank: 0.22,
-    opening: 0.18,
+    punishLimit: 0.292,
+    bank: 0.055,
+    opening: 0.058,
     n: 3,
     through: 0.4,
     hand: 0.52,
@@ -104,6 +105,7 @@ export class Shuang extends Mid {
 
   constructor(g, o) {
     super(g, o, { ...N, guard: { ...N.guard, tell: TELL } });
+    this.quickSilver = true;
     this.fr = 'stand';
     this.n = 0;
     this.big = new Big(g, { x: o.x + 190, y: o.y || 0, of: this });
@@ -127,6 +129,12 @@ export class Shuang extends Mid {
   // the rope is no line to go along yet
   get slack() {
     return this.hard && this.pincer > 0 && !this.drawn && !this.open;
+  }
+
+  get guardCue() {
+    if (this.slack) return '先避夹击';
+    if (this.knotted) return '格白或迎红';
+    return this.loose ? '等绳紧' : this.G.answer;
   }
 
   get challengeWindow() {
@@ -436,8 +444,8 @@ export class Shuang extends Mid {
   }
 
   // ---- what is done to them
-  // The third knot needs a counter. Once the cord turns gold the player
-  // owns the opening until the next successful crossing, on either side.
+  // A fresh counter tightens the last knot. Miss the pass and the cord
+  // slackens again. Do not take a counter back mid-sheath.
   get knotted() {
     return this.left === 1 && !this.drawn && !this.open && !this.over;
   }
@@ -452,6 +460,8 @@ export class Shuang extends Mid {
   drawTight() {
     if (!this.knotted) return;
     this.drawn = true;
+    this.knotTurn = (this.knotTurn || 0) + 1;
+    this.tightLeft = (this.g.challenge ? 3.1 : 4.1) + Math.min(3, this.g.tries) * 0.42;
     this.loose = this.pincer = this.closed = 0;
     this.begun = false;
     this.cordHint(DRAWN);
@@ -473,8 +483,14 @@ export class Shuang extends Mid {
 
   recover() {
     super.recover();
+    // Each clash takes out a binding. A second bout starts with
+    // fewer loops, but the brothers first have to close the trap.
+    if (!this.g.challenge) {
+      this.left = 2;
+      this.hard = this.g.tries < 2;
+    }
     this.drawn = false;
-    this.part();
+    this.part(this.g.challenge ? undefined : 1);
     this.G.answer = N.guard.answer;
     this.G.tell = TELL;
   }
@@ -488,19 +504,35 @@ export class Shuang extends Mid {
     const l = Math.min(s.a[0], s.b[0]) - 10,
       r = Math.max(s.a[0], s.b[0]) + 10;
     s.grazedPair = this.x < l || this.x > r || this.big.x < l || this.big.x > r;
+    s.slackPair = !!(this.slack || this.knotted || this.loose > 0);
+    if (this.drawn && !s.grazedPair && !s.slackPair) {
+      s.knotTurn = this.knotTurn;
+      this.tightLeft = Math.max(this.tightLeft, 0.92);
+    }
   }
 
   // one road through both of them, and the blade home
   both(L = []) {
     // Crossing is recorded while K is travelling. One of them stepping
     // onto yesterday's trail while L is playing cannot retroactively count.
-    return L.some((s) => !s.grazedPair && (!s.free || s.gap) && s.hits.has(this) && s.hits.has(this.big));
+    return L.some(
+      (s) =>
+        !s.grazedPair &&
+        !s.slackPair &&
+        (s.knotTurn === undefined || (this.drawn && s.knotTurn === this.knotTurn)) &&
+        (!s.free || s.gap) &&
+        s.hits.has(this) &&
+        s.hits.has(this.big),
+    );
   }
 
   clash() {
     const g = this.g,
       s = g.seq || g.t;
-    if (this.slack && !this.over) this.refuse('松', this.h + 90, 1);
+    if (this.slack && !this.over) {
+      this.refuse('松', this.h + 90, 1);
+      return;
+    }
     if (this.met_ === s || this.over || this.open || this.loose > 0) return;
     if (this.knotted) {
       this.cordHint(KNOT);
@@ -519,7 +551,7 @@ export class Shuang extends Mid {
     this.whole = true;
     // Three successful collisions and a fully used opening take one third
     // together. A clean third round should not lead to a near-empty fourth.
-    this.hurtBy(this.hard ? this.maxHp / (12 * N.guard.n) : 60);
+    this.hurtBy(g.challenge ? this.maxHp / (12 * N.guard.n) : 60);
     this.whole = false;
     if (this.over || this.wear(1)) return;
     if (this.knotted) this.cordHint(KNOT);
@@ -620,6 +652,18 @@ export class Shuang extends Mid {
       B = this.big;
     super.update(dt);
     if (this.snapped) this.snapped += dt;
+    if (
+      this.drawn &&
+      !this.open &&
+      !this.over &&
+      !this.g.seq &&
+      this.st === 'fight' &&
+      this.g.tries < 3 &&
+      (this.tightLeft -= dt) <= 0
+    ) {
+      this.drawn = false;
+      this.cordHint(KNOT);
+    }
     this.loose = Math.max(this.slack ? 0.05 : 0, (this.loose || 0) - dt);
     this.taut = damp(this.taut, this.lined && !this.loose && !this.over && this.st !== 'intro' ? 1 : 0, 6, dt);
     this.droop = damp(this.droop, this.slack && !this.over && this.st !== 'intro' ? 1 : 0, 7, dt);
@@ -746,7 +790,7 @@ class Big extends Foe {
     const [x, y] = this.rig.j.tip;
     this.g.combat.signal(this, red, 0.34);
     this.g.sfx('glint');
-    this.g.fx.glint(x, y, red ? RED : PALE, 1.7);
+    this.g.fx.glint(x, y, red ? RED : PALE, 1.7, true);
   }
 
   onHit(a) {

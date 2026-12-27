@@ -148,7 +148,7 @@ test('挑战：第二轮是剑羽接顺线，两招都出完才露结', () => {
   assert.deepEqual(seen, ['sweep', 'dive', 'spit', 'shun']);
 });
 
-test('再起飞先收结，普通接一次顺线再露，挑战先用两招追打', () => {
+test('再起飞先收结，两档都重新追打两招再露', () => {
   for (const challenge of [false, true]) {
     const b = kite({ challenge });
     assert.ok(until(() => b.knot.aim, 15));
@@ -156,28 +156,38 @@ test('再起飞先收结，普通接一次顺线再露，挑战先用两招追�
     assert.ok(b.open);
     assert.ok(until(() => !b.open, 9));
     assert.equal(b.knot.aim, false);
-    const last = b.last;
+    const moves = [];
     b.last = null;
-    assert.ok(until(() => b.last, 6));
-    assert.equal(b.last === 'shun', !challenge, `${last} ${b.last}`);
-    assert.ok(!b.knot.aim);
-    if (!challenge) {
-      assert.ok(until(() => b.cord, 3));
-      assert.ok(!b.knot.aim);
-      assert.ok(until(() => b.knot.aim, 4));
-      assert.ok(b.window.low);
-    }
+    assert.ok(
+      until(
+        () => b.knot.aim,
+        14,
+        () => {
+          if (b.last && b.last !== moves.at(-1)) moves.push(b.last);
+        },
+      ),
+    );
+    assert.deepEqual(moves, challenge ? ['spit', 'shun'] : ['sweep', 'shun']);
   }
 });
+
+function passKnot(b) {
+  const dir = b.knot.x > b.mid ? -1 : 1;
+  p.reset(b.knot.x - 195 * dir, 0);
+  bot.set(dir, 1);
+  p.press('dash');
+  step(10);
+  bot.set(0, 0);
+  const seam = p.seams.at(-1);
+  assert.ok(!seam.free && seam.hits.has(b.knot) && b.ownsEnd(seam));
+  return seam;
+}
 
 for (const challenge of [false, true])
   test(`${challenge ? '挑战' : '普通'}：穿过结，线在刀上；归鞘，他被拽到她跟前砸在地上，灯灭了`, () => {
     const b = kite({ challenge });
     assert.ok(until(() => b.knot.aim, 15));
-    const s = b.knot.x > b.mid ? -1 : 1;
-    p.reset(b.knot.x - 30 * s, 0);
-    const seam = p.freeSeam(b.knot.x - 90, b.knot.cy - 40, b.knot.x + 90, b.knot.cy + 40, [b.knot]) || p.seams.at(-1);
-    if (challenge) seam.kiteRound = b.window;
+    passKnot(b);
     step(3);
     assert.ok(b.wound > 0, '线绕上了');
     assert.ok(!b.open);
@@ -201,7 +211,7 @@ for (const challenge of [false, true])
 test('穿过结却没归鞘，线从刀上滑走，他还在天上', () => {
   const b = kite();
   assert.ok(until(() => b.knot.aim, 15));
-  p.freeSeam(b.knot.x - 90, b.knot.cy - 40, b.knot.x + 90, b.knot.cy + 40, [b.knot]);
+  passKnot(b);
   step(3);
   assert.ok(b.wound > 0);
   p.seams.length = 0;
@@ -214,6 +224,7 @@ test('折翼：断一根银弦，那一截就垂下来，灯暗一层；三根�
   assert.ok(until(() => b.harp.L.length === 9 && b.harp.L.every((q) => q.k > 0.8), 9));
   const droop = () => Math.max(...b.segs.map((s) => s.droop || 0));
   assert.equal(droop(), 0);
+  assert(until(() => b.challengeWindow, 12));
   let was = b.wick;
   for (let left = 2; left; left--) {
     b.plucked(1);
@@ -222,6 +233,10 @@ test('折翼：断一根银弦，那一截就垂下来，灯暗一层；三根�
     assert.ok(!b.open && droop() > 0.9 && b.wick < was - 0.1, `${b.wick}`);
     was = b.wick;
   }
+  assert.ok(!b.challengeWindow);
+  b.plucked(1);
+  assert.equal(b.left, 1);
+  assert.ok(until(() => b.challengeWindow, 12));
   b.plucked(1);
   assert.ok(b.open);
   step(70);
@@ -237,7 +252,7 @@ test('新写的字，毛笔字体里都有', () => {
   const has = new Set(readFileSync(new URL('../assets/font/mashan.txt', import.meta.url), 'utf8')),
     src = readFileSync(new URL('../src/bosses/dragon.js', import.meta.url), 'utf8'),
     words = [...src.matchAll(/(?:big: |popAt\([^']*|shun: \[)'([^']+)'/g)].map((m) => m[1]);
-  for (const w of ['线滑走了', '它顺线下来以后，找红金线头', '顺线']) assert.ok(words.includes(w), w);
+  for (const w of ['线滑走了', '线结未露', '顺线']) assert.ok(words.includes(w), w);
   assert.equal([...new Set(words.join(''))].filter((c) => !has.has(c)).join(''), '');
 });
 
@@ -250,12 +265,12 @@ test('普通线结会收，最后穿中留出按 L 的时间，前一轮刀痕�
   assert.equal(g.combat.focus, 100);
   assert(until(() => b.knot.aim, 9));
   const w = b.window;
-  assert.equal(w.duration, 4.6);
+  assert.equal(w.duration, 2.15);
   assert(!b.blocksUltimate);
   assert(until(() => w.left < 0.1, 6));
-  const seam = p.freeSeam(b.knot.x - 90, b.knot.cy, b.knot.x + 90, b.knot.cy, [b.knot]) || p.seams.at(-1);
+  const seam = passKnot(b);
   assert.equal(seam.kiteRound, w);
-  assert(w.left >= 0.9);
+  assert(w.left >= 0.74);
   assert(until(() => !b.knot.aim, 3));
   assert(b.blocksUltimate && !b.open);
   assert(until(() => b.knot.aim, 10));
@@ -263,13 +278,24 @@ test('普通线结会收，最后穿中留出按 L 的时间，前一轮刀痕�
   assert.notEqual(b.window, w);
 });
 
-test('普通第三次重试保留长时间露结，挑战仍需等窗口', () => {
+test('普通失败三次改一招后露结，窗口延长，错过也会重新收线', () => {
   const b = kite({ tries: 3 });
-  assert(until(() => b.knot.aim, 9));
-  step(360);
-  assert.ok(b.knot.aim && !b.window);
+  const moves = [];
+  assert(
+    until(
+      () => b.knot.aim,
+      9,
+      () => {
+        if (b.last && b.last !== moves.at(-1)) moves.push(b.last);
+      },
+    ),
+  );
+  assert.equal(moves.length, 1);
+  assert(b.window.duration > 2.7 && b.window.duration < 3.1);
+  assert(until(() => !b.knot.aim, 5));
+  assert(until(() => b.knot.aim, 8));
   b.unstring();
   assert(b.open);
   assert(until(() => !b.open, 9));
-  assert(b.knot.aim);
+  assert(!b.knot.aim);
 });

@@ -11,7 +11,7 @@ import CAST from './cast.json' with { type: 'json' };
 export const paintingUrl = (n) => 'assets/art/' + n + '.webp';
 const ARRIVAL = ['opening/wing', 'opening/receive', 'opening/grip'];
 // 完整预览由 more() 统一加载濠梁素材。分章游玩只在需要取刀的房间单独取剑。
-const CONTACTS = ['close/farewell', 'close/touch', 'close/wards', OMENS];
+const CONTACTS = ['close/farewell', 'close/touch', 'close/wards', 'close/strikes', OMENS];
 const PORTRAIT = 'opening/portrait';
 export const PAINTINGS = [
   PORTRAIT,
@@ -67,7 +67,7 @@ const roads = new Map(
         ...CORE,
         'blade_ink',
         'break_ink',
-        ...(d === REST ? [] : [OMENS, 'close/wards']),
+        ...(d === REST ? [] : [OMENS, 'close/wards', 'close/strikes']),
         ...scenery(d),
         ...(EXTRA[d.id] || []),
         ...(d.paintings || []),

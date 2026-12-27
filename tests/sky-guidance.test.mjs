@@ -31,7 +31,13 @@ function start(x) {
 const words = () => g.ui.hint.innerHTML;
 const count = (r) => r.folk.filter((q) => q.st === 'home' || (q.st === 'come' && q.x < r.at.a - 20)).length;
 
-for (const [held, safe] of [[0.6, 0], [2.9, 1], [4.1, 2], [4.65, 2], [4.81, 2]]) {
+for (const [held, safe] of [
+  [0.6, 0],
+  [2.9, 1],
+  [4.1, 2],
+  [4.65, 2],
+  [4.81, 2],
+]) {
   test('浮桥持线 ' + held + ' 秒早收，过岸者留在岸上，能从对岸再接一次', () => {
     const r = start(11120);
     assert.match(words(), /向右穿过断口/);
@@ -129,7 +135,7 @@ test('纸鸢入场后站定也能追踪红金结，只在真穿中后提示 L，
   assert.ok(b && Math.abs(b.knot.x - p.x) > 1700, '线头原本在普通敌人更新半径之外');
   assert.ok(run(6, () => b.st === 'fight'));
   run(0.12);
-  assert.match(words(), /红金线头.*斜穿蝴蝶结/);
+  assert.match(words(), /线结未露/);
   let visible = 0;
   for (let i = 0; i < 210; i++) {
     run(1 / 60);
@@ -137,6 +143,10 @@ test('纸鸢入场后站定也能追踪红金结，只在真穿中后提示 L，
     assert.ok(Math.abs(b.knot.t - b.t) < 1e-8, '线头只更新一次');
   }
   assert.ok(visible > 30);
+  assert.ok(!b.knot.aim);
+  assert.ok(run(6, () => b.knot.aim));
+  run(0.06);
+  assert.match(words(), /红金线头.*斜穿蝴蝶结/);
   const other = { k: [['U'], '化蝶'] };
   g.hintNow = other;
   run(0.1);
@@ -155,6 +165,9 @@ test('纸鸢入场后站定也能追踪红金结，只在真穿中后提示 L，
   key('sheath');
   run(0.8);
   assert.ok(b.open);
+  assert.match(words(), /追击|落斩/);
+  assert.ok(run(2, () => p.ground && b.open));
+  run(0.08);
   assert.match(words(), /<kbd>J<\/kbd>.*追击/);
 });
 
@@ -162,6 +175,9 @@ test('纸鸢第三相按实穿银弦切换指令，断弦后显示剩余根数',
   const { boss: b } = globalThis.ring.enter(g, { who: [['kun', 1]], phase: 3, god: true });
   assert.ok(run(8, () => b.st === 'fight' && b.harp.L.length === 9 && b.harp.L.every((q) => q.k > 0.8)));
   run(0.1);
+  assert.match(words(), /弦未垂/);
+  assert.ok(run(12, () => b.challengeWindow));
+  run(0.05);
   assert.match(words(), /剪断三根银弦/);
   const q = b.harp.L[4];
   p.reset(q.x - 190, 0);
@@ -175,13 +191,13 @@ test('纸鸢第三相按实穿银弦切换指令，断弦后显示剩余根数',
   if (b.left > 0) assert.match(words(), b.left === 2 ? /还差两根银弦/ : /还差一根银弦/);
 });
 
-
 test('桥稳后的 L 只在归鞘声上落桥一次，刀痕自行消失也能落桥', () => {
   for (const hz of [30, 60, 120, 144, null]) {
     const r = start(11120);
     key('dash', 1);
     assert.ok(run(6, () => r.st === 'over'));
-    const tell = r.tell, events = [];
+    const tell = r.tell,
+      events = [];
     r.tell = function (name) {
       if (name === 'down') events.push(!!g.seq?.done);
       return tell.call(this, name);
@@ -200,7 +216,12 @@ test('红金结只淡化挡住它的化蝶图标，同一视口不反复测量�
   let measured = 0;
   ui.focus.getBoundingClientRect = () => {
     measured++;
-    return { left: innerWidth / 2 - 15, right: innerWidth / 2 + 15, top: innerHeight / 2 - 15, bottom: innerHeight / 2 + 15 };
+    return {
+      left: innerWidth / 2 - 15,
+      right: innerWidth / 2 + 15,
+      top: innerHeight / 2 - 15,
+      bottom: innerHeight / 2 + 15,
+    };
   };
   const knot = { aim: true, x: g.cam.x, cy: g.cam.y };
   ui.revealKnot(knot);

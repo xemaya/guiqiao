@@ -1,4 +1,5 @@
 // 曳: he throws a hook at whatever is nearest. If it is a seam, the seam moves: one end of it now hangs where he stands
+import { mark, incoming, ICE } from '../drawings/strikes.js';
 import { clamp, lerp, damp, hyp, PI, rnd, sign, segDist } from '../util.js';
 import { M } from '../batch.js';
 import { hanging } from '../gap.js';
@@ -10,9 +11,7 @@ const BLOW = {
   rake: { wind: 0.46, time: 0.34, rest: 0.6, push: 700 },
 };
 
-const PALE = [1, 0.93, 0.78, 1],
-  ROPE = [0.86, 0.82, 0.72, 1],
-  IRON = [0.2, 0.2, 0.22, 1];
+const ROPE = [0.86, 0.82, 0.72, 1];
 export class Hook extends Soldier {
   static is = { name: '曳', moves: { fling: ['抛钩', '白'], rake: ['回耙', '白'] } };
 
@@ -187,7 +186,7 @@ class HookLine {
     g.sfx('seam', 2);
   }
 
-  draw(b) {
+  draw(b, g) {
     const h = this.o.gone ? [this.x, this.y] : this.o.hand(),
       d = hyp(this.x - h[0], this.y - h[1]),
       sag = this.back ? 6 : 26 * Math.sin(this.t * 18) * clamp(1 - this.t * 1.6),
@@ -203,18 +202,9 @@ class HookLine {
       M.BODY,
       0.05,
     );
-    const a = this.back ? Math.atan2(this.y - h[1], this.x - h[0]) : this.a,
-      c = Math.cos(a),
-      n = Math.sin(a),
-      up = c < 0 ? -1 : 1,
-      at = (u, v) => [this.x + u * c - v * n * up, this.y + u * n + v * c * up];
-    b.tube(
-      [at(-6, 0), at(16, 1), at(34, -6), at(40, -24), at(27, -38), at(10, -33)],
-      [4, 4.4, 5, 5, 3.6, 0.6],
-      IRON,
-      M.BODY,
-      0.08,
-    );
-    b.glow(this.x, this.y, 34, this.held ? [0.3, 0.9, 1, 1] : PALE, 0.5);
+    const a = this.back ? Math.atan2(this.y - h[1], this.x - h[0]) : this.a;
+    const side = Math.cos(a) < 0 ? -1 : 1;
+    mark(b, 'hook', this.x, this.y, 62, side * 49, a, 1, 0.19, this.held ? ICE : null, 0.14, 0.79);
+    incoming(b, this, g?.player);
   }
 }

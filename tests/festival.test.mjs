@@ -5,6 +5,7 @@ import { boot, RING } from '../tools/headless.mjs';
 import { Batch, STRIDE } from '../src/batch.js';
 import { PAINT } from '../src/figure.js';
 import { drawSignals } from '../src/combat/signals.js';
+import { STRIKES } from '../src/drawings/strikes.js';
 import { OMENS, paintOmens } from '../src/combat/omens.js';
 import { FIRST, paintingsFor } from '../src/paintings.js';
 
@@ -39,7 +40,7 @@ test('银锋随兵器走，红招只有一对朱锋；水面和下一帧没有�
     );
     assert.equal(calls.length, 1);
     const c = calls[0];
-    assert.equal(c.name, OMENS);
+    assert.equal(c.name, STRIKES);
     assert.equal(c.z, 1);
     assert.deepEqual([c.x, c.y], e.rig.j.tip);
     assert(c.uv.every((v) => v >= 0 && v <= 1));

@@ -16,6 +16,7 @@ const resources = [
   'cast_carve',
   'cast_valley',
   'close/omens',
+  'close/strikes',
   'close/wards',
   'far_mulberry',
   'far_jade',

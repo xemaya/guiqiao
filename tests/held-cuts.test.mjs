@@ -111,9 +111,11 @@ test('庖丁 · 同一轮第二道缝不会再给平穿，石头砸出的空隙�
   for (let i = 0; i < 14; i++) {
     b.settle();
     assert(Math.cos(b.gapA) < 0.86);
-    b.bare();
-    assert(Math.cos(b.gapA) < 0.86);
   }
+  const fromStone=start('ding');
+  fromStone.crush();
+  assert.equal(fromStone.left,1);
+  assert.ok(fromStone.vis>0 && Math.cos(fromStone.gapA)<.86);
 });
 
 test('伶人、庖丁、鲋鱼、影主、纸鸢每一相都有自己的出手机会，溢伤不跳相', () => {

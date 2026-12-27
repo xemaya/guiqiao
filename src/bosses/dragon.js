@@ -1,7 +1,8 @@
-// 纸鸢: a kite as long as a street, and in its belly the one who built it. Its body is one painted strip on a line of hoops; a road along it cuts every hoop at once.
+// 纸鸢: a kite as long as a street, and in its belly the one who built it. One hide, a line of bamboo hoops and a single lifeline.
 // What she asks: leave the body alone and cut what holds it up. For two of its ages that is one string; in the third the whole sky hangs full of them.
 // 顺线: the string itself is let down first. It comes slack across the place, draws tight with a crack, and he slides down along it, head first. Where it lies is where not to be.
 // 拽落: the same string, once she has been through its knot, is on her blade. The blade going home reels it in, and he comes down at her feet, hoop after hoop, with his lamps out.
+import { mark } from '../drawings/strikes.js';
 import { clamp, lerp, damp, hyp, PI, E, rnd, segBox, sign, chance, pick, wrap } from '../util.js';
 import { cutout } from '../drawings/cutout.js';
 import { Batch, M, STRIDE } from '../batch.js';
@@ -30,7 +31,24 @@ const N = {
   need: 24,
   turn: [0.55, 0.24],
   slow: [1, 0.84, 0.88],
-  rest: [0.4, 0.24, 0.3],
+  flight: [
+    [
+      ['spit', 'dive'],
+      ['sweep', 'shun'],
+      ['coil', 'claw'],
+    ],
+    [
+      ['fire', 'shun'],
+      ['spit', 'claw'],
+      ['sweep', 'twice'],
+    ],
+    [
+      ['spit', 'bo'],
+      ['dive', 'bo'],
+      ['claw', 'bo'],
+    ],
+  ],
+  loose: [2.15, 1.9, 2.7],
   // First put her under pressure, then show one loose end as the kite
   // banks low. A missed chance is followed by a different pair of attacks.
   pursuit: [
@@ -51,14 +69,9 @@ const N = {
     ],
   ],
   slackTime: [1.65, 1.45, 2.35],
-  moves: [
-    ['dive', 'claw', 'coil', 'spit', 'sweep', 'shun'],
-    ['twice', 'claw', 'coil', 'spit', 'sweep', 'fire', 'shun'],
-    ['dive', 'claw', 'spit'], // and 拨弦 in between, more often than not
-  ],
   // his body: what one hoop can take, how many he has, how many when he changes;
   // with fewer than `few` left he grows back to `back`
-  hoops: { hp: 62, first: 12, soar: 13, few: 6, back: [8, 11, 8] },
+  hoops: { hp: 105, first: 12, soar: 13, few: 6, back: [8, 11, 8] },
   dive: { wind: { first: 0.7, then: 0.5 }, d: 16, v: 1750 }, // twice: three of them in a row
   // still: so long before it cracks the string lies where it will; w: how near it bites; then: from the crack to his head
   shun: { wind: 0.96, still: 0.46, d: 13, w: 22, tall: 112, then: 0.66, from: [450, 380] },
@@ -68,17 +81,17 @@ const N = {
   coil: { time: 2.1, d: 15 },
   spit: { n: [5, 8, 5], wind: 0.55, step: [0.24, 0.17, 0.2], d: 11, v: 900 },
   fire: { v: 1050, step: 118, wind: 0.62, d: 14 }, // step: between two flames; wind: how long the ground takes to answer
-  // 线: he is held up by one string, tied to one hoop of him; the knot rides `knot` above it. Go up there and through it, and sheathe (or cut at it `fray` times):
+  // 线: he is held up by one string, tied to one hoop of him; the knot rides `knot` above it. Go up there and through it, and sheathe:
   // he comes down, all of him, along the ground. While it holds, his hoops are pulled tight and a seam only dents them
   guard: {
     school: '线头',
-    punishLimit: 0.33,
+    punishLimit: 0.235,
     answer: '剪断提线',
-    bank: 0.105,
-    opening: 0.075,
+    bank: 0.055,
+    opening: 0.037,
     n: 1,
     through: 0.42,
-    open: 3.25,
+    open: 2.55,
     worth: 1.5,
     tell: { k: [['W'], '加左右，再按', ['K'], '斜穿蝴蝶结'], big: '找到红金线头' },
   },
@@ -86,8 +99,9 @@ const N = {
   strings: {
     school: '银弦',
     answer: '斜穿三弦',
-    bank: 0.13,
-    opening: 0.13,
+    punishLimit: 0.25,
+    bank: 0.055,
+    opening: 0.038,
     n: 3,
     through: 0.42,
     open: 3.25,
@@ -98,8 +112,8 @@ const N = {
   bare: 0.72, // all his hoops gone, and the string still whole: that long till he has pulled in new ones
   knot: 165,
   sight: 300, // the knot stays at least this near the middle of the picture; its edge is at 376
-  fray: 3,
-  tight: 24, // what one seam does to a hoop while the string holds;
+  torn: 2, // no more than two ribs lose their anchorage in one fall
+  ribScale: [1, 0.55, 0.25],
   slack: 44, // and what cutting one through takes out of him once it does not
 };
 
@@ -110,9 +124,8 @@ class Seg extends Foe {
   constructor(g, o) {
     super(g, { hp: N.hoops.hp, w: 42, h: 84, ...o });
     this.boss = true;
-    // Regrowing hoops belong to the kite. In a challenge they cannot be
-    // farmed for kills, health or wings, even during a real opening.
-    this.bodyPart = !!g.challenge;
+    // They cannot drop health, kills, or wings, even in ordinary play.
+    this.bodyPart = true;
     this.awake = true;
     this.noShadow = true;
     this.a = 0;
@@ -137,27 +150,32 @@ class Seg extends Foe {
     const g = this.g;
     if (this.gone) return false;
     this.fl = 0.08;
-    if (!this.bodyPart || this.d.open) this.hp -= a.dmg;
-    this.d.bladeDamage(a.dmg * 0.6);
+    this.strain(a.dmg);
+    this.d.ribDamage(a.dmg * 0.6, a.from?.atk);
     this.crack(a.heavy ? 2 : 1);
     g.sfx(a.heavy ? 'hitBig' : 'hit');
     g.fx.spark(this.x, this.cy, a.dir > 0 ? 0.3 : PI - 0.3, 9);
-    if (this.hp <= 0) this.snap([[this.x, this.cy, rnd(-1, 1)]], a.dir, false);
+    if (this.hp <= 0 && !this.d.over) this.snap([[this.x, this.cy, rnd(-1, 1)]], a.dir, false);
     return true;
   }
 
+  strain(dmg) {
+    const d = this.d;
+    if (!d.open || d.over || d.torn >= N.torn) return;
+    this.hp -= dmg;
+    if (this.hp <= 0) d.torn++;
+  }
+
   onCut(n, lines, ins, gold) {
-    const D = this.d;
-    D.bladeDamage(((D.open ? N.slack : 20) + 8 * n + gold * 20 + this.spend() * 16) * this.g.combat.cutScale);
-    D.poise += D.open ? 0 : 0.5 * D.through;
-    if (this.gone) return !this.bodyPart;
-    if (!D.open && (this.bodyPart || (this.hp -= N.tight * n) > 0)) {
-      this.fl = 0.08;
-      this.marks.length = 0;
-      return false;
-    }
-    this.snap(lines, sign(this.x - this.g.player.x), true);
-    return !this.bodyPart;
+    const d = this.d;
+    if (this.gone || d.over) return false;
+    const bite = (d.open ? N.slack : 20) + 8 * n + gold * 20 + this.spend() * 16;
+    this.fl = 0.08;
+    this.marks.length = 0;
+    this.strain(32 * n + 14 * gold);
+    d.ribDamage(bite * this.g.combat.cutScale, this.g.seq);
+    if (this.hp <= 0 && !d.over) this.snap(lines, sign(this.x - this.g.player.x), true);
+    return false;
   }
 
   onParry(p, fine) {
@@ -282,30 +300,23 @@ class Knot extends Foe {
   constructor(g, o) {
     super(g, { w: 26, h: 56, ...o });
     this.lamp = true;
-    this.worn = 0;
     this.lit = 0;
   }
 
   get aim() {
-    return this.d.phase < 3 && this.d.left > 0 && !this.d.over && this.d.st === 'fight' && !this.d.furled;
+    return this.d.phase < 3 && this.d.left > 0 && this.d.challengeWindow && !this.d.furled;
   }
 
   onPass(p) {
-    if (!this.aim || (this.d.g.challenge && !p?.dashing)) return;
-    if (p?.dashing) this.d.claimEnd();
+    if (!this.aim || !p?.dashing) return;
+    this.d.claimEnd();
     this.lit = 1;
     this.g.sfx('qing', 4);
     this.g.fx.fracture(this.x, this.cy, p?.f);
   }
 
-  onHit(a) {
-    if (this.d.g.challenge || !this.aim) return false;
-    this.lit = 1;
-    this.g.sfx('hit');
-    this.g.fx.spark(this.x, this.cy, rnd(6), 9, GOLD, 600, 1.4);
-    this.worn += a.heavy ? 2 : 1;
-    if (this.worn >= N.fray) this.d.unstring();
-    return true;
+  onHit() {
+    return false;
   }
 
   // The anchor is a lamp for targeting, but moves with its owner. Its
@@ -315,7 +326,7 @@ class Knot extends Foe {
   follow(dt) {
     this.t += dt;
     this.lit = Math.max(0, this.lit - dt * 0.7);
-    if (this.d.window && (this.d.g.challenge || this.d.window.low) && this.aim) {
+    if (this.aim) {
       // The cord swings independently of the head. Once paid out it does
       // not track the player or jump between hoops if one breaks.
       const w = this.d.window;
@@ -327,9 +338,7 @@ class Knot extends Foe {
     if (!s) return;
     const x = s.x + Math.sin(this.t * 2.3) * 5,
       [l, r] = this.d.lock;
-    // The hoop can turn beyond the stage. Its free end still trails
-    // inside the seals, where a diagonal dash can actually cross it.
-    this.x = this.aim ? clamp(x, l + 60, r - 60) : x;
+    this.x = this.d.st === 'intro' ? x : clamp(x, l + 60, r - 60);
     // near the top of the picture the string is shorter: what has to be cut must never be out of sight
     const c = this.g.cam;
     this.y = s.cy + clamp(c.y + N.sight / c.zoom - s.cy, -110, N.knot) - this.h / 2;
@@ -345,87 +354,39 @@ class Knot extends Foe {
     const x = this.x,
       y = this.cy,
       k = 1 + Math.sin(this.t * 5) * 0.07 + this.lit * 0.3;
-    b.glow(x, y, 96 * k, GOLD, 0.6 + this.lit * 0.5);
-    if (this.d.window) {
-      const w = this.d.window;
-      // Two tapered ends close on the knot as the loose cord tightens.
-      const reach = 12 + 58 * clamp(w.left / w.duration);
+    const w = this.d.window;
+    // The two gold tips close around the actual clasp as the opportunity
+    // runs out. Once caught the same knot stays on the line until the click.
+    const squeeze = clamp(w.left / w.duration);
+    const size = 88 * (0.9 + 0.1 * k);
+    if (!w.caught) {
       for (const f of [-1, 1]) {
-        const s = f * reach;
-        b.tube(
-          [
-            [x + s, y + 13],
-            [x + s * 1.09, y + 2],
-            [x + s, y - 13],
-          ],
-          [0.3, 3.4, 0.3],
-          [0.32, 0.046, 0.01, 1],
-          M.GLOW,
-          0,
-        );
-        b.tube(
-          [
-            [x + s, y + 12],
-            [x + s * 1.09, y + 2],
-            [x + s, y - 12],
-          ],
-          [0.2, 1.42, 0.2],
-          GOLD,
-          M.GLOW,
-          0.6,
-        );
+        const r = size * 0.47 + 23 * squeeze;
+        mark(b, 'ore', x + f * r, y, -f * (13 + 17 * squeeze), 13, f * 0.2, 0.97, 0.36);
       }
     }
-    // a butterfly knot of red cord, with a tassel: loops of cord, dark under bright
-    for (const [w, c, e] of [
-      [9, [0.12, 0.01, 0.01, 1], 0],
-      [5.5, [0.9, 0.1, 0.05, 1], 0.5],
-    ])
-      for (const s of [-1, 1])
-        for (const [u, v] of [
-          [38, 26],
-          [30, -20],
-        ]) {
-          const P = [];
-          for (let i = 0; i <= 10; i++) {
-            const a = (i / 10) * PI * 2,
-              r = (1 - Math.cos(a)) / 2,
-              t = Math.sin(a) * 10;
-            P.push([x + s * (u * r - (v > 0 ? t : -t) * 0.6) * k, y + (v * r + t * 0.8) * k]);
-          }
-          b.tube(
-            P,
-            P.map(() => w * 0.5),
-            c,
-            M.GLOW,
-            e,
-          );
-        }
-    b.quad(x, y, 21 * k, 21 * k, PI / 4, [0.12, 0.01, 0.01, 1], M.GLOW, 0);
-    b.quad(x, y, 14 * k, 14 * k, PI / 4, [1, 0.8, 0.4, 1], M.GLOW, 1.5);
-    b.tube(
-      [
-        [x, y - 10],
-        [x + Math.sin(this.t * 3) * 4, y - 36],
-        [x + Math.sin(this.t * 3 - 0.7) * 10, y - 66],
-      ],
-      [3, 6, 1.5],
-      [0.85, 0.1, 0.05, 1],
-      M.GLOW,
-      0.4,
+    b.glow(x, y, 48, GOLD, w.caught ? 0.62 : 0.25);
+    mark(
+      b,
+      'knot',
+      x,
+      y,
+      size,
+      size * 1.09,
+      Math.sin(this.t * 4.5) * 0.068,
+      1,
+      0.11 + 0.17 * this.lit,
+      null,
+      0.508,
+      0.585,
     );
+    if (w.caught) mark(b, 'clang', x, y, 64, 30, 0, 0.95, 0.35, null, 0.5, 0.33);
   }
 }
 
 const WATCH = { big: '线结未露', k: ['避开连招，等它低飞'] },
   WATCH_STRINGS = { big: '弦未垂', k: ['先避红弦，再斜穿银弦'] },
   DOWN = { big: '线断了', k: ['空中按', ['S', 'J'], '落斩'] };
-const UNFURL = [
-  null,
-  { big: '剑羽飞出后，找红金线头', k: N.guard.tell.k },
-  { big: '落火时，找红金线头', k: N.guard.tell.k },
-];
-const SLIDE = { big: '它顺线下来以后，找红金线头', k: N.guard.tell.k };
 const SNIP = { k: [['L'], '归鞘断线'] },
   PLUCK = { k: [['L'], '归鞘断弦'] },
   STRIKE = { big: '线断了', k: ['靠近纸鸢，按', ['J'], '追击'] },
@@ -455,27 +416,19 @@ class Tether extends Rule {
     if (p.ctl && !p.dead && !g.seq && !g.combat.ultimate && !g.talk.on) {
       if (d.open) {
         this.read = 0;
-        h = g.challenge && p.y > 110 ? DOWN : STRIKE;
+        h = p.y > 110 ? DOWN : STRIKE;
       } else if (d.st === 'fight' && d.left > 0) {
         const strings = d.phase === 3;
         const caught = strings ? !!d.harp.sheath(p.seams) : !!this.sheath(p.seams);
         if (caught) h = strings ? PLUCK : SNIP;
-        else if (g.challenge) {
-          if (d.challengeWindow) h = strings ? MORE[d.left] || d.G.tell : d.G.tell;
-          else if (this.read > 0) {
-            this.read -= dt;
-            h = strings ? WATCH_STRINGS : WATCH;
-          }
-        } else if (!strings && d.furled) h = d.slides ? SLIDE : UNFURL[d.phase];
-        else if (reminder)
-          return; // the guard owns its own timeout
-        else if (this.read > 0 && (!strings || d.harp.L.some((q) => !q.cut && q.k >= 0.6))) {
+        else if (d.challengeWindow) h = strings ? MORE[d.left] || d.G.tell : d.G.tell;
+        else if (this.read > 0 || reminder) {
           this.read -= dt;
-          h = strings ? MORE[d.left] || d.G.tell : d.G.tell;
+          h = strings ? WATCH_STRINGS : WATCH;
         }
       }
     }
-    if (h || this.prompt) g.hintNow = this.prompt = h;
+    if (h || this.prompt || reminder) g.hintNow = this.prompt = h;
   }
 
   sheath(S) {
@@ -548,7 +501,7 @@ export class Dragon extends Keeper {
   }
 
   get aside() {
-    return (this.phase > 2 || (this.g.challenge && this.knot?.aim)) && !this.open && !this.over;
+    return (this.phase > 2 || this.knot?.aim) && !this.open && !this.over;
   }
 
   get cy() {
@@ -596,22 +549,20 @@ export class Dragon extends Keeper {
   tie() {
     const L = this.segs.filter((s) => s.i > 1 && s.i < 8 && s !== this.knot.on);
     this.knot.on = pick(L.length ? L : this.segs.length ? this.segs : [this]);
-    this.knot.worn = 0;
   }
 
   get challengeWindow() {
-    return this.g.challenge && !!this.window && this.st === 'fight' && !this.over;
+    return !!this.window && this.window.left > 0 && this.st === 'fight' && !this.over;
   }
 
-  get challengeCue() {
+  get guardCue() {
     if (this.window?.caught) return '归鞘';
     if (this.challengeWindow) return this.phase === 3 ? '斜穿银弦' : '斜穿线结';
     return '先避连招';
   }
 
   get blocksUltimate() {
-    if (this.g.challenge) return !this.open && !this.challengeWindow;
-    return !this.open && this.phase < 3 && this.g.tries < 3 && !this.knot.aim;
+    return !this.open && !this.challengeWindow;
   }
 
   claimEnd() {
@@ -623,8 +574,7 @@ export class Dragon extends Keeper {
   }
 
   ownsEnd(s) {
-    if (!this.g.challenge && !this.window) return !s.kiteRound;
-    return !!this.window && s.kiteRound === this.window;
+    return this.challengeWindow && s.kiteRound === this.window;
   }
 
   onDashStep(p, x0, y0) {
@@ -633,33 +583,17 @@ export class Dragon extends Keeper {
 
   crossed(s) {
     super.crossed(s);
-    if (!this.window || this.st !== 'fight') return;
-    if (s.hits.has(this.knot) || s.harp?.length) {
+    if (!this.challengeWindow) return;
+    if (!s.free && (s.hits.has(this.knot) || s.harp?.length)) {
       this.claimEnd();
       s.kiteRound = this.window;
     }
   }
 
-  // The kite carries the loose end under its hoops. The spray of feathers
-  // pulls it out, and the rising bird pays it out with the falling oil.
-  // In a challenge it comes loose only while she banks after a pair of attacks.
+  // Only the bank at the end of an exchange frees the cord.
   payOut() {
-    if (!this.furled || this.phase > 2 || this.over || (this.g.challenge && !this.window)) return;
+    if (!this.furled || this.phase > 2 || !this.challengeWindow) return;
     this.furled = false;
-    this.knot.worn = 0;
-    if (!this.g.challenge && this.g.tries < 3) {
-      // The ordinary knot follows the hoops. After the counter-dive it
-      // hangs over the spot she just vacated, within reach of one dash.
-      const duration = 4.6 + 0.6 * this.g.tries;
-      this.window = {
-        left: duration,
-        duration,
-        caught: false,
-        low: !!this.cord,
-        x: clamp(this.cord?.x ?? this.px, this.lock[0] + 60, this.lock[1] - 60),
-        y: 205,
-      };
-    }
     this.knot.follow(0);
     this.knot.lit = 1;
     this.g.sfx('qing', 4);
@@ -667,7 +601,7 @@ export class Dragon extends Keeper {
   }
 
   unstring() {
-    if (this.over || !this.knot.aim || (this.g.challenge && !this.challengeWindow)) return;
+    if (!this.knot.aim) return;
     const g = this.g,
       k = this.knot;
     g.sfx('snip');
@@ -681,20 +615,28 @@ export class Dragon extends Keeper {
 
   recover() {
     super.recover();
-    if (this.g.challenge) {
-      this.furled = true;
-      this.window = null;
-      this.pursuit = 0;
-    } else if (this.phase < 3 && this.opened) {
-      this.furled = this.g.tries < 3;
-      this.force = 'shun';
-    }
+    this.furled = true;
+    this.window = null;
+    this.pursuit = 0;
+    for (const s of this.segs) s.hp = s.maxHp;
     this.fell = this.haul = this.slip = null;
     this.wound = 0;
     this.snaps = [];
     for (const s of this.segs) s.droop = 0;
     if (this.phase > 2) this.harp.string();
     else this.tie();
+  }
+
+  // A single blade passing through several folded ribs has only one cutting
+  // edge. Keep a small benefit for a long clean line, without multiplying
+  // every mark, charge and stagger bonus by the number of overlapping ribs.
+  ribDamage(amount, action) {
+    if (!action || this.lastEdge !== action) {
+      this.lastEdge = action;
+      this.crossings = 0;
+    }
+    const scale = N.ribScale[this.crossings++] || 0;
+    if (scale) this.bladeDamage(amount * scale);
   }
 
   // The severed cord draws the kite toward the cut instead of letting
@@ -715,25 +657,36 @@ export class Dragon extends Keeper {
     this.spd = 0;
     this.squeal = 0.5;
     g.sfx('wind');
-    // the way down is not taken out of the time she has with him
-    if (!g.challenge) return void (this.stunT += N.haul);
-    // Split the 31% middle act across two real exchanges. A full
-    // first punish shouldn't leave an entire flight for just 6% HP.
-    if (this.phase === 2) {
-      const at = this.maxHp * N.turn[1] - 0.5;
-      if (this.hp - at > this.maxHp * 0.25 + 0.5) this.breakFloor = (this.hp + at) / 2;
-    }
-    this.hurtBy((this.maxHp * 0.055) / (1.35 * this.share));
+    this.torn = 0;
+    this.lastBeat = false;
+    this.lastEdge = null;
+    this.stunT += N.haul;
+    this.breakTime = this.stunT;
+    // Divide large phases into real exchanges. Never leave a final
+    // fraction of a percent to be chased through a whole extra flight.
+    const end = this.maxHp * (N.turn[this.phase - 1] || 0) - (this.phase < 3 ? 0.5 : 0);
+    const chunk = this.hp - end;
+    const limit = g.challenge ? (this.phase === 3 ? 0.16 : 0.2) : this.G.punishLimit;
+    const cycles = Math.ceil(chunk / (this.maxHp * limit) - 1e-7);
+    if (cycles > 1 && (g.challenge || g.tries < 3))
+      this.breakFloor = Math.max(this.breakFloor || end, this.hp - chunk / cycles);
+    // The crash sets up the follow-up. It never crosses a phase or wins
+    // a battle if the player releases the controls after every pull.
+    this.banked = Math.min(this.banked, this.bankLimit) + this.maxHp * 0.055;
   }
 
   // some of the nine have been cut through
   plucked(n) {
-    if (this.over || this.open || this.phase < 3 || (this.g.challenge && !this.challengeWindow)) return;
+    if (this.phase < 3 || !this.challengeWindow) return;
+    n = Math.min(n, this.window.limit - this.window.taken, this.left);
+    if (n <= 0) return;
     this.poise += 1;
     // each of the three is made fast to a hoop of his. It gives, and that much of him hangs
     for (let j = 0; j < n && this.left - j > 0; j++) this.gives(Math.ceil(this.left - j) - 1);
+    this.window.taken += n;
+    this.window.caught = false;
+    if (this.window.taken >= this.window.limit) this.window.left = 0;
     this.wear(n);
-    if (this.window) this.window.caught = false;
   }
 
   // the hoops his last three strings are tied to
@@ -758,15 +711,12 @@ export class Dragon extends Keeper {
   // all the strings there are, at one stroke
   onButterfly(power) {
     if (this.blocksUltimate) return false;
-    const r = super.onButterfly(power);
-    if (r && !this.over && !this.open && this.st === 'fight') {
-      if (this.phase > 2) this.harp.all();
-      else {
-        this.payOut();
-        this.unstring();
-      }
+    if (!this.open) {
+      if (this.phase > 2) this.harp.catchOne();
+      else this.unstring();
+      return true;
     }
-    return r;
+    return super.onButterfly(power);
   }
 
   // steer: turn toward a point, never faster than `turn`
@@ -813,48 +763,12 @@ export class Dragon extends Keeper {
     this.run(this.think(w));
   }
 
-  // what he will do next is to let the string down
-  get slides() {
-    return this.force === 'shun' || !!this.cord || this.last === 'shun';
-  }
-
-  *think(w) {
-    if (this.g.challenge) return yield* this.chase(w);
-    const g = this.g,
-      k = this.by(N.slow);
-    this.want = 0;
-    this.swing = 0;
-    const o = rnd(9);
-    this.tick = (dt) =>
-      this.fly(this.mid + Math.sin(this.t * 0.75 + o) * 560, 300 + Math.sin(this.t * 1.7 + o) * 95, 470, 2.6, dt);
-    yield (w + (this.furled ? 0 : 0.15)) * k;
-    if (g.player.dead) {
-      this.next(1);
-      return;
-    }
-    const set = this.by(N.moves).filter((s) => s !== this.last && s !== this.last2);
-    const m =
-      this.force ||
-      (this.furled
-        ? this.phase === 1
-          ? 'spit'
-          : 'fire'
-        : this.phase > 2 && this.last !== 'bo' && chance(N.bo.often)
-          ? 'bo'
-          : pick(set));
-    this.force = null;
-    this.last2 = this.last;
-    this.last = m;
-    yield* this[m](k);
-    this.next(this.by(N.rest));
-  }
-
   // A parried move exits through recoil() instead of the end of think().
   // Count it when the actual wind-up starts, so turning a blade still
   // advances the exchange, without revealing the knot on the first parry.
-  *chase(w) {
+  *think(w) {
     const g = this.g,
-      set = this.by(N.pursuit),
+      set = this.by(g.challenge ? N.pursuit : N.flight),
       k = this.by(N.slow);
     // Commit to the entire pair before the first cue. First two passes
     // teach the anchor flight. Read the player's position on later ones,
@@ -870,7 +784,7 @@ export class Dragon extends Keeper {
         this.pair = this.pair !== set[preferred] && (edge || p.y > 95) ? set[preferred] : pick(options);
       }
     }
-    const attacks = this.pair;
+    const attacks = !g.challenge && g.tries >= 3 ? [this.pair[1]] : this.pair;
     this.want = 0;
     this.swing = 0;
     if (this.pursuit < attacks.length) {
@@ -895,7 +809,12 @@ export class Dragon extends Keeper {
     const g = this.g,
       p = g.player,
       [l, r] = this.lock;
-    const side = p.x > this.mid ? -1 : 1;
+    // Let the first loose end lead back into the arena. Later banks
+    // alternate shoulders when there is room. Commit before turning,
+    // so following the line works and blindly going centre does not.
+    const inside = p.x > this.mid ? -1 : 1;
+    const reverse = this.phase < 3 && this.exchange % 2 === 0 && g.tries < 2 && Math.abs(p.x - this.mid) < 335;
+    const side = reverse ? -inside : inside;
     const x0 = this.px,
       y0 = this.py;
     const tx = clamp(p.x + side * 340, l + 115, r - 115);
@@ -913,8 +832,16 @@ export class Dragon extends Keeper {
       this.ang = wrap(start + wrap(facing - start) * k);
     };
     yield span;
-    const duration = this.by(N.slackTime) + Math.min(3, g.tries || 0) * 0.24;
-    const w = (this.window = { x: tx - side * 105, y: 265, left: duration, duration, caught: false });
+    const duration = this.by(g.challenge ? N.slackTime : N.loose) + Math.min(3, g.tries || 0) * 0.24;
+    const w = (this.window = {
+      x: tx - side * 118,
+      y: 299,
+      left: duration,
+      duration,
+      caught: false,
+      taken: 0,
+      limit: g.tries >= 3 ? 3 : 2,
+    });
     this.spd = 0;
     this.px = tx;
     this.py = 145;
@@ -1056,7 +983,6 @@ export class Dragon extends Keeper {
     if (settle) yield settle;
     yield* this.white(B.then * k - 0.14 - settle, this.early(), () => this.mouth());
     this.ang = Math.atan2(74 - this.py, C.x - this.px);
-    this.payOut(); // the end of it comes free as he leaves it behind
     yield* this.plunge();
     this.cord = null;
   }
@@ -1136,6 +1062,7 @@ export class Dragon extends Keeper {
           a0: f > 0 ? 1.5 : PI - 1.5,
           a1: f > 0 ? -1.5 : PI + 1.5,
           sq: 0.9,
+          brush: 'ore',
           rin: 130 + j * 34,
           rout: 158 + j * 40,
           c: [1, 0.78, 0.42, 1],
@@ -1226,7 +1153,7 @@ export class Dragon extends Keeper {
       if (t > T) this.touch(N.coil.d);
     };
     yield T - 0.5;
-    this.eye = [() => [cx, cy], 0.5];
+    this.eye = { x: cx, y: cy - 40, start: this.t };
     yield* this.lead(0.5, true);
     this.eye = null;
     g.sfx('silk');
@@ -1256,9 +1183,8 @@ export class Dragon extends Keeper {
       const q = this.mouth(),
         a = Math.atan2(p.cy - 10 - q[1], p.x - q[0]) + (n > 5 ? ((i % 3) - 1) * 0.2 : 0);
       g.shoot(q[0], q[1], a, N.spit.v, N.spit.d, this);
-      if (i === 2) this.payOut();
       g.sfx('bow');
-      g.fx.burst(q[0], q[1], 90, [1, 0.5, 0.15, 1], 2, 0.15);
+      g.fx.add({ x: q[0], y: q[1], size: 0.88, c: GOLD, life: 0.135, stamp: 'sparks', r: a });
       this.spd = -90;
       yield this.by(N.spit.step) * k;
     }
@@ -1285,7 +1211,6 @@ export class Dragon extends Keeper {
         const q = this.mouth();
         g.fx.petals(q[0], q[1], 5, HOT, 300, 0.6);
         g.burstUp(next, 0, N.fire.d, 250, 50, N.fire.wind);
-        if ((next - this.mid) * s >= -270) this.payOut();
         next += s * N.fire.step;
       }
     };
@@ -1299,7 +1224,7 @@ export class Dragon extends Keeper {
     this.g.combat.signal(this, red, lead, () => this.mouth());
     const q = this.mouth();
     this.g.sfx('glint');
-    this.g.fx.glint(q[0], q[1], red ? VER : PALE, 1.8);
+    this.g.fx.glint(q[0], q[1], red ? VER : PALE, 1.8, true);
   }
 
   bite(dmg, red) {
@@ -1355,15 +1280,13 @@ export class Dragon extends Keeper {
       const a = f > 0 ? PI - 0.5 : 0.5;
       this.ang = wrap(this.ang + clamp(wrap(a - this.ang), -7 * dt, 7 * dt));
     };
-    yield this.g.challenge ? (fine ? 0.52 : 0.27) : fine ? 1.3 : 0.5;
+    yield this.g.challenge ? (fine ? 0.52 : 0.27) : fine ? 0.68 : 0.36;
     this.next(0.3);
   }
 
   onBreak() {
-    if (this.g.challenge || this.open || this.over || this.phase > 2) {
-      this.window = null;
-      this.furled = true;
-    }
+    this.window = null;
+    this.furled = true;
     this.line = this.floor = this.eye = this.cord = null;
     this.want = 0;
     this.swing = 0;
@@ -1677,14 +1600,6 @@ export class Dragon extends Keeper {
 
   update(dt) {
     if (this.bare) return this.hangs(dt);
-    if (!this.g.challenge && this.window && this.st === 'fight' && !this.g.seq && !this.g.combat.ultimate) {
-      if ((this.window.left -= dt) <= 0) {
-        this.window = null;
-        this.furled = true;
-        this.knot.lit = 0;
-        this.g.sfx('silk');
-      }
-    }
     this.knot.follow(dt);
     this.base(dt);
     this.bit = (this.bit || 0) - dt;
@@ -1704,11 +1619,22 @@ export class Dragon extends Keeper {
     if (this.st === 'stun') {
       this.stunT -= dt;
       this.spd = damp(this.spd, 0, 6, dt);
-      if (this.haul) this.hauled(dt);
-      else {
+      if (this.haul) {
+        this.hauled(dt);
+        // A fast mid-air follow-up may already have filled the damage
+        // budget. Let him hit the floor before he can take off again.
+        if (this.haul) this.stunT = Math.max(this.stunT, N.haul - this.haul.t + 0.12);
+      } else {
         this.py = damp(this.py, 84, 5, dt);
         const a = Math.cos(this.ang) > 0 ? -0.18 : PI + 0.18;
         this.ang = wrap(this.ang + clamp(wrap(a - this.ang), -4 * dt, 4 * dt));
+      }
+      if (this.stunT <= 0 && !this.lastBeat && !this.over) {
+        const margin = this.hp - (N.turn[this.phase - 1] || 0) * this.maxHp;
+        if (margin >= 0 && margin <= this.maxHp * 0.01 && this.breakFloor < this.hp - 1e-6) {
+          this.lastBeat = true;
+          this.stunT = 0.32; // time for one more edge, never free damage
+        }
       }
       if (this.stunT <= 0) {
         this.st = 'fight';
@@ -1905,7 +1831,6 @@ export class Dragon extends Keeper {
     g.sfx('gong');
     yield 0.3;
     this.st = 'fight';
-    if (!g.challenge) this.force = 'fire';
     this.next(0.3);
   }
 
@@ -1913,7 +1838,7 @@ export class Dragon extends Keeper {
   *fold() {
     const g = this.g;
     this.G = N.strings;
-    this.furled = !!g.challenge;
+    this.furled = true;
     this.exchange = 0;
     this.left = this.kept = this.G.n;
     g.sfx('roar');
@@ -1927,7 +1852,6 @@ export class Dragon extends Keeper {
     if (this.segs.length < N.hoops.back[2]) this.grow(N.hoops.back[2]);
     this.st = 'fight';
     this.recover();
-    if (!g.challenge) this.force = 'bo';
     this.next(0.32);
   }
 
@@ -1998,7 +1922,7 @@ export class Dragon extends Keeper {
     b.glow(e[0], e[1], 60, h > 0.4 ? HOT : GOLD, (0.4 + h * 0.5) * this.wick);
     if (roar) {
       const m = this.mouth();
-      b.glow(m[0], m[1], 90, [1, 0.45, 0.12, 1], 0.35 + h * 0.4);
+      b.glow(m[0], m[1], 42, [1, 0.45, 0.12, 1], 0.15 + h * 0.15);
     }
   }
 
@@ -2042,17 +1966,22 @@ export class Dragon extends Keeper {
         dir = this.floor.from;
       const x = this.lock[dir > 0 ? 0 : 1] - dir * 60;
       const end = this.lock[dir > 0 ? 1 : 0] + dir * 60;
-      b.seam(x, 78, end, 78, lerp(3, 12, k), WARN(true, k), M.AIM, 0);
+      b.seam(x, 78, end, 78, lerp(3, 9, k), WARN(true, k), M.AIM, 0);
       for (let i = 0; i < 3; i++) {
         const u = (i + 1.15 * k) / 3,
           x1 = lerp(x, end, u);
         const a = clamp(6 * u) * clamp(6 * (1 - u)) * (0.58 + 0.4 * k);
-        b.seam(x1 - dir * 182, 76, x1, 78, 16, [0.95, 0.113, 0.06, a], M.TRACE, 0.14, 1, i + 1);
+        mark(b, 'scarlet', x1, 78, dir * (163 + 35 * k), 32 + 6 * k, 0, a, 0.22, null, 0.98, 0.5);
       }
     }
     if (this.eye) {
-      const [x, y] = this.eye[0]();
-      b.quad(x, y - 40, 290, 250, 0, VER, M.RING, 1.5, 0.5);
+      // The two sides of the closing coil signal an inward crush.
+      const { x, y, start } = this.eye;
+      const k = clamp((this.t - start) / 0.5);
+      for (const f of [-1, 1]) {
+        mark(b, 'brow', x + f * (171 - 67 * k), y, 237, 59, -f * PI * 0.5, 0.89, 0.14, [1.45, 0.31, 0.16]);
+        mark(b, 'scarlet', x + f * (163 - 100 * k), y, -f * 73, 18, 0, 0.57 + k * 0.43, 0.21, null, 0.94, 0.5);
+      }
     }
   }
 }

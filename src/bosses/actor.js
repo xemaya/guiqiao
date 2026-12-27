@@ -1,4 +1,5 @@
 // 伶人, the singer with the long sleeves. One night, four parts: 生 in spring, 旦 in summer, 净 in autumn, 丑 in winter.
+import { split } from '../drawings/strikes.js';
 import { fighter, paint } from '../foes/gesture.js';
 import { AIR } from '../look.js';
 import { clamp, lerp, damp, hyp, PI, E, rnd, sign, chance, pick, segDist, segBox } from '../util.js';
@@ -52,7 +53,7 @@ const N = {
     ['faces', 'whirl', 'leap'],
     ['rain', 'reel', 'gust'],
   ],
-  first: { 2: 'bind', 3: 'faces', 4: 'rain' }, // what a part opens with
+  first: { 2: 'bind', 3: 'whirl', 4: 'rain' }, // what a part opens with
   far: [480, ['spear', 'whirl']],
   low: ['sweep', 'spear'],
   stab: { n: [2, 2, 2, 3], wind: { first: 0.68, then: 0.44 }, d: 14, reach: 980 },
@@ -72,8 +73,8 @@ const N = {
   guard: {
     school: '水袖',
     answer: '格开白袖',
-    bank: 0.12,
-    opening: 0.075,
+    bank: 0.08,
+    opening: 0.045,
     n: 2,
     through: 0.28,
     open: 3.15,
@@ -150,6 +151,7 @@ export class Actor extends Keeper {
     super(g, { name: '伶人', hp: N.hp, w: 40, h: 226, need: N.need, ...o }, N.guard);
     this.turns = N.turn;
     this.costume = 0;
+    this.quickSilver=true;
     this.torn = 0;
     this.paintedBreak = true;
     this.rig = fighter(this, 'boss', 'actor', {
@@ -314,6 +316,10 @@ export class Actor extends Keeper {
     const m = this.force || pick(set.length ? set : all);
     this.force = null;
     this.last = m;
+    if (this.maskAfterTurn && m==='whirl') {
+      this.maskAfterTurn=false;
+      this.force='faces';
+    }
     if (m === 'faces') this.sinceFaces = 0;
     this.met = 0;
     yield* this[m](slow);
@@ -535,7 +541,7 @@ export class Actor extends Keeper {
       {
         const t = this.rig.j.head;
         g.sfx('glint');
-        g.fx.glint(t[0] + f * 60, t[1] - 70, PALE, 1.2);
+        g.fx.glint(t[0] + f * 60, t[1] - 70, PALE, 1.2,true);
       }
       yield 0.33;
       this.rig.play('s', [
@@ -803,7 +809,7 @@ export class Actor extends Keeper {
       [x, y] = L ? [this.x + this.f * 118, this.y + N.bind.y] : this.rig.j.tip;
     g.sfx('glint');
     if (red) blot(g, x, y);
-    g.fx.glint(x, y, red ? VER : PALE, 1.5);
+    g.fx.glint(x, y, red ? VER : PALE, 1.5,!red && !!this.aimAt);
   }
 
   // 缠袖: one long sleeve at the height of her heart. Whoever is caught is drawn in; whoever goes through it finds it still hanging there, stretched: go across
@@ -883,6 +889,7 @@ export class Actor extends Keeper {
 
   onCut(n, lines, ins, gold, L = []) {
     const g = this.g,
+      wasOpen=this.open,
       silk = L.some((s) => s.silk === this.costume),
       canCut = this.st !== 'stun' || (this.off && silk && (g.challenge || L.some((s) => s.folded)));
     if (!this.over && canCut && (this.lash.length || silk)) {
@@ -892,13 +899,22 @@ export class Actor extends Keeper {
     }
     // A seam tied before the faces appeared cannot guess the real one.
     // A genuine crossing still counts if his masks vanished before L.
-    if (g.challenge ? !this.over && !this.open && L.some((s) => s.faceCostume === this.costume) : this.faced)
-      this.found();
+    if (!this.over && !this.open && L.some((s)=>s.faceCostume===this.costume)) this.found();
+    if (!wasOpen && this.open) {
+      // Cutting the sleeve only uncovers him. Do not cash all of the
+      // folded traces into this same click before she can even pursue.
+      this.marks.length=0;
+      this.spend();
+      return false;
+    }
     return super.onCut(n, lines, ins, gold, L);
   }
 
   onHit(a) {
-    if (this.faced) this.found();
+    if(this.faced){
+      this.found();
+      return true;
+    }
     return super.onHit(a);
   }
 
@@ -927,8 +943,8 @@ export class Actor extends Keeper {
       this.g.sfx('silk');
       return;
     }
+    if (this.faced && !s.free && s.hits.has(this)) s.faceCostume = this.costume;
     if (this.g.challenge) {
-      if (this.faced && s.hits.has(this)) s.faceCostume = this.costume;
       if (this.last !== 'bind' && this.last !== 'stab' && this.last !== 'reel') return;
     }
     if (this.parting || this.over || this.st !== 'fight' || !this.lash.length || !this.across([s])) return;
@@ -1205,7 +1221,10 @@ export class Actor extends Keeper {
     yield* glide(this, roomFor(this, 480, 325), 0.72);
     this.bark(this.script['p' + ph]);
     if (g.challenge) this.exchange = 0;
-    else this.force = N.first[ph];
+    else {
+      this.maskAfterTurn=ph===3;
+      this.force = N.first[ph];
+    }
     this.sinceFaces = 9;
     this.next(0.3);
   }
@@ -1317,13 +1336,13 @@ export class Actor extends Keeper {
     if (this.drop) {
       const k = clamp(this.drop.t / this.drop.T);
       b.seam(this.drop.x, 0, this.drop.x, 900, lerp(3, 18, k), WARN(true, k), M.AIM, 0);
-      b.quad(this.drop.x, 5, 230, 30, 0, VER, M.RING, 1.6, 0.4);
+      split(b,this.drop.x,0,230,k);
     }
     for (const q of this.rains || []) {
       if (q.t < 0) {
         const k = clamp(1 + q.t / 0.68);
         b.seam(q.x, -4, q.x, 800, lerp(3, 12, k), WARN(true, k), M.FAN, 0);
-        b.quad(q.x, 5, 110, 18, 0, VER, M.RING, 1.4, 0.4);
+        split(b,q.x,0,110,k);
       } else {
         const k = E.out(clamp(q.t / 0.1)),
           up = E.io(clamp((q.t - 0.34) / 0.3));

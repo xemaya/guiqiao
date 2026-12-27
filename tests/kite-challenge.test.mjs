@@ -139,16 +139,23 @@ test('挑战纸鸢 · 线紧时纸箍不碎，击落后可拆但不按小怪计�
   b.expose();
   const before = b.hp;
   cut();
-  assert.ok(seg.gone && b.hp < before);
+  assert.ok(!seg.gone && seg.hp > 0 && b.hp < before, '单刀不拆整节');
+  seg.onHit({ dmg: 90, dir: 1, heavy: true });
+  assert.ok(seg.gone);
   assert.equal(p.hp, 19);
   assert.equal(g.stat.kills, kills);
 });
 
-test('普通纸鸢 · 原有穿鞘仍能拆掉绷紧的纸箍', () => {
+test('普通纸鸢 · 未断线的纸箍扛住反复穿鞘，不能拆开刷药和气', () => {
   const b = globalThis.ring.enter(g, { who: [['kun', 1]], dist: 420, phase: 1, god: true, challenge: false }).boss;
   const seg = b.segs[2];
-  assert.equal(seg.onCut(3, [[seg.x, seg.cy, 0]], false, 0), true);
-  assert.ok(seg.gone);
+  for (let i = 0; i < 8; i++) {
+    seg.onHit({ dmg: 130, dir: -1, heavy: true });
+    assert.equal(seg.onCut(3, [[seg.x, seg.cy, 0]], false, 0), false);
+  }
+  assert.ok(!seg.gone && seg.hp === seg.maxHp);
+  assert.equal(b.hp, b.maxHp);
+  assert.equal(b.segs.length, 12);
 });
 
 test('纸鸢 · 两侧的浪头都要真跳过，站着中一次，落到跟随的纸箍上不补伤', () => {

@@ -1,4 +1,5 @@
 // What flies and falls: arrows, fire running along the ground, and everything a foe or a boss lets loose (hazards.js, or its own).
+import { mark, missile } from './drawings/strikes.js';
 import { clamp, hyp, sign, chance, segBox, PI } from './util.js';
 import { M } from './batch.js';
 import { Fall, Burst } from './hazards.js';
@@ -133,29 +134,24 @@ export class Blows {
         M.TRACE,
         0.55,
       );
-      b.glow(s.x, s.y, 24, col, s.back ? 0.82 : 0.28);
-      // A forged point and two distinct barbs instead of a square bar.
-      const at = (u, v) => [s.x + c * u - n * v, s.y + n * u + c * v];
-      b.shape([at(8, 0), at(-15, 6.5), at(-11, 0), at(-15, -6.5)], [0.022, 0.016, 0.014, 1], M.GLOW, 0);
-      b.shape([at(4, 0), at(-11, 3.9), at(-8, 0)], col, M.GLOW, 0.26);
-      b.tube([at(-62, 0), at(-50, 0.15), at(-10, 0)], [0.28, 1.6, 1.5], [0.08, 0.055, 0.043, 0.92], M.GLOW, 0, 0);
-      for (const d of [-1, 1]) b.shape([at(-37, 0), at(-54, d * 5), at(-63, d * 4.2), at(-54, 0)], col, M.GLOW, 0.38);
-      b.glow(s.x, s.y, 7.5, [1, 0.98, 0.86, 1], s.back ? 1.25 : 0.43);
+      const feather = !!s.from?.knot;
+      const frozen = s.from?.as === 'she' || s.from?.kind === 'she';
+      missile(
+        b,
+        feather ? 'pinion' : frozen ? 'needle' : 'arrow',
+        s.x,
+        s.y,
+        s.a,
+        feather ? 105 : frozen ? 94 : 84,
+        s.back,
+        s.spent ? 0.45 : 1,
+      );
     }
     for (const w of this.g.waves) {
-      const h = 62 * clamp(1 - w.t / w.life);
-      for (let i = 0; i < 4; i++)
-        b.quad(
-          w.x - w.dir * i * 17,
-          w.y + h * (0.42 - i * 0.07),
-          34,
-          h * (1.1 - i * 0.2),
-          0,
-          [1, 0.35, 0.1, 1],
-          M.FLAME,
-          2.6 - i * 0.5,
-          i * 3 + w.x0,
-        );
+      const fade = clamp((w.life - w.t) / 0.14);
+      const h = (52 + 6 * Math.sin(w.t * 36)) * fade;
+      mark(b, 'fire', w.x, w.y, w.dir * 127, h, 0, w.hit ? 0.43 : 0.98, 0.35, null, 0.83, 0.08);
+      mark(b, 'sparks', w.x - w.dir * 6, w.y + 3, -w.dir * 86, h * 0.67, 0, 0.75 * fade, 0.17, null, 0.06, 0.14);
     }
   }
 }

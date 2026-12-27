@@ -1,6 +1,7 @@
 // 星沫鲛人: a dancer of the painted boat. From the waist down she has dried up long ago; what she blows is the last water she has.
 // What she asks: wait. Her bubbles come slowly and do not give up; whoever dashes through them has them at her back. Let one come close and cut it (J): it bursts on her
 // and she stands open. Two in a row, and that was that.
+import { satin } from '../drawings/strikes.js';
 import { clamp, damp, hash, PI, rnd, sign, chance } from '../util.js';
 import { M } from '../batch.js';
 import { pearl } from '../drawings/marsh.js';
@@ -30,7 +31,6 @@ const BLOW = {
   chou: { wind: 0.65, time: 0.4, rest: 0.75, push: 260 },
   juan: { wind: 0.85, time: 0.55, rest: 0.85, red: 1, push: 720, add: 2 },
 };
-const SILK = [0.86, 0.96, 1, 0.8];
 
 export class Jiao extends Soldier {
   static is = {
@@ -232,12 +232,12 @@ export class Jiao extends Soldier {
             y + (low ? 30 : 100) + Math.sin(u * 7 - t * 26) * 13 * u + (low ? 0 : Math.sin(u * PI) * 14),
           ];
         });
-        b.tube(
+        satin(
+          b,
+          low ? 'brocade' : 'river',
           P,
-          P.map((_, i) => 13 * (1 - i / 15)),
-          low ? [1, 0.42, 0.34, 0.9] : SILK,
-          M.SILK,
-          0.4,
+          P.map((_, i) => 34 - i * 0.93),
+          clamp(k * 2.2),
         );
       }
     }

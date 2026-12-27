@@ -3,6 +3,7 @@
 // The last pair tilts up like a bird taking flight.
 // Three of them, and the roof comes down on his own head.
 // 挑战 (g.challenge): he feasts and seats her before he shuts anything, and a cage comes down with its hinges tight. His own throne, driven into the bars, is what knocks them open, for a while.
+import { split } from '../drawings/strikes.js';
 import { chance, clamp, damp, E, hash, hex, lerp, PI, rnd, sign, TAU } from '../util.js';
 import { cutout } from '../drawings/cutout.js';
 import { M } from '../batch.js';
@@ -37,8 +38,9 @@ const N = {
   guard: {
     school: '金笼',
     answer: '穿栏断笼',
-    bank: 0.2,
-    opening: 0.2,
+    punishLimit: 0.295,
+    bank: 0.055,
+    opening: 0.054,
     n: 3,
     through: 0.4,
     hand: 0.5,
@@ -94,6 +96,12 @@ export class Niao extends Mid {
   }
 
   // 挑战: the hinges of the cage she is in have sprung
+  get guardCue() {
+    if (!this.shuts) return this.G.answer;
+    if (!this.cage.w) return '先避连招';
+    return this.cage.loose ? this.G.answer : '等宝座撞栏杆';
+  }
+
   get challengeWindow() {
     return this.hard && this.st === 'fight' && this.cage.loose;
   }
@@ -129,7 +137,7 @@ export class Niao extends Mid {
 
   choose() {
     const d = Math.abs(this.g.player.x - this.x);
-    if (this.hard) return this.hunts(d);
+    if (this.hard || (this.cage.w && this.shuts && !this.cage.loose)) return this.hunts(d);
     if (this.clock <= 0) return 'long';
     if (d < 230 && this.last !== 'fu') return 'fu';
     return ['yan', 'zuo', 'yan', 'zuo'][this.n++ % 4];
@@ -259,6 +267,9 @@ export class Niao extends Mid {
     yield 0.34;
     this.rig.play('h', [[0.5, 'crush', { sy: 0.92 }, {}]]);
     this.cage.close(B.d);
+    // First ordinary cage: time to see and try the hinge unaided.
+    // A missed cycle and every subsequent cage need a seat impact.
+    if (!g.challenge && !this.opened && this.shut === 1 && this.shuts) this.cage.spring();
     if (this.cage.raised) {
       this.G.tell = FLIGHT;
       this.G.answer = '斜上穿笼';
@@ -269,7 +280,7 @@ export class Niao extends Mid {
 
   // 挑战: do his cages come down tight
   get shuts() {
-    return this.hard && this.g.tries < N.hard.mild;
+    return this.g.tries < N.hard.mild;
   }
 
   // his throne has gone into the bars
@@ -310,6 +321,12 @@ export class Niao extends Mid {
   recover() {
     super.recover();
     this.shut = this.did = 0;
+    if (!this.g.challenge) {
+      // The first cage teaches the cut. The second time the throne
+      // must hit the bars before a joint is accessible.
+      this.left = 2;
+      this.hard = this.g.tries < 2;
+    }
     this.G.tell = TELL;
     this.G.answer = N.guard.answer;
     this.clock = N.long.soon;
@@ -374,6 +391,7 @@ export class Niao extends Mid {
     super.update(dt);
     if (this.st === 'fight' && this.clock !== undefined && !this.open) this.clock -= dt;
     if (!this.cage) return;
+    if (this.shuts && !this.cage.loose && [TELL, FIRST, FLIGHT].includes(this.g.hintNow)) this.g.hintNow = null;
     const [a, b] = this.cage.room();
     if (this.st !== 'gone') this.x = clamp(this.x, a + 70, b - 70);
     this.steps += Math.abs(this.x - x0) * 0.022 + dt * (Math.abs(this.vx) > 20 ? 0.4 : 0);
@@ -450,9 +468,9 @@ class Cage extends Rule {
 
   // the throne has gone into them
   spring() {
-    if (!this.w || !this.boss?.shuts) return;
+    if (!this.w || !this.boss?.shuts || this.left > 0) return;
     const g = this.g;
-    this.left = N.hard.show;
+    this.left = this.g.challenge ? N.hard.show : N.hard.show + 0.45;
     this.sprung = true;
     this.shook = 1;
     g.sfx('perfect');
@@ -581,7 +599,10 @@ class Cage extends Rule {
     this.shook = damp(this.shook || 0, 0, 6, dt);
     this.k = damp(this.k, this.w ? 1 : 0, 7, dt);
     // held open while a seam of hers lies in one of them
-    if (this.left > 0 && !this.g.player.seams.some((s) => s.gap && s.gap.src === this)) this.left -= dt;
+    if (this.left > 0 && !this.g.player.seams.some((s) => s.gap && s.gap.src === this)) {
+      this.left = Math.max(0, this.left - dt);
+      if (!this.left && [TELL, FIRST, FLIGHT].includes(this.g.hintNow)) this.g.hintNow = null;
+    }
     if (this.next) this.next.t += dt;
     const p = this.g.player,
       F = this.from;
@@ -644,7 +665,7 @@ class Cage extends Rule {
       const k = clamp(q.t / q.T);
       for (const s of [-1, 1]) {
         const X = q.x + s * q.w;
-        b.quad(X, this.y + 4, 96, 22, 0, RED, M.RING, 0.8 + k, 0.3);
+        split(b, X, this.y, 96, k);
         b.seam(X, this.y, X, this.y + 60 + 380 * k, 3 + 5 * k, [1, 0.13, 0.05, 0.25 + 0.6 * k], M.AIM, 0.4 + 0.5 * k);
       }
     }

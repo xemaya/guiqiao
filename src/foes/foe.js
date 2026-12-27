@@ -220,10 +220,11 @@ export class Foe {
     r.flash = f;
   }
   glint(red, remaining = this.act?.wind - this.t) {
-    if (this.kind !== 'bow' && this.as !== 'bow') this.g.combat.signal(this, red, remaining > 0 ? remaining : 0.34);
+    const tracked=this.kind !== 'bow' && this.as !== 'bow';
+    if(tracked) this.g.combat.signal(this, red, remaining > 0 ? remaining : 0.34);
     const t = this.rig.j.tip;
     this.g.sfx('glint');
-    this.g.fx.glint(t[0], t[1], red ? RED : PALE, 1.25);
+    this.g.fx.glint(t[0], t[1], red ? RED : PALE, 1.25,tracked);
     this.rig.hot = 2;
   }
 

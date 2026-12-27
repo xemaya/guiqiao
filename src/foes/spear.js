@@ -1,6 +1,6 @@
 // 枪: a reed-thin man with a spear. The first one she meets, and the one she meets most.
+import { split } from '../drawings/strikes.js';
 import { clamp, damp, sign, chance, E } from '../util.js';
-import { M } from '../batch.js';
 import { Soldier } from './soldier.js';
 import { PALE } from './foe.js';
 
@@ -170,17 +170,9 @@ export class Spear extends Soldier {
 
   overlay(b) {
     super.overlay(b);
-    if (this.mark && this.st === 'hit')
-      b.quad(
-        this.mark,
-        this.y - 0 > 9999 ? 0 : (this.g.level.floorAt(this.mark, this.y + 10) || 0) + 4,
-        210,
-        26,
-        0,
-        [1, 0.16, 0.06, 1],
-        M.RING,
-        1.5,
-        0.4,
-      );
+    if (this.mark && this.st === 'hit') {
+      const y = this.g.level.floorAt(this.mark, this.y + 10) || 0;
+      split(b, this.mark, y, 210, clamp(this.t / 0.43));
+    }
   }
 }

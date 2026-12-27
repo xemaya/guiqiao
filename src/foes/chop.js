@@ -68,15 +68,16 @@ export class Chop extends Soldier {
   }
 
   chop(n, dx) {
-    const g = this.g;
+    const g = this.g,
+      contact = 0.04; // the axe must already be down when hit stop begins
     this.melee(n, {
       w: [
         [0.35, 'over', { y: 0 }, { x: -8, r: 0.05 }],
         [0.8, 'over', { x: -8, r: 0.05 }, { x: -16, r: 0.1, sy: 1.04 }],
       ],
       hit: [
-        [0.06, 'over', { r: 0 }, { r: -0.3, x: 20 }, E.in],
-        [0.08, 'crush', { sy: 0.8, sx: 1.14, x: 18 }, { x: 8 }],
+        [contact, 'over', { r: 0 }, { r: -0.3, x: 20 }, E.in],
+        [0.14 - contact, 'crush', { sy: 0.8, sx: 1.14, x: 18 }, { x: 8 }],
         [1, 'crush', { x: 8 }, { x: 5 }],
       ],
       go: () => {
@@ -85,15 +86,20 @@ export class Chop extends Soldier {
       },
       tick: (dt) => {
         this.vx = damp(this.vx, 0, 9, dt);
-        if (this.t > 0.06 && !this.fired) {
+        // Cutting a hanging seam is a separate event, on its original beat.
+        if (this.t > 0.06 && this.fired === 1) {
+          this.fired = 2;
+          this.sever(this.x + this.f * 86, this.y + 110, 96, 150);
+        }
+        if (this.t > contact && this.t < 0.16) this.hitbox(92, 84, 78, 70);
+        // A successful parry interrupts the chop before the axe reaches the ground.
+        if (this.t > contact && !this.fired) {
           this.fired = 1;
           this.arc(16, 110, 90, 210, { a0: 2, a1: -1 });
           g.shake(9, 0, -8);
           g.sfx('slam');
           g.fx.dust(this.x + this.f * 96, this.y, 10, 0);
-          this.sever(this.x + this.f * 86, this.y + 110, 96, 150);
         }
-        if (this.t > 0.04 && this.t < 0.16) this.hitbox(92, 84, 78, 70);
       },
     });
   }

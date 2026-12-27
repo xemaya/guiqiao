@@ -1,6 +1,7 @@
 // 巡河金使: he has been carrying edicts up and down this river for a hundred years, and by now believes that the water will come any day.
 // What he asks: go through, and then go back through. His waves come from both sides by turns; every one she meets leaves a gold seam. Two of them, and home (L):
 // the waves fall together and he falls off his edict.
+import { mark, ICE } from '../drawings/strikes.js';
 import { clamp, damp, hex, lerp, PI, sign } from '../util.js';
 import { PAINT, frameOf, sizeOf } from '../figure.js';
 import { cutout } from '../drawings/cutout.js';
@@ -208,7 +209,21 @@ export class Shi extends Soldier {
         g.haz.push(
           new Sent(this, x, y, Math.cos(a) * BLOW.zhao.v, Math.sin(a) * BLOW.zhao.v, BLOW.zhao.d, {
             life: 1.8,
-            paint: (b, q) => scroll(b, q.x, q.y, q.t * 13 * sign(q.vx), 1, q.back),
+            paint: (b, q) =>
+              mark(
+                b,
+                'writ',
+                q.x,
+                q.y,
+                sign(q.vx) * 99,
+                35,
+                0.09 * Math.sin(q.t * 21),
+                1,
+                0.18,
+                q.back ? ICE : null,
+                0.61,
+                0.52,
+              ),
           }),
         );
       },

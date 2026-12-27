@@ -1,36 +1,12 @@
 import { PI, clamp, hyp, smooth } from '../util.js';
 import { omen } from './omens.js';
 import { M } from '../batch.js';
+import { mark } from '../drawings/strikes.js';
 import { isBroken, TUNE } from './tuning.js';
 
-const INK = [0.022, 0.024, 0.03, 1],
-  RED = [0.99, 0.055, 0.022, 1],
-  PEARL = [1, 0.99, 0.9, 1],
+const RED = [1, 0.095, 0.04, 1],
+  PEARL = [1, 0.99, 0.92, 1],
   GOLD = [1, 0.68, 0.24, 1];
-
-// The blade telegraph is rimmed in ink. Its shape survives desaturation, glare and lower render resolutions.
-function stroke(b, x, y, len, w, r, c) {
-  const dx = Math.cos(r),
-    dy = Math.sin(r);
-  for (const back of [true, false]) {
-    const h = w + (back ? 3 : 0),
-      l = len + (back ? 5 : 0);
-    b.shape(
-      [
-        [x + dx * l, y + dy * l],
-        [x - dy * h, y + dx * h],
-        [x - dx * l, y - dy * l],
-        [x + dy * h, y - dx * h],
-      ],
-      back ? INK : c,
-      M.BODY,
-      back ? 0 : 0.85,
-      1,
-      x,
-      y,
-    );
-  }
-}
 
 // A closed silver loop follows each returnable projectile. A narrow loop
 // aligned to the point of an arrow leaves room for its neighbours in a volley.
@@ -41,7 +17,17 @@ function projectile(b, p, s, arrow) {
   const k = clamp((d - 85) / 375);
   if (s.reflectCue) return s.reflectCue(b, 1 - k);
   const width = arrow ? 36 + 13 * k : 48 + 42 * k;
-  b.quad(s.x, s.y, width, arrow ? width * 0.81 : width, arrow ? s.a : 0, PEARL, M.RETURN, 1 - k);
+  mark(
+    b,
+    'loop',
+    s.x,
+    s.y,
+    width,
+    arrow ? width * 0.81 : width,
+    arrow ? s.a : 0,
+    0.89 + 0.1 * (1 - k),
+    0.14 + 0.24 * (1 - k),
+  );
 }
 
 // White is read in two beats. Ink and two silver crescents gather around
@@ -65,45 +51,44 @@ export function whiteBeat(m) {
   };
 }
 
-function whiteSignal(b, x, y, m, near) {
+function whiteSignal(b, x, y, m, near, quick = false, flip = false, span = 1) {
   const f = whiteBeat(m),
     a = (0.44 + 0.56 * f.rise) * near;
   if (!Number.isFinite(x + y + f.span)) return;
-  const ink = [0.012, 0.038, 0.052, 0.82 * a],
-    silver = [0.86, 0.98, 1, 0.98 * a];
-  b.glow(x, y, 110 + 25 * f.reach, [0.38, 0.81, 1, 1], f.glow * 0.58 * a);
-  // Two open arcs are distinct from a closed, reflectable projectile.
-  for (const s of [-1, 1]) {
-    const path = [],
-      width = [];
-    for (let i = 0; i <= 12; i++) {
-      const u = i / 12,
-        angle = (u - 0.5) * 2.31 + 0.36 * (1 - f.phase);
-      path.push([x + s * Math.sin(angle) * f.radius, y + s * Math.cos(angle) * f.radius * 0.81]);
-      width.push((0.2 + 0.8 * Math.sin(u * PI) ** 0.75) * (1.63 + 1.04 * f.reach));
-    }
-    b.tube(
-      path,
-      width.map((w) => w + 1.48),
-      ink,
-      M.GLOW,
-      0,
-      0,
-    );
-    b.tube(
-      path,
-      width.map((w) => w * 0.75),
-      silver,
-      M.GLOW,
-      0.32,
-      0,
+  // Fold the two sides of one silver brushstroke towards the edge.
+  // A long-range launch never borrows this paired catch cue.
+  const angle = 0.38 * (1 - f.phase);
+  const r = f.radius;
+  for (const sign of [-1, 1]) {
+    const x0 = x - sign * Math.sin(angle) * r * 0.52,
+      y0 = y + sign * Math.cos(angle) * r * 0.52;
+    mark(
+      b,
+      'brow',
+      x0,
+      y0,
+      1.89 * r,
+      Math.max(13, 0.63 * r),
+      angle + (sign < 0 ? PI : 0),
+      a * (0.74 + 0.2 * f.reach),
+      0.29,
     );
   }
   if (m.preparing) return;
   // The blade's pearl stays broad while the paired crescents contract.
   // The fiercest glint is reserved for a deliberate counter.
-  omen(b, 'pearl', x, y, 2.2 * f.span, 73 + 24 * f.reach + 10 * f.now, a * (0.8 + 0.2 * f.reach), 0.07 + 0.41 * f.now);
-  b.glow(x, y, 34 + f.now * 10, PEARL, f.glow * 1.6 * a);
+  omen(
+    b,
+    quick ? 'quick' : 'pearl',
+    x,
+    y,
+    (2 + 0.03 * f.reach) * f.span * span,
+    (quick ? 39 : 52) + 12 * f.reach + 8 * f.now,
+    a * (0.96 + 0.04 * f.reach),
+    0.27 + 0.37 * f.glow,
+    flip,
+  );
+  b.glow(x, y, 27 + f.now * 8, PEARL, a * (0.4 + 0.28 * f.reach + 0.34 * f.now));
 }
 
 export function drawSignals(combat, b) {
@@ -128,13 +113,18 @@ export function drawSignals(combat, b) {
     const [x, y] = at,
       k = clamp(m.left / m.total);
     if (m.red) {
-      b.glow(x, y, 96, RED, 0.65);
+      b.glow(x, y, 54, RED, 0.41);
       omen(b, 'red', x, y, 109 + 23 * k, 87 + 16 * k, 1, 0.17, e.f < 0);
     } else {
-      if (m.melee || m.preparing) whiteSignal(b, x, y, m, 1 - 0.26 * smooth(420, 745, Math.abs(x - p.x)));
-      else {
-        b.glow(x, y, 64, PEARL, 0.32);
-        stroke(b, x, y, 27 + 23 * k, 5, 0.05, PEARL);
+      if (m.melee || m.preparing) {
+        // At arm's length keep the glint between the two figures. The
+        // two crescents still have the same reach and timing on the blade.
+        const dx = Math.abs(x - p.x);
+        const light = e.quickSilver || e.of?.quickSilver || e.kind === 'chan' || e.kind === 'ci' || e.kind === 'wei';
+        whiteSignal(b, x, y, m, 1 - 0.26 * smooth(420, 745, dx), light, e.f < 0, 0.69 + 0.31 * smooth(48, 150, dx));
+      } else {
+        const dir = e.f < 0 ? -1 : 1;
+        mark(b, 'flare', x, y, dir * (72 + 34 * k), 40 + 9 * k, -dir * 0.08, 0.96, 0.23, null, 0.221, 0.5);
       }
     }
   }
@@ -172,5 +162,5 @@ export function drawSignals(combat, b) {
     b.glow(x, y, 31 + k * 29, GOLD, k * 0.54);
   }
   const foe = g.bossFoe;
-  if (isBroken(foe) && foe.payoff && combat.hasHeavy) stroke(b, foe.x, foe.cy + 115, 12, 3.5, 1.08, GOLD);
+  if (isBroken(foe) && foe.payoff && combat.hasHeavy) mark(b, 'clang', foe.x, foe.cy + 115, 56, 24, 0, 0.85, 0.38);
 }

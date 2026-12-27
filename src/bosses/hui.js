@@ -211,6 +211,7 @@ export class Hui extends Self {
 
   constructor(g, o) {
     super(g, { w: 28, h: 176, ...o }, N);
+    this.quickSilver=true;
     this.lines = g.dream.words.said || {};
     this.named = !!g.save.told('paper.named'); // once is enough: afterwards he goes by his own
     this.say = Hui.names[this.named ? 1 : 0];

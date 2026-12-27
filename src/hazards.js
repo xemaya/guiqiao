@@ -1,4 +1,5 @@
 // Dangers that live on their own once they have been let loose. Each has step(dt, g) -> false when it is over, and draw(b, g).
+import { mark, missile, split, incoming } from './drawings/strikes.js';
 import { clamp, lerp, hyp, PI, E, rnd, sign } from './util.js';
 import { M } from './batch.js';
 import { omen } from './combat/omens.js';
@@ -31,24 +32,15 @@ export class Fall {
     const k = this.t - this.wait,
       u = clamp(this.t / this.wait);
     if (k < 0) {
-      b.quad(this.x, this.y + 4, lerp(130, 50, u), 16, 0, RED, M.RING, 1.4, 0.4);
-      b.seam(this.x, this.y, this.x, this.y + 520, 2.4, [1, 0.12, 0.05, 0.16 + 0.4 * u], M.FAN, 0);
-      const y = this.y + 60 + -k * 2600;
-      if (y < this.y + 1100) {
-        b.seam(this.x, y, this.x, y + 190, 6, [1, 0.2, 0.08, 0.9], M.TRACE, 0.8);
-        b.quad(this.x, y, 4, 60, 0, [0.05, 0.02, 0.02, 1], M.GLOW, 0);
-      }
-    } else
-      b.quad(
-        this.x,
-        this.y + 26,
-        4,
-        62,
-        0.06 * Math.sin(k * 40) * (1 - k * 2),
-        [0.06, 0.02, 0.02, clamp((0.5 - k) * 5)],
-        M.GLOW,
-        0,
-      );
+      split(b, this.x, this.y, lerp(104, 69, u), u);
+      b.seam(this.x, this.y, this.x, this.y + 465, 2.4, [1, 0.12, 0.05, 0.14 + 0.32 * u], M.FAN, 0);
+      const y = this.y - k * 2600;
+      if (y < this.y + 1050) missile(b, 'arrow', this.x, y, -PI / 2, 110);
+    } else {
+      const a = clamp((0.5 - k) * 5);
+      missile(b, 'arrow', this.x, this.y - 4, -PI / 2 + 0.042 * Math.sin(k * 45) * a, 98, false, a);
+      if (k < 0.24) mark(b, 'dust', this.x, this.y, 85, 51, 0, (1 - k / 0.24) * 0.85, 0, null, 0.12, 0.09);
+    }
   }
 }
 
@@ -84,24 +76,32 @@ export class Burst {
   draw(b) {
     const k = this.t - this.wait;
     if (k < 0) {
-      b.quad(this.x, this.y + 4, this.w * 2.6, 18, 0, RED, M.RING, 1.6, 0.3);
+      split(b, this.x, this.y, this.w * 2.4, clamp(this.t / this.wait));
       return;
     }
-    const u = E.out(clamp(k / 0.09)) * (1 - E.in(clamp((k - 0.14) / 0.26))),
-      h = this.h * u;
-    for (let i = 0; i < 4; i++)
-      b.quad(
-        this.x + Math.sin(this.s + i * 2 + k * 30) * 7,
-        this.y + h * (0.5 - i * 0.1),
-        this.w * (2.1 - i * 0.35),
-        h * (1.25 - i * 0.22),
-        0,
-        [1, 0.36 + i * 0.12, 0.1, 1],
-        M.FLAME,
-        2.6 - i * 0.3,
-        this.s + i * 3,
+    // The damaging foot stays put. Each tongue tears off separately.
+    const fade = 1 - E.in(clamp((k - 0.14) / 0.26));
+    const rise = 0.5 + 0.5 * E.out(clamp(k / 0.085));
+    const h = this.h * rise * fade;
+    const l = Math.sin(this.s + k * 37);
+    for (const d of [-1, 1]) {
+      mark(
+        b,
+        'flareUp',
+        this.x + d * this.w * 0.57,
+        this.y + 4,
+        d * this.w * (1.46 + 0.11 * l),
+        h * (0.56 + d * 0.09 * l),
+        -d * 0.15,
+        0.79 * fade,
+        0.34,
+        null,
+        0.5,
+        0.045,
       );
-    b.glow(this.x, this.y + h * 0.4, 130 * u, RED, 0.5);
+    }
+    mark(b, 'flareUp', this.x, this.y, this.w * 2.3, h, 0.04 * l, fade, 0.36, null, 0.5, 0.04);
+    b.glow(this.x, this.y + h * 0.32, 69 * fade, RED, 0.26);
   }
 }
 
@@ -207,7 +207,16 @@ export class Moth {
       });
     } else g.fx.butterfly(b, this.x, this.y, s, this.t * 19 + this.ph, clamp(this.vx * 0.0008, -0.6, 0.6), c, 1.5);
     if (this.t > (this.wait || 0))
-      b.seam(this.x - this.vx * 0.09, this.y - this.vy * 0.09, this.x, this.y, 5, [c[0], c[1], c[2], 0.6], M.TRACE, 0.3);
+      b.seam(
+        this.x - this.vx * 0.09,
+        this.y - this.vy * 0.09,
+        this.x,
+        this.y,
+        5,
+        [c[0], c[1], c[2], 0.6],
+        M.TRACE,
+        0.3,
+      );
   }
 }
 
@@ -267,8 +276,9 @@ export class Sent {
     return this.t < this.life;
   }
 
-  draw(b) {
+  draw(b, g) {
     this.paint(b, this);
+    incoming(b, this, g?.player || this.from.g?.player);
   }
 }
 
@@ -315,7 +325,7 @@ export class Ring {
     if (!this.lit && !this.calm && d > 0 && near < this.lead) {
       this.lit = 1;
       g.sfx('glint');
-      g.fx.glint(this.x, this.y + this.h * 0.55, PALE, 1.3);
+      g.fx.glint(this.x, this.y + this.h * 0.55, PALE, 1.3, true);
     }
     this.x += this.dir * this.v * dt;
     if (!this.calm && !this.spent && Math.abs(p.x - this.x) < 34 && p.y < this.y + this.h * 0.72) {

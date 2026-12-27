@@ -194,3 +194,20 @@ test('鲋鱼王 · 试招换到沙下新路线时，旧鱼头不再顶出一截�
   assert.ok(b.J.every(([, y]) => y < -150));
   assert.ok(b.path[0][1] < -150);
 });
+
+test('鲋鱼王 · 红光定向时与鱼鳍在泥的同侧，鱼在泥边停住，不能蹭湿泥直接破', () => {
+  for (const challenge of [false, true]) {
+    const b = enter('ze', 'li', { challenge }),
+      v = b.veins.list[1];
+    p.reset(v.x - 200, 0);
+    v.open();
+    until(() => !!b.ridge);
+    const side = Math.sign(b.ridge.x - v.x);
+    p.reset(v.x + side * 85, 0);
+    until(() => b.ridge?.locked);
+    assert.equal(b.ridge.bait, null);
+    assert((b.ridge.end - v.x) * side >= 90);
+    until(() => b.open || b.move !== 'li');
+    assert.ok(!b.open && v.st === 'wet');
+  }
+});

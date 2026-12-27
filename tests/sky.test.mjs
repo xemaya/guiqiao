@@ -267,13 +267,18 @@ test('鲁侯：顺着栏杆里的金线穿，断三圈，笼顶砸下来；散�
     go(9, null, () => C.w && !C.from),
     '笼子没合上',
   );
-  // 头一圈落下来就写怎么破，一直写到断开一圈；断过就不再写
+  // 头一圈先开放一次，错过收起；等宝座撞到栏杆再露金缝。
   const lit = () => g.hintNow && /笼子/.test(g.hintNow.big || '');
   assert.ok(lit(), '头一圈落下来没有提示');
-  assert.ok(!go(5.6, null, () => !lit()), '提示自己灭了');
+  assert.ok(C.loose);
+  assert.ok(
+    go(5.6, null, () => !C.loose),
+    '第一道缝到了时限必须收回',
+  );
+  assert.ok(!lit() && !g.gaps().some((q) => q.src === C));
   for (let n = 0; n < 3 && !b.open; n++) {
     assert.ok(
-      go(6, null, () => C.w && !C.from && !g.seq && p.ctl && p.canDash),
+      go(18, null, () => C.loose && !g.seq && p.ctl && p.canDash),
       '等不到笼子',
     );
     const q = C.sides[1].gap;
@@ -298,6 +303,28 @@ test('鲁侯：顺着栏杆里的金线穿，断三圈，笼顶砸下来；散�
   assert.ok(b.open, '三圈断了还守着');
   b.whole = true;
   b.hurtBy(1e6);
+  assert.ok(!b.over && b.hp >= b.maxHp * 0.6);
+  // Subsequent cages need the chair to strike first. Follow the real
+  // raising, spring and release clocks, then finish each opening.
+  for (let i = 0; i < 2; i++) {
+    assert.ok(go(4, null, () => b.st === 'fight'));
+    assert.equal(b.left, 2);
+    assert.ok(b.shuts);
+    for (let j = 0; j < 2; j++) {
+      assert.ok(go(25, null, () => C.loose && !g.seq && p.ctl && p.canDash));
+      const q = C.sides[1].gap;
+      p.reset(q.x - 180, 0);
+      bot.set(1, C.raised ? 1 : 0);
+      p.press('dash');
+      go(0.3);
+      bot.set(0, 0);
+      assert.ok(p.seams.some((s) => s.gap?.src === C));
+      p.press('sheath');
+      go(1.1);
+    }
+    assert.ok(b.open);
+    b.hurtBy(1e6);
+  }
   assert.ok(go(60, null, () => b.st === 'gone' || b.gone));
   go(0.5);
   assert.ok(p.ctl && !g.arena && !g.cam.look);
@@ -365,9 +392,10 @@ const kite = (o) => {
   ring.enter(g, { who: [['kun', 1]], god: true, ...o });
   return g.bossFoe;
 };
-test('纸鸢第三相：九根线，斜穿归鞘断一片，按蝶一次断光；断光了他就露着', () => {
+test('纸鸢第三相：拨弦之后才能斜穿，提前化蝶不消耗，露弦时一蝶只剪一根', () => {
   let b = kite({ phase: 3 });
   assert.ok(go(9, null, () => b.st === 'fight' && b.harp.L.length === 9 && b.harp.L.every((q) => q.k > 0.8)));
+  assert.ok(go(12, null, () => b.challengeWindow));
   const L = b.harp.L,
     q = L[4];
   p.reset(q.x - 190, 0);
@@ -382,8 +410,13 @@ test('纸鸢第三相：九根线，斜穿归鞘断一片，按蝶一次断光�
   );
   b = kite({ phase: 3 });
   assert.ok(go(9, null, () => b.st === 'fight' && b.harp.L.length === 9));
-  b.onButterfly(1);
-  assert.ok(b.open);
+  assert.equal(b.onButterfly(1), false);
+  assert.equal(b.left, 3);
+  assert.ok(go(12, null, () => b.challengeWindow));
+  assert.equal(b.onButterfly(1), true);
+  assert.equal(b.left, 2);
+  assert.equal(b.harp.L.filter((q) => q.cut).length, 1);
+  assert.ok(!b.open);
 });
 
 test('纸鸢散场：断柱，牵着的人一个个放下来；回头等她，两个人坐一会儿；庭院，再往下', () => {
@@ -484,38 +517,38 @@ test('续梦：旧扶摇海的浮岛挪过，空处退到前一岛，低处站�
 });
 
 test('风墙只在迎风面推人，跳进纸鸢试招场身后没有暗流', () => {
-  const { boss }=ring.enter(g,{who:[['kun',1]],dist:560});
-  const wind=g.rules.find(q=>q.edge!=null&&q.up);
-  assert.ok(boss&&wind);
-  wind.shut=true;
-  const at=p.x;
-  assert(at>wind.edge && at-wind.edge<1300);
-  for(let i=0;i<120;i++)wind.step(1/60);
-  assert.equal(p.x,at);
-  p.x=wind.edge-65;
-  wind.step(1/60);
-  assert(p.x<wind.edge-65);
+  const { boss } = ring.enter(g, { who: [['kun', 1]], dist: 560 });
+  const wind = g.rules.find((q) => q.edge != null && q.up);
+  assert.ok(boss && wind);
+  wind.shut = true;
+  const at = p.x;
+  assert(at > wind.edge && at - wind.edge < 1300);
+  for (let i = 0; i < 120; i++) wind.step(1 / 60);
+  assert.equal(p.x, at);
+  p.x = wind.edge - 65;
+  wind.step(1 / 60);
+  assert(p.x < wind.edge - 65);
 });
 
 test('斜穿在第一帧撞风墙时，同样守住天空上界，松手能落回岸上', () => {
-  for (const hz of [30,60,120]) {
+  for (const hz of [30, 60, 120]) {
     begin(18720);
     const { edge, top } = g.level;
     // Use the bounds from the live crowd so the arrival scene cannot
     // capture the input before the first diagonal crossing.
-    g.arena={lock:g.groups.find(q=>q.cliff).lock,t:0};
-    p.reset(edge-21,top-161);
-    p.ground=false;
-    bot.set(1,1,true);
+    g.arena = { lock: g.groups.find((q) => q.cliff).lock, t: 0 };
+    p.reset(edge - 21, top - 161);
+    p.ground = false;
+    bot.set(1, 1, true);
     g.key('dash');
-    let frames=0;
+    let frames = 0;
     do {
-      g.update(1/hz);
-      assert.ok(p.y<=top-160+1e-6,'撞墙时越过天空 '+p.y);
-    } while(p.dashing&&++frames<30);
-    assert.ok(!p.dashing && p.mp<p.maxMp,JSON.stringify([hz,p.st,p.x,p.y,p.ctl,p.mp,g.mode,g.talk.on]));
-    assert(p.x<=edge-20);
-    bot.set(0,0,false);
-    assert.ok(go(3,null,()=>p.ground && !p.dead));
+      g.update(1 / hz);
+      assert.ok(p.y <= top - 160 + 1e-6, '撞墙时越过天空 ' + p.y);
+    } while (p.dashing && ++frames < 30);
+    assert.ok(!p.dashing && p.mp < p.maxMp, JSON.stringify([hz, p.st, p.x, p.y, p.ctl, p.mp, g.mode, g.talk.on]));
+    assert(p.x <= edge - 20);
+    bot.set(0, 0, false);
+    assert.ok(go(3, null, () => p.ground && !p.dead));
   }
 });

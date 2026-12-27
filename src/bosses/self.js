@@ -1,4 +1,5 @@
 // 另一只蝶: her own moves, turned round. His roads are red. A road of hers laid across one of his cuts it.
+import { split } from '../drawings/strikes.js';
 import { clamp, lerp, damp, hyp, PI, E, rnd, sign, pick, segDist, inHull, hull } from '../util.js';
 import { Figure } from '../figure.js';
 import { MOVES } from '../moves.js';
@@ -181,7 +182,7 @@ export class Self extends Keeper {
       g.sfx('glint');
       const t = this.rig.j.tip;
       g.combat.signal(this, false, 0.3 + c.t0);
-      g.fx.glint(t[0], t[1], PALE, 1.3);
+      g.fx.glint(t[0], t[1], PALE, 1.3, true);
       yield 0.3;
     }
     this.rig.play(n, [
@@ -487,7 +488,7 @@ export class Self extends Keeper {
     ]);
     const J = this.rig.j.tip;
     g.combat.signal(this, true, this.mark.T);
-    g.fx.glint(J[0], J[1], RED);
+    g.fx.glint(J[0], J[1], RED, 1, true);
     g.sfx('glint');
     yield this.mark.T;
     this.tick = null;
@@ -882,7 +883,7 @@ export class Self extends Keeper {
     }
     if (this.mark) {
       b.seam(this.x, 0, this.x, this.y + 60, 6, [1, 0.12, 0.05, 0.7], M.AIM, 0);
-      b.quad(this.x, 5, 270, 26, 0, RED, M.RING, 1.5, 0.4);
+      split(b, this.x, 0, 270, clamp(this.mark.t / this.mark.T));
     }
     const hot = this.home ? clamp(this.home.t / this.home.T) : 0;
     for (const s of this.roads) {

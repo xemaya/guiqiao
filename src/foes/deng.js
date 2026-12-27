@@ -1,5 +1,6 @@
 // 执灯罔两: it carries the lamp for all the shadows. Without a light there is no shadow, so nobody in this town matters more, and it knows that.
 // What it asks: not whoever is nearest. Whom its lamp shines on, beside him there stands another, who cuts just as well and is not in the water. Send its fire back (J) and the lamp goes out: all of them are gone, and whoever was lit stands there dazzled.
+import { mark, ICE } from '../drawings/strikes.js';
 import { clamp, damp, hex, lerp, PI, rnd, sign } from '../util.js';
 import { M } from '../batch.js';
 import { cutout } from '../drawings/cutout.js';
@@ -206,7 +207,7 @@ export class Deng extends Soldier {
       [x, y] = this.lampAt();
     g.combat.signal(this, red, 0.34, () => [x, y]);
     g.sfx('glint');
-    g.fx.glint(x, y, [1, 0.96, 0.86, 1], 1.4);
+    g.fx.glint(x, y, [1, 0.96, 0.86, 1], 1.4, true);
   }
 
   gan() {
@@ -261,7 +262,7 @@ export class Deng extends Soldier {
     super.overlay(b);
     if (this.gone || this.out > 0) return;
     const [x, y] = this.lampAt();
-    b.glow(x, y, 190 + 60 * this.lift, COLD, 0.42 + 0.3 * this.lift);
+    b.glow(x, y, 96 + 32 * this.lift, COLD, 0.24 + 0.12 * this.lift);
     // whom it shines on
     if (this.st === 'wind' && this.lastMove === 'zhe' && this.on && !this.on.gone) {
       const k = clamp(this.t / BLOW.zhe.wind),
@@ -297,19 +298,6 @@ export function lampOf(b, x, y, on, t = 0, s = 1) {
 function flame(b, q) {
   const c = q.back ? [0.4, 0.95, 1, 1] : COLD,
     a = Math.atan2(q.vy, q.vx);
-  b.glow(q.x, q.y, 74, c, 0.9);
-  for (let i = 0; i < 3; i++)
-    b.quad(
-      q.x,
-      q.y + 6 - i * 3,
-      46 - i * 12,
-      66 - i * 18,
-      a - PI / 2,
-      [c[0], c[1], c[2], 1],
-      M.FLAME,
-      2 - i * 0.4,
-      i + q.t,
-    );
-  b.quad(q.x, q.y, 40, 40, 0, [1, 1, 1, 0.9], M.RING, 0.9, 0.3);
+  mark(b, 'ghost', q.x, q.y, 56, 79, a + PI / 2, 0.97, 0.22, q.back ? ICE : null, 0.5, 0.38);
   b.seam(q.x - q.vx * 0.07, q.y - q.vy * 0.07, q.x, q.y, 8, [c[0], c[1], c[2], 0.6], M.TRACE, 0.4);
 }

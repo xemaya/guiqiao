@@ -96,7 +96,7 @@ void main(){vec2 w=aP.xy;vN=aP.zw;vW=w;if(uFlipY>-9000.){w.y=2.*uFlipY-w.y;float
  vU=aU;vC=aC;vM=int(floor(aM.x+.5));vE=aM.y;vW=w;gl_Position=vec4(project(w),0,1);}`,
   `in vec2 vN,vU,vW;in vec4 vC;flat in int vM;in float vE;out vec4 o;
 uniform vec3 uSun,uKeyC,uSkyC,uGndC,uRimC;uniform float uT,uFlipY,uInk;uniform vec2 uLose,uPaint;uniform sampler2D ${SHEETS.map((_, i) => 'uA' + i)};${NOISE}
-uniform int uBrush;
+uniform int uBrush,uStrike;
 vec4 art(int k,vec2 u,vec2 x,vec2 y){return ${SHEETS.map((_, i) => `${i < SHEETS.length - 1 ? `k==${i}?` : ''}textureGrad(uA${i},u,x,y)`).join(':')};}
 ${stroke}
 vec3 pal(float t){return .5+.5*cos(6.2831*(t+vec3(.0,.18,.42)));}
@@ -107,7 +107,16 @@ void main(){
  vec2 ux=dFdx(vU),uy=dFdy(vU);float px=max(length(dFdx(vW)),1e-4);
  if(uFlipY>-9000.&&vW.y>uFlipY)discard;
  vec4 c=vC;vec3 col=c.rgb;float a=c.a,add=0.;float red=smoothstep(.45,.75,c.r-max(c.g,c.b))*step(.6,c.r); // red = a warning; it must never burn out to white, nor vanish on paper
- if(vM==-5){o=returnMark(vU,vE,max(length(ux),length(uy)));return;}
+ if(vM<=-5){
+   if(uStrike<0){o=vM==-5?returnMark(vN,vE,max(length(dFdx(vN)),length(dFdy(vN)))):vec4(0.);return;}
+   // Alpha is premultiplied on upload. Preserve the dark lining of a
+   // silver edge on pale water. Only the brightest pigment takes bloom.
+   vec4 s=art(uStrike,vU,ux*.84,uy*.84);
+   if(s.a<.012)discard;
+   float k=smoothstep(.46,.97,dot(s.rgb,vec3(.26,.61,.13))/s.a);
+   float a=c.a*(uFlipY>-9000.?.45:1.);
+   o=vec4(s.rgb*c.rgb*(1.+k*vE)*a,s.a*a);return;
+ }
  if(vM<0){o=brushed(vU,vN,vC,vE,ux,uy);return;}
  if(vM>15){ // a painted figure. vN.x = how much of the lamp (or of the wing's own light) sits here, vN.y = how red the lamp burns, e = struck
   int k=((vM-16)>>3)*4+(vM&3);vec4 s=art(k,vU,ux*uPaint.y,uy*uPaint.y);if(s.a<.004)discard;vec3 p=s.rgb/s.a;a=s.a*c.a;
@@ -138,12 +147,6 @@ void main(){
  else if(vM==5){float d=length(vU);float f=exp(-d*d*4.5)*smoothstep(1.,.6,d);if(uInk>.5&&red>.5){float q=min(1.,vE*.7)*f*c.a;o=vec4(vec3(.62,.03,.02)*q,q);return;}col=c.rgb*vE*f;add=1.;a=c.a*f;}
  else if(vM==6){vec2 q=vU;q.y/=max(abs(cos(vN.x)),.12);float r=length(q*vec2(1.,1.35+.5*q.x));if(r>1.)discard;float notch=smoothstep(.16,.0,length(q-vec2(.98,0.)));if(notch>.5)discard;
   col=c.rgb*(.6+.55*uSkyC+uKeyC*.35)*(1.-.35*smoothstep(.0,.9,-q.x))*(.8+.35*cos(vN.x))+c.rgb*vE;}
- else if(vM==7){ // blade crescent: u along the swing, v 0 inner 1 outer, e age
-  float u=vU.x,v=vU.y,ag=vE;float head=smoothstep(0.,.45,ag);float n=vn(vec2(u*3.+vN.x,v*14.+vN.x*7.));float n2=fbm(vec2(u*7.-ag*2.+vN.x,v*4.));
-  float show=smoothstep(head*1.25,head*1.25-.12,u);float tail=smoothstep(ag*1.5-.75,ag*1.5-.25,u);
-  float edge=pow(v,5.);float body=smoothstep(0.,.9,v)*(.35+.75*n);float er=smoothstep(ag*1.35-.42,ag*1.35-.1,n2);
-  float k=show*tail*er;if(uInk>.5){float q=clamp((body*1.15+edge*1.6)*k*(.55+.75*n),0.,1.)*c.a;vec3 ic=mix(vec3(.012,.016,.024),c.rgb*.75,smoothstep(.75,1.,v)*.55);o=vec4(ic*q,q);return;}
-  col=(c.rgb*body*1.1+mix(c.rgb,vec3(1.),.75)*edge*2.6)*k;a=clamp((body*.55+edge)*k,0.,1.)*c.a;add=.72;col*=c.a;o=vec4(col,a*(1.-add));return;}
  else if(vM==8){ // the seam a dash leaves in the world
   float u=vU.x,v=vU.y,len=vN.y;float w=pow(sin(3.14159*clamp(u,0.,1.)),.35);float br=vn(vec2(u*len*.05,v*3.+vN.x))*.5+vn(vec2(u*len*.17+uT*1.5,vN.x))*.5;
   float d=abs(v)/max(w,.001);float core=smoothstep(.30,.10,d);float halo=exp(-d*d*3.2)*smoothstep(1.,.75,d);

@@ -11,7 +11,7 @@ window.react = (times, only) => {
     foil = 0;
   g.fx.glint = function (x, y, c, r) {
     if (!this.mute) gl = { red: c[1] < 0.5 };
-    return FX.glint.call(this, x, y, c, r);
+    return FX.glint.apply(this, arguments);
   };
   p.parried = function (d, s, f) {
     foil++;

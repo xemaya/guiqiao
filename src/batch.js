@@ -9,6 +9,7 @@ export const M = {
   BEAM: -2, // a released stroke
   FAN: -3, // several warnings at once
   TRACE: -4, // projectile wake
+  STRIKE: -6, // hand-painted enemy attack, vU already in the strikes plate
   RETURN: -5, // the closed silver loop on returnable projectiles
   BODY: 0,
   GLOW: 1,
@@ -17,7 +18,6 @@ export const M = {
   MASK: 4,
   DISC: 5,
   PETAL: 6,
-  SLASH: 7,
   SEAM: 8,
   FLY: 9,
   INK: 10,
@@ -33,7 +33,7 @@ export class Batch {
     this.d = new Float32Array(max * STRIDE);
     this.max = max;
     this.omens = [];
-    this.brushed = false;
+    this.brushed = this.stamped = false;
     this.n = 0;
     this.z = 1;
   }
@@ -41,7 +41,7 @@ export class Batch {
   reset() {
     this.n = 0;
     this.omens.length = 0;
-    this.brushed = false;
+    this.brushed = this.stamped = false;
   }
 
   v(x, y, nx, ny, u, v, c, m, e) {
@@ -211,31 +211,6 @@ export class Batch {
     this.shape(p, c, m, e, r * 0.55, x, y);
   }
 
-  // crescent left by a blade. a0→a1 swept angle, rin/rout radii, sq squashes the arc, rot tilts it
-  arc(x, y, rin, rout, a0, a1, sq, rot, c, age, sd = 0) {
-    const k = 30,
-      cs = Math.cos(rot),
-      sn = Math.sin(rot);
-    const P = (t, v) => {
-      const a = lerp(a0, a1, t),
-        belly = Math.sin(PI * clamp(t * 0.94 + 0.05)) ** 0.7,
-        r = lerp(rout - (rout - rin) * belly, rout, v),
-        px = Math.cos(a) * r,
-        py = Math.sin(a) * r * sq;
-      this.v(x + px * cs - py * sn, y + px * sn + py * cs, sd, 0, t, v, c, M.SLASH, age);
-    };
-    for (let i = 0; i < k; i++) {
-      const t = i / k,
-        s = (i + 1) / k;
-      P(t, 0);
-      P(t, 1);
-      P(s, 1);
-      P(t, 0);
-      P(s, 1);
-      P(s, 0);
-    }
-  }
-
   // thin lens from a to b
   seam(ax, ay, bx, by, w, c, m, e, t1 = 1, sd = 0) {
     if (m < 0) {
@@ -291,7 +266,8 @@ export class Batch {
       d[o] = ox + tx + x * cs - y * sn;
       d[o + 1] = oy + ty + x * sn + y * cs;
       const m = d[o + 10];
-      if (m < 0 && m !== M.RETURN) this.brushed = true;
+      if (m <= M.RETURN) this.stamped = true;
+      else if (m < 0) this.brushed = true;
       else if (m < 5 || (m > 9.5 && m < 15.5)) {
         d[o + 2] = a * cs - b * sn;
         d[o + 3] = a * sn + b * cs;
