@@ -225,3 +225,11 @@
     grid-template-columns: 1fr;
   }
 }
+/* Keep the paper at the left of a small practice screen for the player. */
+@media (max-width: 860px), (max-height: 495px) {
+  .trybar {font-size:12px;line-height:1.52;padding:.5em .72em .5em 1.3em;max-width:47vw;}
+  .trybar .k {display:none;}
+}
+@media (max-width: 570px) {
+  .trybar {top:calc(18px + max(60px, min(15vw,85px)));max-width:91vw;}
+}

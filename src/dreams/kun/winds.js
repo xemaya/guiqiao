@@ -111,7 +111,7 @@ export class Winds extends Rule {
           e: 0.3,
         });
       const d = this.edge - p.x;
-      if (this.shut && d < 330 && !p.path && p.st !== 'dash' && p.ctl) p.x -= dt * 150 * clamp(1 - d / 330);
+      if (this.shut && d >= 0 && d < 330 && !p.path && p.st !== 'dash' && p.ctl) p.x -= dt * 150 * clamp(1 - d / 330);
     }
   }
 

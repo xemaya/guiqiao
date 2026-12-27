@@ -482,3 +482,17 @@ test('续梦：旧扶摇海的浮岛挪过，空处退到前一岛，低处站�
     }
   }
 });
+
+test('风墙只在迎风面推人，跳进纸鸢试招场身后没有暗流', () => {
+  const { boss }=ring.enter(g,{who:[['kun',1]],dist:560});
+  const wind=g.rules.find(q=>q.edge!=null&&q.up);
+  assert.ok(boss&&wind);
+  wind.shut=true;
+  const at=p.x;
+  assert(at>wind.edge && at-wind.edge<1300);
+  for(let i=0;i<120;i++)wind.step(1/60);
+  assert.equal(p.x,at);
+  p.x=wind.edge-65;
+  wind.step(1/60);
+  assert(p.x<wind.edge-65);
+});

@@ -644,7 +644,7 @@ export class Dun extends Keeper {
         const r = ROW.indexOf(q.x) - 3 + d;
         if (Math.abs(r) < 4 && !L.some((w) => w.r === r)) L.push({ r, q, x: this.x + r * B.step });
       }
-    const W = (this.wet = { t: 0, T, L, dry: [-3, -2, -1, 0, 1, 2, 3].filter((r) => !L.some((w) => w.r === r)) });
+    const W = (this.wet = { t: 0, T, L, step: B.step, dry: [-3, -2, -1, 0, 1, 2, 3].filter((r) => !L.some((w) => w.r === r)) });
     if (!g.tries && !this.toldDry) g.hintNow = DRY;
     this.toldDry = 1;
     g.sfx('breath');

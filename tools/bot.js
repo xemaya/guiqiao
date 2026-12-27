@@ -317,6 +317,15 @@ window.bot.tactics = (() => {
         };
       if (b.parting) return p.seams.some((s) => s.gap && s.gap.src === b) ? (a.press('sheath'), true) : into(b.road);
       if (b.lit) return into(b.lit.gap);
+      if (b.wet) {
+        // Read the places he has marked on the ground. Leave time to
+        // notice, then run rather than dash through the falling drops.
+        const { dry, step, t } = b.wet;
+        const start = b.x - p.x;
+        const dx = dry.map((i) => start + i * step).sort((u, v) => Math.abs(u) - Math.abs(v))[0];
+        a.set(t > 0.42 && Math.abs(dx) > 31 ? Math.sign(dx) : 0, 0);
+        return true;
+      }
       const m = b.move,
         S = a.g.foes.find((e) => e.of === b && e.q && !e.gone);
       if (S) return b.shell > 1 || !a.g.combat.hasHeavy ? (a.cut(S), true) : heavy(a, S);
@@ -680,9 +689,27 @@ window.bot.tactics = (() => {
     // 惠施: turn his sword once and his name is gone. Then every picture the way it once was undone: J for the sleeves, across the red roads, through the strings and home
     paper(a, b, n) {
       const { p, g } = a;
-      if (b.bind) return (g.key('atk'), true);
+      if (b.bind) return g.key('atk'), true;
       if (b.open || b.st === 'stun') return n ? burst(a, n) : false;
       if (through(a)) return true;
+      // At the bridge, put the blade down on the visible silver lift.
+      // Give one answer to the main flash, at the same reaction delay as
+      // everywhere else. A held attack and the simpler hands are unchanged.
+      const tell = g.combat.tells.get(b);
+      if (tell?.melee) {
+        a.turn(a.face(b));
+        if (!tell.preparing && n) glance(a, n);
+        return true;
+      }
+      if (b.fold) {
+        if (p.seams.some((s) => s.fold === b.fold)) return a.press('sheath'), true;
+        if (b.gap && n) return along(a, b, n);
+        if (tell?.red && n && !p.dashing) {
+          if (!p.canDash && p.ground) a.jump();
+          else glance(a, n);
+        } else if (!b.fold.held && n && n.d > 330) a.set(a.face(b), 0);
+        return true;
+      }
       const law = g.haz.filter((h) => h.ch && !h.down).sort((u, v) => Math.abs(u.x - p.x) - Math.abs(v.x - p.x))[0];
       if (law) {
         const d = p.x - law.x;
@@ -691,9 +718,9 @@ window.bot.tactics = (() => {
         return true;
       }
       if (b.strings) {
-        if (p.seams.some((s) => s.str)) return (a.press('sheath'), true);
+        if (p.seams.some((s) => s.str === b.strings)) return a.press('sheath'), true;
         const q = b.strings.L.filter((s) => !s.cut).sort((u, v) => Math.abs(u.b[0] - p.x) - Math.abs(v.b[0] - p.x))[0];
-        if (q && p.canDash && Math.abs(q.b[0] - p.x) < 260) (a.set(Math.sign(q.b[0] - p.x) || 1, 0), a.press('dash'));
+        if (q && p.canDash && Math.abs(q.b[0] - p.x) < 260) a.set(Math.sign(q.b[0] - p.x) || 1, 0), a.press('dash');
         else if (q) a.set(Math.sign(q.b[0] - p.x), 0);
         return true;
       }
@@ -861,7 +888,12 @@ window.bot.tactics = (() => {
           press('drink');
           sip = f;
         }
-        if (f >= next && !g.seq && p.ctl && !['hurt', 'dash', 'drink'].includes(p.st)) {
+        if (
+          f >= next &&
+          !g.seq &&
+          (p.ctl || (key === 'paper' && b.bind && g.hintNow && who === 'read')) &&
+          !['hurt', 'dash', 'drink'].includes(p.st)
+        ) {
           next = f + every;
           decide();
         }
