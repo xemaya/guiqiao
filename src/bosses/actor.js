@@ -1,7 +1,7 @@
 // 伶人, the singer with the long sleeves. One night, four parts: 生 in spring, 旦 in summer, 净 in autumn, 丑 in winter.
 import { AIR } from '../look.js';
 import { clamp, lerp, damp, hyp, PI, E, rnd, sign, chance, pick, segDist, segBox } from '../util.js';
-import { Figure, ribbon } from '../figure.js';
+import { Figure, frameOf, ribbon } from '../figure.js';
 import { M, STRIDE } from '../batch.js';
 import { Foe } from '../foes/foe.js';
 import { WARN } from '../boss.js';
@@ -15,34 +15,25 @@ const VER = [1, 0.12, 0.05, 1],
   PALE = [1, 0.93, 0.78, 1],
   BLUSH = [1, 0.86, 0.84, 1];
 // the sleeves: k world units to a pixel of the painted silk; the last stretch of every sleeve is the fluttering end
-const SK = 0.4,
-  TIP = 1928 - 940;
+const SK = 0.4;
 export function silk(b, pts, o = {}) {
-  // pts: [x, y, w]
-  const len = [0];
-  for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + hyp(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  const L = len[len.length - 1],
-    tl = Math.min(TIP * SK, L * 0.7);
-  let j = len.findIndex((v) => v >= L - tl);
-  j = clamp(j, 1, pts.length - 2);
-  const up = o.up || (pts[pts.length - 1][0] >= pts[0][0] ? 1 : -1);
-  const tn = o.tint || [0.86, 0.84, 0.88, 1];
-  ribbon(b, 'boss', 'sleeve', pts.slice(0, j + 1), {
+  // The free end already includes a long embroidered run. Use that
+  // whole painting from cuff to tip. Joining two ribbons at a sampled
+  // joint broke both the flower pattern and the normal at that joint.
+  let length = 0;
+  for (let i = 1; i < pts.length; i++)
+    length += hyp(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  if (length < 1) return;
+  const width = frameOf('boss', 'sleevetip').r[2] - 1;
+  const span = Math.min(width, length / SK);
+  ribbon(b, 'boss', 'sleevetip', pts, {
     k: SK * (o.w || 1),
-    kx: SK,
-    up,
-    fade: o.fade,
+    kx: length / span,
+    u0: width - span + 0.5,
+    up: o.up || (pts[pts.length - 1][0] >= pts[0][0] ? 1 : -1),
+    fade: o.fade ?? 1,
     alpha: o.alpha,
-    tint: tn,
-    e: o.e,
-  });
-  ribbon(b, 'boss', 'sleevetip', pts.slice(j), {
-    k: SK * (o.w || 1),
-    kx: (L - len[j]) / TIP,
-    u0: 940,
-    up,
-    tint: tn,
-    alpha: o.alpha,
+    tint: o.tint || [0.86, 0.84, 0.88, 1],
     e: o.e,
   });
 }

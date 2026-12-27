@@ -196,3 +196,21 @@ test('终章九个姿势和卷地、莲灯用回原画的像素、网格与支�
     }
   }
 });
+
+test('水袖从袖口到飘带在同一幅绣样上连续取画，拐弯处共用接缝和法线', async () => {
+  const { silk } = await import('../src/bosses/actor.js');
+  for (const length of [92, 460, 760, 980, 1300]) for (const side of [-1, 1]) {
+    const b = new Batch(), path = Array.from({ length:14 }, (_,i)=>[side*length*i/13,98+Math.sin(i*.74)*9,1]);
+    silk(b,path);
+    assert.equal(b.n,13*6);
+    assert(b.d.subarray(0,b.n*STRIDE).every(Number.isFinite));
+    for (let i=0;i<13;i++) {
+      const pt=(j)=>b.d.slice((i*6+j)*STRIDE,(i*6+j)*STRIDE+6);
+      assert(pt(2)[4]>pt(1)[4],length+' 绣纹应顺丝延伸');
+      if(i){
+        assert.deepEqual(pt(0),pt(-1));
+        assert.deepEqual(pt(1),pt(-2));
+      }
+    }
+  }
+});
