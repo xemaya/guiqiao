@@ -308,7 +308,12 @@ export class Renderer {
       uPaint: [this.detail.rim, this.detail.lod],
       uInk: env.ink || 0,
       uLose: this.lose || [0, 0],
-      ...this.sheets(b),
+      ...(P === this.P.over
+        ? {
+            uBristles: this.tex.blade_ink?.tex || this.cast('empty'),
+            uGuard: b.guard,
+          }
+        : this.sheets(b)),
     });
     gl.drawArrays(gl.TRIANGLES, 0, b.n);
   }

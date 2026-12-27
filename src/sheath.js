@@ -77,7 +77,7 @@ export class Sheath {
       big = this.big;
     this.t += real;
     p.t += real;
-    p.rig.update(real, p.x, p.y, p.f, 'sh1');
+    p.rig.perform(p, real, 'sh1');
     p.inv = 0.25;
     const k = this.t;
     v.ink = big ? clamp(k / 0.13) : 0;
@@ -100,6 +100,7 @@ export class Sheath {
       big = this.big;
     this.done = true;
     p.rig.play('click', MOVES.click);
+    p.rig.perform(p, 0);
     g.sfx('click', this.hits.length);
     g.freeze = 0;
     g.v.flash = big ? 0.5 : 0.25;
@@ -187,7 +188,7 @@ export class Sheath {
       g.slow = 0;
     } else g.slow = this.hits.length || this.told ? 0.16 : 0;
     p.to(p.ground ? 'idle' : 'air');
-    p.rig.play('draw', MOVES.draw);
+    p.rig.play('draw', MOVES.withdraw);
     p.hang = 0.34;
     p.vy = 0;
   }
@@ -197,6 +198,9 @@ export class Sheath {
     const u = this.t,
       big = this.big,
       fade = clamp(1 - (u - this.click - this.hold) / 0.14);
+    const { head, mouth, hF } = this.g.player.rig.j;
+    o.guard = [...head, ...(mouth || hF)];
+    const snap = clamp(1 - Math.abs(u - this.click) / 0.102);
     this.S.forEach((s, i) => {
       const k = clamp((u - 0.05 - i * this.gap) / 0.07);
       if (k <= 0) return;
@@ -205,19 +209,26 @@ export class Sheath {
         l = hyp(dx, dy) || 1,
         x = (dx / l) * 60,
         y = (dy / l) * 60,
-        w = big ? 13 : 7;
+        w = (big ? 24 : 18) * (0.75 + 0.48 * snap);
       o.seam(
         s.a[0] - x,
         s.a[1] - y,
         s.b[0] + x,
         s.b[1] + y,
         w * (0.8 + (0.4 * ((i * 7) % 3)) / 2),
-        big ? [0.72, 0.05, 0.03, fade] : [0.8, 0.98, 1, fade],
+        big ? [0.81, 0.077, 0.024, fade] : [0.65, 0.94, 0.98, fade * 0.9],
         0,
-        0,
+        big ? 1 : 0,
         E.out(k),
         s.sd,
       );
     });
+    if (mouth && snap > 0.02) {
+      const [x, y] = mouth,
+        f = this.g.player.f;
+      const w = 7 + 38 * snap;
+      o.seam(x - f * w, y + w * 0.2, x + f * w, y - w * 0.2, 5, [1, 0.93, 0.75, snap], 0, 2);
+      o.seam(x - 4 * f, y - 17, x + 4 * f, y + 17, 3, [1, 0.84, 0.45, snap], 0, 2);
+    }
   }
 }

@@ -288,6 +288,36 @@ export class Sound {
   // ---- 斩
   _swing(k = 0) {
     const p = rnd(0.92, 1.1);
+    // The same noise source follows each gesture. Peak near contact, with
+    // enough space after it to hear a block, a footfall or the next swing.
+    if (typeof k === 'string') {
+      const turn = k === 'a3' || k === 'j3',
+        rise = k === 'a2' || k === 'j2' || k === 'up';
+      const big = k === 'a4' || k === 'charged';
+      const time = big ? (k === 'a4' ? 0.108 : 0.086) : turn ? 0.054 : 0.043;
+      const from = big ? 420 : rise ? 970 : turn ? 2800 : 4400;
+      const to = big ? 2810 : rise ? 5630 : turn ? 790 : 1250;
+      this.n({
+        f: from * p,
+        f1: to * p,
+        sw: time + 0.031,
+        a: time,
+        d: big ? 0.125 : 0.079,
+        v: big ? 0.36 : turn ? 0.29 : 0.255,
+        q: turn ? 1.14 : 1.8,
+      });
+      if (turn || big)
+        this.n({
+          f: big ? 820 : 440,
+          f1: big ? 250 : 1260,
+          sw: time + 0.022,
+          a: time * 0.8,
+          d: 0.12,
+          v: big ? 0.24 : 0.116,
+          q: 0.86,
+        });
+      return;
+    }
     this.n({
       f: (k > 1 ? 900 : 1600) * p,
       f1: (k > 1 ? 3600 : 5200) * p,

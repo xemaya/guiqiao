@@ -142,10 +142,34 @@ export function drawSignals(combat, b) {
   for (const h of g.haz) if (h.reflectable) projectile(b, p, h, false);
 
   if (p.atk?.charging) {
-    const [x, y] = p.rig.j.tip,
-      k = clamp(p.t / TUNE.chargeFull);
-    b.glow(x, y, 42 + k * 44, GOLD, k * 0.85);
-    stroke(b, x, y, 5 + k * 15, 1.8, PI / 5, GOLD);
+    // Gather along the steel from guard to tip. Leave the silver
+    // four-point warning exclusively to the opponent.
+    const {
+      hF: [a, d],
+      tip: [x, y],
+    } = p.rig.j;
+    const k = clamp(p.t / TUNE.chargeFull),
+      u = smooth(0.18, 1, k);
+    const f = 0.23 + u * 0.77,
+      X = a + (x - a) * f,
+      Y = d + (y - d) * f;
+    if (k > 0.18) {
+      b.seam(
+        a + 0.18 * (x - a),
+        d + 0.18 * (y - d),
+        X,
+        Y,
+        4 + 4 * u,
+        [1, 0.78, 0.46, 0.33 + 0.62 * u],
+        M.TRACE,
+        1.5,
+        1,
+        0.75,
+      );
+      b.glow(X, Y, 11 + 17 * u, GOLD, u * 0.88);
+      b.glow(X, Y, 3 + 6 * u, PEARL, 1.1 * u);
+    }
+    b.glow(x, y, 31 + k * 29, GOLD, k * 0.54);
   }
   const foe = g.bossFoe;
   if (isBroken(foe) && foe.payoff && combat.hasHeavy) stroke(b, foe.x, foe.cy + 115, 12, 3.5, 1.08, GOLD);

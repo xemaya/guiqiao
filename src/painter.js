@@ -45,14 +45,22 @@ export class Painter {
     // she
     const her = !p.hide;
     if (her && !g.thin && !g.combat.ultimate) this.shadow(k, p.x, p.y, 34);
-    if (!ult) g.fx.drawGhosts(b);
+    // Metal, hands and face stay in front of the moving brush. The
+    // blocking cues and active attacks of opponents are still on top.
+    if (!ult) {
+      g.fx.drawGhosts(b);
+      if (!g.talk.on && !g.talk.reading) {
+        this.seams(b, t);
+        if (her) g.fx.edges(b);
+      }
+    }
     if (her && !g.combat.ultimate) {
       if (g.lesson) g.lesson.draw(b);
       if (g.scn.grip) g.scn.grip.take(b);
       else if (g.scn.stride) g.scn.stride.draw(b);
       else if (g.scn.seated) cutout(b, 'sky', 'rest.sword', p.x + 1, p.y + 57, 127, 124 + Math.sin(t * 1.7));
       else if (!g.pro?.near) p.draw(b);
-      if (!p.dead && g.mode === 'play' && !g.pro && !g.scn.seated && !g.scn.grip) p.drawWings(b, t, real);
+      if (!p.dead && p.ctl && g.mode === 'play' && !g.pro && !g.scn.seated && !g.scn.grip) p.drawWings(b, t, real);
     }
     if (g.pro) g.pro.draw(b);
     // what is laid over them
@@ -62,7 +70,6 @@ export class Painter {
       // A modal conversation parks the combat marks. Keep the real
       // seams intact for the player's next input, including a gold counter.
       if (!g.talk.on && !g.talk.reading) {
-        this.seams(b, t);
         this.marked(b, t);
       }
       g.blows.draw(b);
@@ -183,25 +190,28 @@ export class Painter {
       p = g.player;
     for (const s of g.seq && !g.seq.done ? g.seq.S : p.seams) {
       const a = clamp((p.seamLife - s.t) * 2, 0, 1) || (g.seq ? 1 : 0.2),
-        k = clamp((s.age = (s.age || 0) + 0.07));
+        k = clamp(s.t / 0.17);
       // The floating bridge has its own moving support. A second additive
       // line would wash out both the blue thread and the gold release cue.
       if (g.seq || !s.gap?.paintsSeam) {
-        this.under(b, s, a * k, s.gold ? [0.3, 0.1, 0, 1] : [0, 0.07, 0.13, 1]);
+        const alpha = a * (g.bossFoe?.dimMarks ? 0.095 : g.seq ? 0.32 : 1);
+        const ink = s.gold ? [1, 0.76, 0.29, alpha] : [0.29, 0.8, 0.92, alpha * 0.9];
+        this.under(b, s, alpha * (0.63 + 0.17 * k), s.gold ? [0.24, 0.08, 0.012, 0.69] : [0.018, 0.085, 0.11, 0.71]);
+        b.seam(...s.a, ...s.b, (s.gold ? 10 : 7) + (1 - k) * 7, ink, M.TRACE, 0.18 + (1 - k) * 0.65, 1, s.sd);
+        // A narrow cold edge preserves the exact centre and the true length
+        // at low resolutions. The lunge itself leaves a much wider wake.
         b.seam(
-          s.a[0],
-          s.a[1],
-          s.b[0],
-          s.b[1],
-          s.gold ? 13 : 10,
-          s.gold ? [1, 0.72, 0.25, a] : [0.3, 0.9, 1, a],
+          ...s.a,
+          ...s.b,
+          s.gold ? 5 : 3.5,
+          [...ink.slice(0, 3), alpha * (0.39 - 0.18 * k)],
           M.SEAM,
-          0.5 + (1 - k) * 2.5,
+          0.12,
           1,
           s.sd,
         );
       }
-      g.fx.butterfly(b, s.b[0], s.b[1] + 8, 13 * a, t * 5 + s.ph, 0.4, s.gold ? AU : CYAN, 1);
+      if (!g.bossFoe?.dimMarks) g.fx.butterfly(b, s.b[0], s.b[1] + 8, 13 * a, t * 5 + s.ph, 0.4, s.gold ? AU : CYAN, 1);
     }
     if (p.st !== 'dash') return; // the one being drawn right now
     const dx = p.x - p.da[0],
@@ -214,10 +224,10 @@ export class Painter {
         p.da[1],
         p.da[0] + dx * k,
         p.da[1] + dy * k,
-        17,
-        p.goldDash ? AU : [0.4, 0.95, 1, 1],
-        M.SEAM,
-        1.4,
+        22,
+        p.goldDash ? AU : [0.4, 0.95, 1, 0.94],
+        M.TRACE,
+        1.14,
         1,
         1,
       );

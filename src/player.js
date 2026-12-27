@@ -1,7 +1,9 @@
 // 蝶. Everything about how she moves and cuts. All feel numbers sit in T.
-import { clamp, lerp, damp, approach, hyp, PI, TAU, E, rnd, sign, hull, segBox } from './util.js';
+import { clamp, lerp, smooth, damp, approach, hyp, PI, TAU, E, rnd, sign, hull, segBox } from './util.js';
 import { Figure } from './figure.js';
-import { MOVES, runFrame, FLIP } from './moves.js';
+import { HeroFigure } from './motion/hero.js';
+import { MOVES, FLIP } from './moves.js';
+import { runningFrame, strideLength } from './motion/stride.js';
 import { Batch, STRIDE } from './batch.js';
 import { bottle, CELADON } from './vial.js';
 import { EASE } from './ease.js';
@@ -62,7 +64,6 @@ const HIT = {
     push: 190,
     stop: 0.045,
     step: 330,
-    fx: { a0: 2.3, a1: -1.35, sq: 0.78, rot: -0.25, rout: 168, rin: 80 },
   },
   a2: {
     t0: 0.055,
@@ -74,7 +75,6 @@ const HIT = {
     push: 190,
     stop: 0.045,
     step: 330,
-    fx: { a0: -1.9, a1: 1.7, sq: 0.85, rot: 0.15, rout: 174, rin: 84 },
   },
   a3: {
     t0: 0.065,
@@ -87,7 +87,6 @@ const HIT = {
     stop: 0.06,
     step: 480,
     both: 1,
-    fx: { a0: 3.5, a1: -0.7, sq: 0.3, rot: 0.06, rout: 206, rin: 90 },
   },
   a4: {
     t0: 0.125,
@@ -101,7 +100,6 @@ const HIT = {
     stop: 0.1,
     step: 620,
     heavy: 1,
-    fx: { a0: 2.5, a1: -1.1, sq: 1, rot: 0.1, rout: 206, rin: 88, life: 0.26 },
   },
   up: {
     t0: 0.055,
@@ -115,7 +113,6 @@ const HIT = {
     stop: 0.07,
     step: 120,
     launch: 1,
-    fx: { a0: -1.7, a1: 2.0, sq: 1.15, rot: 0.1, rout: 190, rin: 90 },
   },
   j1: {
     t0: 0.05,
@@ -128,7 +125,6 @@ const HIT = {
     lift: 300,
     stop: 0.045,
     air: 1,
-    fx: { a0: 2.3, a1: -1.4, sq: 0.9, rot: -0.15, rout: 168, rin: 78 },
   },
   j2: {
     t0: 0.05,
@@ -141,7 +137,6 @@ const HIT = {
     lift: 300,
     stop: 0.045,
     air: 1,
-    fx: { a0: -1.8, a1: 1.8, sq: 0.95, rot: 0.1, rout: 172, rin: 80 },
   },
   j3: {
     t0: 0.06,
@@ -155,14 +150,13 @@ const HIT = {
     stop: 0.07,
     air: 1,
     both: 1,
-    fx: { a0: 3.4, a1: -2.6, sq: 0.95, rot: 0, rout: 196, rin: 90, life: 0.24 },
   },
 };
 
 export class Player {
   constructor(g) {
     this.g = g;
-    this.rig = new Figure('hero');
+    this.rig = new HeroFigure();
     this.own = new Batch(4200);
     this.maxHp = TUNE.health;
     this.maxMp = TUNE.qi;
@@ -214,6 +208,7 @@ export class Player {
       jumpHeld: 0,
       jumpCredit: 0,
       rising: false,
+      liftOff: y,
       airN: 0,
       airUp: 1,
       hurtFlag: false,
@@ -239,8 +234,11 @@ export class Player {
     this.toss = null;
     this.nHull = false;
     this.gliding = false;
+    this.wpos = [];
+    this.fan = 0;
     this.rig.stop();
     this.rig.fresh = true;
+    this.rig.sq = this.rig.sqv = this.rig.lx = this.rig.ly = this.rig.sx = this.rig.sy = 0;
     this.rig.update(0.001, x, y, 1, 'idle', null, 9999);
   }
 
@@ -292,7 +290,11 @@ export class Player {
     this.freshAttack -= dt;
     if (this.replyTo && (this.replyT -= dt) <= 1e-8) this.replyTo = null;
     breathe(this, dt);
-    for (const k in this.buf) this.buf[k] -= dt;
+    for (const k in this.buf) {
+      // Some authored crossings last longer than an ordinary dash.
+      if (k === 'sheath' && this.dashing && this.buf[k] > 0) continue;
+      this.buf[k] -= dt;
+    }
     this.inv -= dt;
     this.comboT -= dt;
     this.cd -= dt;
@@ -492,6 +494,7 @@ export class Player {
 
   to(st) {
     this.turnT = 0;
+    if (st !== 'air') this.flip = 1;
     this.st = st;
     this.t = 0;
     this.atk = null;
@@ -514,12 +517,13 @@ export class Player {
     this.coy = 0;
     this.vy = v;
     this.ground = false;
+    this.liftOff = this.y;
     this.rising = true;
     this.to('air');
     this.rig.squash(4.5);
     if (twice) {
       this.flip = 0;
-      this.g.fx.ring(this.x, this.y + 14, 60, CYAN, 1.2, 0.3, 0.35);
+      this.g.fx.feather(this.x, this.y + 12, 'step', this.f);
       for (let i = 0; i < 3; i++)
         this.g.fx.fly(this.x + rnd(-20, 20), this.y + 20, { vy: rnd(-260, -40), size: 13, life: 0.8 });
       this.g.sfx('flap');
@@ -671,8 +675,8 @@ export class Player {
     this.dashN++;
     const a = Math.atan2(dy, Math.abs(dx));
     this.rig.play('dash', [
-      [0.06, 'dash', { r: a, sx: 1.3, sy: 0.84 }, { r: a, sx: 1.12, sy: 0.94 }],
-      [1, 'dash', { r: a, sx: 1.12, sy: 0.94 }, { r: a }],
+      [0.055, 'dash', { r: a - 0.06, x: -6 }, { r: a, x: 6 }],
+      [1, 'dash', { r: a, x: 6 }, { r: a }],
     ]);
     this.ghostT = 0;
     this.g.onDash(this);
@@ -792,6 +796,7 @@ export class Player {
     this.rising = false;
     this.outT = T.after;
     this.to(this.ground ? 'idle' : 'air');
+    if (this.ground) this.rig.brace(this.f, 0.1, true);
     if (!w && this.passed.size && this.ground) this.turnT = T.turnAfterDash;
     this.flip = 1;
     this.inv = Math.max(this.inv, 0.07);
@@ -857,8 +862,8 @@ export class Player {
     };
     this.lastCut = 0;
     this.fine = false;
-    this.rig.play('heavy', MOVES.a4);
-    this.g.sfx('swing', 2);
+    this.rig.play('heavy', MOVES.heavy);
+    this.g.sfx('swing', 'charged');
   }
 
   // A single, unsteered cut after crossing an opponent takes the back
@@ -952,6 +957,7 @@ export class Player {
     }
     if (be && this.ground) this.atk.step = clamp((bd - 74) * 9, 0, 900);
     if (n === 'up') {
+      this.liftOff = this.y;
       this.vy = 860;
       this.hang = 0;
       if (this.ground) {
@@ -960,25 +966,18 @@ export class Player {
         this.g.fx.dust(this.x, this.y, 7, 0);
       }
     }
-    this.g.sfx('swing', n === 'a4' || n === 'up' ? 2 : 0);
+    this.g.sfx('swing', n);
   }
 
   swing(a) {
-    const f = this.f,
-      o = a.fx,
-      w = a.n === 'j3';
+    const f = this.f;
     this.g.fx.slash({
+      stroke: a,
       follow: this,
-      x: this.x + f * (w ? 0 : 14),
-      y: this.y + (a.n === 'up' ? 96 : 80),
-      a0: f > 0 ? o.a0 : PI - o.a0,
-      a1: f > 0 ? o.a1 : PI - o.a1,
-      sq: o.sq,
-      rot: o.rot * f,
-      rin: o.rin,
-      rout: o.rout,
-      life: o.life || 0.19,
-      c: a.heavy ? [0.34, 0.6, 0.95, 0.72] : CYAN,
+      x: this.x,
+      y: this.y,
+      f,
+      life: a.heavy ? 0.245 : a.n === 'j3' ? 0.22 : 0.174,
     });
     if (a.heavy) {
       this.g.shake(7);
@@ -1044,9 +1043,7 @@ export class Player {
 
   // ---- being hit. Passing through a live blade inside a dash is 无厚.
   parried(dir, src, fine) {
-    const g = this.g,
-      x = this.x - dir * 74,
-      y = this.cy + 18;
+    const g = this.g;
     this.inv = Math.max(this.inv, 0.22);
     this.vx = dir * (fine ? 120 : 300);
     if (!this.ground) {
@@ -1055,16 +1052,20 @@ export class Player {
       this.airAtk = 3;
     }
     this.rig.play('guard', MOVES.guard);
+    this.rig.perform(this, 0);
+    const { hF, tip } = this.rig.j;
+    const x = lerp(hF[0], tip[0], 0.48),
+      y = lerp(hF[1], tip[1], 0.48);
     this.t = Math.max(this.t, this.atk.t1);
     this.g.sfx('clang');
     g.stop(fine ? 0.1 : 0.05);
     g.shake(fine ? 9 : 4, dir * 7);
     g.fx.spark(x, y, dir > 0 ? PI : 0, fine ? 22 : 10, [1, 0.95, 0.8, 1], 900, 1);
-    g.fx.glint(x, y, [1, 0.96, 0.85, 1], fine ? 1.5 : 0.9);
+    g.fx.glint(x, y, [1, 0.96, 0.85, 1], fine ? 0.84 : 0.56);
     for (const s of this.seams) s.t = 0;
     if (fine) {
       this.gain(1);
-      if (!src?.paintedBreak) g.fx.ring(x, y, 120, [1, 0.95, 0.8, 1], 2, 0.3);
+      if (!src?.paintedBreak) g.fx.feather(x, y, 'guard', this.f);
       g.popAt(this.x, this.cy + 120, '格', {
         size: 8,
         color: '#fff6e0',
@@ -1118,6 +1119,7 @@ export class Player {
     this.ground = false;
     this.f = -dir;
     this.rig.play('hurt', MOVES.hurt);
+    this.rig.perform(this, 0);
     for (const s of this.seams.splice(0)) {
       g.fx.petals((s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2, 5, CYAN, 200, 0.7);
       this.release(s);
@@ -1184,7 +1186,10 @@ export class Player {
     // toes over the edge are enough
     if (!this.ground && this.drop <= 0 && this.vy < 260 && this.vy > -900 && this.st !== 'plunge') {
       const q = lv.floorAt(this.x + this.f * 16, this.y + T.ledge, 0, true);
-      if (q && q.y > this.y + 0.5 && q.y - this.y < T.ledge && (ax || q.thin)) {
+      // Ordinary touchdown already reaches the surface. Treating that as
+      // a ledge would add 16 units of unrequested travel and erase the impact.
+      const reached = hit && this.vy <= 0 && this.y <= hit.y && oy >= hit.y - 12;
+      if (q && (!reached || q.y > hit.y + 0.5) && q.y > this.y + 0.5 && q.y - this.y < T.ledge && (ax || q.thin)) {
         this.y = q.y;
         this.vy = 0;
         this.x += this.f * 16;
@@ -1254,9 +1259,10 @@ export class Player {
     const r = this.rig,
       sp = Math.abs(this.vx) / T.run;
     let q = 'idle',
+      face = this.f,
       m = null,
       k = 26;
-    this.landT = (this.landT || 0) - dt;
+    this.landT = Math.max(0, this.landT - dt);
     r.air = !this.ground;
     r.wing =
       this.dead || Math.abs(r.m.r) > 1.2
@@ -1270,12 +1276,9 @@ export class Player {
               : 0;
     if (this.st === 'idle') {
       if (sp > 0.12 && (ax || sp > 0.6)) {
-        this.run += (dt * Math.abs(this.vx)) / 300;
-        if (ax && Math.sign(ax) !== Math.sign(this.vx) && sp > 0.3) q = 'skid';
-        else {
-          [q, m] = runFrame(this.run);
-          k = 60;
-        }
+        this.run += (dt * Math.abs(this.vx)) / strideLength;
+        q = runningFrame(this.run);
+        k = 60;
         const s = Math.floor(this.run * 2 + 0.1);
         if (s !== this.stepN) {
           this.stepN = s;
@@ -1283,8 +1286,28 @@ export class Player {
           if (this.g.dream.look.dust) this.g.fx.dust(this.x - this.f * 8, this.y, 1, -this.f);
           this.g.ripple && this.g.ripple(this.x);
         }
-        if (r.move === 'skid') r.stop();
-      } else if (this.landT > 0) q = 'land';
+      }
+      if (r.move === 'draw' && ax && sp > 0.1) r.stop();
+      if (!r.move && this.ctl) {
+        if (r.pose?.leg && sp > 0.35 && (!ax || sign(ax) !== sign(this.vx))) {
+          r.brace(sign(this.vx), ax ? 0.109 : 0.113);
+        }
+        if (this.landT > (ax ? 0.078 : 0.016)) {
+          q = ax ? 'glide' : 'land';
+          m = { y: -3, r: 0.025 };
+          k = 64;
+        } else if (r.brake > 0) {
+          const u = r.brake / r.brakeLength;
+          face = r.brakeFace;
+          q = r.slide ? 'glide' : 'skid';
+          m = { x: -3 + 4 * u, y: -5 + 5 * u, r: 0.045 * u };
+          k = 68;
+          // With the new drive already engaged, go straight from the
+          // braking leg into the next push-off instead of flashing idle.
+          r.brake = Math.max(0, r.brake - dt);
+          if (ax && sign(this.vx) === sign(ax) && sp > 0.32 && (!r.slide || u < 0.5)) r.brake = 0;
+        }
+      } else if (q === 'idle' && this.landT > 0) q = 'land';
     } else if (this.st === 'air') {
       if (this.flip < 1) {
         this.flip = Math.min(1, this.flip + dt / 0.36);
@@ -1303,7 +1326,8 @@ export class Player {
     }
     if (r.move && r.done && !this.atk && this.st !== 'sheath' && this.st !== 'dash') r.stop();
     if (r.move && this.st === 'air' && !this.atk && r.move !== 'draw' && r.move !== 'guard') r.stop();
-    r.update(dt, this.x, this.y, this.f, q, m, k);
+    if (this.st !== 'idle') r.brake = 0;
+    r.perform(this, dt, q, m, k, face);
   }
 
   draw(b) {
@@ -1354,20 +1378,36 @@ export class Player {
   }
 
   drawWings(b, t, real) {
-    // The empty slots circle her. The qi brush stroke says when another dash is ready.
+    // The four butterflies represent unused marks. Let them follow the
+    // sash, making a fan behind the mask whenever the sword comes forward.
+    const r = this.rig,
+      j = r.j;
+    const action = !!(this.atk || this.dashing || this.st === 'hurt' || this.st === 'sheath');
+    const fan = (this.fan = damp(this.fan || 0, action || r.pose?.leg ? 1 : 0, action ? 19 : 7, real));
     for (let i = 0; i < this.maxWings; i++) {
-      const on = i < this.wings,
-        a = t * 1.5 + (i * TAU) / this.maxWings,
-        x = this.x + Math.cos(a) * 46 - this.f * 6,
-        y = this.cy + 34 + Math.sin(a * 1.3 + i) * 16 + Math.sin(a) * 8;
-      const q = (this.wpos = this.wpos || [])[i] || (this.wpos[i] = [x, y, 0]);
-      const l = hyp(x - q[0], y - q[1]),
-        kk = l > 400 ? 60 : 9;
-      q[0] = damp(q[0], x, kk, real);
-      q[1] = damp(q[1], y, kk, real);
-      q[2] = damp(q[2], on ? 1 : 0, 12, real);
+      const a = t * 1.36 + (i * TAU) / this.maxWings;
+      const side = i % 2 === 0 ? 1 : -1;
+      const x = this.x - r.f * lerp(32 + 57 * Math.cos(a), 46 + i * 19 + Math.sin(a) * 9, fan);
+      const y =
+        this.cy + lerp(34 + 19 * Math.sin(a) + side * 13, 24 + (i - 1.5) * 20 + 8 * Math.cos(a) + side * 2, fan);
+      const q = (this.wpos[i] ||= [x, y, 0]);
+      const k = hyp(x - q[0], y - q[1]) > 380 ? 50 : 10;
+      q[0] = damp(q[0], x, k, real);
+      q[1] = damp(q[1], y, k, real);
+      const clear = smooth(13, 43, hyp(q[0] - j.head[0], q[1] - j.head[1]));
+      const size = (this.st === 'sheath' ? 0.22 : 1) * clear;
+      q[2] = damp(q[2], i < this.wings ? size : 0, 15, real);
       if (q[2] > 0.04)
-        this.g.fx.butterfly(b, q[0], q[1], 12.5 * q[2], t * 15 + i * 2, clamp((x - q[0]) * 0.02, -0.5, 0.5), CYAN, 1.1);
+        this.g.fx.butterfly(
+          b,
+          q[0],
+          q[1],
+          (11 - 1.8 * fan) * q[2],
+          t * 14 + i * 2,
+          clamp((x - q[0]) * 0.02, -0.5, 0.5),
+          CYAN,
+          (0.8 - 0.21 * fan) * (0.4 + 0.6 * clear),
+        );
     }
   }
 }

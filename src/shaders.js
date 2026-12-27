@@ -220,11 +220,45 @@ void main(){vec2 uv=vUv;vec2 d=uv-uFocus;vec4 s;
  vec2 q=(uv-.5)*vec2(1.,.9);float vg=smoothstep(.35,.85,length(q));c*=1.-vg*uVig*(1.-max(uInk,uPaper)*.75);c=mix(c,vec3(.55,.02,.03),vg*uHurt);
  c*=1.-uDark;c+=(h21(uv*vec2(1920.,1080.)+fract(uT)*61.)-.5)*uFinish.y;c=mix(c,vec3(0.),uFade);o=vec4(c,1.);}`,
 ];
+// The sheath is laid over the finished paper, with the same brush plate as
+// the swings. Leave the mask, grip and brass fitting clear of passing marks.
 SH.over = [
-  `layout(location=0)in vec4 aP;layout(location=1)in vec2 aU;layout(location=2)in vec4 aC;layout(location=3)in vec2 aM;${VIEW}out vec2 vN,vU;out vec4 vC;out float vE;
-void main(){vN=aP.zw;vU=aU;vC=aC;vE=aM.y;gl_Position=vec4(project(aP.xy),0,1);}`,
-  `in vec2 vN,vU;in vec4 vC;in float vE;out vec4 o;uniform float uT;${NOISE}
-void main(){float u=vU.x,v=vU.y,len=vN.y;float w=pow(sin(3.14159*clamp(u*.93+.02,0.,1.)),.45)*(.62+.38*smoothstep(0.,.2,u));
- float dry=vn(vec2(u*len*.018,v*9.+vN.x*5.))*.6+vn(vec2(u*len*.06,v*22.))*.4;float d=abs(v)/w;float a=smoothstep(1.,.86,d)*smoothstep(.16,.5,dry+(1.-u)*.55-abs(v)*.22);o=vec4(vC.rgb*a*vC.a,a*vC.a);}`,
+  `layout(location=0)in vec4 aP;layout(location=1)in vec2 aU;layout(location=2)in vec4 aC;layout(location=3)in vec2 aM;
+  ${VIEW}
+  out vec2 vN,vU,vW;out vec4 vC;out float vE;
+  void main(){vN=aP.zw;vW=aP.xy;vU=aU;vC=aC;vE=aM.y;gl_Position=vec4(project(aP.xy),0,1);}`,
+  `in vec2 vN,vU,vW;in vec4 vC;in float vE;
+  out vec4 o;uniform sampler2D uBristles;uniform vec4 uGuard;${NOISE}
+  void main(){
+    float u=clamp(vU.x,0.,1.), v=vU.y;
+    if (vE>1.5) {
+      float sliver=smoothstep(0.,.53,u)*(1.-smoothstep(.53,1.,u));
+      float k=sliver*(1.-smoothstep(.0,.72,abs(v)))*vC.a;
+      o=vec4(vC.rgb*k,k);return;
+    }
+    float red=step(.5,vE);
+    float grain=vn(vec2(u*vN.y*.032+vN.x,v*11.+vN.x));
+    float tide=sin(u*11.2+vN.x*.91)*.054;
+    float bend=(grain-.5)*.08+tide;
+    float p=mix(222.-96.*u,748.-102.*u,red)-(v+bend)*156.;
+    vec4 src=texture(uBristles,vec2(.029+.951*u,1.-p/887.));
+    float bound=smoothstep(3.,22.,min(p-mix(41.,590.,red),mix(324.,882.,red)-p));
+    float streak=src.a*bound;
+    float value=dot(src.rgb,vec3(.39,.53,.08))/max(src.a,.035);
+    float d=abs(v+tide*.5);
+    float ink=smoothstep(0.,.17,u)*(1.-smoothstep(.54,1.,u));
+    float w=(.09+.16*grain)*ink;
+    float core=1.-smoothstep(w*.18,w+.04,d);
+    float mask=smoothstep(0.,.055,u)*(1.-smoothstep(.85,1.,u))*(1.-smoothstep(.86,1.,abs(v)));
+    float guard=min(length((vW-uGuard.xy)*vec2(.76,.94)),length(vW-uGuard.zw));
+    float clear=smoothstep(17.,58.,guard);
+    vec3 shade=mix(vec3(.027,.134,.154),vec3(.145,.016,.014),red);
+    float inked=clamp(.24+.41*value+.45*core+.25*grain,0.,1.);
+    vec3 c=mix(shade,vC.rgb,inked);
+    vec3 foil=mix(vec3(1.,.995,.914),vec3(.96,.225,.067),red);
+    c=mix(c,foil,(1.-smoothstep(.01,.145,d))*ink*grain);
+    float a=max(streak,core*ink*(.5+.45*grain))*vC.a*mask*mix(.05,1.,clear);
+    o=vec4(c*a,a);
+  }`,
 ];
 export { VIEW, NOISE };

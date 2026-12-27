@@ -3,6 +3,7 @@ import { rnd, clamp, damp, hyp, PI, TAU, wob, pick, chance, mix } from './util.j
 import { M } from './batch.js';
 import { drawFracture } from './drawings/fracture.js';
 import { AIR } from './look.js';
+import { drawEdge, followEdge, feather } from './motion/edge.js';
 import { solid } from './figure.js';
 import { footing, impact, drawDust, drawImpact } from './drawings/impact.js';
 
@@ -109,6 +110,14 @@ export class FX {
   impact(x, y, reach, direction = 0, span = 0) {
     const q = impact(this.g.level, x, y, reach, direction, span, this.g.t);
     if (q) this.impacts.push(q);
+  }
+
+  feather(x, y, kind, face) {
+    this.rings.push({ x, y, t: 0, life: kind === 'step' ? 0.27 : 0.2, kind, face });
+  }
+
+  edges(b) {
+    for (const o of this.slashes) if (o.stroke) drawEdge(b, o);
   }
 
   slash(o) {
@@ -362,7 +371,7 @@ export class FX {
         o.vx *= 0.7;
       }
     });
-    upd(this.slashes, () => {});
+    upd(this.slashes, followEdge);
     upd(this.rings, () => {});
     upd(this.breaks, () => {});
     upd(this.impacts, () => {});
@@ -487,12 +496,16 @@ export class FX {
       else b.quad(o.x, o.y, s * 2, s * 2, o.r, [o.c[0], o.c[1], o.c[2], o.c[3] * a], o.m, o.e, o.u);
     }
     for (const o of this.rings) {
+      if (o.kind) {
+        feather(b, o);
+        continue;
+      }
       const k = o.t / o.life,
         r = o.r * (1 - (1 - k) ** 3) + 6;
       b.quad(o.x, o.y, r * 2, r * 2 * o.sq, 0, [o.c[0], o.c[1], o.c[2], 1 - k], M.RING, o.e, k);
     }
     for (const o of this.slashes)
-      b.arc(o.x, o.y, o.rin, o.rout, o.a0, o.a1, o.sq, o.rot, o.c, 0.12 + 0.88 * (o.t / o.life), o.sd);
+      if (!o.stroke) b.arc(o.x, o.y, o.rin, o.rout, o.a0, o.a1, o.sq, o.rot, o.c, 0.12 + 0.88 * (o.t / o.life), o.sd);
     for (const o of this.flies) {
       const k = Math.min(1, (o.life - o.t) * 3, o.t * 12 + 0.3);
       this.butterfly(b, o.x, o.y, o.size * k, o.ph, clamp(o.vx * 0.0016, -0.6, 0.6), o.c, o.e);
