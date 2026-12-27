@@ -457,9 +457,11 @@ export class Game {
 
   // somebody comes apart along these lines. dir: which way it is thrown; clean: by the sheathed blade
   slay(e, lines, dir, pw = 1, clean = false) {
-    this.stat.kills++;
-    this.combo++;
-    this.comboT = 2.6;
+    if (!e.bodyPart) {
+      this.stat.kills++;
+      this.combo++;
+      this.comboT = 2.6;
+    }
     e.repaint && e.repaint();
     const fx = this.fx,
       small = e.d && e.i,
@@ -503,7 +505,7 @@ export class Game {
       fx.fly(e.x + rnd(-20, 20), e.cy + rnd(-30, 40), { c: [1, 0.5, 0.18, 1], life: rnd(1.2, 2.6) });
     if (clean) for (const [x, y, a] of lines.slice(0, e.d ? 1 : 3)) fx.spark(x, y, a, 6, [0.6, 0.95, 1, 1], 1000, 0.15);
     else {
-      this.player.gain(1);
+      if (!e.bodyPart) this.player.gain(1);
       this.stop(0.07);
     }
   }

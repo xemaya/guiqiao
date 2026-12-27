@@ -104,6 +104,9 @@ class Seg extends Foe {
   constructor(g, o) {
     super(g, { hp: N.hoops.hp, w: 42, h: 84, ...o });
     this.boss = true;
+    // Regrowing hoops belong to the kite. In a challenge they cannot be
+    // farmed for kills, health or wings, even during a real opening.
+    this.bodyPart = !!g.challenge;
     this.awake = true;
     this.noShadow = true;
     this.a = 0;
@@ -128,7 +131,7 @@ class Seg extends Foe {
     const g = this.g;
     if (this.gone) return false;
     this.fl = 0.08;
-    this.hp -= a.dmg;
+    if (!this.bodyPart || this.d.open) this.hp -= a.dmg;
     this.d.bladeDamage(a.dmg * 0.6);
     this.crack(a.heavy ? 2 : 1);
     g.sfx(a.heavy ? 'hitBig' : 'hit');
@@ -141,14 +144,14 @@ class Seg extends Foe {
     const D = this.d;
     D.bladeDamage(((D.open ? N.slack : 20) + 8 * n + gold * 20 + this.spend() * 16) * this.g.combat.cutScale);
     D.poise += D.open ? 0 : 0.5 * D.through;
-    if (this.gone) return true;
-    if (!D.open && (this.hp -= N.tight * n) > 0) {
+    if (this.gone) return !this.bodyPart;
+    if (!D.open && (this.bodyPart || (this.hp -= N.tight * n) > 0)) {
       this.fl = 0.08;
       this.marks.length = 0;
       return false;
     }
     this.snap(lines, sign(this.x - this.g.player.x), true);
-    return true;
+    return !this.bodyPart;
   }
 
   onParry(p, fine) {

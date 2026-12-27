@@ -117,3 +117,36 @@ test('挑战纸鸢 · 迎着扫尾穿过后，后到的纸箍不会再打一次'
   until(() => b.last === 'dive');
   assert.equal(p.hp, p.maxHp);
 });
+
+test('挑战纸鸢 · 线紧时纸箍不碎，击落后可拆但不按小怪计击杀和回血', () => {
+  const b = fight();
+  const seg = b.segs[3],
+    kills = g.stat.kills;
+  const cut = () => {
+    p.freeSeam(seg.x - 90, seg.cy, seg.x + 90, seg.cy, [seg]);
+    g.sheath(true);
+    g.seq.step(g.seq.click + 0.01);
+    g.seq.step(0.8);
+  };
+  p.hp = 19;
+  for (let i = 0; i < 4; i++) {
+    seg.onHit({ dmg: 90, dir: 1, heavy: true });
+    cut();
+  }
+  assert.equal(seg.hp, seg.maxHp);
+  assert.equal(b.hp, b.maxHp);
+  assert.ok(!seg.gone && !b.open);
+  b.expose();
+  const before = b.hp;
+  cut();
+  assert.ok(seg.gone && b.hp < before);
+  assert.equal(p.hp, 19);
+  assert.equal(g.stat.kills, kills);
+});
+
+test('普通纸鸢 · 原有穿鞘仍能拆掉绷紧的纸箍', () => {
+  const b = globalThis.ring.enter(g, { who: [['kun', 1]], dist: 420, phase: 1, god: true, challenge: false }).boss;
+  const seg = b.segs[2];
+  assert.equal(seg.onCut(3, [[seg.x, seg.cy, 0]], false, 0), true);
+  assert.ok(seg.gone);
+});
