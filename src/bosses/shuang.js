@@ -1,6 +1,7 @@
 // 守阙双剑: two swords that kept the hall door so long that they came to life. They thought it a pity, somebody without eyes or ears, and chiselled him a hole a day, seven days long. 飞光 is still pleased with it.
 // One rope round both their waists. What it asks: do not stare at one of them. Get them into one line, one road through both (K along the rope), and sheathe: they run into each other, and stand there.
 // Counter white or pass through red to pull their last knot tight, then cross them again.
+// 挑战 (g.challenge): first they stand on both sides of her and the rope hangs loose between them: a road through both does nothing. Then they close up, the rope draws tight and lights, and it is as it always was, until they part again.
 // Their lights never come closer together than SPACE; nobody ever has to turn the one and go through the other at the same moment.
 import { clamp, damp, E, lerp, PI, segBox, sign, pick } from '../util.js';
 import { Figure } from '../figure.js';
@@ -45,6 +46,16 @@ const N = {
   pi: { wind: 1.1, d: 21, reach: 330 },
   zhen: { wind: 1.0, d: 14, step: 165, w: 62, h: 230 },
   jiao: { wind: [0.7, 0.7], d: [12, 19] },
+  // ---- 挑战. apart: what they do from both sides of her, by turns; close: and what when they stand together; hold: how far off the slow one waits meanwhile; mild: from so many defeats on one blow from both sides is enough
+  hard: {
+    apart: [
+      ['fan', 'zhen'],
+      ['dian', 'pi'],
+    ],
+    close: ['jiao', 'pi'],
+    hold: 330,
+    mild: 3,
+  },
 };
 const BIG = {
   w: 44,
@@ -100,6 +111,49 @@ export class Shuang extends Mid {
     if (g.beats) g.beats.who.chen = this.big; // the slow one has a voice of his own
     this.drawn = false;
     this.taut = 0; // the rope, when it is the line to go along
+    this.hard = !!g.challenge;
+    this.phrase = 0; // which of the two ways to drive her
+    this.droop = 0; // how far the rope hangs down meanwhile
+    this.part();
+  }
+
+  // 挑战: from both sides again, so many times
+  part(n = this.g.tries >= N.hard.mild ? 1 : 2) {
+    this.pincer = this.hard ? n : 0;
+    this.closed = 0; // what they have done since they closed up
+    this.begun = false;
+  }
+
+  // the rope is no line to go along yet
+  get slack() {
+    return this.hard && this.pincer > 0 && !this.drawn && !this.open;
+  }
+
+  get challengeWindow() {
+    return this.hard && this.st === 'fight' && !this.loose && !this.knotted && this.lined;
+  }
+
+  // from both sides, or side by side? -> what comes next
+  drill() {
+    // One begun is one done: a blow she turns must not make them start over
+    if (this.begun) this.pincer ? this.pincer-- : this.closed++;
+    if (!this.pincer && this.closed >= N.hard.close.length) this.part(1);
+    this.begun = false;
+    if (this.pincer) return N.hard.apart[this.phrase % 2][2 - this.pincer];
+    if (!this.closed) {
+      this.phrase++;
+      this.loose = 0;
+      this.g.sfx('shing');
+      this.g.fx.spark((this.x + this.big.x) / 2, this.y + 92, 0, 9, CORD, 520, 1.4);
+      if (!this.seen_) {
+        this.seen_ = 1;
+        const g = this.g,
+          h = this.G.tell;
+        if (!g.hintNow) g.hintNow = h;
+        g.after(4, () => g.hintNow === h && h !== KNOT && h !== DRAWN && (g.hintNow = null));
+      }
+    }
+    return N.hard.close[this.closed];
   }
 
   get late() {
@@ -130,13 +184,14 @@ export class Shuang extends Mid {
     // Let the light sword go first. Its brother keeps the far end of the cord
     // until they have traded places. A renewed cord always leaves a way through both.
     const s = sign(B.x - p.x),
-      beside = this.n % 3 === 1 && !this.apart_,
-      split = this.n === 0 || this.apart_;
+      set = this.hard && this.drill(),
+      beside = this.hard ? !this.pincer : this.n % 3 === 1 && !this.apart_,
+      split = this.hard ? this.pincer > 0 : this.n === 0 || this.apart_;
     this.apart_ = 0;
     this.tick = (dt) => {
       const [a, b] = this.stage,
         d = Math.abs(B.x - p.x);
-      const hold = split ? 450 : 240;
+      const hold = split ? (this.hard ? N.hard.hold : 450) : 240;
       B.vx = damp(B.vx, d > hold + 65 ? -s * 300 : d < hold - 45 ? s * 290 : 0, 7, dt);
       B.f = sign(p.x - B.x || 1);
       const to = clamp(beside ? B.x - s * 120 : p.x - s * 250, a + 70, b - 70),
@@ -148,8 +203,9 @@ export class Shuang extends Mid {
     // Coming out of a collision they separate, then cover one another.
     // The lift of the heavy sword and the turn of the light one never share a flash.
     const rally = this.loose > 0 && !beside;
-    const m = this.force || this.answerTo(p, rally);
+    const m = this.force || set || this.answerTo(p, rally);
     this.force = null;
+    this.begun = this.hard;
     this.n++;
     this.move = this.last = m;
     yield* this[m]();
@@ -241,8 +297,9 @@ export class Shuang extends Mid {
       p = this.g.player;
     this.to_('walk');
     this.tick = (dt) => {
-      const s = sign(B.x - p.x);
-      this.vx = damp(this.vx, clamp((B.x + s * 110 - this.x) * 5, -700, 700), 9, dt);
+      const s = sign(B.x - p.x),
+        to = this.slack ? p.x - s * 250 : B.x + s * 110; // from both sides: he keeps the other one
+      this.vx = damp(this.vx, clamp((to - this.x) * 5, -700, 700), 9, dt);
       this.f = sign(p.x - this.x || 1);
       B.vx = damp(B.vx, 0, 8, dt);
     };
@@ -395,7 +452,8 @@ export class Shuang extends Mid {
   drawTight() {
     if (!this.knotted) return;
     this.drawn = true;
-    this.loose = 0;
+    this.loose = this.pincer = this.closed = 0;
+    this.begun = false;
     this.cordHint(DRAWN);
     const m = (this.x + this.big.x) / 2;
     this.g.fx.spark(m, this.y + 92, 0, 11, GOLD, 560, 1.5);
@@ -416,6 +474,7 @@ export class Shuang extends Mid {
   recover() {
     super.recover();
     this.drawn = false;
+    this.part();
     this.G.answer = N.guard.answer;
     this.G.tell = TELL;
   }
@@ -441,6 +500,7 @@ export class Shuang extends Mid {
   clash() {
     const g = this.g,
       s = g.seq || g.t;
+    if (this.slack && !this.over) this.refuse('松', this.h + 90, 1);
     if (this.met_ === s || this.over || this.open || this.loose > 0) return;
     if (this.knotted) {
       this.cordHint(KNOT);
@@ -469,6 +529,7 @@ export class Shuang extends Mid {
     this.stunT = N.off;
     this.loose = N.off + N.slack;
     this.apart_ = 1; // and the next thing they do is get away from each other
+    this.part();
   }
 
   onCut(n, lines, ins, gold, L) {
@@ -557,8 +618,9 @@ export class Shuang extends Mid {
       B = this.big;
     super.update(dt);
     if (this.snapped) this.snapped += dt;
-    this.loose = Math.max(0, (this.loose || 0) - dt);
+    this.loose = Math.max(this.slack ? 0.05 : 0, (this.loose || 0) - dt);
     this.taut = damp(this.taut, this.lined && !this.loose && !this.over && this.st !== 'intro' ? 1 : 0, 6, dt);
+    this.droop = damp(this.droop, this.slack && !this.over && this.st !== 'intro' ? 1 : 0, 7, dt);
     if (this.jolt) {
       // thrown against each other
       this.jolt = Math.max(0, this.jolt - dt * 4);
@@ -587,7 +649,7 @@ export class Shuang extends Mid {
       z = [B.x, B.y + 100],
       golden = this.drawn && this.left === 1,
       k = golden ? 1 : clamp(this.taut) * (this.knotted ? 0.12 : 1),
-      sag = (1 - k) * clamp(1 - Math.abs(z[0] - a[0]) / N.rope) * 66 + 6,
+      sag = Math.max((1 - k) * clamp(1 - Math.abs(z[0] - a[0]) / N.rope) * 66 + 6, 104 * this.droop),
       P = [];
     for (let i = 0; i <= 10; i++) {
       const u = i / 10;
@@ -612,7 +674,7 @@ export class Shuang extends Mid {
         L.map(() => 2.2 + k),
         golden ? GOLD : CORD,
         M.GLOW,
-        0.35 + k * 0.9,
+        (0.35 + k * 0.9) * (1 - 0.75 * this.droop),
       );
     };
     if (this.snapped) {

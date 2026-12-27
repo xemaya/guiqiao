@@ -2,6 +2,7 @@
 // What he asks: do not take the nearest. Seven of him stand on the water, and in the water six are painted hide on bamboo sticks and one is a man.
 // Turn the man's blade (J) and two of the six tear; turn a puppet's and only it does.
 // At least one deliberate reply to his real reflection is needed before the last can go.
+// 挑战 (g.challenge): the red stroke comes first and they come at her from both sides by turns. A puppet's blade can be turned as ever, but only the man's tears anything.
 import { clamp, damp, lerp, PI, rnd, sign } from '../util.js';
 import { puppet } from '../drawings/puppet.js';
 import { cutout } from '../drawings/cutout.js';
@@ -42,6 +43,8 @@ const N = {
   bi: { wind: 0.9, d: 15, tall: 34 },
   huan: 0.86,
   hits: 4, // blows on the man himself before they all change places
+  // ---- 挑战. order: what they do, over and over; tears: how many go when the man himself is turned; mild: who has lost so often gets the puppets back for a parry
+  hard: { order: ['bi', 'lun', 'huan', 'lun'], hits: 3, rest: 0.2, tears: 3, mild: 3 },
 };
 const TELL = { k: [['J'], '格开他'], big: '水里只有一个是人' },
   LAST = { k: ['停手，等真身的', ['白光', ''], '再按', ['J']], big: '看水里的人影' },
@@ -57,6 +60,7 @@ export class Nong extends Mid {
 
   constructor(g, o) {
     super(g, o, { ...N, guard: { ...N.guard, tell: TELL } });
+    this.hard = !!g.challenge;
     this.fr = 'stand';
     this.men = [];
     this.n = 0;
@@ -115,7 +119,7 @@ export class Nong extends Mid {
     this.rest_();
     yield w;
     const m = this.force || this.choose();
-    const counter = m === 'huan' && this.hits >= N.hits;
+    const counter = m === 'huan' && this.hits >= this.bears;
     this.force = null;
     this.move = this.last = m;
     yield* this[m]();
@@ -126,7 +130,17 @@ export class Nong extends Mid {
       yield* this.bi();
     }
     this.move = null;
-    this.next(p.dead ? 1 : m === 'huan' ? 0.12 : N.rest);
+    this.next(p.dead ? 1 : m === 'huan' ? 0.12 : this.hard ? N.hard.rest : N.rest);
+  }
+
+  // 挑战: they are coming on, and one of these is the man. Which one is hers to see
+  get challengeWindow() {
+    return this.hard && this.st === 'fight' && this.move === 'lun';
+  }
+
+  // so many blows on himself, and he is somewhere else
+  get bears() {
+    return this.hard ? N.hard.hits : N.hits;
   }
 
   // they stand in their places, on the water, and look at her
@@ -140,7 +154,12 @@ export class Nong extends Mid {
   }
 
   choose() {
-    if (this.left === 1 && !this.recognised) return 'lun';
+    if (this.left === 1 && !this.recognised && !(this.hard && this.last === 'lun')) return 'lun';
+    if (this.hard) {
+      // Every other time they come on, however much she cuts: that is where the man can be turned
+      const m = N.hard.order[this.n++ % 4];
+      return m !== 'lun' && this.hits >= N.hard.hits ? 'huan' : m;
+    }
     if (this.hits >= N.hits && this.last !== 'huan') return 'huan';
     const m = ['lun', 'huan', 'lun', 'bi'][this.n++ % 4];
     return m === this.last ? 'lun' : m;
@@ -170,6 +189,7 @@ export class Nong extends Mid {
     yield look;
     const L = this.standing.sort(() => rnd() - 0.5).slice(0, this.many - 1);
     L.splice(Math.floor(rnd(L.length + 0.999)), 0, this);
+    if (this.hard) this.byTurns(L);
     for (let i = 0; i < L.length; i++) {
       const q = L[i];
       if (q.gone) continue;
@@ -179,11 +199,17 @@ export class Nong extends Mid {
     yield 0.26;
   }
 
+  // one from this side of her, the next from that, and never two from behind in a row
+  byTurns(L) {
+    const s = sign(L[0].x - this.g.player.x || 1);
+    L.forEach((q, i) => (q.side = i % 2 ? -s : s));
+  }
+
   // q comes on, and strikes; the next one is already on his way
   *stab(q, T) {
     const g = this.g,
       p = g.player,
-      s = Math.sign(q.x - p.x) || 1;
+      s = (this.hard && q.side) || Math.sign(q.x - p.x) || 1;
     const come = (dt, me) => {
       const to = clamp(p.x + s * 138, this.stage[0] + 70, this.stage[1] - 70);
       me.x = damp(me.x, to, 13, dt);
@@ -315,7 +341,7 @@ export class Nong extends Mid {
     // A fresh J in the normal window counts. It needn't be frame-perfect.
     if (fine || p.fine || this.g.tries >= 3) this.recognised = true;
     super.onParry(p, fine);
-    if (!this.over && !this.open) this.shred(2);
+    if (!this.over && !this.open) this.shred(this.hard ? N.hard.tears : 2);
     if (this.recognised && this.g.hintNow === LAST) this.g.hintNow = null;
   }
 
@@ -333,6 +359,7 @@ export class Nong extends Mid {
   recover() {
     super.recover();
     this.deal();
+    if (this.hard) this.n = this.hits = 0; // and again the stroke first
   }
 
   onBreak() {
@@ -500,7 +527,11 @@ class Paper extends Foe {
   }
 
   onParry() {
-    this.of.shred(1, this);
+    const o = this.of;
+    if (!o.hard || o.g.tries >= N.hard.mild) return void o.shred(1, this);
+    // turned is turned, but hide is not steel: nothing gives
+    this.wob = 1;
+    this.refuse('纸', this.h + 40, 0.9);
   }
 
   // hide gives way to a blade and swings back

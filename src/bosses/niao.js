@@ -2,6 +2,7 @@
 // Every eight seconds the cage grows narrower. Follow either hinge and sheathe.
 // The last pair tilts up like a bird taking flight.
 // Three of them, and the roof comes down on his own head.
+// 挑战 (g.challenge): he feasts and seats her before he shuts anything, and a cage comes down with its hinges tight. His own throne, driven into the bars, is what knocks them open, for a while.
 import { chance, clamp, damp, E, hash, hex, lerp, PI, rnd, sign, TAU } from '../util.js';
 import { cutout } from '../drawings/cutout.js';
 import { M } from '../batch.js';
@@ -51,6 +52,8 @@ const N = {
   fu: { wind: 0.65, d: 13, reach: 250 },
   long: { wind: 1.5, d: 15, every: 6.7, soon: 2.32 }, // every: from one cage to the next; soon: when the last one has been cut
   wide: [660, 430, 262], // half as wide as the three of them are: the last leaves 520
+  // ---- 挑战. before: so many moves before the first cage, and before each of the others; every: from one cage to the next, narrower one; show: so long the hinges stay open; mild: from so many defeats on they never shut
+  hard: { before: [2, 1], every: 9.5, show: 3.6, mild: 3 },
 };
 const TELL = { k: [['K'], '顺着栏杆上的金缝', ['L'], '归鞘'], big: '笼子在收' },
   FIRST = { ...TELL }, // the same words, but these stay from the first cage on until one has been cut
@@ -86,6 +89,13 @@ export class Niao extends Mid {
     this.steps = 0;
     this.roof = 0;
     this.lid = null;
+    this.hard = !!g.challenge;
+    this.did = 0; // moves since the last cage was cut
+  }
+
+  // 挑战: the hinges of the cage she is in have sprung
+  get challengeWindow() {
+    return this.hard && this.st === 'fight' && this.cage.loose;
   }
 
   *wakes() {
@@ -119,9 +129,24 @@ export class Niao extends Mid {
 
   choose() {
     const d = Math.abs(this.g.player.x - this.x);
+    if (this.hard) return this.hunts(d);
     if (this.clock <= 0) return 'long';
     if (d < 230 && this.last !== 'fu') return 'fu';
     return ['yan', 'zuo', 'yan', 'zuo'][this.n++ % 4];
+  }
+
+  // 挑战. In the open he drives her first; round a shut cage the throne goes, again and again, until the hinges have sprung
+  hunts(d) {
+    const c = this.cage,
+      near = d < 230 && this.last !== 'fu';
+    if (!c.w) {
+      if (this.did >= N.hard.before[this.shut ? 1 : 0]) return 'long';
+      this.did++;
+      return near ? 'fu' : this.last === 'zuo' ? 'yan' : ['yan', 'zuo'][this.n++ % 2];
+    }
+    if (this.clock <= 0 && (!this.shuts || (c.sprung && !c.loose))) return 'long';
+    if (!c.loose && this.last !== 'zuo') return 'zuo';
+    return near ? 'fu' : 'yan';
   }
 
   // 赐宴: three gold dishes, one after the other, and in every one of them a whole ox
@@ -214,7 +239,7 @@ export class Niao extends Mid {
   *long() {
     const g = this.g,
       B = N.long;
-    this.clock = B.every;
+    this.clock = this.hard ? N.hard.every : B.every;
     const w = N.wide[Math.min(this.shut++, 2)];
     this.rig.play('w', [[1.6, 'dance', { y: 0 }, { y: 4 }]]);
     g.sfx('bird');
@@ -237,15 +262,33 @@ export class Niao extends Mid {
     if (this.cage.raised) {
       this.G.tell = FLIGHT;
       this.G.answer = '斜上穿笼';
-      if (!g.hintNow || g.hintNow === TELL) g.hintNow = FLIGHT;
-    } else if (!this.taught && (!g.hintNow || g.hintNow === TELL)) g.hintNow = FIRST;
+      if (!this.shuts && (!g.hintNow || g.hintNow === TELL)) g.hintNow = FLIGHT;
+    } else if (!this.shuts && !this.taught && (!g.hintNow || g.hintNow === TELL)) g.hintNow = FIRST;
     yield this.taught ? 0.26 : 0.44;
+  }
+
+  // 挑战: do his cages come down tight
+  get shuts() {
+    return this.hard && this.g.tries < N.hard.mild;
+  }
+
+  // his throne has gone into the bars
+  sprung() {
+    const g = this.g,
+      h = this.cage.raised ? FLIGHT : FIRST;
+    // the wide ones reach beyond the picture: the word stands at its edge, on the nearer side
+    const [q] = this.cage.sides
+      .map((v) => v.gap)
+      .sort((a, b) => Math.abs(a.x - g.player.x) - Math.abs(b.x - g.player.x));
+    g.popAt(q.x, q.y + 120, '松', { size: 7, color: '#ffe9b8', glow: '0 0 18px #7a4300', life: 800 });
+    if ((h === FLIGHT || !this.taught) && (!g.hintNow || g.hintNow === TELL)) g.hintNow = h;
   }
 
   // one of them has been cut through
   cagecut() {
     const g = this.g;
     this.taught = true;
+    this.did = 0;
     if (g.hintNow === FIRST || g.hintNow === FLIGHT || g.hintNow === TELL) g.hintNow = null;
     this.clock = Math.min(this.clock, N.long.soon);
     this.whole = true;
@@ -266,7 +309,7 @@ export class Niao extends Mid {
 
   recover() {
     super.recover();
-    this.shut = 0;
+    this.shut = this.did = 0;
     this.G.tell = TELL;
     this.G.answer = N.guard.answer;
     this.clock = N.long.soon;
@@ -396,6 +439,25 @@ class Cage extends Rule {
     this.x = boss.mid;
     this.w = 0;
     this.next = this.strewn = null;
+    this.left = 0;
+    this.sprung = false;
+  }
+
+  // is there a gold line in the bars now. left: how much longer, where they do not always stand open (挑战)
+  get loose() {
+    return !!this.w && !this.from && (!this.boss?.shuts || this.left > 0);
+  }
+
+  // the throne has gone into them
+  spring() {
+    if (!this.w || !this.boss?.shuts) return;
+    const g = this.g;
+    this.left = N.hard.show;
+    this.sprung = true;
+    this.shook = 1;
+    g.sfx('perfect');
+    for (const q of this.sides) g.fx.spark(q.gap.x, q.gap.y, q.s > 0 ? PI : 0, 12, GILT, 620, 1.1);
+    this.boss.sprung();
   }
 
   // between which two bars
@@ -427,6 +489,8 @@ class Cage extends Rule {
     this.inside = Math.abs(p.x - (this.w ? this.x : q.x)) < (this.w || 1e9);
     this.x = q.x;
     this.w = q.w;
+    this.left = 0;
+    this.sprung = false;
     // The last two hinges sit higher. Both slant up and out so she can
     // leave by either hand. If already outside, the nearer one leads in.
     this.raised = this.boss?.left === 1;
@@ -476,7 +540,7 @@ class Cage extends Rule {
   }
 
   gaps(list) {
-    if (this.w && !this.from && this.boss && !this.boss.over) for (const q of this.sides) list.push(q.gap);
+    if (this.loose && this.boss && !this.boss.over) for (const q of this.sides) list.push(q.gap);
   }
 
   onThread() {
@@ -516,6 +580,8 @@ class Cage extends Rule {
     this.t += dt;
     this.shook = damp(this.shook || 0, 0, 6, dt);
     this.k = damp(this.k, this.w ? 1 : 0, 7, dt);
+    // held open while a seam of hers lies in one of them
+    if (this.left > 0 && !this.g.player.seams.some((s) => s.gap && s.gap.src === this)) this.left -= dt;
     if (this.next) this.next.t += dt;
     const p = this.g.player,
       F = this.from;
@@ -589,7 +655,8 @@ class Cage extends Rule {
         near = clamp(1 - Math.abs(p.x - X) / 460),
         held = p.seams.some((u) => u.gap === s.gap);
       cutout(b, 'sky', 'court.rail', X + sh, this.y + 214, 49, 436);
-      if (!this.from) joint(b, s.gap, near, 0.35, held, t, ink);
+      if (!this.from && (this.loose || held))
+        joint(b, s.gap, near, this.left ? 0.35 * clamp(this.left / 0.7) : 0.35, held, t, ink);
     }
   }
 }
@@ -621,6 +688,7 @@ class Seat {
       g.sfx('break');
       g.shake(6);
       g.fx.petals(this.x, this.y + 60, 14, [GILT, LACQ], 460, 0);
+      if (c && c.w) c.spring();
       return false;
     }
     return this.t < 5;

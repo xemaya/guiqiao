@@ -3,6 +3,7 @@
 // A blade on his body gets nobody anywhere: it only hurts him more. A few cuts, and the hole nearest to them wakes at once, before its turn: so she can choose, and need not wait for him.
 // Whoever goes on and on gets all the open holes at the same time, and what he was just about to do is off.
 // Between two holes he does not lie still. A nail she has been through leaves him no rest on that side: he heaves himself over, down on the place where she stands (翻身), or the open holes spit after her (滴墨). Neither can be answered into a nail; one is only not to be there.
+// 挑战 (g.challenge): he heaves himself over before the very first hole and before every one after it, sooner twice over, and spits as well once half of them are quiet. The gold is there for a shorter while.
 // With seven marks he stops, and waits for one sheath. There is no hurry any more.
 import { chance, clamp, damp, E, hash, hyp, lerp, PI, rnd, segDist, sign, TAU } from '../util.js';
 import { Batch, M, STRIDE } from '../batch.js';
@@ -46,6 +47,8 @@ const N = {
   stir: { every: [1, 1, 2, 4], first: 0.45, then: 0.5 }, // after every so many of his moves; so long before it, and so long after it before the next hole
   fan: { wind: 1.3, again: 1.1, crouch: 0.36, still: 0.8, d: 13, half: 250, top: 300, up: 300, room: 400, twice: 4 }, // still: so long before he comes down the place is settled; twice: with so many marks he turns over, and over again
   di: { n: 3, every: 0.34, wait: 0.85, d: 9, r: 62, ahead: 0.55, far: 320 }, // the middle one falls where she is running to
+  // ---- 挑战. twice, both: from so many marks he turns over twice, and lets the ink follow; shine: so long the gold is there; mild: from so many defeats on it is as it always was
+  hard: { twice: 3, both: 3, shine: [2.3, 2.6, 3], mild: 3 },
 };
 // where each nail sits, from the middle of him; m: what that hole does; ask: after two failures, what the chapter it comes from said about it
 const HOLES = [
@@ -176,6 +179,7 @@ export class Dun extends Keeper {
     this.roll = null; // where he will come down
     this.lift = this.press = 0; // off the ground; pressed flat
     this.turns_ = 0; // so many holes have had their turn
+    this.hard = !!g.challenge;
     this.shows = 0;
     if (!g.tries) Dun.got = [];
     Dun.got.length = Math.min(Dun.got.length, N.from.find((n) => Dun.got.length >= n) || 0);
@@ -183,6 +187,20 @@ export class Dun extends Keeper {
     if (this.nails[1].done) this.shell = 0;
     this.place();
     this.run(this.enter());
+  }
+
+  // 挑战, and she has not lost to him so often yet that he gives way
+  get strict() {
+    return this.hard && this.g.tries < N.hard.mild;
+  }
+
+  get challengeWindow() {
+    return this.hard && this.st === 'fight' && !!this.lit;
+  }
+
+  // three times through whatever shines, and nothing does: the wings are kept for later
+  get blocksUltimate() {
+    return this.hard && !this.lit;
   }
 
   get aside() {
@@ -333,7 +351,7 @@ export class Dun extends Keeper {
   won(q) {
     const g = this.g;
     if (q.done) return;
-    q.lit = this.given(N.shine);
+    q.lit = this.given(this.hard ? N.hard.shine : N.shine);
     this.sore = 0;
     this.draught = q.m === 'xiao' ? q.lit : this.draught;
     q.miss = 0;
@@ -397,6 +415,11 @@ export class Dun extends Keeper {
     if (stir) {
       yield Math.min(w, N.stir.first);
       if (!p.dead) yield* this.stirred(stir);
+      if (this.strict && !this.force && !p.dead && stir === 'fan' && this.marks_ >= N.hard.both) {
+        this.rest_();
+        yield N.stir.first;
+        yield* this.stirred('di');
+      }
       if (STIRS.includes(this.force)) return void this.next(N.rest);
       this.rest_();
       yield N.stir.then;
@@ -448,6 +471,8 @@ export class Dun extends Keeper {
   // what he does before the next hole, if anything. One that a blade has woken comes at once
   stirs() {
     if (this.force) return STIRS.includes(this.force) ? this.force : null;
+    // a blade has woken this one: he spits first. Otherwise over he goes, every time
+    if (this.strict) return this.woken ? 'di' : 'fan';
     if (this.woken || !this.turns_ || this.turns_ === this.stirredAt || this.turns_ % this.given(N.stir.every))
       return null;
     this.stirredAt = this.turns_;
@@ -474,7 +499,7 @@ export class Dun extends Keeper {
       p = g.player,
       B = N.fan,
       [a, b] = this.stage,
-      n = this.marks_ >= B.twice && !(g.tries > 1) ? 2 : 1;
+      n = this.marks_ >= (this.hard ? N.hard.twice : B.twice) && !(g.tries > 1) ? 2 : 1;
     this.shown_ = true; // nothing calls him back out of the air
     for (let i = 0; i < n; i++) {
       const T = (i ? B.again : B.wind) * this.k,

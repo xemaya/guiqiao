@@ -1,6 +1,7 @@
 // 惠施: chancellor of 梁, who has quarrelled with 子休 all his life. The night the city fell he took hold of the blade and would not let it close. One hand has never let go of it since; he fights with the other.
 // 破名: he goes by another man's name. The first white blade of his that she turns takes it off him; if she never turns one, they come to cross blades in the end all the same.
 // Whatever she knows he can take, and he gives it back: without the name he goes through her and turns round (过身), his sword comes in behind his own writing and behind his own wave, and whoever keeps hacking at his guard finds him gone from there.
+// 挑战 (g.challenge): the first blade turned only cracks the name; he goes through her and turns on her before he shows that sword again, and then it goes. He has a move of his own before the first picture as well, and no opening costs him more than a part of his life.
 // 盛景: three old pictures come up on the paper, and he stands in each and does what belonged there. Whatever undid it then undoes it now. After each of them the two talk, and nobody strikes.
 // 执念: the sword is broken and the pictures are gone. He stands before the brook with an empty hand. Nothing he does now can kill, nothing she does can hurt; it only takes time.
 // He is not beaten. He kneels, his hand on the blade, and from there on dreams/paper has it (half.js).
@@ -64,6 +65,14 @@ const N = {
   reach: 44,
   stall: 0.3,
   red: 0,
+  // ---- 挑战. order: how he comes at her in his first age; proofs: so many of his own blades to be turned, each in another move; open: how long he reels; cut: and how much of his life that may cost him; mild: from so many defeats on it is as it always was
+  hard: {
+    order: ['zheng', 'guo', 'zheng', 'lang', 'tui', 'ming'],
+    proofs: 2,
+    open: 2.3,
+    cut: 0.22,
+    mild: 3,
+  },
 };
 // The steel is part of each armed pose. Empty hands are a separate set,
 // including for hit reactions and the papers copied from the earlier scenes.
@@ -101,6 +110,7 @@ const SCENES = ['tai', 'deng', 'yun'],
     deng: { k: [['W', 'K'], '斜穿他的红路，再归鞘'], big: '你见过这一幕' },
     yun: { k: [['K'], '斜着穿过去', ['L'], '归鞘'], big: '你见过这一幕' },
   },
+  OWN = ['zheng', 'tui'], // his own sword, and nothing else about it
   LAWS = '视听食息',
   RED = [1, 0.12, 0.05, 1],
   GOLD = [0.62, 0.4, 0.06],
@@ -186,12 +196,27 @@ export class Hui extends Self {
     this.metT = 0;
     this.blows = this.blowT = 0; // on his guard, one after the other
     this.gait = 0;
+    this.hard = !!g.challenge;
+    this.turn_n = 0; // how many moves he has made in his first age
+    this.proofs = 0; // how many of his own blades have been turned
+    this.proofAt = -1; // and in which of them last
     this.used = { tui: 1 }; // the push can wait: first the ones that make her move
     this.fr = 'kneel';
     this.f = -1;
     this.x = o.x;
     this.rig.update(0.001, this.x, this.y, -1, 'kneel');
     if (o.done) this.settle();
+  }
+
+  // 挑战, and she has not lost to him so often yet that he gives way
+  get strict() {
+    return this.hard && this.g.tries < N.hard.mild;
+  }
+
+  // 挑战: the name hangs by a thread and that sword is on its way; or he stands in a picture
+  get challengeWindow() {
+    if (!this.hard || this.st !== 'fight') return false;
+    return this.phase === 1 ? OWN.includes(this.last) && this.proofs === N.hard.proofs - 1 : !!this.scene;
   }
 
   get page() {
@@ -238,25 +263,31 @@ export class Hui extends Self {
   get share() {
     if (this.open) return N.guard.worth;
     if (this.st === 'stun') return 1;
-    const shut = this.phase === 1 ? !this.named : this.phase === 2 && this.broken.size < 3;
+    const shut = this.phase === 1 ? !this.named || this.strict : this.phase === 2 && this.broken.size < 3;
     return shut ? (this.plain ? Math.max(0.62, this.through) : this.through) : 1;
   }
 
   hurtBy(d) {
     if (this.over || this.phase > 2) return;
     const lo = N.turn[this.phase - 1] * this.maxHp,
-      k = (this.whole ? 1 : this.share) * (this.st === 'stun' ? 1.35 : 1);
-    super.hurtBy(Math.min(d, Math.max(0, (this.hp - lo) / k)));
+      k = (this.whole ? 1 : this.share) * (this.st === 'stun' ? 1.35 : 1),
+      once = this.hard && this.open;
+    super.hurtBy(
+      Math.min(d, Math.max(0, (this.hp - lo) / k), once ? Math.max(0, (this.hp - this.costs) / k) : Infinity),
+    );
     if (this.hp < lo + 1) this.hp = lo - 0.01;
+    else if (once && this.hp <= this.costs + 1) this.stunT = Math.min(this.stunT, 0.12);
   }
 
   // worn out he may be; his name and his pictures are something else. While he stands in one he does not reel: it has to be undone the way it once was
-  stagger(t = 2.3) {
-    if (this.scene) {
+  stagger(t) {
+    // 挑战: hacking at him does not make him reel either
+    if (this.scene || (this.strict && t === undefined)) {
       this.poise = Math.min(this.poise, this.need * 0.9);
       return;
     }
-    super.stagger(t);
+    this.costs = this.hp - N.hard.cut * this.maxHp;
+    super.stagger(t ?? 2.3);
   }
 
   // the number for one who has lost to him so often
@@ -305,6 +336,7 @@ export class Hui extends Self {
       page = this.page;
     this.kept = 0;
     this.left = 3;
+    if (this.hard) this.last = 'tai'; // first a move of his own
     this.vx = 0;
     g.sfx('wipe');
     this.rig.play('v', [
@@ -365,7 +397,8 @@ export class Hui extends Self {
       yield 0.03;
       if (bare || this.blows < this.given(N.gives.blows) || this.force) continue;
       yield* this.gives();
-      left = this.named ? this.least(['zheng', 'guo', 'lang', 'ming']) : 'zheng';
+      left =
+        this.phase === 1 && this.strict ? null : this.named ? this.least(['zheng', 'guo', 'lang', 'ming']) : 'zheng';
       break;
     }
     this.tick = null;
@@ -376,6 +409,7 @@ export class Hui extends Self {
     this.last = m;
     this.scene = SCENES.includes(m) ? m : null;
     this.used[m] = (this.used[m] || 0) + 1;
+    this.turn_n++;
     yield* this[m](1);
     if (this.scene) this.missed(m);
     this.next(this.by(N.rest));
@@ -438,7 +472,7 @@ export class Hui extends Self {
 
   // one thing leads to the next: for whoever has taken the name off him, and less so for one he has beaten
   get goesOn() {
-    return this.named && rnd() < this.given(N.then);
+    return (this.named || this.hard) && rnd() < this.given(N.then);
   }
 
   // the blow that comes after something else: he walks up, and it has its light like any other
@@ -451,6 +485,7 @@ export class Hui extends Self {
   choose() {
     const L = this.by(N.moves);
     if (this.phase === 3) return this.last === 'lan' ? 'zhua' : 'lan';
+    if (this.phase === 1 && this.strict && !this.owes_) return N.hard.order[this.turn_n % N.hard.order.length];
     if (!this.begun) {
       this.begun = 1;
       return 'zheng';
@@ -564,7 +599,27 @@ export class Hui extends Self {
     yield* this.speak();
     this.toSay = 'first';
     if (p.dead) return void this.next(1);
-    this.stagger(N.named);
+    this.stagger(this.hard ? N.hard.open : N.named);
+  }
+
+  // 挑战: is this the blade that takes it off him. The two strokes of one move are one
+  proven() {
+    if (!this.strict) return true;
+    if (!OWN.includes(this.last) || this.proofAt === this.turn_n) return false;
+    this.proofAt = this.turn_n;
+    if (++this.proofs < N.hard.proofs) return this.fray();
+    this.proofs = 0;
+    return true;
+  }
+
+  // it has cracked, and still holds. -> false
+  fray() {
+    const g = this.g;
+    g.sfx('snag');
+    g.fx.ink(this.x, this.y + 250, 9, 300);
+    g.fx.petals(this.x, this.y + 250, 7, [[0.03, 0.03, 0.04, 1]], 380, 0);
+    this.refuse('裂', this.h + 90, 0.4);
+    return false;
   }
 
   // they have come to cross blades: she need not have wanted it. It costs nothing, and it cannot be lost
@@ -630,8 +685,11 @@ export class Hui extends Self {
     const k = this.scene;
     super.onParry(p, fine);
     if (this.over) return;
-    if (this.phase === 1) this.unname();
-    else if (k === 'tai') this.lost(k);
+    if (this.phase === 1) {
+      if (!this.proven()) return;
+      if (this.strict && this.named) this.stagger(N.hard.open);
+      else this.unname();
+    } else if (k === 'tai') this.lost(k);
   }
 
   onPass(p, a) {
@@ -749,7 +807,7 @@ export class Hui extends Self {
     this.vx = 0;
     yield* this.speak();
     if (this.broken.size > 2) {
-      this.stagger(N.guard.open);
+      this.stagger(this.hard ? N.hard.open : N.guard.open);
       return;
     }
     this.next(0.5);
