@@ -1,3 +1,5 @@
+import { connectedPad } from './controller.js';
+
 // The display clock only owns automatic playback. Tools still drive tick,
 // advance and render by hand. All timestamps here are RAF milliseconds.
 const elapsed = (now, last) => Math.min(0.05, Math.max(0, now - (last ?? now)) / 1000);
@@ -71,8 +73,9 @@ export class Display {
       if (!this.due(now, 30)) return this.request();
       if (this.dirty) g.render(0);
       this.dirty = false;
-      if ([...(navigator.getGamepads?.() || [])].some((p) => p?.connected)) {
-        g.input.poll();
+      const pad = connectedPad(g.input.controller?.index);
+      if (pad) {
+        g.input.poll(pad);
         this.request();
       }
       return;

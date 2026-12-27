@@ -3,6 +3,7 @@
 import { spans } from './talk.js';
 import { Live, DARK } from './live/live.js';
 import CSS from './film.css';
+import { labels } from './controller.js';
 
 export class Film {
   constructor(g) {
@@ -71,7 +72,7 @@ export class Film {
     this.el.classList.toggle('live', !!F.live);
     this.skip = document.createElement('div');
     this.skip.className = 'skip';
-    this.skipDevice = null;
+    this.skipDevice = undefined;
     this.el.append(this.skip);
     this.el.classList.add('on');
     if (F.music) g.snd.music(null);
@@ -130,9 +131,10 @@ export class Film {
     }
     this.key -= real;
     const h = g.input.h;
-    if (this.skipDevice !== g.input.device) {
-      this.skipDevice = g.input.device;
-      this.skip.innerHTML = this.skipDevice === 'pad' ? '按住<kbd>View</kbd>跳过' : '按住<kbd>Enter</kbd>跳过';
+    const key = labels(g.input)?.skip || 'Enter';
+    if (this.skipDevice !== key) {
+      this.skipDevice = key;
+      this.skip.innerHTML = '<span>按住</span><kbd>' + key + '</kbd>跳过';
     }
     this.hold = h.ok || h.pause || g.input.pad.view ? this.hold + real : 0;
     this.skip.classList.toggle('on', this.key > 0 || this.hold > 0);

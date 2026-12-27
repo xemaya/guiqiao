@@ -5,6 +5,7 @@ import dingLevel from '../../src/dreams/ding/level.js';
 import { CLASSIC, CLEAR } from '../../src/detail.js';
 import { seed } from '../../src/util.js';
 import { TUNE as T } from '../../src/combat/tuning.js';
+import { labels, padKeys } from '../../src/controller.js';
 
 const $ = (s) => document.querySelector(s);
 const rooms = [
@@ -54,8 +55,8 @@ class Practice extends Game {
       <div class="settings"><button id="detail" aria-pressed="true" title="切换原版和清晰画面，保持当前战斗">Q　清晰</button><button id="mute">M　静音</button><button id="levels">成长试算</button><button id="reset">R　重来</button><button id="pause">Esc　暂停</button></div>
       <div class="stats"><span id="life"></span><b id="breath"></b></div>
       <div class="note"><span id="instruction"></span></div>
-      <footer><kbd>A D</kbd>移动 <kbd>W</kbd>跳 <kbd>J</kbd>斩与格 <kbd>↓ J</kbd>蓄力 <kbd>K</kbd>穿 <kbd>L</kbd>归鞘 <kbd>H</kbd>药</footer>
-      <div id="sheet" hidden><div><h2></h2><p>白光用斩　红光迎穿　空心圈斩回<br>手柄 X 斩　B 穿　Y 归鞘　下＋X 蓄力　按下右摇杆自动化蝶</p>
+      <footer></footer>
+      <div id="sheet" hidden><div><h2></h2><p></p>
       <button id="resume">继续</button><button id="again">R　重来</button></div></div>`;
     document.body.append(deck);
     this.ui.title.innerHTML = '';
@@ -173,7 +174,7 @@ class Practice extends Game {
       this.waitForU = true;
     }
     $('#sheet').hidden = true;
-    $('#instruction').textContent = rooms[index][1];
+    this.instructions();
     this.roomButtons.forEach((b, i) => b.classList.toggle('active', i === index));
     $('#levels').textContent = this.boost ? '恢复初始数值' : '成长试算';
     $('#levels').title = 'G 切换并重开本场。标准 100 / 100，试算 120 / 130。';
@@ -183,6 +184,36 @@ class Practice extends Game {
     this.ui.pops.innerHTML = '';
     if (trial) for (let f = 0; f < 14; f++) super.update(1 / 60);
     this.gauges(0, 0);
+  }
+
+  instructions() {
+    const keys = labels(this.input),
+      pad = padKeys(this.input);
+    this.caps = keys;
+    const guide = rooms[this.current][1];
+    $('#instruction').textContent = keys ? guide.replace(/\b[JKLUH]\b/g, (k) => keys[k]) : guide;
+    const list = keys
+      ? ['↔', keys.Space, keys.J, '↓ ' + keys.J, keys.K, keys.L, keys.H, keys.U]
+      : ['A D', 'W', 'J', '↓ J', 'K', 'L', 'H', 'U'];
+    this.deck.querySelector('footer').innerHTML = ['移动', '跳', '斩与格', '蓄力', '穿', '归鞘', '药', '化蝶']
+      .map((s, i) => '<kbd>' + list[i] + '</kbd>' + s)
+      .join(' ');
+    $('#sheet p').innerHTML =
+      '白光用斩　红光迎穿　空心圈斩回<br>' +
+      pad.name +
+      '　' +
+      pad.Space +
+      ' 跳　' +
+      pad.J +
+      ' 斩　' +
+      pad.K +
+      ' 穿　' +
+      pad.L +
+      ' 归鞘　↓ + ' +
+      pad.J +
+      ' 蓄力　' +
+      pad.U +
+      ' 化蝶';
   }
 
   enemy() {
@@ -216,6 +247,7 @@ class Practice extends Game {
   }
 
   stopRoom(label) {
+    this.instructions();
     this.mode = 'pause';
     this.combat.queued = 0;
     this.combat.audio.pause();
@@ -240,6 +272,7 @@ class Practice extends Game {
   }
 
   gauges(real, dt) {
+    if (this.deck && this.caps !== labels(this.input)) this.instructions();
     super.gauges(real, dt);
     const p = this.player;
     const hp = '血 ' + Math.ceil(p.hp) + ' / ' + p.maxHp;

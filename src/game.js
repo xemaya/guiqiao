@@ -93,6 +93,14 @@ export class Game {
     this.input = new Input(
       (k, w) => this.key(k, w),
       () => !!this.menu.btns,
+      this.book,
+      () => {
+        this.ui.titleScreen?.sync();
+        if (this.mode === 'pause') {
+          const guide = this.ui.stat.querySelector('.combatGuide');
+          if (guide) guide.innerHTML = this.flow.pauseGuide();
+        }
+      },
     );
     this.player = new Player(this);
     this.combat = new Combat(this);
@@ -152,6 +160,7 @@ export class Game {
 
   // ---- into a dream. at: { x, y } or its beginning; hold: the first lesson waits until she has appeared
   load(id, at, hold) {
+    this.input.haptics?.stop();
     const D = dreamOf(id),
       lv = D.level(),
       lost = lostBefore(D),
@@ -389,6 +398,7 @@ export class Game {
 
   // ---- how the world answers her
   onDash(p) {
+    if (p.ctl) this.input.haptics?.play('dash');
     this.sfx('dash', p.dashN);
     this.v.ab = Math.max(this.v.ab, 0.35);
     this.shake(0, -p.d[0] * 10, -p.d[1] * 10);
@@ -544,6 +554,7 @@ export class Game {
   }
 
   onDeath() {
+    this.input.haptics?.stop();
     this.stat.deaths++;
     if (this.bossFoe) this.tries++;
     this.slow = 1.1;
@@ -564,6 +575,7 @@ export class Game {
   }
   set mode(value) {
     if (value === this._mode) return;
+    if (this._mode) this.input?.haptics?.stop();
     this._mode = value;
     if (value === 'title' && !this.book.end) {
       // The portrait no longer ticks a hidden level. Do not carry the
@@ -601,6 +613,7 @@ export class Game {
       p = this.player;
     this.input.poll();
     if (this.mode === 'pause') return;
+    if (this.mode === 'play') this.input.haptics?.advance(real);
     // an old slip is held up: the water goes on, and nothing else does
     if (this.mode === 'play' && this.talk.read(real)) {
       this.t += real;

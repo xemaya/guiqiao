@@ -201,6 +201,7 @@ export class Butterfly {
     }
     this.power = s;
     this.combat.audio.play('seal');
+    g.input?.haptics?.play('seal');
     g.freeze = 0; // contact hold is part of this sequence, not an extra stun after it
     g.player.rig.play('huadie-click', MOVES.click);
     g.player.rig.update(0, this.exit[0], this.base, this.face, 'sh2');
@@ -276,7 +277,11 @@ export class Butterfly {
     if (old < CHARGE && t >= CHARGE) this.combat.audio.play('wing');
     for (const line of this.trails) {
       if (old < line.cue && t >= line.cue) this.combat.audio.play(line.sound, line.index);
-      if (old + 1e-9 < line.at && t + 1e-9 >= line.at) this.cuts++;
+      if (old + 1e-9 < line.at && t + 1e-9 >= line.at) {
+        this.cuts++;
+        // Use actual crossings, including a shorter approach near a wall.
+        g.input?.haptics?.play(this.cuts === 1 ? 'light' : this.cuts === 2 ? 'return' : 'heavy');
+      }
     }
     // Only the attack samples fall quiet before the latch. The score keeps playing.
     if (old < ARRIVAL + 0.092 && t >= ARRIVAL + 0.092) this.combat.audio.seat();

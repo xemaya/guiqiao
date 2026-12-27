@@ -1,5 +1,6 @@
 // The way through the game: title, into a dream, out of it, the next one, the last page. Nothing here knows how anybody fights.
 import { Title } from './opening/menu.js';
+import { labels } from './controller.js';
 import { flasks } from './ease.js';
 import { strips } from './talk.js';
 import { OPENING, woke, letter } from './story.js';
@@ -265,6 +266,27 @@ export class Flow {
   }
 
   // ---- inside a dream
+  pauseGuide() {
+    const g = this.g,
+      p = g.player,
+      combat = g.combat;
+    const pad = labels(g.input);
+    const J = pad?.J || 'J',
+      K = pad?.K || 'K',
+      L = pad?.L || 'L',
+      U = pad?.U || 'U';
+    return [
+      '生命 ' + Math.ceil(p.hp) + ' / ' + p.maxHp + '　气 ' + Math.floor(p.mp) + ' / ' + p.maxMp,
+      K + ' 穿行耗一格　迎红退气　白光按 ' + J + ' 格挡回气',
+      (g.challenge ? '挑战　等收招再破刃' : J + ' 四连破刃') + '　' + L + ' 归鞘断痕',
+      combat.hasHeavy ? '地面 ↓ + ' + J + ' 蓄力重击　破刃后蓄满追击' : '',
+      combat.hasButterfly ? U + ' 化蝶　按一次连穿三次，自动归鞘' : '',
+      pad ? pad.Space + ' 跳跃　' + pad.H + ' 喝药　' + pad.accept + ' 确认　' + pad.back + ' 返回' : '',
+    ]
+      .filter(Boolean)
+      .join('<br>');
+  }
+
   pause() {
     const g = this.g,
       s = g.ui.stat;
@@ -273,19 +295,9 @@ export class Flow {
     g.combat.audio.pause();
     g.snd.duck(true);
     s.classList.add('on');
-    const p = g.player,
-      combat = g.combat;
-    const guide = [
-      '生命 ' + Math.ceil(p.hp) + ' / ' + p.maxHp + '　气 ' + Math.floor(p.mp) + ' / ' + p.maxMp,
-      'K 穿行耗一格　迎红退气　白光按 J 格挡回气',
-      g.challenge ? '挑战　先避锋芒，等首领收招再破刃' : 'J 四连破刃　L 归鞘断痕',
-      combat.hasHeavy ? '地面 ↓ + J 蓄力重击　破刃后蓄满追击' : '',
-      combat.hasButterfly ? 'U 化蝶　按一次连穿三次，自动归鞘　手柄按下右摇杆发动' : '',
-    ]
-      .filter(Boolean)
-      .join('<br>');
+    const guide = this.pauseGuide();
     s.innerHTML = `<section><h2>歇</h2><p class="combatGuide">${guide}</p><div class="menu" style="margin-top:5vh;display:grid;gap:.8em;justify-items:center">${button('r', '继续')}${g.lesson ? button('s', '跳过学步') : button('c', '回到上一处白纸')}${button('t', '回到开头')}</div></section>`;
-    g.menu.open([...s.querySelectorAll('button')], (a) => {
+    const leave = (a) => {
       s.classList.remove('on');
       g.snd.duck(false);
       g.mode = 'play';
@@ -293,7 +305,8 @@ export class Flow {
       if (a === 'c') this.wake();
       if (a === 's') this.learnt();
       if (a === 't') this.home();
-    });
+    };
+    g.menu.open([...s.querySelectorAll('button')], leave, { back: () => leave('r') });
   }
 
   store() {

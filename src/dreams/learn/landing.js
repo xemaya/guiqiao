@@ -12,8 +12,7 @@ const BORN = 1.97,
   ASK = 0.42,
   AGAIN = 2.36,
   AFTER = 0.95;
-const TELL = { k: [['L'], '归鞘'] },
-  PAD = { k: [['Y'], '归鞘'] };
+const TELL = { k: [['L'], '归鞘'] };
 const LIGHT = [0.45, 0.93, 1, 1],
   GOLD = [1, 0.74, 0.33, 1];
 const roost = [
@@ -113,7 +112,7 @@ export class Landing {
         if (this.st === 'last') {
           if (this.t >= AFTER) return this.out();
         } else {
-          g.hintNow = this.t >= ASK ? (g.input.device === 'pad' ? PAD : TELL) : null;
+          g.hintNow = this.t >= ASK ? TELL : null;
           if (this.t >= AGAIN || (this.requested && this.t >= 0.54)) this.push();
         }
       }

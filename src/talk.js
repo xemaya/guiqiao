@@ -2,6 +2,7 @@
 // Who speaks: me = 蝶, it = the one across from her, or the name somebody goes by in the dream's beats (beats.js): zhu, yin, qin.
 // Three ways to say a thing: start() stops her and waits; road() goes along while she walks; bark() is thrown out in the middle of a fight.
 import CSS from './talk.css';
+import { labels } from './controller.js';
 import { WASHED, TO } from './story.js';
 export const spans = (s, gap = 0.055, d0 = 0) => {
   let n = 0;
@@ -18,7 +19,7 @@ export const spans = (s, gap = 0.055, d0 = 0) => {
 const PACE = { zhu: 0.045, yin: 0.085, qin: 0.065, fei: 0.026, chen: 0.12 };
 const TURN = '<kbd>J</kbd> 往下　<kbd>Enter</kbd> 跳过',
   SKIP = '<kbd>Enter</kbd> 跳过',
-  putKey = (pad) => '<div class="put"><kbd>' + (pad ? 'X' : 'J') + '</kbd> 收起</div>',
+  putKey = (pad) => '<div class="put"><kbd>' + (pad?.J || 'J') + '</kbd> 收起</div>',
   HELD = 0.35; // the blow that found the slip must not put it back as well
 
 export class Talk {
@@ -215,13 +216,13 @@ export class Talk {
   }
 
   prompts(skipOnly) {
-    this.pad = this.g.input?.device === 'pad';
-    const skip = this.pad ? '<kbd>View</kbd> 跳过' : SKIP;
-    this.turn.innerHTML = skipOnly ? skip : this.pad ? '<kbd>X</kbd> 往下　' + skip : TURN;
+    this.pad = labels(this.g.input);
+    const skip = this.pad ? '<kbd>' + this.pad.skip + '</kbd> 跳过' : SKIP;
+    this.turn.innerHTML = skipOnly ? skip : this.pad ? '<kbd>' + this.pad.J + '</kbd> 往下　' + skip : TURN;
   }
 
   update(real) {
-    if ((this.on || this.along) && this.pad !== (this.g.input?.device === 'pad')) this.prompts(!!this.along);
+    if ((this.on || this.along) && this.pad !== labels(this.g.input)) this.prompts(!!this.along);
     if (this.on) {
       this.t += real;
       if (this.t > this.hold) this.next();
@@ -238,7 +239,7 @@ export class Talk {
 
   // an old slip. It is held up as soon as nobody is in the way; then everything stands still until she puts it back (J)
   slip(s) {
-    this.bam.innerHTML = `<div class="leaf">${strips(s)}</div>${putKey(this.g.input?.device === 'pad')}`;
+    this.bam.innerHTML = `<div class="leaf">${strips(s)}</div>${putKey(labels(this.g.input))}`;
     this.waits = !this.g.fast || this.g.slowTalk;
     this.reading = false;
   }

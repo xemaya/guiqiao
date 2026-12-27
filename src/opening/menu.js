@@ -4,18 +4,13 @@ import { HAN } from '../util.js';
 import { ORDER, placeOf, dreamOf } from '../dreams/index.js';
 import { CLASSIC, CLEAR } from '../detail.js';
 import { OPENING } from '../story.js';
+import { padKeys } from '../controller.js';
 
 const act = (id, label, value = '', aria = '') =>
   `<button type="button" data-a="${id}"${aria ? ` aria-label="${aria}"` : ''}><span>${label}</span>${value ? `<small>${value}</small>` : ''}</button>`;
 const digits = (i) => '第' + HAN[i + 1] + '章';
-const keys = [
-  ['A D', '左摇杆', '移动'],
-  ['W', 'A', '跳跃'],
-  ['J', 'X', '斩击 · 迎白光格挡'],
-  ['K', 'B', '耗气穿行 · 留下刀痕'],
-  ['L', 'Y', '归鞘 · 斩断沿途之物'],
-  ['H', 'LB', '喝药'],
-];
+const layouts = ['auto', 'ps5', 'standard'];
+const intensity = ['关', '轻', '标准'];
 
 export class Title {
   constructor(flow) {
@@ -70,20 +65,55 @@ export class Title {
   }
 
   guide() {
-    const list = [...keys],
-      save = this.g.save.game;
-    if (save.combat?.heavy) list.push(['S J', '摇杆下 + X', '蓄力重击']);
-    if (save.combat?.butterfly) list.push(['U', 'RS', '化蝶']);
+    const { input, save } = this.g;
+    const pad = padKeys(input);
+    const list = [
+      ['A D', '左摇杆', '移动'],
+      ['W / 空格', pad.Space, '跳跃'],
+      ['J', pad.J, '斩击 · 迎白光格挡'],
+      ['K', pad.K, '耗气穿行 · 留下刀痕'],
+      ['L', pad.L, '归鞘 · 斩断沿途之物'],
+      ['H', pad.H, '喝药'],
+    ];
+    if (save.game.combat?.heavy) list.push(['S J', '↓ + ' + pad.J, '蓄力重击']);
+    if (save.game.combat?.butterfly) list.push(['U', pad.U, '化蝶']);
     return `<div class="commandList">
-      <div><small>键盘</small><small>手柄</small></div>
+      <div><small>键盘</small><small>${pad.name}</small></div>
       ${list.map(([k, p, word]) => `<div><b>${k}</b><b>${p}</b><span>${word}</span></div>`).join('')}
     </div>`;
+  }
+
+  controller() {
+    const pad = padKeys(this.g.input);
+    const lines = [
+      [pad.K, '穿行', pad.L, '归鞘'],
+      [pad.J, '斩与格', pad.Space, '跳跃'],
+      [pad.H, '喝药', pad.U, '化蝶'],
+    ];
+    return (
+      act('layout', '按键布局', '自动') +
+      act('rumble', '震动', '标准') +
+      act('preview', '试震', '未连接') +
+      '<div class="padSheet">' +
+      lines
+        .map(
+          (row) =>
+            '<div>' +
+            row.map((v, i) => (i % 2 ? '<span>' + v + '</span>' : '<kbd>' + v + '</kbd>')).join('') +
+            '</div>',
+        )
+        .join('') +
+      '</div><div class="padHelp">' +
+      (this.g.input.ps5 ? 'Options 暂停　触摸板或 Create 跳过' : '按下右摇杆发动化蝶') +
+      '</div>'
+    );
   }
 
   settings() {
     return (
       act('sound', '声音', '开') +
       act('quality', '画面', '清晰') +
+      act('controller', '手柄', '自动') +
       act('counts', '穿行次数', this.g.book.showDashes ? '开' : '关') +
       act('challenge', '难度', this.g.challenge ? '挑战' : '普通') +
       '<div class="difficultyNote">' +
@@ -97,27 +127,30 @@ export class Title {
     const g = this.g,
       e = this.root;
     this.page = page;
+    this.displayed = padKeys(g.input);
     e.classList.toggle('leafOpen', page !== 'home');
-    const headings = { guide: '招式', options: '设置', chapters: '选章' };
+    const headings = { guide: '招式', options: '设置', chapters: '选章', controller: '手柄' };
     const contents =
       page === 'guide'
         ? this.guide()
-        : page === 'options'
-          ? this.settings()
-          : page === 'chapters'
-            ? (g.save.game.learnt ? act('learn', '学步', '序幕') : '') + this.chapters()
-            : '';
+        : page === 'controller'
+          ? this.controller()
+          : page === 'options'
+            ? this.settings()
+            : page === 'chapters'
+              ? (g.save.game.learnt ? act('learn', '学步', '序幕') : '') + this.chapters()
+              : '';
     const leaf =
       page === 'home'
         ? this.home()
         : `<section class="titleLeaf subLeaf ${page}">
       <h2>${headings[page]}</h2><div class="inkList">${contents}${act('back', '返回')}</div></section>`;
-    const footer = `<div class="guideKeys"><span class="kb"><kbd>↑</kbd><kbd>↓</kbd> 选择　<kbd>Enter</kbd> 确认</span><span class="pad"><kbd>↕</kbd> 选择　<kbd>A</kbd> 确认</span></div>`;
+    const footer = `<div class="guideKeys"><span class="kb"><kbd>↑</kbd><kbd>↓</kbd> 选择　<kbd>Enter</kbd> 确认</span><span class="pad"><kbd>↕</kbd> 选择　<kbd>${this.displayed.accept}</kbd> 确认${page !== 'home' ? '　<kbd>' + this.displayed.back + '</kbd> 返回' : ''}</span></div>`;
     e.innerHTML = leaf + footer;
     const buttons = [...e.querySelectorAll('button')];
     const back = () => {
       g.sfx('slip');
-      this.show('home', page);
+      this.show(page === 'controller' ? 'options' : 'home', page);
     };
     g.menu.open(
       buttons,
@@ -128,9 +161,9 @@ export class Title {
           this.show(a);
           return;
         }
-        if (page === 'options') {
+        if (page === 'options' || page === 'controller') {
           this.toggle(a);
-          this.show('options', a);
+          this.show(page, a);
           return;
         }
         this.flow.begin(a);
@@ -146,8 +179,24 @@ export class Title {
 
   sync() {
     this.root.classList.toggle('usesPad', this.g.input.device === 'pad');
-    if (this.page !== 'options') return;
+    const { input, menu } = this.g;
+    if (menu.btns && this.displayed !== padKeys(input)) return this.show(this.page, menu.btns[menu.sel]?.dataset.a);
+    if (this.page !== 'options' && this.page !== 'controller') return;
+    const h = input.haptics;
+    const profile = input.profile === 'auto' ? '自动' : input.ps5 ? 'PS5' : '通用';
     const state = {
+      controller: input.ps5 ? 'PS5' : profile,
+      layout: input.profile === 'auto' && input.controller ? '自动 · ' + (input.ps5 ? 'PS5' : '通用') : profile,
+      rumble: intensity[h.level],
+      preview: !input.controller
+        ? '未连接'
+        : !h.level
+          ? '已关闭'
+          : h.failed
+            ? '请重试'
+            : h.available
+              ? '就绪'
+              : '暂不支持',
       sound: this.g.snd.muted ? '关' : '开',
       counts: this.g.book.showDashes ? '开' : '关',
       challenge: this.g.challenge ? '挑战' : '普通',
@@ -162,6 +211,18 @@ export class Title {
 
   toggle(kind) {
     const g = this.g;
+    if (kind === 'layout') {
+      const i = layouts.indexOf(g.input.profile);
+      g.input.layout(layouts[(i + 1) % layouts.length]);
+      g.save.keep();
+    }
+    if (kind === 'rumble') {
+      const h = g.input.haptics;
+      h.stop();
+      g.book.rumble = (h.level + 2) % 3;
+      g.save.keep();
+    }
+    if (kind === 'preview') g.input.haptics.play('test');
     if (kind === 'sound') g.key('mute');
     if (kind === 'counts') {
       g.book.showDashes = !g.book.showDashes;

@@ -102,6 +102,7 @@ export class Sheath {
     p.rig.play('click', MOVES.click);
     p.rig.perform(p, 0);
     g.sfx('click', this.hits.length);
+    if (this.manual) g.input?.haptics?.play('click', this.hits.length || this.told ? this.n : 0);
     g.freeze = 0;
     g.v.flash = big ? 0.5 : 0.25;
     g.shake(big ? 14 : 6);

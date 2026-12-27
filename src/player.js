@@ -1060,6 +1060,7 @@ export class Player {
       this.hang = 0.3;
       this.airAtk = 3;
     }
+    g.input?.haptics?.play(fine ? 'precise' : 'parry');
     this.rig.play('guard', MOVES.guard);
     this.rig.perform(this, 0);
     const { hF, tip } = this.rig.j;
@@ -1119,6 +1120,7 @@ export class Player {
     this.hp -= dmg;
     const g = this.g;
     g.stat.hurt += dmg;
+    if (dmg > 0) g.input?.haptics?.play('hurt');
     this.to('hurt');
     this.hurtFlag = true;
     this.hurtT = T.hurtT;

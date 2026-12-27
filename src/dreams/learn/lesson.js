@@ -7,15 +7,14 @@ import { TUNE } from '../../combat/tuning.js';
 import { Figure } from '../../figure.js';
 import { FOES } from '../../foes/index.js';
 import { SWORD } from './place.js';
+import { labels } from '../../controller.js';
 
 const GO = { k: [['D'], '往前走'] },
   LIGHT = [0.35, 0.9, 1, 1],
   SHADE = [0.05, 0.3, 0.38, 0], // the same figure where the world is as bright as she is: a shadow, it gives no light
   LEAST = 34, // more than the hardest blow at the bridge
   BACK = 0.9, // seconds until those who fell lie there again
-  SAY = ['', '一', '两', '三'],
-  // the same keys on a pad. Up and down only ever stand beside another key there: they are which way she goes
-  PAD = { J: 'X', K: 'B', L: 'Y', W: 'A' };
+  SAY = ['', '一', '两', '三'];
 // show: [seconds, painting, x0, y0, x1, y1, which key lights up, seam it leaves, turn]
 const dummy = (Kind) =>
   class extends Kind {
@@ -105,7 +104,7 @@ const LESSONS = [
     name: '跳',
     keys: [['W'], '空中再按', ['W'], '按住滑翔'],
     line: 'A D 走，W 或空格跳。跳两次，第二下按住不放，张翅滑过去',
-    pad: { line: '左摇杆走，A 跳。跳两次，第二下按住不放，张翅滑过去' },
+    pad: (pad) => ({ line: '左摇杆走，' + pad.Space + ' 跳。跳两次，第二下按住不放，张翅滑过去' }),
     goal: (L) => L.g.player.x > 1210 && L.g.player.ground,
     show: [
       [0.8, 'run', 180, 0, 500, 0, -1],
@@ -163,7 +162,7 @@ const LESSONS = [
     lock: [3990, 5380],
     name: '界',
     keys: [['W', 'D', 'K'], '', ['S', 'D', 'K'], '', ['L'], '归鞘'],
-    pad: { keys: [['↗', 'B'], '', ['↘', 'B'], '', ['Y'], '归鞘'] },
+    pad: (pad) => ({ keys: [['↗', pad.K], '', ['↘', pad.K], '', [pad.L], '归鞘'] }),
     line: '两道刀痕，加上你站的地方，圈成一个界。一次圈断三个',
     ring: 1,
     least: 3,
@@ -264,9 +263,10 @@ export class Learn {
   sign() {
     const L = this.L,
       g = this.g;
-    this.device = g.input.device;
-    const keys = L.keys.map((q) => (Array.isArray(q) ? q.map((k) => PAD[k] || k) : q));
-    g.ui.lesson(this.device === 'pad' ? { ...L, keys, ...L.pad } : L, this.i, LESSONS.length);
+    const pad = (this.device = labels(g.input));
+    // W is jump here. The diagonal demonstration supplies the directions separately.
+    const keys = pad && L.keys.map((q) => (Array.isArray(q) ? q.map((k) => (k === 'W' ? pad.Space : pad[k] || k)) : q));
+    g.ui.lesson(pad ? { ...L, keys, ...L.pad?.(pad) } : L, this.i, LESSONS.length);
     if (this.n) g.ui.lessonDots(this.n);
   }
 
@@ -274,7 +274,8 @@ export class Learn {
   ask(k) {
     const { ui, input } = this.g;
     ui.press(k); // red for K, whatever that key is called on a pad
-    if (input.device === 'pad') ui.prs.querySelector('kbd').textContent = PAD[k];
+    const pad = labels(input);
+    if (pad) ui.prs.querySelector('kbd').textContent = pad[k];
   }
 
   // whoever is still asleep stays where he is
@@ -399,7 +400,7 @@ export class Learn {
     if (this.frozen) {
       // With combat time stopped there may never be another step until
       // the right button is pressed. Refresh the paused keycap here too.
-      if (this.device !== this.g.input.device) {
+      if (this.device !== labels(this.g.input)) {
         this.sign();
         this.ask(this.frozen === 'parry' ? 'J' : 'K');
         if (this.frozen === 'parry') this.g.ui.lessonKey(0);
@@ -443,7 +444,7 @@ export class Learn {
       this.finish();
       return;
     }
-    if (!g.seq && this.device !== g.input.device) this.sign();
+    if (!g.seq && this.device !== labels(g.input)) this.sign();
     // the ink is gone and it was not enough: how many it was, and how many it takes
     if (this.few && !g.seq) {
       g.sfx('empty');

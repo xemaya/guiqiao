@@ -261,6 +261,41 @@
   text-shadow: 0 1px 4px #fff9ef;
   white-space: nowrap;
 }
+#ui .inkTitle .padSheet {
+  margin-top: 1.6vh;
+  width: min(72vw, max(42vh, 16em));
+  color: var(--charcoal);
+  border-block: 1px solid #76645940;
+  font: 600 clamp(14px, 2.1vh, 26px) / 1.4 var(--song);
+  padding-block: .48em;
+}
+#ui .padSheet div {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr 1fr 1.1fr;
+  align-items: center;
+  min-height: 4.5vh;
+}
+#ui .inkTitle .padSheet span {
+  text-align: left;
+  padding-left: .6em;
+  white-space: nowrap;
+}
+#ui .inkTitle .padSheet kbd {
+  justify-self: end;
+  min-width: 2.35em;
+  padding: .08em .2em;
+  border: 1px solid #8e504655;
+  border-radius: .3em;
+  background: #fffbf0a6;
+  color: #8f3022;
+  font: 600 1em/1.4 system-ui, sans-serif;
+  box-shadow: none;
+}
+#ui .inkTitle .padHelp {
+  margin-top: 1.2vh;
+  color: #6a4637;
+  font: 600 clamp(12px, 1.8vh, 21px) / 1.45 var(--song);
+}
 #ui .inkTitle .commandList {
   margin-bottom: 1.5vh;
   min-width: min(38vw, 53vh);
@@ -279,6 +314,11 @@
     'Songti SC',
     serif;
   color: #8f3022;
+}
+#ui .commandList b:nth-child(2) {
+  font-family: system-ui, var(--song);
+  font-size: 1em;
+  white-space: nowrap;
 }
 #ui .commandList span {
   padding-left: 1em;

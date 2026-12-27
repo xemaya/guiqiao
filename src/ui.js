@@ -3,7 +3,7 @@ import { vitals, vial, qiBrush, endAt } from './vitals.js';
 import { TUNE, isBroken } from './combat/tuning.js';
 import CSS from './ui.css';
 import OPENING from './opening/style.css';
-const buttons = { J: 'X', K: 'B', L: 'Y', H: 'LB', U: 'RS', W: '↑', S: '↓', A: '←', D: '→', 'A/D': '←/→', Space: 'A' };
+import { labels } from './controller.js';
 
 function guardCue(b, rule) {
   if (!b.g?.challenge) return rule.answer;
@@ -120,13 +120,13 @@ export class UI {
         this.card.classList.remove('on');
       }
     }
-    const pad = this.g.input.device === 'pad';
+    const pad = labels(this.g.input);
     if (this.pad !== pad) {
       this.pad = pad;
       this.iconWidth = undefined;
-      this.dashKey.textContent = pad ? 'B' : 'K';
-      this.drinkKey.textContent = pad ? 'LB' : 'H';
-      this.ultKey.textContent = pad ? 'RS' : 'U';
+      this.dashKey.textContent = pad?.K || 'K';
+      this.drinkKey.textContent = pad?.H || 'H';
+      this.ultKey.textContent = pad?.U || 'U';
     }
     const inkFlash = (this.g.v?.ink || 0) > 0.5;
     if (inkFlash !== this.inkFlash) {
@@ -203,7 +203,7 @@ export class UI {
       const ratio = down ? b.stunT / (b.breakTime || 2.3) : rule ? b.left / rule.n : (duel?.ratio ?? b.poise / b.need);
       this.bladeValue.style.transform = 'scaleX(' + Math.max(0, Math.min(1, ratio)) + ')';
       this.blade.classList.toggle('broken', down);
-      const label = down ? (b.payoff && combat.hasHeavy ? (pad ? '破刃　↓ X' : '破刃　↓ J') : '破刃') : '';
+      const label = down ? (b.payoff && combat.hasHeavy ? '破刃　↓ ' + (pad?.J || 'J') : '破刃') : '';
       if (this.bladeLabel.textContent !== (rule || duel ? '' : label))
         this.bladeLabel.textContent = rule || duel ? '' : label;
       const part = rule && !down ? rule.n : duel?.parts || 1;
@@ -222,7 +222,7 @@ export class UI {
               : '追击'
           : guardCue(b, rule)
         : duel?.cue || '';
-      const cue = pad && instruction ? instruction.replace(/\b[JKLUHWSAD]\b/g, (k) => buttons[k]) : instruction;
+      const cue = pad && instruction ? instruction.replace(/\b[JKLUHWSAD]\b/g, (k) => pad[k]) : instruction;
       if (this.wardName.textContent !== name) this.wardName.textContent = name;
       if (this.wardCue.textContent !== cue) this.wardCue.textContent = cue;
       this.boss.classList.toggle('openGuard', !!(rule || duel) && down);
@@ -324,7 +324,7 @@ export class UI {
     // Stage asks again on every world step, even after Talk hid the hint.
     const talk = this.g.talk;
     if (talk?.on || (talk?.along && !h?.besideSpeech) || talk?.reading || this.g.bossFoe?.st === 'intro') h = null;
-    const pad = this.g.input?.device === 'pad';
+    const pad = labels(this.g.input);
     if (h === this.cur && this.promptPad === pad) return;
     this.promptPad = pad;
     this.cur = h;
@@ -336,7 +336,7 @@ export class UI {
         s += Array.isArray(q)
           ? q.length === 2 && q[1] === ''
             ? `<span class="cue${q[0] === '红光' ? ' red' : q[0] === '白光' ? ' white' : ''}">${q[0]}</span>`
-            : q.map((k) => `<kbd>${pad ? buttons[k] || k : k}</kbd>`).join('')
+            : q.map((k) => `<kbd>${pad ? pad[k] || k : k}</kbd>`).join('')
           : `<i>${q}</i>`;
       this.hint.innerHTML = (h.big ? `<div class="big">${h.big}</div>` : '') + `<div class="row">${s}</div>`;
     }
@@ -348,7 +348,7 @@ export class UI {
     e.classList.toggle('on', !!L);
     this.lk = -1;
     if (!L) return;
-    e.innerHTML = `<h3>${L.name}</h3><div class="row">${L.keys.map((q) => (Array.isArray(q) ? `<span>${q.map((k) => `<kbd data-k="${k}">${k}</kbd>`).join('')}</span>` : `<i>${q}</i>`)).join('')}</div><p>${L.line}</p>${L.need ? '<p style="margin-top:1.4vh">' + '<b></b>'.repeat(L.need) + '</p>' : ''}<small>第${'一二三四五六'[i]}课，共${'一二三四五六'[n - 1]}课　按 ${this.g.input.device === 'pad' ? 'View / Select' : 'Enter'} 跳过这一课</small>`;
+    e.innerHTML = `<h3>${L.name}</h3><div class="row">${L.keys.map((q) => (Array.isArray(q) ? `<span>${q.map((k) => `<kbd data-k="${k}">${k}</kbd>`).join('')}</span>` : `<i>${q}</i>`)).join('')}</div><p>${L.line}</p>${L.need ? '<p style="margin-top:1.4vh">' + '<b></b>'.repeat(L.need) + '</p>' : ''}<small>第${'一二三四五六'[i]}课，共${'一二三四五六'[n - 1]}课　按 ${labels(this.g.input)?.skip || 'Enter'} 跳过这一课</small>`;
   }
 
   lessonKey(i) {
