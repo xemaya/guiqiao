@@ -116,7 +116,7 @@ test('普通短停不算破守，开破前已到阶段地板的窗可用时间�
   assert.deepEqual([c.phase, c.pct, c.excess, c.over, c.reason], [2, 52, 2, 270, 'timeout']);
 });
 
-test('试招实跑沿用同一玩家与种子，首试/重试、特殊条例分组，旧版拒绝冒充挑战版', async () => {
+test('试招实跑沿用同一玩家与种子，首试/重试、特殊条例分组，旧版拒绝冒充挑战版', async (t) => {
   const room = await arena();
   const run = (key, options) =>
     scan(
@@ -140,13 +140,57 @@ test('试招实跑沿用同一玩家与种子，首试/重试、特殊条例分�
   else {
     const hard = await run('shuang', { who: 'readU', seed: 20261225, mode: 'challenge' });
     const across = await run('nong', { mode: 'challenge', tries: 3, seed: 20261224, every: 6 });
-    assert.ok(across.windows.some((w) => w.gap > 900));
-    assert.ok(
-      across.windows.every((w) => w.damage > 0),
-      '弄影远处露出破绽时也会追过去',
-    );
+    assert.ok(across.windows.length && across.windows.every((w) => w.damage > 0), '弄影整场每次真破都有追击');
+    await t.test('弄影真破后离开目标范围，read 从左右两岸都会折返并在同一窗口近身命中', async () => {
+      for (const seed of [20261224, 20261226]) for (const side of [-1, 1]) await chaseAcross(room, side, seed);
+    });
     const lesson = await run('ge', { mode: 'challenge', who: 'idle', max: 50 });
     assert(lesson.total.hero.regained > 0 && !lesson.won && lesson.hp > 0);
     assert.ok(hard.windows.length && hard.windows.every((w) => w.over < 1e-6 && w.usable <= w.world + 1e-6));
   }
 });
+
+// The order of the puppets varies between JS engines. Set up the distance
+// with player inputs, independently of which puppet happens to flash first.
+async function chaseAcross(room, side, seed) {
+  const { g, b, bot } = await room.enter('nong', seed, 'challenge', 3);
+  const p = g.player,
+    answered = new Set();
+  // Draw the real sword to one bank. Dodge the puppets until the first
+  // successful parry, then turn the remaining white blades.
+  for (let f = 0; f < 1200 && !p.dead && !b.open; f++) {
+    bot.set(-side, 0);
+    for (const [actor, cue] of g.combat.tells) {
+      if (cue.red || cue.preparing || cue.left > 0.08 || answered.has(cue)) continue;
+      answered.add(cue);
+      const parry = actor === b || b.left < b.G.n;
+      bot.set(parry ? side : -side, 0);
+      g.key(parry ? 'atk' : 'dash');
+    }
+    g.update(1 / 60);
+  }
+  assert.ok(b.open && b.breachCount === 1 && !p.dead && !g.god, '需要真实破守');
+  // Cross the stage and spend any cut through the body before handing
+  // control to read. A remote sheath from the setup must not score.
+  const gap = () => side * (p.x - b.x);
+  const pending = () => p.seams.some((s) => s.hits.has(b));
+  for (let f = 0; f < 180 && b.open && (gap() < 970 || p.dashing); f++) {
+    bot.set(side, 0);
+    if (!g.seq && !p.dashing) {
+      if (pending()) g.key('sheath');
+      else if (p.canDash && gap() < 800) g.key('dash');
+    }
+    g.update(1 / 60);
+  }
+  assert.ok(b.open && gap() >= 970 && !g.targets().some((e) => !e.lamp), '交接时本体必须在选敌距离外');
+  assert.ok(!g.seq && !pending(), '没有准备阶段留下的命中');
+  const read = bot.tactics.hand({ key: 'nong', who: 'read', every: 6, drink: false });
+  for (let f = 0; f < 180 && b.open; f++) {
+    const hp = b.hp;
+    read.step(f);
+    if (!f) assert.equal(g.input.x, -side, '没有近处目标也要立即转向本体');
+    g.update(1 / 60);
+    if (b.open && b.hp < hp && p.atk?.hits?.has(b) && Math.abs(gap()) < 200) return;
+  }
+  assert.fail('read 未在本次破守结束前近身挥刀命中');
+}
