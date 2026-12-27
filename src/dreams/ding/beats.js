@@ -52,8 +52,9 @@ export default (S) => {
       zhu.follow(true);
     },
     update() {
-      // wherever the river is near, the lamp has to hang on the dial
-      const up = p.x > A - 440 && p.x < B + 90,
+      // A dash or a sheathed strike can still carry her back out of range
+      // while the scene waits for the bridge and she cannot move herself.
+      const up = (S.byId.sun.st === 'on' && !p.ctl) || (p.x > A - 440 && p.x < B + 90),
         [x, y] = sun.hub;
       if (up !== over) {
         over = up;

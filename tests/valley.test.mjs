@@ -135,6 +135,34 @@ test('光桥：灯没挂上过不去；挂上以后，站着不动会被影子�
   assert.ok(falls < 2, `掉下去 ${falls} 次`);
 });
 
+test('光桥：最后一箭落地时正往回穿，滑出近岸也能看完挂灯并拿回操作', () => {
+  begin(A - 180);
+  g.shoot(A - 80, 40, -Math.PI / 2, 720, 8);
+  bot.set(-1, 0);
+  g.key('dash');
+  assert.ok(
+    go(0.5, null, () => !p.ctl && p.dashing),
+    '演出应在穿行途中接管镜头',
+  );
+  bot.set(0, 0);
+  go(0.5);
+  assert.ok(p.x < A - 440 && !p.ctl, '余势把她带出挂灯范围');
+  assert.ok(
+    go(8, null, () => p.ctl),
+    '光桥应照常铺开，不能等一个无法靠近的玩家',
+  );
+  assert.ok(!g.cam.look && g.level.plats.some((q) => q.move && !q.off));
+  assert.ok(go(12, null, () => told('sun')));
+  assert.deepEqual(of('sun'), all('sun'));
+  go(1);
+  assert.ok(g.beats.who.zhu.back, '退到远处后灯应回到身边');
+  bot.set(1, 0);
+  assert.ok(
+    go(2, null, () => p.x > A - 180),
+    '玩家能重新走到光桥前',
+  );
+});
+
 test('光桥：从对岸醒来、死了再来、说过了再来，灯都会自己挂上去', () => {
   begin(B + 200);
   go(1);
