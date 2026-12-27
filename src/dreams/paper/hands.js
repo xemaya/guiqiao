@@ -129,12 +129,19 @@ export function duelFrame(h, g) {
   const hand = h.phase === 3;
   const zoom = hand ? 1.42 : h.revealing || h.reeling ? 1.3 : folding ? 1.07 : wide ? 1.06 : 1.19;
   const margin = wide ? 305 : hand ? 172 : 240;
+  const poised = h.aims || h.roads.length || h.home;
+  const flight = p.st === 'dash' && p.d?.[1] > 0 ? p.d[1] * (p.dl - p.dgone) : 0;
+  const rise = Math.max((p.vy || 0) * 0.15, flight, 0);
+  const highStep = Math.max(poised ? 413 : 0, p.y + rise);
   const z = Math.min(
     zoom,
+    top / (highStep * 0.5 + 211),
     Math.max(0.76, half / ((high - low) * 0.5 + margin)),
     top / (h.last === 'ming' && !hand ? 314 : 245),
   );
   // Preserve the space between the feet and the name plate on short screens.
-  const ty = Math.min((top * 0.425) / z, (hand ? 94 : wide && !folding ? 143 : 112) + Math.max(0, p.y - 75) * 0.44);
+  // Frame the red roads before she cuts upwards. The aftershock may
+  // begin while she is still rising, so delay the close-up until she lands.
+  const ty = Math.max(hand ? 94 : wide && !folding ? 143 : 112, highStep * 0.5 + 35);
   return { tx: (low + high) * 0.5 + (x - y) * 0.045, ty, z };
 }

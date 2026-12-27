@@ -102,6 +102,21 @@ export class Camera {
     this.bx = damp(from, tx, V ? 6.5 : g.seq ? 2 : 5.2, real);
     this.by = damp(this.by === undefined ? ty : this.by, ty, 4.6, real);
     this.zoom = damp(this.zoom, z * this.tz, this.tz > 1 ? 9 : 5, real);
+    if (
+      g.bossFoe?.frameDuel &&
+      !g.bossFoe.over &&
+      !V &&
+      !this.look &&
+      !g.seq &&
+      !g.talk.on &&
+      !g.combat?.ultimate &&
+      p.y > 90
+    ) {
+      // A second vertical dash can outrun the smoothed lead. Keep her
+      // crown and the feet on the paper in view, then ease back as usual.
+      this.zoom = Math.min(this.zoom, g.r.halfH / (p.y * 0.5 + 184));
+      this.by = Math.max(this.by, p.y + 216 - g.r.halfH / this.zoom);
+    }
     this.vx = (this.bx - from) / Math.max(real, 0.001);
     this.sh = damp(this.sh, 0, 9, real);
     this.sx = damp(this.sx, 0, 11, real);

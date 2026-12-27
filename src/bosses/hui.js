@@ -1583,7 +1583,7 @@ export class Hui extends Self {
   }
 
   overlay(b) {
-    if (this.over) return;
+    if (this.over || this.g.talk.on) return;
     contact(b, this);
     if (this.phase > 2) return;
     super.overlay(b);

@@ -329,7 +329,7 @@
   font-size: clamp(17px, 4.6vh, 48px);
 }
 #ui:has(> .turn.on) > :is(.hint:not(.besideSpeech), .lesson, .press),
-#ui:has(> .bars.on, > .bamboo.on) > :is(.hint, .lesson, .press, .card) {
+#ui:has(> .bars.on, > .bamboo.on) > :is(.hint, .lesson, .press, .card, .boss, .pops, .combo) {
   visibility: hidden;
 }
 #ui .hint .big {

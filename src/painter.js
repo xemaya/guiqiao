@@ -59,8 +59,12 @@ export class Painter {
     if (!ult) {
       for (const R of g.rules) R.overlay(b, cam.x, hw);
       for (const e of g.foes) if (!e.gone && e.overlay) e.overlay(b);
-      this.seams(b, t);
-      this.marked(b, t);
+      // A modal conversation parks the combat marks. Keep the real
+      // seams intact for the player's next input, including a gold counter.
+      if (!g.talk.on && !g.talk.reading) {
+        this.seams(b, t);
+        this.marked(b, t);
+      }
       g.blows.draw(b);
       for (const h of g.haz) h.draw(b, g);
       g.fx.draw(b);
@@ -80,7 +84,7 @@ export class Painter {
       },
       near: (q) => {
         g.scn.near(q, env);
-        if (g.arena && !g.arena.bare && !ult) this.barrier(q, g.arena, t);
+        if (g.arena && !g.arena.bare && !ult && !g.talk.on) this.barrier(q, g.arena, t);
         for (const rule of g.rules) rule.waterLayer?.(q);
         g.pro?.near?.(q);
         g.combat.ultimate?.view.back(q, env);
