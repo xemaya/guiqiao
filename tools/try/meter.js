@@ -23,10 +23,10 @@ export class Meter {
     this.g = g;
     this.n = zero();
     this.god = false; // she is hurt like always, but her life is full again before it can run out
-    p.hurt = function (d, dir, src, red) {
+    p.hurt = function (d, ...args) {
       if (me.god && this.hp <= d + 1) this.hp = this.maxHp;
       const was = this.perfectT > 0,
-        r = P.hurt.call(this, d, dir, src, red),
+        r = P.hurt.call(this, d, ...args),
         n = me.n;
       if (r === 'hit') {
         n.hits++;
@@ -42,11 +42,11 @@ export class Meter {
       P.parried.call(this, dir, src, fine);
       g.fx.mute = 0;
     };
-    g.sheath = function () {
+    g.sheath = function (...args) {
       me.n.sheaths++;
       me.n.seams += p.seams.length;
       me.n.gold += p.seams.filter((s) => s.gap).length;
-      G.sheath.call(this);
+      return G.sheath.call(this, ...args);
     };
     g.fell = function () {
       if (me.god && p.hp <= EASE.fall + 1) p.hp = p.maxHp;

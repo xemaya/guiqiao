@@ -285,7 +285,9 @@ export class Bout {
     const top = b.hp,
       low = b.maxHp * (c.turn[this.s.phase - 1] || 0),
       hurtBy = b.hurtBy;
-    b.rise = () => 0;
+    // Only phase-switch methods can be suppressed. Dun.rise is a height
+    // used to project his seven nails, including the one that K must cross.
+    if (typeof b.rise === 'function') b.rise = () => 0;
     b.hurtBy = function (d) {
       hurtBy.call(this, d);
       if (this.hp <= low + 1) this.hp = top;

@@ -124,6 +124,56 @@ test('敌人不死：倒了就再来一个，首领停在这一相；她不死�
   assert.ok(meter.n.hits >= 10, JSON.stringify(meter.n));
 });
 
+test('七窍魔启用敌人不死，亮钉仍有真实高度，能顺缝穿进第一枚', () => {
+  for (const challenge of [false, true]) {
+    const b = start({ who: [['qiao', 1]], keep: true, god: true, dist: 560, challenge });
+    const boss = b.boss,
+      hand = bot.tactics.hand({ key: 'qiao' });
+    bot.set(0, 0);
+    const glint = g.fx.glint;
+    g.fx.glint = function (x, y, c, r) {
+      if (!this.mute) hand.flash(x, y, c);
+      return glint.call(this, x, y, c, r);
+    };
+    try {
+      assert.ok(
+        go(b, 24, (frame) => {
+          assert(Number.isFinite(boss.rise));
+          if (boss.gap) assert(Number.isFinite(boss.gap.x + boss.gap.y));
+          if (boss.marks_ > 0) return true;
+          hand.step(frame);
+        }),
+      );
+      assert(!b.again);
+    } finally {
+      g.fx.glint = glint;
+      bot.set(0, 0);
+    }
+  }
+});
+
+test('练招计数保留弹物和手动归鞘标记', () => {
+  start({ who: [['bow', 1]] });
+  p.to('dash');
+  p.d = [1, 0];
+  let count = 0;
+  const before = g.combat.perfect;
+  try {
+    g.combat.perfect = () => count++;
+    assert.equal(p.hurt(8, -1, {}, true, true), 'pass');
+    assert.equal(count, 0);
+    p.hurt(8, -1, {}, true);
+    assert.equal(count, 1);
+  } finally {
+    g.combat.perfect = before;
+  }
+  p.to('idle');
+  p.freeSeam(p.x - 10, 80, p.x + 40, 80, []);
+  g.sheath(true);
+  assert.equal(g.seq.manual, true);
+  assert.equal(meter.n.sheaths, 1);
+});
+
 test('打完了知道：小兵都倒下、首领倒下，都算这一场完了；她倒下也算', () => {
   let b = start({ who: [['spear', 1]] });
   for (const q of b.back) q.e.gone = true;
