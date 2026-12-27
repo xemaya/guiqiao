@@ -177,12 +177,12 @@ test('单独备画的三场遭遇不占常驻纹理，图集元数据与实际�
   }
 });
 
-test('终章回忆的九个姿势沿用原像素、网格与支点，包括接触后的换手', () => {
+test('终章九个姿势和卷地、莲灯用回原画的像素、网格与支点', () => {
   const reprises = {
     carve: ['jade.itch0', 'jade.itch1', 'cook.wipe', 'cook.home', 'li.sit'],
     sky: ['kite.land'],
-    mirror: ['ying.down'],
-    delta: ['carp.open'],
+    mirror: ['ying.down','light.lotus'],
+    delta: ['carp.open','water.crest','water.swell','water.spray'],
     bronze: ['gate.gourd'],
   };
   for (const [sheet, names] of Object.entries(reprises)) {

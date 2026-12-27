@@ -68,7 +68,8 @@
 /* In a white-paper cut, put dark ink exactly where the white brush was. */
 #ui.paperCut .lifeFill {color:#14282d;}
 #ui.paperCut .lifeFill > path:first-child {fill:#192c30;}
-#ui.paperCut .lifeShadow > path:first-child {fill:#8b887d;opacity:.44;}
+#ui.paperCut .lifeShadow > path:first-child {fill:#b7af9c;opacity:.8;stroke:#625c50;stroke-width:.68;}
+#ui.inkFlash .lifeShadow > path:first-child {fill:#e3d7ba;opacity:.93;stroke:#443d30;stroke-width:.95;}
 #ui.paperCut .lifeTrack {filter:none;}
 #ui .breath {
   position:absolute;
@@ -204,7 +205,7 @@
   font:400 max(12px,calc(15 * var(--u)))/1 MSZ,serif;
   color:#f7efe1;
 }
-#ui .lifeTrack.behindKnot {opacity:.30}
+#ui .lifeTrack.behindKnot {opacity:.39}
 #ui .breath.behindKnot, #ui .transform.behindKnot, #ui .yao.behindKnot > * {opacity:.16}
 #ui :is(.lifeTrack,.breath,.transform).behindKnot, #ui .yao.behindKnot > * { transition-duration: .032s }
 @media(max-width:780px){
@@ -1020,3 +1021,16 @@
     letter-spacing: 0.17em;
   }
 }
+
+/* A signature and three old paintings. Once the sword breaks he has
+   only his name. The player can wait or meet his hands. */
+#ui .boss.paperDuel b, #ui .boss.paperDuel .bossTitle i {
+  color: #20212a;
+  text-shadow: 0 1px 2px #fffdf3, 0 0 6px #fffdf3, 0 0 12px #f5f6f4;
+}
+#ui .boss.paperDuel .wardCue { color:#773211; }
+#ui .boss.paperDuel.openGuard .bossTitle i { color:#074d53; }
+#ui .boss.paperDuel .bladeTrack { background: #2721259e; }
+#ui .boss.paperDuel .bar, #ui .boss.paperDuel .bladeTrack { transition: opacity .55s ease; }
+#ui .boss.disarmed .bar, #ui .boss.disarmed .bladeTrack { opacity:0; }
+#ui .boss.disarmed b { color:#393333; letter-spacing:.55em; transition:letter-spacing 1s ease; }

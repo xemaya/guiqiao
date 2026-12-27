@@ -126,7 +126,12 @@ export class UI {
       this.drinkKey.textContent = pad ? 'LB' : 'H';
       this.ultKey.textContent = pad ? 'RS' : 'U';
     }
-    const paper = (this.g.v?.ink || 0) > 0.5 || (this.g.dream?.id === 'paper' && (this.g.scn?.dawn || 0) < 0.5);
+    const inkFlash = (this.g.v?.ink || 0) > 0.5;
+    if (inkFlash !== this.inkFlash) {
+      this.inkFlash = inkFlash;
+      this.el.classList.toggle('inkFlash', inkFlash);
+    }
+    const paper = inkFlash || (this.g.dream?.id === 'paper' && (this.g.scn?.dawn || 0) < 0.5);
     if (paper !== this.paper) {
       this.paper = paper;
       this.el.classList.toggle('paperCut', paper);
@@ -179,22 +184,33 @@ export class UI {
       this.focus.setAttribute('aria-valuenow', value);
       this.focus.classList.toggle('ready', value >= 100);
     }
-    const b = this.g.bossFoe;
+    const b = this.g.bossFoe,
+      duel = b?.duelStatus;
+    const quiet = !!duel?.quiet;
+    if (this.lastExchange !== quiet) {
+      this.boss.classList.toggle('disarmed', quiet);
+      this.lastExchange = quiet;
+    }
+    if (this.paperDuel !== !!duel) {
+      this.boss.classList.toggle('paperDuel', !!duel);
+      this.paperDuel = !!duel;
+    }
     if (b && !b.over && b.need) {
       const down = isBroken(b),
         rule = b.G?.school ? b.G : null;
-      const ratio = down ? b.stunT / (b.breakTime || 2.3) : rule ? b.left / rule.n : b.poise / b.need;
+      const ratio = down ? b.stunT / (b.breakTime || 2.3) : rule ? b.left / rule.n : (duel?.ratio ?? b.poise / b.need);
       this.bladeValue.style.transform = 'scaleX(' + Math.max(0, Math.min(1, ratio)) + ')';
       this.blade.classList.toggle('broken', down);
       const label = down ? (b.payoff && combat.hasHeavy ? '破刃　↓ J' : '破刃') : '';
-      if (this.bladeLabel.textContent !== (rule ? '' : label)) this.bladeLabel.textContent = rule ? '' : label;
-      const part = rule && !down ? rule.n : 1;
+      if (this.bladeLabel.textContent !== (rule || duel ? '' : label))
+        this.bladeLabel.textContent = rule || duel ? '' : label;
+      const part = rule && !down ? rule.n : duel?.parts || 1;
       if (this.split !== part) {
         this.split = part;
         this.blade.classList.toggle('divided', part > 1);
         this.blade.style.setProperty('--section', 100 / part + '%');
       }
-      const name = rule ? (down ? '破刃' : rule.school + '　' + Math.ceil(b.left) + ' / ' + rule.n) : '';
+      const name = rule ? (down ? '破刃' : rule.school + '　' + Math.ceil(b.left) + ' / ' + rule.n) : duel?.name || '';
       const cue = rule
         ? down
           ? b.belly && b.gap === b.belly
@@ -203,10 +219,10 @@ export class UI {
               ? '↓ J　蓄力'
               : '追击'
           : guardCue(b, rule)
-        : '';
+        : duel?.cue || '';
       if (this.wardName.textContent !== name) this.wardName.textContent = name;
       if (this.wardCue.textContent !== cue) this.wardCue.textContent = cue;
-      this.boss.classList.toggle('openGuard', !!rule && down);
+      this.boss.classList.toggle('openGuard', !!(rule || duel) && down);
       const v = rule ? Math.min(b.hp, b.banked) / b.maxHp : 0;
       this.banked.style.transform = 'translateX(' + (b.hp / b.maxHp - 1) * 100 + '%) scaleX(' + v + ')';
     }

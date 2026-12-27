@@ -1011,7 +1011,7 @@ export class Player {
     for (const s of this.seams) s.t = 0;
     if (fine) {
       this.gain(1);
-      g.fx.ring(x, y, 120, [1, 0.95, 0.8, 1], 2, 0.3);
+      if (!src?.paintedBreak) g.fx.ring(x, y, 120, [1, 0.95, 0.8, 1], 2, 0.3);
       g.popAt(this.x, this.cy + 120, '格', {
         size: 8,
         color: '#fff6e0',

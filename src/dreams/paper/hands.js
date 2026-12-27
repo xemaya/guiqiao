@@ -1,0 +1,140 @@
+// Locations in the original ink paintings, in pixels. Left hand holding
+// the paper, right hand at the sword, blade tip, and the planted feet.
+// In the last exchange the right hand itself is the point to watch.
+import { Figure } from '../../figure.js';
+const poses = {
+  draw: [
+    [307, 254],
+    [28, 94],
+    [132, 2],
+    [21, 471],
+    [286, 466],
+  ],
+  strike: [
+    [48, 235],
+    [338, 87],
+    [456, 2],
+    [21, 461],
+    [265, 453],
+  ],
+  wind: [
+    [42, 227],
+    [142, 146],
+    [204, 2],
+    [74, 461],
+  ],
+  stand: [
+    [21, 207],
+    [82, 269],
+    [208, 407],
+    [67, 451],
+  ],
+  thrust: [
+    [110, 211],
+    [351, 103],
+    [536, 99],
+    [24, 407],
+    [277, 403],
+  ],
+  slam: [
+    [71, 157],
+    [362, 213],
+    [507, 347],
+    [24, 398],
+    [336, 389],
+  ],
+  empty: [
+    [82, 275],
+    [81, 274],
+    [79, 290],
+    [72, 425],
+  ],
+  turn: [
+    [36, 190],
+    [325, 190],
+    [363, 166],
+    [53, 419],
+    [319, 416],
+  ],
+  block: [
+    [40, 244],
+    [306, 86],
+    [318, 43],
+    [32, 419],
+    [245, 416],
+  ],
+  catch: [
+    [97, 203],
+    [346, 151],
+    [362, 147],
+    [33, 381],
+    [336, 379],
+  ],
+  hurt: [
+    [26, 229],
+    [244, 177],
+    [272, 196],
+    [22, 372],
+    [244, 362],
+  ],
+  // The fist gripping the last fraction of blade takes over at the bridge.
+  hear: [[202, 242]],
+  rest: [[202, 242]],
+  last: [[159, 149]],
+  bow: [[307, 143]],
+  kneel: [[320, 143]],
+  open: [[307, 164]],
+  release: [[302, 126]],
+};
+
+export class HuiFigure extends Figure {
+  place() {
+    const name = this.names[this.fr] || this.fr,
+      q = this.frame();
+    const pins = poses[name];
+    if (!q || !pins) return super.place();
+    const [left, right, tip, foot, other] = pins,
+      m = this.m;
+    const point = ([x, y]) => this.to(q, m, x, y);
+    if (foot && !this.air) {
+      // Walking is a transfer of weight. Keep one sole on the stage, even
+      // while the other leg, hair and sleeve follow the change of direction.
+      const floor = Math.min(point(foot)[1], other ? point(other)[1] : Infinity);
+      m.y += this.y - floor - 1;
+    }
+    super.place();
+    const j = this.j;
+    j.grip = point(left);
+    if (right) {
+      j.hF = point(right);
+      j.tip = point(tip);
+      j.wd = Math.atan2(j.tip[1] - j.hF[1], j.tip[0] - j.hF[0]);
+    }
+  }
+}
+
+// Follow a pair of people, not the direction of the last button pressed.
+// Keep room for the next pass behind the player and the falling inscriptions.
+export function duelFrame(h, g) {
+  const p = g.player,
+    x = p.x,
+    y = h.x,
+    half = g.r.halfW,
+    top = g.r.halfH;
+  const folding = h.fold;
+  const low = folding ? Math.min(x, y, y + folding.dir * folding.length) : Math.min(x, y);
+  const high = folding ? Math.max(x, y, y + folding.dir * folding.length) : Math.max(x, y);
+  const wide =
+    h.scene || h.roads.length || h.aims || h.strings || h.last === 'ming' || h.last === 'guo' || h.last === 'lang';
+  const hand = h.phase === 3;
+  const zoom = hand ? 1.42 : h.revealing || h.reeling ? 1.3 : folding ? 1.07 : wide ? 1.06 : 1.19;
+  const margin = wide ? 305 : hand ? 172 : 240;
+  const z = Math.min(
+    zoom,
+    Math.max(0.76, half / ((high - low) * 0.5 + margin)),
+    top / (h.last === 'ming' && !hand ? 314 : 245),
+  );
+  // Preserve the space between the feet and the name plate on short screens.
+  const ty = Math.min((top * 0.425) / z, (hand ? 94 : wide && !folding ? 143 : 112) + Math.max(0, p.y - 75) * 0.44);
+  return { tx: (low + high) * 0.5 + (x - y) * 0.045, ty, z };
+}

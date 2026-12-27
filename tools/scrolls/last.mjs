@@ -6,9 +6,11 @@ export const last = {
   // every articulated vertex and every point of contact stays the same.
   reprise: {
     carve: ['jade.itch0', 'jade.itch1', 'cook.wipe', 'cook.home', 'li.sit'],
-    delta: ['carp.open'],
+    // 卷地 and the actual lotus endpoints of the red roads. Keep only
+    // these cutouts in memory here, never both entire chapter atlases.
+    delta: ['carp.open', 'water.crest', 'water.spray', 'water.swell'],
     sky: ['kite.land'],
-    mirror: ['ying.down'],
+    mirror: ['ying.down', 'light.lotus'],
     bronze: ['gate.gourd'],
   },
   sky: [['paper-palm', 'insert_palm']],

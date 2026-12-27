@@ -54,6 +54,8 @@ export class Camera {
       if (V.t <= 0 || p.dead) this.view = null;
     }
     if (bf && !bf.over && !V && !this.look && !g.talk.on && g.mode === 'play') {
+      if (bf.frameDuel && bf.st !== 'intro' && !g.seq && !g.combat?.ultimate && !p.dead)
+        ({ tx, ty, z } = bf.frameDuel(g));
       // Both ends of the drum beat matter. Frame the short stage rather
       // than whipping the camera across the player during a crossing.
       if (bf.k === 'lei' && bf.st !== 'intro') {
