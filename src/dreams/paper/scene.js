@@ -2,9 +2,10 @@
 import { clamp, hash, lerp, mix, smooth } from '../../util.js';
 import ART from '../../art.json' with { type: 'json' };
 import { HaoliangScenery, tint as COLOURS } from '../haoliang/scene.js';
-import { sizes } from '../haoliang/layout.js';
+import { pieces, sizes } from '../haoliang/layout.js';
 import look from './look.js';
 import { overTheLake } from './flight.js';
+import { imprint } from './wash.js';
 
 const INK = [0.5, 0.5, 0.52, 1],
   SHEET = [1024, 420];
@@ -66,6 +67,7 @@ export class PaperScenery extends HaoliangScenery {
 
   back(r, env) {
     const { gl, cam } = r,
+      duel = this.page?.opponent && this.page,
       t = env.mix,
       white = blank(r),
       far = r.tex['haoliang/dawn'] || white;
@@ -80,7 +82,9 @@ export class PaperScenery extends HaoliangScenery {
       uZoom: 1 + (cam.zoom - 1) * 0.12,
       uY: 0,
       uARa: [SHEET[0] / SHEET[1], far === white ? 2.4 : sizes.dawn[0] / sizes.dawn[1]],
-      uTint: mix([1, 1, 1, 1], [1.01, 0.99, 0.985, 1], t),
+      uTint: duel
+        ? mix([1.015, 0.973, 0.9, 1], [0.78, 0.9, 0.965, 1], duel.wet)
+        : mix([1, 1, 1, 1], [1.01, 0.99, 0.985, 1], t),
       uStar: 0,
     });
     gl.enable(gl.BLEND);
@@ -99,7 +103,15 @@ export class PaperScenery extends HaoliangScenery {
         r.mist(-2800, -80, 7500, 200, 0.3, [0.59, 0.7, 0.72, lake * 0.35], 0.002);
       }
     }
-    for (const o of this.lv.props) this.memory(r, o);
+    for (const o of this.lv.props) this.memory(r, o, duel);
+    if (duel) {
+      r.mist(cam.x - 1800, -162, 3600, 195, 1, [0.18, 0.3, 0.33, 0.064 + duel.wet * 0.13], 0.004);
+      const arch = this.landscape.find((o) => o.kind === 'bridge');
+      if (arch) imprint(r, duel, pieces.bridge.texture, [
+        arch.x - arch.width / 2, arch.y, arch.width, arch.width * pieces.bridge.ratio,
+      ], arch.p, 0.26, null, false, pieces.bridge.uv);
+      return;
+    }
     if (t > 0.05) r.mist(cam.x * 0.28 - 2300, -66, 4600, 295, 0.28, [...env.mist.slice(0, 3), env.mist[3] * t], 0.002);
     if (!r.tex['haoliang/stele']) return;
     for (const o of this.landscape) this.piece(r, env, o, t);
@@ -119,10 +131,23 @@ export class PaperScenery extends HaoliangScenery {
     );
   }
 
-  memory(r, o) {
+  memory(r, o, duel) {
     const k = (this.k[o.show] || 0) * this.hush * (1 - this.dawn);
     if (k < 0.01) return;
     const [aw, ah] = ART[o.n];
+    if (duel) {
+      // Keep a roof, a bough and the top of the chime below the blank upper
+      // margin. No animation of the scale or stretching of a source painting.
+      const elevated = o.y > 0;
+      const y = elevated ? o.y * 0.68 : o.y;
+      const h = Math.min(o.w * ah / aw, 337 - y);
+      const w = h * aw / ah;
+      const x = (this.lv.mid + (o.x - this.lv.mid) * 0.84) * o.p;
+      const left = duel.stains[o.show]?.leaving;
+      const fade = left === undefined ? 1 : 1 - smooth(0.02, 0.46, duel.t - left);
+      const alpha = Math.sqrt(k) * (o.p < 0.65 ? 0.5 : 0.61) * fade;
+      return imprint(r, duel, o.n, [x - w / 2, y, w, h], o.p, alpha, o.show, o.flip);
+    }
     r.sprite(o.n, o.x * o.p - o.w / 2, o.y, o.w, (o.w * ah) / aw, o.p, {
       flip: o.flip,
       sway: o.sway,

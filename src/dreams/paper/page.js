@@ -9,6 +9,7 @@ import { Rule } from '../../rules/rule.js';
 import { loadHaoliang } from '../haoliang/scene.js';
 import { BREAK, MOUTH as MOUTH_, SEAT } from './place.js';
 import { PaperScenery } from './scene.js';
+import { reflection } from './wash.js';
 import { Stride } from './stride.js';
 
 const STRIDE_ = 74, // from one step to the next
@@ -23,6 +24,8 @@ export class Page extends Rule {
     this.t = 0;
     this.rings = [];
     this.last = null;
+    this.stains = {};
+    this.wet = 0;
     this.to = Object.fromEntries(REST.map((k) => [k, 0]));
     this.shake = 0; // his hand trembles, and the paper with it
     this.hush = 1; // where the light of all the pictures is going
@@ -37,13 +40,29 @@ export class Page extends Rule {
   enter() {
     const g = this.g;
     this.scene = g.scn = new PaperScenery(this.level);
+    this.scene.page = this;
     if (g.r && g.r.gl) loadHaoliang(g.r).catch((e) => console.error(e));
   }
 
   onThread() {}
 
+  // Only a live fight. The opening bank, the kneeling handover, both endings
+  // and the returning title use the original page and the original water.
+  get opponent() {
+    const him = this.g.bossFoe;
+    return him && !him.over && him.st !== 'intro' && !this.torn && !this.closed ? him : null;
+  }
+
   // ---- the pictures. now: at once
   show(id, now) {
+    if (this.opponent) {
+      const previous = this.stains[this.road];
+      if (previous) previous.leaving = this.t;
+      this.road = id;
+      // Lock to the point where the hand opened this scene. Following him
+      // through a dash would pull the whole painting along with his wrist.
+      if (id) this.stains[id] = { x: this.crack.x, y: this.crack.y, began: this.t - (now ? 1 : 0) };
+    }
     for (const k of REST) this.to[k] = k === id ? 1 : 0;
     if (now) this.scene.k = { ...this.to };
   }
@@ -57,12 +76,32 @@ export class Page extends Rule {
   }
 
   // what stood there runs off the paper
-  wipe(id) {
+  wipe(id, x = this.crack.x, y = this.crack.y) {
     const g = this.g;
+    const stain = this.opponent && this.stains[id];
     this.to[id] = 0;
-    this.scene.k[id] = 0.2;
+    if (stain) stain.cut = { x, y, at: this.t };
+    else this.scene.k[id] = 0.2;
     g.sfx('wipe');
-    for (let i = 0; i < 9; i++) g.fx.ink(g.cam.x + rnd(-520, 520), rnd(40, 330), 5, 260);
+    // Retain the original number, lifetimes and random draws. Only these
+    // flecks of loosened ink fall away from the place the player touched.
+    for (let i = 0; i < 9; i++) {
+      const dx = rnd(-520, 520), h = rnd(40, 330);
+      if (!stain) {
+        g.fx.ink(g.cam.x + dx, h, 5, 260);
+        continue;
+      }
+      const first = g.fx.p.length;
+      g.fx.ink(x + dx * 0.115, y + (h - 165) * 0.13, 5, 115);
+      for (let j = first; j < g.fx.p.length; j++) {
+        const q = g.fx.p[j];
+        q.size *= 0.16;
+        q.vx += dx * 0.42;
+        q.vy += 76;
+        q.g = 380;
+        q.c = [0.044, 0.053, 0.065, 0.44];
+      }
+    }
   }
 
   // rings on the paper
@@ -76,6 +115,8 @@ export class Page extends Rule {
       S = this.scene,
       C = this.crack;
     this.t += dt;
+    const foe = this.opponent;
+    this.wet = damp(this.wet, foe?.phase === 3 ? 1 : foe?.phase === 2 ? 0.3 : 0, foe ? 2.2 : 16, dt);
     for (const k of REST) S.k[k] = damp(S.k[k] || 0, this.to[k], this.to[k] ? 1.5 : 2.4, dt);
     S.hush = damp(S.hush, this.hush, 4, dt);
     this.pull = damp(this.pull, this.torn, 2.2, dt);
@@ -131,7 +172,7 @@ export class Page extends Rule {
       k = Math.exp(-(((x - C.x) / 210) ** 2));
     const paper =
       lerp(y0(x), C.y, k) +
-      Math.sin(this.t * 47 + x * 0.05) * 2.6 * this.shake +
+      Math.sin(this.t * 47 + x * 0.05) * 2.6 * this.shake * (this.opponent ? smooth(0, 46, Math.abs(x - C.x)) : 1) +
       Math.sin(this.t * 31 + x) * this.pull * 1.4 * Math.exp(-(((x - BREAK) / 200) ** 2));
     // While the blade is visible the crack meets the rigid parts at both ends.
     const d = x - MOUTH_,
@@ -147,6 +188,20 @@ export class Page extends Rule {
       const u = q.t / q.life,
         r = q.r * (0.25 + 0.75 * (1 - (1 - u) ** 2)),
         a = q.a * (1 - u) * paper;
+      if (this.opponent) {
+        // Each step leaves a shallow ink ripple, broken at the dry edges.
+        for (const side of [-1, 1]) {
+          const arc = [], pressure = [];
+          for (let i = 0; i <= 10; ++i) {
+            const angle = (i - 5) * 0.263;
+            const grain = hash(q.x * 0.1 + i + side);
+            arc.push([q.x + Math.sin(angle) * r, q.y - 4 + Math.cos(angle) * r * 0.16 * side + grain]);
+            pressure.push(Math.cos(angle) * (0.34 + 1.13 * grain));
+          }
+          b.tube(arc, pressure, [0.12, 0.16, 0.17, a * (0.43 + this.wet * 0.2)], M.PAPER, 0, 0);
+        }
+        continue;
+      }
       for (const [k, v] of [
         [1, 1],
         [0.62, 0.5],
@@ -169,7 +224,10 @@ export class Page extends Rule {
 
   line(b, x, hw, paper) {
     const C = this.crack,
-      a = C.a * paper;
+      a = C.a * paper,
+      held = this.opponent,
+      stain = held && this.stains[this.road],
+      source = stain?.cut || stain;
     if (a < 0.02 || this.closed) return;
     const x0 = Math.max(x - hw - 40, SEAT - 1500),
       x1 = Math.min(x + hw + 40, SEAT + 1500);
@@ -180,20 +238,43 @@ export class Page extends Rule {
         u1 = s ? x1 : Math.min(x1, C.cut ? SEAT - C.cut : x1);
       if ((!C.cut && s) || u1 - u0 < 20) continue;
       const n = Math.ceil((u1 - u0) / 8),
+        anchor = held && C.x > u0 && C.x < u1 ? Math.round(n * (C.x - u0) / (u1 - u0)) : -1,
         P = [],
         W = [],
         R = [],
         wisps = [];
       for (let i = 0; i <= n; i++) {
-        const u = lerp(u0, u1, i / n),
+        const u = i === anchor ? C.x : lerp(u0, u1, i / n),
           far = clamp(1.25 - Math.abs(u - SEAT) / 1250),
           open = this.pull * (this.mark ? 0.25 : 1) * Math.exp(-(((u - BREAK) / 120) ** 2));
-        P.push([u, this.at(u)]);
+        // Pressure runs along the split first. On a successful reply its
+        // point of departure becomes the intersection of the two strokes.
+        const arrival = source ? this.t - (source.at ?? source.began) - Math.abs(u - source.x) * 0.00052 : -1;
+        const surge = smooth(-0.02, 0.075, arrival) * (1 - smooth(0.075, 0.26, arrival));
         const dry = hash(Math.floor(u / 8) * 3.3),
-          width = (1.1 + dry * 0.94 + open * (5.4 + dry * 3.6)) * far;
+          d = Math.abs(u - C.x),
+          grip = held ? (1 - smooth(12, 114, d)) * smooth(1, 32, d) : 0,
+          width = (1.1 + dry * 0.94 + grip * (2.4 + dry) + surge * (0.4 + 2.8 * dry) + open * (5.4 + dry * 3.6)) * far;
+        P.push([u, this.at(u) + surge * smooth(0, 46, d) * (stain?.cut ? -3 : 3)]);
         W.push([width * (1 + 0.13 * dry), width * (0.78 + 0.24 * hash(Math.floor(u / 12) * 1.83))]);
         R.push((0.42 + open * (2.6 + dry * 2.7)) * far);
         wisps.push([u, P[i][1] + width * (1.65 + dry * 0.35)]);
+      }
+      if (anchor >= 0) {
+        // Where his thumb pinches the paper, the lip splits on either side
+        // of the grip and flattens again away from the hand.
+        const lo = Math.max(anchor - 22, 0), hi = Math.min(n, anchor + 22);
+        const under = [], fold = [], sizes = [];
+        for (let i = lo; i <= hi; ++i) {
+          const [x, y] = P[i], d = Math.abs(x - C.x);
+          const lift = smooth(0, 39, d) * (1 - smooth(34, 156, d));
+          const k = lift * (0.48 + 0.52 * hash(Math.floor(x / 13)));
+          under.push([x, y - 4 * lift]);
+          fold.push([x, y + (5 + k * 8) * lift]);
+          sizes.push(k);
+        }
+        b.tube(under, sizes.map((k) => 9 * k), [0.12, 0.15, 0.16, 0.24 * a], M.PAPER, 0, 0);
+        b.tube(fold, sizes.map((k) => 2.2 * k), [1, 0.95, 0.78, 0.77 * a], M.GLOW, 0, 0);
       }
       b.tube(P, W, [0.06, 0.045, 0.075, 0.83 * a], M.PAPER, 0, 0);
       b.tube(
@@ -281,6 +362,8 @@ export class Page extends Rule {
   }
 
   overlay(b) {
+    const foe = this.opponent;
+    if (foe) reflection(this.g.r.back, b, this.t, this.wet, this.g.player, foe);
     const t = this.t;
     // The slim neck is held by his fingers. From the far edge of that
     // grip the scabbard lies on top of the sleeve and robe.
