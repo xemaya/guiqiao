@@ -1,18 +1,21 @@
 // 影主 · 罔两: the shadow at 子休's feet. When its master went it became the master of all the others, and for a hundred years it has bowed to the one down there.
 // First 借相: ink that takes the shape of those who kept the pillars before it, one after the other. What undid them undoes it too; nobody says so.
 // Then 墨蝶: it is her. Everything of 另一只 (self.js), only that his red roads are her own last three, walked once more. Across half of them before his blade is home (S or W and a side, K; L), and the scabbard is empty.
+// It has no steps but hers, and it keeps to them. If two of the last three lie across each other it runs into its own line on the second of them, and hangs there: 自缚.
+// One stroke then (a seam through it and L, or J), and it is cut by the roads it has drawn itself. The three it remembers lie in the air as resting moths, so she can see what she has laid.
 // The water shows nothing where it stands: it is a shadow already.
 // 挑战 (g.challenge): every shape first does what has to be run from and goes straight on into what undoes it; and she, too, drives before she draws her roads.
 import { chance, clamp, damp, hash, lerp, PI, pick, rnd, sign, TAU } from '../util.js';
 import { Figure, frameOf, stamp } from '../figure.js';
 import { M, STRIDE } from '../batch.js';
-import { gapOf, joint } from '../gap.js';
+import { gapOf, joint, turn } from '../gap.js';
 import { floorMark } from './ge.js';
 import { blot } from './blot.js';
 import { Pillar } from './pillar.js';
 import { cutout } from '../drawings/cutout.js';
 import { roomFor, glide } from './footwork.js';
 import { Self } from './self.js';
+import { skin } from './skins.js';
 import { drawSleeve, sleeves } from './sleeve.js';
 
 const N = {
@@ -49,6 +52,8 @@ const N = {
   slant: 0.3,
   reach: 44,
   stall: 0.3,
+  // 自缚. slant: how far apart two of her roads have to lie to hold it; hold: how long they do; held: and once her seam is in it; tries: longer for one who has lost to it
+  tie: { slant: 0.45, hold: 1.9, strict: 1.5, held: 0.85, tries: 0.2, low: 26 },
   // ---- 挑战. link: between the two halves of one phrase; show: how long the line in the cook stays; roads: what comes before every 循痕; mild: from so many defeats on it is as it always was
   hard: {
     moves: { ling: ['pu', 'xiu'], pao: ['zhi', 'pi'], fu: ['wei', 'li'] },
@@ -61,7 +66,10 @@ const N = {
 };
 const SEEN = { k: [], big: '你见过他们' },
   HER = { k: [['S'], '或', ['W'], '加左右，再按', ['K'], '斜穿他的红路', ['L'], '归鞘'], big: '他会你会的' },
+  CROSS = { k: [['W'], '加左右，再按', ['K'], '来回各走一道'], big: '走出两道交叉的痕' },
+  TIED = { k: [['K'], '穿过去', ['L'], '归鞘'], big: '它缠住了' },
   RED = [1, 0.12, 0.05, 1],
+  MOON = [0.72, 0.94, 1, 1],
   INK = [0.028, 0.03, 0.045, 1],
   EDGE = [0.36, 0.42, 0.62, 1],
   BRONZE = [0.44, 0.34, 0.2, 1],
@@ -113,6 +121,21 @@ const SEEN = { k: [], big: '你见过他们' },
     },
   };
 
+// where the road s runs into the road r: how far along s, and the place
+const meet = (r, s) => {
+  const rx = r.b[0] - r.a[0],
+    ry = r.b[1] - r.a[1],
+    sx = s.b[0] - s.a[0],
+    sy = s.b[1] - s.a[1],
+    D = rx * sy - ry * sx,
+    x = s.a[0] - r.a[0],
+    y = s.a[1] - r.a[1];
+  if (Math.abs(D) < 1 || turn(Math.atan2(ry, rx), Math.atan2(sy, sx)) < N.tie.slant) return null;
+  const t = (x * sy - y * sx) / D,
+    u = (x * ry - y * rx) / D;
+  return t < 0.05 || t > 0.95 || u < 0.08 || u > 0.97 ? null : { u, x: s.a[0] + sx * u, y: s.a[1] + sy * u };
+};
+
 const SHAPE_MOVES = Object.fromEntries(Object.entries(SHAPE).map(([k, q]) => [k, q.moves]));
 
 export class Ying extends Self {
@@ -145,6 +168,8 @@ export class Ying extends Self {
     this.torn_ = new Set(); // the shapes that have been seen through
     this.fails = { ling: 0, pao: 0, fu: 0 };
     this.steps = []; // her last roads
+    this.tied = null; // it hangs in them
+    this.skins = []; // the shapes that lie on the ground
     this.did = 0;
     this.vis = 0;
     this.hook = 0;
@@ -250,7 +275,14 @@ export class Ying extends Self {
   // 挑战: what undoes it can be done to it now
   get challengeWindow() {
     if (!this.hard || this.st !== 'fight') return false;
-    return !!(this.gap || this.charge || this.hook > 0 || this.home || (this.shape === 'ling' && this.last === 'xiu'));
+    return !!(
+      this.tied ||
+      this.gap ||
+      this.charge ||
+      this.hook > 0 ||
+      this.home ||
+      (this.shape === 'ling' && this.last === 'xiu')
+    );
   }
 
   // is what comes next the second half of this
@@ -303,6 +335,10 @@ export class Ying extends Self {
     this.hurtBy(N.broke);
     this.whole = false;
     if (this.over) return;
+    // what it had put on comes off, cut the way its owner was
+    const way = { ling: 1.32, pao: this.gap_ ? this.gap_.a : 0, fu: 0.1 }[k];
+    this.peel([[this.x, this.cy, way * this.f]]);
+    this.skins.push({ x: this.x, k, t: 0 });
     g.sfx('break');
     g.fx.ink(this.x, this.cy, 22, 420);
     g.fx.petals(this.x, this.cy, 20, [INK, EDGE], 520, 0.1);
@@ -322,6 +358,18 @@ export class Ying extends Self {
     this.be('die');
   }
 
+  // its picture as it stands, to be cut
+  peel(lines, o) {
+    const b = this.own,
+      lit = this.rig.flash;
+    b.reset();
+    this.rig.flash = 0; // not the white of the blow
+    if (this.shape === 'fu') this.fish(b);
+    else this.rig.draw(b);
+    this.rig.flash = lit;
+    skin(this.g, b.copy(0, b.n), lines, o);
+  }
+
   expose() {
     if (this.phase === 1) this.be('die');
     super.expose();
@@ -331,12 +379,35 @@ export class Ying extends Self {
     super.recover();
     this.torn_.clear();
     this.frayed = 0;
+    this.gather();
     if (this.phase === 1) this.did = N.each;
+  }
+
+  // the skins on the ground run back into it
+  gather() {
+    for (const q of this.skins)
+      for (let i = 0; i < 7; i++) {
+        const T = rnd(0.35, 0.6);
+        this.g.fx.add({
+          x: q.x + rnd(-70, 70),
+          y: 8,
+          vx: (this.x - q.x) / T,
+          vy: rnd(60, 190),
+          g: 420,
+          life: T,
+          size: rnd(9, 20),
+          c: [0.02, 0.02, 0.035, 0.85],
+          m: M.INK,
+          u: rnd(9),
+        });
+      }
+    this.skins = [];
   }
 
   onBreak() {
     super.onBreak();
-    this.spot = this.trace = this.sleeve = null;
+    this.spot = this.trace = this.sleeve = this.tied = null;
+    if ([CROSS, TIED].includes(this.g.hintNow)) this.g.hintNow = null;
     this.charge = 0;
     this.hook = 0;
   }
@@ -356,6 +427,18 @@ export class Ying extends Self {
     this.refuse('裂', this.h + 60, 0.4);
   }
 
+  onHit(a) {
+    const r = super.onHit(a);
+    if (this.tied && !this.over) this.noose();
+    return r;
+  }
+
+  onButterfly(power) {
+    const r = super.onButterfly(power);
+    if (r && this.tied && !this.over) this.noose();
+    return r;
+  }
+
   onCut(n, lines, ins, gold, L = []) {
     if (this.parting) return super.onCut(n, lines, ins, gold, L);
     const own = this.shape === 'pao' && L.some((s) => s.gap && s.gap.src === this),
@@ -363,6 +446,7 @@ export class Ying extends Self {
       r = super.onCut(n, lines, ins, gold, L);
     if (!this.over && own) this.shed('pao');
     if (!this.over && in_) this.shed('fu');
+    if (!this.over && this.tied) this.noose();
     return r;
   }
 
@@ -374,7 +458,12 @@ export class Ying extends Self {
   crossed(s) {
     super.crossed(s);
     if (this.parting || this.over) return;
-    if (!s.gap) this.steps = this.steps.concat({ a: s.a.slice(), b: s.b.slice() }).slice(-3);
+    if (!s.gap) this.steps = this.steps.concat({ a: s.a.slice(), b: s.b.slice(), t: 0 }).slice(-3);
+    // her seam is in it: there is time to press L
+    if (this.tied && s.hits.has(this)) {
+      this.tied.T = Math.max(this.tied.T, this.tied.t + N.tie.held);
+      this.g.sfx('qing', 5);
+    }
     if (this.shape !== 'fu' || !(this.charge > 0)) return;
     const x = (s.a[0] + s.b[0]) / 2;
     // against the way it swims, somewhere along what it has swum
@@ -607,14 +696,37 @@ export class Ying extends Self {
     yield* this.moths(k);
   }
 
+  inside() {
+    const [a, b] = this.lock;
+    return ([x, y]) => [clamp(x, a + 40, b - 40), clamp(y, 60, 560)];
+  }
+
+  // what it remembers of her
+  kept_() {
+    const in_ = this.inside();
+    return this.steps
+      .map((s) => ({ a: in_(s.a), b: in_(s.b), t: s.t }))
+      .filter((s) => Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) > 110);
+  }
+
+  // the first place where it will run into a line of its own: i has been walked already when it goes along j
+  knotOf(L) {
+    for (let j = 1; j < L.length; j++) {
+      let q = null;
+      for (let i = 0; i < j; i++) {
+        const m = meet(L[i], L[j]);
+        if (m && (!q || m.u < q.u)) q = { ...m, i, j };
+      }
+      if (q) return q;
+    }
+    return null;
+  }
+
   // where she has gone; and if she has not gone anywhere, straight at where she stands
   roadsOf() {
     const p = this.g.player,
-      [a, b] = this.lock,
-      in_ = ([x, y]) => [clamp(x, a + 40, b - 40), clamp(y, 60, 560)],
-      L = this.steps
-        .map((s) => ({ a: in_(s.a), b: in_(s.b) }))
-        .filter((s) => Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) > 110);
+      in_ = this.inside(),
+      L = this.kept_();
     for (let i = 0; L.length < 2 && i < 2; i++) {
       const s = i ? -1 : sign(p.x - this.x || 1);
       L.push({ a: in_([p.x - s * 260, p.cy + i * 90]), b: in_([p.x + s * 260, p.cy - i * 20]) });
@@ -627,9 +739,16 @@ export class Ying extends Self {
     yield* this.turnTo('die');
     const g = this.g,
       p = g.player,
-      L = this.roadsOf();
+      L = this.roadsOf(),
+      K = this.knotOf(L),
+      laid = [];
     this.torn = 0;
-    this.trace = { L, t: 0, T: N.xun.wind };
+    this.trace = { L, K, t: 0, T: N.xun.wind };
+    // the second time she has laid nothing for it: what could be laid
+    if (!K && (this.walks = (this.walks || 0) + 1) > 1 && !this.caught && !g.hintNow) {
+      g.hintNow = CROSS;
+      g.after(5, () => g.hintNow === CROSS && (g.hintNow = null));
+    }
     this.vx = this.vy = 0;
     this.float = true;
     this.f = sign(L[0].a[0] - this.x || 1);
@@ -651,7 +770,9 @@ export class Ying extends Self {
     this.trace = null;
     for (let i = 0; i < L.length; i++) {
       const { a, b } = L[i],
-        an = Math.atan2(b[1] - a[1], Math.abs(b[0] - a[0]));
+        an = Math.atan2(b[1] - a[1], Math.abs(b[0] - a[0])),
+        // the line it runs into is still there
+        end = K && K.j === i && this.roads.includes(laid[K.i]) ? K.u : 1;
       this.scatter();
       this.f = sign(b[0] - a[0] || 1);
       this.rig.fresh = true;
@@ -664,7 +785,7 @@ export class Ying extends Self {
         hit = 0;
       this.tick = (dt) => {
         t += dt;
-        const u = clamp(t / N.xun.go);
+        const u = Math.min(end, clamp(t / N.xun.go));
         this.x = lerp(a[0], b[0], u);
         this.y = Math.max(0, lerp(a[1], b[1], u) - this.h / 2);
         this.gt = (this.gt || 0) - dt;
@@ -677,13 +798,104 @@ export class Ying extends Self {
           p.hurt(N.pass.d, this.f, this, true);
         }
       };
-      yield N.xun.go + 0.02;
+      yield N.xun.go * end + 0.02;
       this.tick = null;
-      this.roads.push({ a, b, t: 0, sd: rnd(9) });
+      if (end < 1) {
+        this.roads.push({ a, b: [K.x, K.y], t: 0, sd: rnd(9) });
+        yield* this.tangle(K);
+        return;
+      }
+      this.roads.push((laid[i] = { a, b, t: 0, sd: rnd(9) }));
       g.sfx('seam', i + 1);
       yield 0.04;
     }
     yield* this.shut(L.length, k);
+  }
+
+  // 自缚: its own line has it. The roads go slack, they cut nobody any more; it hangs in them, and works itself loose
+  *tangle(K) {
+    const g = this.g,
+      B = N.tie,
+      Q = (this.tied = {
+        x: K.x,
+        y: K.y,
+        t: 0,
+        T: (this.strict ? B.strict : B.hold) + Math.min(3, g.tries || 0) * B.tries,
+        R: this.roads.map((r) => ({ a: r.a, b: r.b, sd: r.sd })),
+      }),
+      y0 = this.y,
+      low = Math.min(y0, B.low),
+      f = this.f;
+    this.caught = 1;
+    this.roads = [];
+    this.rig.stop();
+    g.sfx('snag');
+    g.sfx('beng');
+    g.stop(0.07);
+    g.shake(8);
+    g.fx.ink(K.x, K.y, 16, 380);
+    g.fx.petals(K.x, K.y, 10, [RED, INK], 420, 0.3);
+    g.popAt(K.x, K.y + 110, '缠住了', { size: 8, color: '#0b0a0c', glow: '0 0 16px #bfeaff', life: 1000 });
+    if (!g.hintNow || g.hintNow === HER || g.hintNow === CROSS) g.hintNow = TIED;
+    this.fr = 'hover';
+    this.tick = (dt) => {
+      Q.t += dt;
+      // thrown forward, held back, and down: the lines do not carry it
+      const u = Math.exp(-Q.t * 7),
+        k = 1 - clamp(Q.t / Q.T);
+      this.x = K.x + f * 34 * u * Math.sin(Q.t * 30);
+      this.y = lerp(low, y0, Math.exp(-Math.max(0, Q.t - 0.12) * 5));
+      this.f = f;
+      this.mod = { r: Math.sin(Q.t * 17) * (0.05 + 0.09 * k) - 0.16 * f * u, sx: 1 - 0.06 * k, sy: 1 + 0.05 * k };
+      if (chance(dt * 9))
+        g.fx.fly(this.x + rnd(-30, 30), this.y + rnd(30, 150), {
+          c: [0.2, 0.22, 0.34, 1],
+          size: rnd(8, 14),
+          life: rnd(0.5, 1),
+        });
+    };
+    while (Q.t < Q.T) yield 0.016;
+    // nobody has touched it: it slips out
+    this.loosen(Q);
+    g.popAt(this.x, this.y + 210, '松了', { size: 7, color: '#0b0a0c', life: 800 });
+    g.sfx('silk');
+    this.scatter();
+    yield 0.35;
+  }
+
+  loosen(Q) {
+    this.slack = { ...Q, x: this.x, y: this.cy, t: 0 };
+    this.tied = this.tick = this.fr = this.mod = null;
+    this.float = false;
+    this.ground = false;
+    this.steps = [];
+    if (this.g.hintNow === TIED) this.g.hintNow = null;
+  }
+
+  // one stroke, and the lines draw tight on what drew them
+  noose() {
+    const g = this.g,
+      Q = this.tied;
+    if (!Q) return;
+    const L = Q.R.slice(-2).map((r) => [this.x, this.cy, Math.atan2(r.b[1] - r.a[1], r.b[0] - r.a[0])]);
+    this.peel(L, { rim: [1, 0.2, 0.1], slide: 190, life: 1.8 });
+    this.loosen(Q);
+    this.slack = null;
+    this.cutFx = { t: 0, R: Q.R, H: null };
+    g.stop(0.1);
+    g.shake(13);
+    g.sfx('split');
+    g.sfx('beng');
+    for (const r of Q.R) {
+      const a = Math.atan2(r.b[1] - r.a[1], r.b[0] - r.a[0]);
+      g.fx.spark(this.x, this.cy, a, 9, RED, 900, 0.2);
+      g.fx.spark(this.x, this.cy, a + PI, 9, RED, 900, 0.2);
+    }
+    // all over it, not out of one point: the picture may be standing still just now
+    for (let i = 0; i < 12; i++) g.fx.ink(this.x + rnd(-34, 34), this.y + rnd(8, 165), 2, 320);
+    g.popAt(this.x, this.y + 230, '自断', { size: 10, color: '#0b0a0c', glow: '0 0 18px #ffd9cf', life: 1000 });
+    // what it does to itself is the first of what this opening may cost it
+    if (this.wear(1) && !this.over) this.hurtBy(N.broke / (1.35 * this.share));
   }
 
   scatter() {
@@ -809,6 +1021,9 @@ export class Ying extends Self {
     this.rearK = damp(this.rearK || 0, this.rear || 0, 6, dt);
     if (this.pillar) this.pillar.step(dt);
     if (this.swarm) this.swarm = Math.min(1, this.swarm + dt * 0.5);
+    for (const s of this.steps) s.t += dt;
+    for (const q of this.skins) q.t += dt;
+    if (this.slack && (this.slack.t += dt) > 0.7) this.slack = null;
     this.vis = Math.max(0, this.vis - dt);
     this.hook = Math.max(0, this.hook - dt);
     if (this.gap_) {
@@ -834,6 +1049,117 @@ export class Ying extends Self {
   // ---- how it looks
   behind(k, b) {
     if (this.pillar) this.pillar.draw(b || k);
+    b = b || k;
+    // the skins it has lost, run out on the ground
+    for (const q of this.skins) {
+      const u = 1 - Math.exp(-Math.max(0, q.t - 0.35) * 5);
+      if (u > 0.02) b.quad(q.x, 7, (q.k === 'fu' ? 330 : 210) * u, 26, 0, [0.02, 0.022, 0.035, 0.9 * u], M.INK, 0, q.x);
+    }
+    if (this.phase > 1 && !this.trace && !this.roads.length && !this.tied && !this.over && !this.open) this.memory(b);
+  }
+
+  // her last roads as it keeps them: resting moths, the newest the darkest. Where two of them cross there is a knot
+  memory(b) {
+    const g = this.g,
+      L = this.kept_();
+    L.forEach((s, i) => {
+      const n = Math.max(2, Math.round(Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) / 62)),
+        a = (0.34 + 0.17 * (i + 3 - L.length)) * clamp(s.t * 1.6);
+      b.seam(...s.a, ...s.b, 5, [0.05, 0.06, 0.1, a * 0.55], M.INK, 0, 1, i + 3);
+      for (let j = 0; j <= n; j++) {
+        const u = j / n,
+          w = hash(i * 7 + j * 3.1) - 0.5;
+        g.fx.butterfly(
+          b,
+          lerp(s.a[0], s.b[0], u) + w * 14,
+          lerp(s.a[1], s.b[1], u) + w * 9,
+          14 + 5 * hash(j * 5.3 + i),
+          this.t * 1.1 + j * 2 + i,
+          w,
+          [0.07, 0.08, 0.15, a + 0.25],
+          0,
+        );
+      }
+    });
+    const K = this.knotOf(L);
+    if (K) this.tieMark(b, K.x, K.y, 0.55);
+  }
+
+  // where they cross sits a white one, and cannot get away. k: how much it matters now
+  tieMark(b, x, y, k) {
+    const g = this.g,
+      t = this.t,
+      q = Math.sin(t * 23) * 0.12 * k;
+    b.quad(x, y, 104, 74, 0.2, [0.02, 0.022, 0.035, 0.5 + 0.35 * k], M.INK, 0, 5);
+    b.glow(x, y, 46 + 40 * k, MOON, 0.2 + 0.3 * k);
+    g.fx.butterfly(
+      b,
+      x,
+      y,
+      19 + 5 * k,
+      t * (5 + 22 * k),
+      0.25 + q,
+      [MOON[0], MOON[1], MOON[2], 0.7 + 0.3 * k],
+      0.5 + 0.6 * k,
+    );
+  }
+
+  // a line without its edge: dark red, a thread of light in it, thin toward the end
+  thread(b, P, w, k) {
+    b.tube(
+      P,
+      P.map((_, i) => w * (1 - 0.55 * (i / (P.length - 1)))),
+      [0.3, 0.012, 0.01, 0.95 * k],
+      M.GLOW,
+      0,
+      0,
+    );
+    b.tube(
+      P.map(([x, y]) => [x + 0.6, y + 0.8]),
+      P.map((_, i) => w * 0.3 * (1 - 0.5 * (i / (P.length - 1)))),
+      [0.95, 0.12, 0.05, 0.85 * k],
+      M.GLOW,
+      0.25,
+      0,
+    );
+  }
+
+  // what it hangs in. k: how tight
+  cords(b, Q, k, X, Y) {
+    const t = this.t;
+    for (const r of Q.R)
+      for (const [e, s] of [
+        [r.a, 1],
+        [r.b, -1],
+      ]) {
+        const l = Math.hypot(e[0] - X, e[1] - Y);
+        if (l < 40) continue;
+        const P = [];
+        for (let i = 0; i <= 14; i++) {
+          const u = i / 14,
+            q = Math.sin(u * PI);
+          P.push([
+            lerp(X, e[0], u) + Math.sin(t * 21 + u * 9 + r.sd) * 3 * q * k,
+            lerp(Y, e[1], u) - q * (0.09 * l + 70 * (1 - k)) + Math.sin(t * 17 + u * 8 + s) * 4 * q * k,
+          ]);
+        }
+        this.thread(b, P, 5, k);
+      }
+  }
+
+  // and round its body
+  loops(b, Q) {
+    const k = 1 - clamp(Q.t / Q.T) * 0.75;
+    for (let i = 0; i < 4; i++) {
+      const y = this.y + 46 + i * 27,
+        w = (34 - Math.abs(i - 1.5) * 5) * (1.12 - 0.12 * k + 0.05 * Math.sin(this.t * 19 + i * 2)),
+        P = [];
+      for (let j = 0; j <= 10; j++) {
+        const a = PI + (j / 10) * PI;
+        P.push([this.x + Math.cos(a) * w, y + Math.sin(a) * 11 + Math.cos(a) * (i & 1 ? 9 : -9)]);
+      }
+      this.thread(b, P, 1.4 + 2.2 * k, 0.5 + 0.5 * k);
+    }
   }
 
   draw(b) {
@@ -927,8 +1253,16 @@ export class Ying extends Self {
         1,
         4,
       );
+    if (this.tied) {
+      const Q = this.tied,
+        near = clamp(1.4 - Math.hypot(g.player.x - this.x, g.player.cy - this.cy) / 420);
+      this.cords(b, Q, 1, this.x, this.cy);
+      this.loops(b, Q);
+      b.glow(this.x, this.cy, 130, MOON, 0.18 + 0.22 * near);
+    } else if (this.slack) this.cords(b, this.slack, clamp(1 - this.slack.t / 0.7), this.slack.x, this.slack.y);
     // her roads, before it walks them
     if (this.trace) {
+      if (this.trace.K) this.tieMark(b, this.trace.K.x, this.trace.K.y, 1);
       const k = clamp(this.trace.t / this.trace.T);
       this.trace.L.forEach((s, i) => {
         const u = clamp(k * 3.4 - i * 0.7);
