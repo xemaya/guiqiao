@@ -364,6 +364,8 @@ export class Renderer {
     const gl = this.gl;
     this.cam = f.cam;
     this.t = f.t;
+    // SH.post reads scene alpha as ink coverage during a paper transition.
+    this.inkPass = f.fx.ink > 0.001 || f.fx.paper > 0.001;
     const e = f.env,
       V = { uCam: [f.cam.x, f.cam.y, f.cam.zoom, f.cam.roll], uRes: [this.halfW, this.halfH] };
     gl.disable(gl.DEPTH_TEST);
@@ -440,6 +442,7 @@ export class Renderer {
       uT: this.t,
       uInk: x.ink || 0,
       uPaper: x.paper || 0,
+      uWaterline: e.water ?? -9999,
       uFlash: x.flash || 0,
       uFlashC: x.flashC || [1, 1, 1],
       uAb: x.ab || 0,

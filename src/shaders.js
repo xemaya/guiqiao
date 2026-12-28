@@ -205,7 +205,7 @@ void main(){vec2 p=vQ*uRect.zw*.022+uSeed;if(uMist.a>.001){vec2 e=(vQ-.5)*2.;e*=
 ];
 SH.post = [
   FULL,
-  `in vec2 vUv;out vec4 o;uniform sampler2D uTex,uBloom;uniform vec2 uFinish;uniform float uT,uInk,uFlash,uAb,uAsp,uSat,uExp,uVig,uHurt,uFade,uDark;uniform vec3 uFlashC,uLift,uGain;uniform vec2 uFocus;uniform vec3 uHull[10];uniform int uHullN;uniform float uHullA,uPaper;${VIEW}${NOISE}
+  `in vec2 vUv;out vec4 o;uniform sampler2D uTex,uBloom;uniform vec2 uFinish;uniform float uT,uInk,uFlash,uAb,uAsp,uSat,uExp,uVig,uHurt,uFade,uDark;uniform vec3 uFlashC,uLift,uGain;uniform vec2 uFocus;uniform vec3 uHull[10];uniform int uHullN;uniform float uHullA,uPaper,uWaterline;${VIEW}${NOISE}
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
 void main(){vec2 uv=vUv;vec2 d=uv-uFocus;vec4 s;
  if(uAb>.001){vec2 k=d*uAb;s=texture(uTex,uv);vec3 m=vec3(0.);float w=0.;for(int i=0;i<7;i++){float t=float(i)/6.;vec3 c=texture(uTex,uv-k*t*.09).rgb;vec3 f=vec3(smoothstep(.9,.0,t),1.-abs(t-.5)*1.4,smoothstep(.1,1.,t))+.12;m+=c*f;}s.rgb=mix(s.rgb,m/vec3(4.0,4.1,4.0),.85);}
@@ -221,7 +221,11 @@ void main(){vec2 uv=vUv;vec2 d=uv-uFocus;vec4 s;
  if(uInk>.001||uPaper>.001){
   float fib=fbm(uv*vec2(uAsp,1.)*vec2(90.,220.))*.5+fbm(uv*vec2(uAsp,1.)*14.)*.5;vec3 paper=vec3(.945,.915,.85)*(.92+.13*fib);
   float l=pow(clamp(g*uExp,0.,1.),.6);float wash=smoothstep(.75,.05,l+(fbm(wp*.012)-.5)*.3);
-  float m=smoothstep(.25,.75,s.a+(vn(uv*vec2(uAsp,1.)*260.)-.5)*.25);
+  // Grain belongs at the boundary of a silhouette, not across a
+  // translucent wing. A reflection below the waterline is a soft wash.
+  float edge=smoothstep(.035,.22,fwidth(s.a));
+  float m=wp.y<uWaterline ? smoothstep(.15,.85,s.a)
+    : smoothstep(.25,.75,s.a+(vn(uv*vec2(uAsp,1.)*260.)-.5)*.25*edge);
   vec3 ink=mix(paper,vec3(.30,.31,.34),wash*.42);ink=mix(ink,vec3(.045,.04,.05),m);
   vec2 cp=wp/42.,ci=floor(cp),r2=fract(sin(vec2(dot(ci,vec2(127.1,311.7)),dot(ci,vec2(269.5,183.3))))*43758.5453);float st=smoothstep(.02+.07*r2.x*r2.y,0.,length(fract(cp)-.15-.7*r2))*step(.35,r2.y);
   vec3 night=vec3(.03,.035,.06)+vec3(.7,.85,1.)*st*(.55+.45*sin(uT*9.+r2.x*40.))+vec3(.05,.09,.14)*fbm(wp*.006+uT*.1);night=mix(night,vec3(.95,.93,.88),m);

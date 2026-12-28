@@ -12,7 +12,16 @@ function paint(r, key, fs, rect, uniforms) {
   const q = (r.P[key] ??= program(gl, SH.mist[0], fs, key));
   q.use({ uCamP: r.camP(1), uRes: [r.halfW, r.halfH], uRect: rect, uSky: r.bg.tex, uTime: r.t, ...uniforms });
   gl.bindVertexArray(r.empty);
-  gl.drawArrays(gl.TRIANGLES, 0, 6);
+  // Keep source alpha for the colour blend. The sea, wet mud and flood
+  // are scenery, not silhouettes in the ink pass. Restore the actor mask
+  // even if the draw aborts. Normal frames keep the original bloom input.
+  if (!r.inkPass) return gl.drawArrays(gl.TRIANGLES, 0, 6);
+  gl.colorMask(true, true, true, false);
+  try {
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+  } finally {
+    gl.colorMask(true, true, true, true);
+  }
 }
 
 const sheet = `
