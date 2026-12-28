@@ -99,9 +99,12 @@ export class Display {
       this.idle = still ? this.idle + real : 0;
       const quiet = this.idle >= 8;
       if (!this.due(now, quiet ? 30 : 60)) return;
+      // The simulation caps long steps to protect a single input. Pace
+      // needs the real paint interval to notice that 12 fps became 18.
+      const cost = (now - (this.painted ?? now)) / 1000;
       const dt = elapsed(now, this.painted);
       this.painted = now;
-      if (!quiet && !g.fast && dt > 0) g.pace.step(dt);
+      if (!quiet && !g.fast && cost > 0 && cost <= 0.2) g.pace.step(cost);
       this.dirty = false;
       g.render(dt);
       return;

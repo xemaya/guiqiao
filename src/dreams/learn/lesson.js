@@ -240,6 +240,8 @@ export class Learn {
     this.on_ = false;
     this.cut = this.ringed = this.n = this.miss = 0;
     this.few = this.backT = 0;
+    this.retryLine = this.advice = '';
+    this.lastRetry = -Infinity;
     this.done = false;
     this.st = 0;
     this.k = 0;
@@ -271,7 +273,8 @@ export class Learn {
     const pad = (this.device = labels(g.input));
     // W is jump here. The diagonal demonstration supplies the directions separately.
     const keys = pad && L.keys.map((q) => (Array.isArray(q) ? q.map((k) => (k === 'W' ? pad.Space : pad[k] || k)) : q));
-    g.ui.lesson(pad ? { ...L, keys, ...L.pad?.(pad) } : L, this.i, LESSONS.length);
+    const cue = pad ? { ...L, keys, ...L.pad?.(pad) } : L;
+    g.ui.lesson(this.advice ? { ...cue, line: this.advice } : cue, this.i, LESSONS.length);
     if (this.n) g.ui.lessonDots(this.n);
   }
 
@@ -351,6 +354,18 @@ export class Learn {
       this.cut = Math.max(this.cut, d.kills);
       if (d.hull) this.ringed = Math.max(this.ringed, d.kills);
       this.few = d.kills < this.L.least ? d.kills : 0;
+      // A miss and a partial success need different advice. Test the
+      // actual polygon, never whether she happened to be in the air.
+      this.retryLine = '';
+      if (this.L.ring && !d.hull) {
+        this.retryLine = d.lines < 2 ? '只留了一道，连穿两次再收刀' : '两道痕没张开，先斜上，再斜下';
+      } else if (this.L.ring && d.kills === 0) {
+        this.retryLine = '没圈到人，换个起点';
+      } else if (this.L.least === 2 && d.kills === 0) {
+        this.retryLine = '没穿到人，靠近些';
+      }
+    } else if (ev === 'emptySheath' && this.L.ring && !this.few && !this.retryLine) {
+      this.retryLine = '先穿两次，再收刀';
     }
     if (ev === this.L.want) {
       this.n++;
@@ -451,19 +466,19 @@ export class Learn {
       this.finish();
       return;
     }
-    if (!g.seq && this.device !== labels(g.input)) this.sign();
-    // the ink is gone and it was not enough: how many it was, and how many it takes
-    if (this.few && !g.seq) {
-      g.sfx('empty');
-      // on the water, well below what the sheath itself has written
-      g.ui.pop(0.5, 0.75, `${L.fell}${SAY[this.few]}个，一次要${SAY[L.least]}个`, {
-        size: 6,
-        color: '#0b0a0c',
-        glow: '0 0 18px #fff',
-        life: 1800,
-      });
+    // Keep the correction under the demonstrated keys. It must outlast
+    // the ink flash and leave the water and the next attempt unobstructed.
+    const previous = this.advice;
+    if (this.advice && (p.seams.length || g.seq || g.t - this.lastRetry >= 3.2)) this.advice = '';
+    if ((this.few || this.retryLine) && !g.seq) {
+      const feedback = this.retryLine || `${L.fell}${SAY[this.few]}个，一次要${SAY[L.least]}个`;
+      if (g.t - this.lastRetry >= 1.75) g.sfx('empty');
+      this.advice = feedback;
+      this.lastRetry = g.t;
+      this.retryLine = '';
       this.few = 0;
     }
+    if (previous !== this.advice || (!g.seq && this.device !== labels(g.input))) this.sign();
     // too few of them left to do it with: the others lie down again
     if (L.foes && !g.seq && this.foes.filter((e) => !e.gone).length < (L.least || 1)) {
       this.backT += dt;

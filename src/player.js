@@ -604,6 +604,7 @@ export class Player {
     this.rig.play('fl', MOVES.soft);
     this.atk = { t0: 9, t1: 0, next: 0.14, end: 0.45 };
     this.g.sfx('sheathSoft');
+    if (this.g.lesson) this.g.teach('emptySheath');
     this.syncWings();
   }
 

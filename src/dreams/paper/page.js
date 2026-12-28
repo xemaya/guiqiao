@@ -2,6 +2,7 @@
 // Whoever sits at the bridge has a hand on that line; it goes where his hand goes.
 import { clamp, damp, hash, lerp, PI, rnd, smooth, TAU } from '../../util.js';
 import { frameOf, stamp } from '../../figure.js';
+import { mark } from '../../drawings/strikes.js';
 import { cutout } from '../../drawings/cutout.js';
 import { M, STRIDE } from '../../batch.js';
 import { gapOf } from '../../gap.js';
@@ -406,7 +407,11 @@ export class Page extends Rule {
       b.tube([P(-out), P(1)], [3.5, 3.5], [0.86, 0.94, 1, a], M.GLOW, 0.7, 0);
       b.glow(m[0], m[1], 34, [0.4, 0.75, 1, 1], 0.5 * a);
       const k = (this.t * 0.35) % 1;
-      if (k < 0.24) b.quad(m[0], m[1], 120 * Math.sin((k / 0.24) * PI), 2, 0, [0.35, 0.62, 0.8, a], M.GLOW, 1);
+      const choice = this.scene.choice;
+      if (choice?.on) {
+        const pulse = this.answerLight();
+        mark(b, 'silver', m[0], m[1], 94 + pulse * 54, 17, 0, pulse * a, 0.33);
+      } else if (k < 0.24) b.quad(m[0], m[1], 120 * Math.sin((k / 0.24) * PI), 2, 0, [0.35, 0.62, 0.8, a], M.GLOW, 1);
     }
   }
 
@@ -418,6 +423,13 @@ export class Page extends Rule {
     if (!this.closed && this.mouth.a > 0.02)
       cutout(b, 'last', 'end.sheath', MOUTH_ + 104, this.at(MOUTH_), 198, 14, { alpha: this.mouth.a });
     if(!this.scene.choice?.on)this.tear(b);
+  }
+
+  answerLight() {
+    const c = this.scene.choice;
+    if (!c?.on || !c.free) return 0;
+    const t = (c.elapsed - c.readyAt) % 3.6;
+    return smooth(0, 0.38, t) * (1 - smooth(0.38, 1.34, t));
   }
 
   tear(b) {
@@ -456,6 +468,12 @@ export class Page extends Rule {
       }
     // A curved tear needs the travelling flecks above. The rigid, straight
     // links used by the sluice would float above this line.
-    b.glow(q.x, q.y, 64, [1, 0.18, 0.07, 1], (0.36 + 0.12 * Math.sin(t * 6)) * this.pull);
+    const pulse = this.answerLight();
+    b.glow(q.x, q.y, 64 + 26 * pulse, [1, 0.18, 0.07, 1], (0.36 + 0.12 * Math.sin(t * 6) + 0.32 * pulse) * this.pull);
+    if (pulse > 0)
+      for (const dir of [-1, 1]) {
+        const x = q.x + dir * (32 + 11 * pulse);
+        mark(b, 'scarlet', x, this.at(x), dir * 84, 15, 0, 0.66 * pulse, 0.16);
+      }
   }
 }

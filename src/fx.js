@@ -313,12 +313,35 @@ export class FX {
     const bloom = this.g.dream.look.lights[0].bloom;
     const have = this.airA; // they dwindle rather than fade
     if (have < 0.01) return;
+    // The falling petals are scenery. Don't alter the RNG stream, a
+    // flying flower blade, or any enemy's real warning. Open space
+    // only where a small opponent has actually lifted a weapon.
+    const g = this.g;
+    const offsets = [];
+    if (g.dream.id === 'four' && !g.seq && g.player.ctl && !g.bossFoe && !g.talk.on) {
+      for (const [e, tell] of g.combat.tells) {
+        if (e.gone || e.hidden || !e.rig?.j?.tip) continue;
+        const [x, y] = e.rig.j.tip;
+        offsets.push([e.x, e.cy, 132, x, y, 112, tell.preparing ? 0.65 : 1]);
+      }
+    }
     for (const q of this.air) {
       if (q.out) continue;
-      const z = q.z * have,
-        k = q.kind,
+      const k = q.kind,
         t = q.a;
       if (k === null) continue;
+      let intensity = 1;
+      if (offsets.length && (k === AIR.petals || k === AIR.snow || k === AIR.fireflies || k === AIR.leaves)) {
+        for (const [cx, cy, rc, x, y, rt, a] of offsets) {
+          const d2 = Math.min(
+            ((q.x - cx) ** 2 + (q.y - cy) ** 2) / (rc * rc),
+            ((q.x - x) ** 2 + (q.y - y) ** 2) / (rt * rt),
+          );
+          if (d2 >= 1) continue;
+          intensity = Math.min(intensity, 1 - 0.95 * a * (1 - d2 * d2));
+        }
+      }
+      const z = q.z * have * intensity;
       if (k === AIR.petals)
         b.quad(
           q.x,
@@ -347,7 +370,7 @@ export class FX {
           0.12,
           t * 3.4 * q.s,
         );
-      else if (k === AIR.snow) b.glow(q.x, q.y, 3.4 * z * q.s + 1.4 * have, [0.85, 0.92, 1, 1], 0.85);
+      else if (k === AIR.snow) b.glow(q.x, q.y, 3.4 * z * q.s + 1.4 * have * intensity, [0.85, 0.92, 1, 1], 0.85);
       else if (k === AIR.flakes) b.glow(q.x, q.y, 5.2 * z * q.s + 1.6 * have, [0.95, 0.97, 1, 1], 1);
       else if (k === AIR.wind) b.quad(q.x, q.y, 90 * z, 1.5 * z, 0, [0.9, 0.95, 1, 0.16], M.GLOW, 0.3);
       else if (k === AIR.dust) b.glow(q.x, q.y, 3.2 * z, [1, 0.8, 0.5, 1], 0.4 + 0.3 * Math.sin(t * 2 + q.h * 9));

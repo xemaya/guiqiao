@@ -442,6 +442,31 @@ export class Hou extends Mid {
 
   update(dt) {
     super.update(dt);
+    const g = this.g;
+    const first = this.st === 'fight' && !this.over && !this.opened && this.left === N.guard.n;
+    const near = first && Math.abs(g.player.x - this.x) < N.near;
+    this.chase = near ? (this.chase || 0) + dt : Math.max(0, (this.chase || 0) - dt * 0.6);
+    if (this.keepBack && g.hintNow === this.keepBack && (!first || Math.abs(g.player.x - this.x) > 340)) {
+      g.hintNow = first ? TELL : null;
+      if (first)
+        g.after(2.4, () => {
+          if (g.hintNow === TELL) g.hintNow = null;
+        });
+    }
+    // Speak only once, to a player who has been following the litter.
+    // The attack display is still free to announce a seal or sleeve.
+    if (
+      near &&
+      this.chase >= 1.25 &&
+      !this.keepBack &&
+      (!g.hintNow || g.hintNow === TELL || g.hintNow === this.G.tell)
+    ) {
+      const h = (this.keepBack = { big: '先退开几步', k: ['等飞诏到身前，单按', ['guard'], '打回去'] });
+      g.hintNow = h;
+      g.after(4, () => {
+        if (g.hintNow === h) g.hintNow = null;
+      });
+    }
     if (this.writ && (this.writ.t += dt) > 0.55) this.writ = null;
     this.stuck = Math.max(0, (this.stuck || 0) - dt);
     if (!this.pop) return;

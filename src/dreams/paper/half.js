@@ -25,6 +25,9 @@ export class Half extends Rule {
     this.rest = new Stride(this.g.player, this.g.player.x);
     this.walk = null;
     this.elapsed = 0;
+    // The last dialogue accepts the same keys as the ending. Protect
+    // the hand-off, but allow walking away on the very first frame.
+    this.readyAt = 0.75;
     // Reopening from the menu calls begin before Player.reset. Resolve
     // the actual position on the first step of the restored chapter.
     this.atHandle = true;
@@ -38,8 +41,15 @@ export class Half extends Rule {
     const { g } = this,
       p = g.player,
       I = g.input;
-    if (!this.free && !Object.values(I.h || {}).some(Boolean) && !Object.values(I.pad || {}).some(Boolean))
+    if (
+      !this.free &&
+      this.elapsed >= this.readyAt &&
+      !Object.values(I.h || {}).some(Boolean) &&
+      !Object.values(I.pad || {}).some(Boolean)
+    ) {
       this.free = true;
+      this.readyAt = this.elapsed;
+    }
     // nothing of the fight is left on her: no seam, no wound, no breath to count
     if (p.seams.length) p.seams.length = 0;
     p.hp = p.maxHp;
@@ -99,7 +109,11 @@ export class Half extends Rule {
   key(k) {
     if (!this.on) return false;
     if (k === 'heavy' || k === 'guard') return true;
-    if (!this.free) return ['atk', 'dash', 'sheath', 'ult', 'drink'].includes(k);
+    if (!this.free) {
+      // Repeated taps across the last cut shouldn't choose on release.
+      if (k === 'dash' || k === 'sheath') this.readyAt = Math.min(0.95, Math.max(this.readyAt, this.elapsed + 0.14));
+      return ['atk', 'dash', 'sheath', 'ult', 'drink'].includes(k);
+    }
     const p = this.g.player,
       w = this.means(k);
     if (w) {

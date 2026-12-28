@@ -12,14 +12,11 @@ g.render = () => {};
 g.menu.close();
 const said = [],
   signs = [];
-const { pop, lesson } = g.ui;
-// 只记「一次要几个」这一句，「断」「会了」是别人说的
-g.ui.pop = function (x, y, s, o) {
-  if (s.includes('一次要')) said.push(s);
-  return pop.call(this, x, y, s, o);
-};
+const { lesson } = g.ui;
 g.ui.lesson = function (L, ...a) {
   if (L) signs.push(L);
+  // Corrections now appear below the keys, in the same line as the lesson.
+  if (L?.line.includes('一次要')) said.push(L.line);
   return lesson.call(this, L, ...a);
 };
 

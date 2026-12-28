@@ -20,13 +20,16 @@ if (id !== 'learn' || x) {
   const [sx, sy] = level?.start || [0, 0];
   const start = x === undefined ? { x: sx, y: sy } : { x: Number(x), y: 0 };
   if (rain) start.x = level.end + 1280 - 244;
+  const atBridge = id === 'paper' && location.search.split('&')[0] === '?paper@half';
+  if (atBridge) start.x = ORDER[index].half.x;
+  const told = atBridge ? Object.fromEntries(ORDER[index].half.told.map((k) => ['paper.' + k, -1])) : undefined;
   const previous = ORDER.slice(0, Math.max(0, index));
   const combat = {
     pillars: previous.reduce((bits, d) => (d.pillar ? bits | (1 << (d.pillar - 1)) : bits), 0),
     heavy: previous.some((d) => d.id === 'ding'),
     butterfly: previous.some((d) => d.id === 'kun') || (id === 'kun' && start.x > level.edge),
   };
-  memory.set('guiqiao.v1', JSON.stringify({ id, ...start, reach: id, stat: {}, combat }));
+  memory.set('guiqiao.v1', JSON.stringify({ id, ...start, reach: id, stat: {}, combat, told }));
   memory.set('guiqiao.book', JSON.stringify({ runs: 0, seen: { learn: 1 }, slips: {} }));
 }
 // Just like the chapter, this switch exists only in the in-memory preview.
@@ -35,6 +38,7 @@ if (new URLSearchParams(location.search).get('challenge') === '1') {
   memory.set('guiqiao.book', JSON.stringify({ ...book, challenge: true }));
 }
 await import('../src/main.js');
+if (new URLSearchParams(location.search).get('mute') === '1') window.__g.snd.muted = true;
 if (rain) {
   // This branch exists only in /at. Run the actual home beat rather than
   // restoring made-up save flags or replaying the boss after the checkpoint.

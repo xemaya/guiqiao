@@ -200,7 +200,9 @@ export class Flow {
       return;
     }
     g.ui.fade(0, 1200);
-    if (this.loose) return;
+    // Resuming the kneeling checkpoint restores the same quiet bridge as
+    // the ending replay. Don't restart the fight HUD or music over it.
+    if (this.loose || (back && g.scn.choice?.on)) return;
     g.ui.show(true);
     if (!back) this.announce();
     g.snd.music(g.dream.music);

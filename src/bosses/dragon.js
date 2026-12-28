@@ -358,10 +358,31 @@ class Knot extends Foe {
     // The two gold tips close around the actual clasp as the opportunity
     // runs out. Once caught the same knot stays on the line until the click.
     const squeeze = clamp(w.left / w.duration);
+    const first = !w.caught && this.d.phase === 1 && !this.d.breachCount;
+    const reveal = first ? clamp(1 - (w.duration - w.left) / 0.48) : 0;
     const size = 88 * (0.9 + 0.1 * k);
+    // A fitted ink underprint separates the clasp from the pale sky.
+    // It never changes the target bounds or keeps the clasp open.
+    if (first) {
+      mark(
+        b,
+        'knot',
+        x,
+        y - 1,
+        size * 1.085,
+        size * 1.18,
+        Math.sin(this.t * 4.5) * 0.068,
+        0.78,
+        0,
+        [0.2, 0.15, 0.19],
+        0.508,
+        0.585,
+      );
+      b.glow(x, y, 60 + 56 * reveal, GOLD, 0.42 * reveal);
+    }
     if (!w.caught) {
       for (const f of [-1, 1]) {
-        const r = size * 0.47 + 23 * squeeze;
+        const r = size * 0.47 + 23 * squeeze + 42 * reveal ** 2;
         mark(b, 'ore', x + f * r, y, -f * (13 + 17 * squeeze), 13, f * 0.2, 0.97, 0.36);
       }
     }

@@ -134,7 +134,7 @@ export class Sheath {
       if (w) g.alarm(w);
     }
     g.combat.atClick(this);
-    g.teach('sheath', { kills, hull: !!this.H });
+    g.teach('sheath', { kills, hull: !!this.H, lines: this.n });
     g.stat.best = Math.max(g.stat.best, kills);
     if (this.H && this.hits.length) g.stat.hulls++;
     if (kills) p.hp = Math.min(p.maxHp, p.hp + kills * (this.H ? EASE.ringed : EASE.kill));
