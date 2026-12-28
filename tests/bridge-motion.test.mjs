@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Batch, STRIDE } from '../src/batch.js';
 import { Stride } from '../src/dreams/paper/stride.js';
-import { HERE, THERE } from '../src/dreams/paper/half.js';
 import { boot } from '../tools/headless.mjs';
 
 test('桥上移步按实际路程交替落脚，短步和长步都有一只脚钉在地上', () => {
@@ -48,14 +47,14 @@ test('两个结局都按时落座或离开，灯火在画内还人，起身归�
   g.menu.close();
   bot.set(0, 0);
   const campaign = JSON.stringify(g.save.game);
-  for (const [key, x] of [['dash', THERE], ['sheath', HERE]]) {
+  for (const key of ['r', 'l']) {
     g.flow.start('half');
     const p = g.player;
     const zhu = g.beats.who.zhu;
     g.advance(1);
-    p.reset(x, 0);
-    g.update(1 / 60);
     g.key(key);
+    assert(g.scn.choice.on);
+    g.key('ok');
     const poses = new Set(), dance = new Set();
     let walking = 0, first = true;
     for (let i = 0; i < 80 * 60 && g.mode === 'play'; i++) {
@@ -79,7 +78,7 @@ test('两个结局都按时落座或离开，灯火在画内还人，起身归�
     assert.equal(g.mode, 'end');
     assert(walking > 30 && !g.scn.stride);
     assert.equal(JSON.stringify(g.save.game), campaign);
-    if (key === 'dash') {
+    if (key === 'r') {
       assert.deepEqual(poses, new Set(['stand', 'fly', 'sit']));
       assert.deepEqual(dance, new Set(['fan.sleep', 'fan.guard', 'fan.wind', 'fan.whirl']));
     }

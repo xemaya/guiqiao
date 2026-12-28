@@ -1040,11 +1040,7 @@ export class Hui extends Self {
       if (k === parry && this.g.t - this.bind.t0 > 0.25) this.bind.go = 1;
       return true;
     }
-    if (this.over || this.phase > 2) {
-      if (k === 'ult') return true;
-      const h = this.g.rules.find((r) => r.halfway);
-      if (h) return h.key(k);
-    }
+    if ((this.over || this.phase > 2) && k === 'ult') return true;
     return false;
   }
 

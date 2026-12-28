@@ -238,3 +238,43 @@ test('战斗键帽随手柄换成方向与 X/B/Y，View 跳过对话且不会放
     navigator.getGamepads = old;
   }
 });
+
+test('桥头键盘：方向切换只换选项，失焦暂停和返回不会把确认键留给结局', () => {
+  fresh();
+  key('D');
+  g.flow.start('half');
+  const q = g.scn.choice;
+  const x = p.x;
+  frame(75);
+  assert(q.on && !q.free && q.selected === null && p.x === x);
+  key('D', false);
+  frame(2);
+  assert(q.free);
+  tap('Enter');
+  assert(q.on && q.selected === null);
+  tap('ArrowLeft');
+  assert.equal(q.selected, 'l');
+  tap('D');
+  assert.equal(q.selected, 'k');
+  tap('A');
+  assert.equal(q.selected, 'l');
+  tap('ArrowRight');
+  assert.equal(q.selected, 'k');
+  for (const k of ['K', 'L', 'Space', 'J', 'U']) tap(k);
+  assert(q.on && q.selected === 'k' && p.x === x && !g.seq && !g.combat.ultimate);
+  const stale = q.ok;
+  listeners.blur();
+  assert.equal(g.mode, 'pause');
+  assert.match(g.flow.pauseGuide(), /左右|← →/);
+  stale.onclick();
+  assert(q.on);
+  listeners.focus();
+  g.menu.btns.find((btn) => btn.dataset.a === 'r').onclick();
+  frame(2);
+  assert(q.on && q.selected === 'k');
+  tap('Enter');
+  assert(!q.on && !q.box);
+  assert.equal(g.beats.live.find((v) => v.b.on?.startsWith('end:'))?.b.on, 'end:k');
+  stale.onclick();
+  assert.equal(g.beats.live.filter((v) => v.b.on?.startsWith('end:')).length, 1);
+});

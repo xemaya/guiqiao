@@ -103,7 +103,7 @@ RUNS.流程 = (G) => {
         if (i % 30 === 0) g.talk.press('atk');
         if (half) {
           hold(0, 0);
-          if (half.on && p.ctl && i % 30 === 10) g.key('sheath');
+          if (half.on && half.free && i % 15 === 10) g.key(half.selected ? 'ok' : 'l');
         } else if (b.parting && p.ctl) {
           if (p.seams.length && i % 20 === 10) p.press('sheath');
           else if (i % 20 === 0) {
@@ -144,13 +144,9 @@ RUNS.流程 = (G) => {
   let n = 0;
   while (g.mode !== 'end' && n++ < 130)
     go(1, (i) => {
-      const H = g.rules.find((r) => r.halfway),
-        d = H && H.on ? g.bossFoe.x + 318 - g.player.x : 0;
-      hold(Math.abs(d) > 20 ? Math.sign(d) : 0, 0);
-      if (H && H.on && g.player.ctl && Math.abs(d) <= 20 && i % 30 === 10) {
-        g.player.f = 1;
-        g.key('dash');
-      }
+      const H = g.scn.choice;
+      hold(0, 0);
+      if (H?.on && H.free && i % 15 === 10) g.key(H.selected ? 'ok' : 'r');
       if (i % 30 === 0) g.talk.press('atk');
     });
   hold(0, 0);

@@ -92,7 +92,7 @@ export class Game {
     this.menu = new Menu(this);
     this.input = new Input(
       (k, w) => this.key(k, w),
-      () => !!this.menu.btns,
+      () => !!this.menu.btns || !!this.scn?.choice?.on,
       this.book,
       () => {
         this.ui.titleScreen?.sync();
@@ -166,6 +166,7 @@ export class Game {
 
   // ---- into a dream. at: { x, y } or its beginning; hold: the first lesson waits until she has appeared
   load(id, at, hold) {
+    this.scn?.choice?.close();
     this.input.haptics?.stop();
     const D = dreamOf(id),
       lv = D.level(),
@@ -241,6 +242,7 @@ export class Game {
       return;
     }
     if (this.mode !== 'play' || k === 'blur') return;
+    if (this.scn?.choice?.on) return this.scn.choice.key(k, w);
     // whoever is first to want it gets it: a spoken line, the room, the boss, the lesson, she
     if (k === 'ok' && w === 'pad') return; // on a pad that button is also the jump, and has been heard already
     const sony = w === 'pad' && this.input.ps5;
@@ -710,9 +712,9 @@ export class Game {
     }
     p.seamLife =
       p.seams.some((s) => s.gap) || this.foes.some((e) => !e.lamp && !e.gone && Math.abs(e.x - p.x) < 800) ? 7 : 1.1; // with nobody near, seams fade soon
-    if (play && !this.seq && !this.talk.on && p.ctl) this.combat.step(dt);
+    if (play && !this.scn.choice?.on && !this.seq && !this.talk.on && p.ctl) this.combat.step(dt);
     for (const R of this.rules) R.step(dt);
-    if (!this.seq && !p.hide) p.step(dt, play ? this.input : { x: 0, y: 0 });
+    if (!this.scn.choice?.on && !this.seq && !p.hide) p.step(dt, play ? this.input : { x: 0, y: 0 });
     for (const e of this.foes) if (!e.gone && (e.boss || Math.abs(e.x - p.x) < 1700)) e.update(dt);
     if (this.foes.some((e) => e.gone)) this.foes = this.foes.filter((e) => !e.gone);
     this.blows.step(dt);

@@ -1,10 +1,6 @@
 // A player made of rules. Plays silently, without drawing, much faster than real time.
 // usage in the page: eval(bot.js); eval(auto.js); auto('four', { skill: 0.7, max: 400 })
 // legacy: keep the old general-purpose combat routine for comparison.
-const B0 = (g) => {
-  const x = g.bossFoe.x;
-  return { mouth: x - 150, tear: x + 318 };
-}; // where the two things can be done
 const stones = () => (__g.rules.find((r) => r.list) || { list: [] }).list;
 window.auto = (
   id,
@@ -330,16 +326,11 @@ window.auto = (
       lastSip = t;
       sips++;
     }
-    // 最后的半寸: the careful one gives him the sword back, the others go through the break
-    const H = g.rules.find((r) => r.halfway);
-    if (H && H.on) {
-      const [to, k] = skill > 0.7 ? [B0(g).mouth, 'sheath'] : [B0(g).tear, 'dash'],
-        d = to - p.x;
-      set(p.ctl && Math.abs(d) > 20 ? Math.sign(d) : 0, 0, false);
-      if (p.ctl && Math.abs(d) <= 20 && p.ground && f % 12 === 0) {
-        p.f = 1;
-        g.key(k);
-      }
+    // 最后的半寸. Pick a side, then confirm on a different input.
+    const H = g.scn.choice;
+    if (H?.on) {
+      set(0, 0, false);
+      if (H.free && f % 12 === 0) g.key(H.selected ? 'ok' : skill > 0.7 ? 'l' : 'r');
       g.update(1 / 60);
       lastT = lastK = t;
       continue;

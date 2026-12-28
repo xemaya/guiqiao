@@ -1,10 +1,8 @@
-// 终章：白纸上没有敌人；格开一次他就不叫子休了；三幕旧景一幕一幕破；断剑以后他打不死人，也拖不长；最后半寸按哪个键都是一个结局，站错了地方什么也不会发生。
+// 终章：白纸上没有敌人；格开一次他就不叫子休了；三幕旧景一幕一幕破；断剑以后他打不死人，也拖不长；最后半寸先择左右，确认后才进入对应结局。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { boot, RING } from '../tools/headless.mjs';
 import { dreamOf } from '../src/dreams/index.js';
-import { BREAK, MOUTH, SEAT } from '../src/dreams/paper/place.js';
-import { HERE, THERE } from '../src/dreams/paper/half.js';
 
 const G = await boot({ also: RING }),
   { g, bot, store } = G,
@@ -254,35 +252,24 @@ const kneeling = () => {
   assert.equal(g.hintNow, null);
   assert.ok(p.ctl);
 };
-const stand = (x, f) => {
-  p.reset(x, 0);
-  p.f = f;
-  g.tick(1 / 60);
-};
-
-test('最后半寸：两处隔得开；站错了地方按什么都不算，也没有一句提示', () => {
+test('最后半寸：双方同屏，无预选，旧战斗键和跳过键都无效，左右改选不改变站位', () => {
   kneeling();
-  assert.ok(THERE - HERE >= 360, `两处只隔 ${THERE - HERE}`);
-  for (const [k, x, f] of [
-    ['sheath', SEAT + 120, 1],
-    ['sheath', THERE, 1],
-    ['dash', HERE, 1],
-    ['dash', THERE, -1],
-    ['atk', HERE, 1],
-    ['atk', THERE, 1],
-    ['ult', HERE, 1],
-  ]) {
-    stand(x, f);
-    assert.equal(half().means(k), null, `${k}@${x}`);
+  const h = half(),
+    at = p.x;
+  assert(h.free && h.selected === null && h.ok.disabled);
+  assert.match(h.box.innerHTML, /归鞘.*让满城的人散去/s);
+  assert.match(h.box.innerHTML, /接刀.*留下来，替他守梦/s);
+  for (const k of ['ok', 'sheath', 'dash', 'atk', 'jump', 'ult', 'guard', 'heavy', 'drink']) {
     g.key(k);
-    go(0.6);
-    assert.ok(half().on, `${k}@${x} 选了一个`);
+    go(0.06);
+    assert(h.on && h.selected === null && !g.seq && !g.combat.ultimate);
   }
-  stand(HERE, 1);
-  assert.equal(half().means('sheath'), 'l');
-  stand(THERE, 1);
-  assert.equal(half().means('dash'), 'k');
-  assert.ok(Math.abs(HERE - MOUTH) < 100 && BREAK > THERE);
+  g.key('r');
+  assert.equal(h.selected, 'k');
+  assert(!h.ok.disabled && h.options[1].classList.contains('chosen'));
+  g.key('l');
+  g.key('ok', 'view');
+  assert(h.on && h.selected === 'l' && h.options[0].classList.contains('chosen'));
   assert.deepEqual(said, []);
   assert.equal(g.hintNow, null);
   // 她走不出去，也死不了
@@ -291,16 +278,19 @@ test('最后半寸：两处隔得开；站错了地方按什么都不算，也�
   bot.set(0, 0);
   assert.equal(g.level.id, 'paper');
   assert.ok(half().on);
+  assert.equal(p.x, at);
+  bot.set();
 });
 
-for (const [k, at, key, lines] of [
-  ['l', HERE, 'sheath', ['back', 'dawn']],
-  ['k', THERE, 'dash', ['alone', 'comes', 'sees']],
+for (const [k, key, lines] of [
+  ['l', 'l', ['back', 'dawn']],
+  ['k', 'r', ['alone', 'comes', 'sees']],
 ])
   test(`${k === 'l' ? '归鞘' : '薪火'}：从头演到尾，话一句不少，记住是哪一个`, () => {
     kneeling();
-    stand(at, 1);
     g.key(key);
+    assert(half().on && half().selected === k);
+    g.key('ok');
     assert.ok(!half().on);
     assert.ok(
       go(110, press, () => g.mode === 'end'),
@@ -329,8 +319,9 @@ test('桥头：直接站到那半寸前面，不动原来的存档', () => {
   g.flow.start('half');
   go(1.5);
   assert.ok(half().on && Math.abs(p.x - D.half.x) < 40);
-  stand(THERE, 1);
-  g.key('dash');
+  half().options[1].onclick();
+  assert(half().on && half().selected === 'k');
+  half().ok.onclick();
   assert.ok(go(110, press, () => g.mode === 'end'));
   assert.equal(g.save.book.end, 'k');
   assert.equal(JSON.stringify(g.save.game), was);

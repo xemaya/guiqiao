@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { boot, RING } from '../tools/headless.mjs';
 import { Batch, STRIDE } from '../src/batch.js';
-import { HERE, THERE } from '../src/dreams/paper/half.js';
 
 const { g, bot, seedWorld, store } = await boot({ also: RING });
 const p = g.player;
@@ -130,7 +129,7 @@ test('命中停帧有剑意抵达，赤手拦人时墨落在手上，第三相�
   assert.ok(g.fx.p.slice(-9).every((q) => close([q.x, q.y], [hand.x, hand.y], 14) && q.c[0] < 0.2));
 });
 
-test('最后半寸·静待时手还在镡上，能随时离开，走到另一侧不会替玩家选择', () => {
+test('最后半寸·左右换选时手始终在镡上，确认前不离开', () => {
   bot.set();
   g.menu.close();
   g.flow.start('half');
@@ -140,24 +139,23 @@ test('最后半寸·静待时手还在镡上，能随时离开，走到另一侧
   const b = new Batch(),
     pose = new Batch();
   for (let n = 0; n < 100; n++) g.update(1 / 60);
-  assert.ok(
-    h.atHandle && h.on && p.ctl && !g.hintNow,
-    JSON.stringify([h.atHandle, h.on, p.ctl, p.x, p.vx, g.hintNow, p.st]),
-  );
+  assert.ok(h.on && p.ctl && !g.hintNow && !h.selected, JSON.stringify([h.on, p.ctl, p.x, p.vx, g.hintNow, p.st]));
   h.actor(b);
   page.posture(pose, null);
   assert.ok(b.n > 0 && b.n === pose.n);
   assert.deepEqual(b.d.slice(0, b.n * STRIDE), pose.d.slice(0, b.n * STRIDE));
-  assert.equal(h.means('sheath'), 'l');
-  assert.equal(h.means('dash'), null);
+  const x = p.x;
+  g.key('r');
   bot.set(1);
-  assert.ok(until(() => p.x > THERE));
+  for (let i = 0; i < 120; i++) g.update(1 / 60);
+  assert.equal(p.x, x);
+  assert.equal(h.selected, 'k');
+  assert.equal(page.answerLight('l'), 0);
+  g.key('l');
   bot.set();
-  for (let i = 0; i < 50; i++) g.update(1 / 60);
-  assert.ok(h.on && !h.atHandle && !g.hintNow && p.ctl);
-  assert.equal(h.means('dash'), 'k');
-  assert.equal(h.means('sheath'), null);
-  assert.ok(Math.abs(p.x - HERE) > 210);
+  for (let i = 0; i < 22; i++) g.update(1 / 60);
+  assert(h.on && page.answerLight('l') > 0.9 && !page.answerLight('k'));
+  assert.equal(p.x, x);
 });
 
 test('架剑·在空中连斩、反复跳或一路按住滑翔，都能落稳后相接，不带入旧按键', () => {

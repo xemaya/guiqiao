@@ -4,7 +4,7 @@ import { Figure } from '../../figure.js';
 import { CYAN } from '../../player.js';
 import { Depart } from './flight.js';
 import { lapel } from '../../people/wick.js';
-import { HERE } from './half.js';
+import { HERE, THERE } from './half.js';
 import { Stride } from './stride.js';
 import { paperDetail } from './detail.js';
 import { knocks } from '../../drawings/knocks.js';
@@ -142,7 +142,9 @@ export class Ends {
     const { g, p, page, wick, zhu, S } = this;
     this.begin();
     if (S.mute) return;
-    // through
+    // Walk into position from the hilt before the old crossing. Changing
+    // sides in the choice itself never moves her or starts a dash.
+    yield* this.goes(THERE, 480);
     const d = sign(BREAK - p.x || 1),
       x0 = p.x,
       x1 = BREAK + d * 210;

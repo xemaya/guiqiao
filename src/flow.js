@@ -274,6 +274,7 @@ export class Flow {
       p = g.player,
       combat = g.combat;
     const pad = labels(g.input);
+    if (g.scn?.choice?.on) return '最后的半寸　← → 选择　' + (pad?.accept || 'Enter') + ' 确认';
     const J = pad?.J || 'J',
       K = pad?.K || 'K',
       L = pad?.L || 'L',

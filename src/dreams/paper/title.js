@@ -9,7 +9,7 @@ export default function title(g, how) {
   // a night broken off at the half inch leaves him kneeling there: not behind the menu
   g.bossFoe = g.arena = null;
   g.foes.length = 0;
-  g.rules.find((r) => r.halfway).on = false;
+  g.scn.choice?.close();
   Object.assign(page, { torn: 0, pull: 0, shake: 0, hush: 1 });
   Object.assign(page.mouth, { a: 0, to: 0 });
   p.reset(how === 'k' ? SEAT + 20 : SEAT - 250, 0);

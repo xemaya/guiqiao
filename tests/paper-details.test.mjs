@@ -5,7 +5,6 @@ import { Batch, STRIDE } from '../src/batch.js';
 import { frameOf } from '../src/figure.js';
 import { bearing, lastInch, paperDetail, searching } from '../src/dreams/paper/detail.js';
 import { Depart } from '../src/dreams/paper/flight.js';
-import { HERE, THERE } from '../src/dreams/paper/half.js';
 import { knockPose } from '../src/drawings/knocks.js';
 
 test('接住刀时保留半寸，最后一次合口才让刀镡与鞘口相接', () => {
@@ -56,11 +55,10 @@ test('两条结局始终各持其物，选择前无镜头，重看保留原有�
   g.menu.close();
   bot.set(0, 0);
   const saved = JSON.stringify(g.save.game);
-  for (const [key, x, end] of [['dash', THERE, 'k'], ['sheath', HERE, 'l']]) {
+  for (const [key, end] of [['r', 'k'], ['l', 'l']]) {
     g.flow.start('half');
     const p = g.player;
     g.advance(1);
-    p.reset(x, 0);
     g.update(1 / 60);
     assert(!g.scn.grip && !g.scn.insert && !g.hintNow && p.ctl);
     const sounds = [], shots = new Set(), old = g.sfx;
@@ -74,6 +72,8 @@ test('两条结局始终各持其物，选择前无镜头，重看保留原有�
     };
     try {
       g.key(key);
+      assert.equal(g.scn.choice.selected, end);
+      g.key('ok');
       for (let i = 0; i < 78 * 60 && g.mode === 'play'; ++i) {
         if (i % 20 === 0 && g.talk.on) g.key('atk');
         g.update(1 / 60);

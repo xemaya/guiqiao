@@ -4,7 +4,6 @@ import { boot, RING } from '../tools/headless.mjs';
 import { connectedPad, isDualSense, PS5, readButtons } from '../src/controller.js';
 import { Input } from '../src/input.js';
 import { TUNE } from '../src/combat/tuning.js';
-import { THERE } from '../src/dreams/paper/half.js';
 import { Haptics } from '../src/haptics.js';
 
 const { g, store } = await boot({ also: RING });
@@ -333,25 +332,54 @@ test('化蝶只在穿过目标和合鞘时振动，前两记轻，第三记重�
   assert.equal(g.combat.ultimate, null);
 });
 
-test('最后半寸等玩家松开扳机，格挡、重击、化蝶不能代选，握柄按 L2 或断口按 × 才选', () => {
+test('最后半寸：松开扳机与翻页键后，左右选择，PS5 × 单独确认', () => {
   for (const key of [6, 0]) {
     room();
     set(key, 1);
     g.flow.start('half');
     run(75);
-    const q = g.rules.find((r) => r.halfway);
-    assert.ok(!q.free && q.on && p.ctl);
+    const q = g.scn.choice;
+    assert(!q.free && q.on && p.ctl);
     set(key, 0);
     run(5);
-    for (const other of [5, 3, 7]) press(other);
-    assert.ok(q.free && q.on && p.ctl && !g.hintNow);
-    if (!key) {
-      p.x = THERE;
-      p.f = 1;
-    }
-    press(key);
-    assert.equal(q.on, false);
+    for (const other of [0, 1, 2, 5, 3, 6, 7, 8]) press(other);
+    assert(q.free && q.on && !q.selected && p.ctl && !g.hintNow);
+    const x = p.x;
+    device.axes[0] = 1;
+    set(0, 1);
+    run(10);
+    assert(q.on && q.selected === 'k' && q.ok.innerHTML.includes('×'));
+    set(0, 0);
+    device.axes[0] = 0;
+    run();
+    press(14);
+    assert.equal(q.selected, 'l');
+    if (!key) press(15);
+    assert.equal(q.selected, key ? 'l' : 'k');
+    assert.equal(p.x, x);
+    for (const other of [1, 2, 5, 3, 6, 7, 8]) press(other);
+    assert(q.on);
+    press(0);
+    assert(!q.on);
   }
+});
+
+test('标准手柄：按住方向进桥头不带入选择，十字键改选，A 确认', () => {
+  room();
+  device = makePad('Standard Gamepad');
+  device.axes[0] = -0.8;
+  g.flow.start('half');
+  run(70);
+  const q = g.scn.choice;
+  assert(q.on && !q.free && !q.selected);
+  device.axes[0] = 0;
+  run(3);
+  press(15);
+  assert(q.selected === 'k' && q.ok.innerHTML.includes('>A<'));
+  press(1);
+  assert(q.on);
+  press(0);
+  assert(!q.on);
 });
 
 test('□ 在白光内只斩，不误格。按住 □ 连斩时，R1 单点能立即接刀、回气', () => {

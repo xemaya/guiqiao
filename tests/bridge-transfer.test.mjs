@@ -58,12 +58,11 @@ test('桥头重看两路，选择后才开始移交，灯先落再坐且不再�
     const zhu = g.beats.who.zhu;
     g.advance(1);
     assert(p.ctl && !page.transfer && !g.scn.grip && !g.hintNow);
-    if (kind === 'k') {
-      bot.set(1, 0);
-      for (let i = 0; p.x < 4890 && i < 110; ++i) g.update(1 / 60);
-      bot.set(0, 0);
-    }
-    g.key(kind === 'k' ? 'dash' : 'sheath');
+    const x0 = p.x;
+    g.key(kind === 'k' ? 'r' : 'l');
+    g.advance(0.2);
+    assert(p.x === x0 && g.scn.choice.on && !page.transfer);
+    g.key('ok');
     const moves = new Set();
     let sat = false, lampY = null, spoke = false;
     for (let i = 0; i < 78 * 60 && g.mode === 'play'; ++i) {

@@ -4,7 +4,6 @@ import { boot, RING } from '../tools/headless.mjs';
 import { AIR } from '../src/look.js';
 import { Display } from '../src/display.js';
 import { BESIDE } from '../src/dreams/paper/place.js';
-import { THERE } from '../src/dreams/paper/half.js';
 
 const { g, bot, seedWorld } = await boot({ also: RING });
 g.menu.close();
@@ -91,37 +90,35 @@ test('半寸：从续梦回到桥头不重开战斗界面或切回章曲', () =>
   }
 });
 
-test('半寸：松键后仍挡住交接的余键，两处各按一次，移动与久等不替玩家选', () => {
-  for (const key of ['dash', 'sheath']) {
+test('半寸：交接余键不会选中或确认，久等和战斗键不替人决定', () => {
+  for (const side of ['l', 'r']) {
     begin();
     g.flow.start('half');
     tick(5);
     const h = g.scn.choice;
-    if (key === 'dash') {
-      p.reset(THERE, 0);
-      p.f = 1;
-    }
-    g.key(key);
-    assert(h.on && !h.free && p.ctl);
-    tick(29);
-    g.key(key);
-    assert(h.on && !h.free && p.ctl);
-    tick(46);
+    const x = p.x;
+    g.key(side);
+    g.key('ok');
+    assert(!h.free && h.on && h.selected === null && h.ok.disabled);
+    tick(30);
+    g.key('dash');
+    g.key('sheath');
+    assert(!h.free && h.on);
+    tick(40);
     assert(h.free && h.on && !g.hintNow);
-    assert.equal(h.means(key), key === 'dash' ? 'k' : 'l');
-    g.key(key);
-    assert(!h.on);
+    g.key(side);
+    for (const k of ['sheath', 'dash', 'drink', 'jump', 'atk', 'guard', 'heavy', 'ult']) g.key(k);
+    bot.set(side === 'r' ? 1 : -1);
+    tick(400);
+    bot.set();
+    assert(h.on && !g.hintNow && p.x === x);
+    assert.equal(h.selected, side === 'r' ? 'k' : 'l');
+    const old = h.ok;
+    g.key('ok');
+    assert(!h.on && !h.box);
+    old.onclick();
+    assert.equal(g.beats.live.filter((q) => q.b.on?.startsWith('end:')).length, 1);
   }
-  begin();
-  g.flow.start('half');
-  tick(2);
-  const x = p.x;
-  bot.set(1, 0);
-  tick(13);
-  assert(g.scn.choice.on && p.x > x + 2);
-  bot.set();
-  tick(400);
-  assert(g.scn.choice.on && !g.hintNow);
 });
 
 test('半寸：一直握住旧键不接受，噪声停止之后可用，不预存被挡掉的刀', () => {
@@ -135,7 +132,39 @@ test('半寸：一直握住旧键不接受，噪声停止之后可用，不预�
   tick(4);
   assert(h.free && h.on);
   g.key('sheath');
+  assert(h.on && h.selected === null);
+  g.key('l');
+  g.key('ok');
   assert(!h.on);
+});
+
+test('半寸：改选和退出都不写入，失效的鼠标按钮不能在重开后提交', () => {
+  begin();
+  const old = { id: 'ding', reach: 'kun', x: 3750, combat: { heavy: true } };
+  g.save.game = old;
+  const last = (g.book.end = 'k');
+  const runs = g.book.runs;
+  g.flow.start('half');
+  tick(80);
+  const h = g.scn.choice;
+  h.ok.onclick();
+  assert(h.on && !h.selected);
+  h.options[1].onclick();
+  h.options[0].onclick();
+  assert(h.selected === 'l' && h.on && g.book.end === last && g.book.runs === runs);
+  const stale = h.ok;
+  g.flow.home();
+  assert(!h.on && !h.box && g.mode === 'title');
+  assert.deepEqual(g.save.game, old);
+  g.menu.close();
+  g.flow.start('half');
+  tick(75);
+  const next = g.scn.choice;
+  stale.onclick();
+  assert(next.on && !next.selected && !g.hintNow);
+  assert.equal(g.book.end, last);
+  assert.equal(g.book.runs, runs);
+  g.flow.home();
 });
 
 test('监河侯：只在持续追辇时提示退开，拉开距离或返诏后就收起', () => {

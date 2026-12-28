@@ -125,8 +125,7 @@ export class Page extends Rule {
     C.a = damp(C.a, C.on, 1.6, dt);
     if (C.cut) C.cut += dt * 1500;
     this.mouth.a = damp(this.mouth.a, this.mouth.to, 2.6, dt);
-    // Only during the scripted handover. Walking up to the seam and deciding
-    // whether to cross or close it always use her normal controllable poses.
+    // While the two answers are visible, Half paints the hand on the hilt.
     const holding = !p.ctl && this.mouth.a > 0.08 && (p.rig.fr === 'sh1' || p.rig.fr === 'sh2');
     S.grip = holding || this.bearing || this.closed ? this : null;
     if (holding && !this.bearing) this.lapel = [MOUTH_ - this.mouth.out - 83, 75];
@@ -409,7 +408,7 @@ export class Page extends Rule {
       const k = (this.t * 0.35) % 1;
       const choice = this.scene.choice;
       if (choice?.on) {
-        const pulse = this.answerLight();
+        const pulse = this.answerLight('l');
         mark(b, 'silver', m[0], m[1], 94 + pulse * 54, 17, 0, pulse * a, 0.33);
       } else if (k < 0.24) b.quad(m[0], m[1], 120 * Math.sin((k / 0.24) * PI), 2, 0, [0.35, 0.62, 0.8, a], M.GLOW, 1);
     }
@@ -425,10 +424,10 @@ export class Page extends Rule {
     if(!this.scene.choice?.on)this.tear(b);
   }
 
-  answerLight() {
+  answerLight(side) {
     const c = this.scene.choice;
-    if (!c?.on || !c.free) return 0;
-    const t = (c.elapsed - c.readyAt) % 3.6;
+    if (!c?.on || !c.free || (c.selected && c.selected !== side)) return 0;
+    const t = (c.elapsed - (c.selectedAt ?? c.readyAt)) % 3.6;
     return smooth(0, 0.38, t) * (1 - smooth(0.38, 1.34, t));
   }
 
@@ -468,7 +467,7 @@ export class Page extends Rule {
       }
     // A curved tear needs the travelling flecks above. The rigid, straight
     // links used by the sluice would float above this line.
-    const pulse = this.answerLight();
+    const pulse = this.answerLight('k');
     b.glow(q.x, q.y, 64 + 26 * pulse, [1, 0.18, 0.07, 1], (0.36 + 0.12 * Math.sin(t * 6) + 0.32 * pulse) * this.pull);
     if (pulse > 0)
       for (const dir of [-1, 1]) {

@@ -8,13 +8,14 @@ import { labels, hintKeys } from './controller.js';
 import { bossMeter, showLife, showGuard } from './duel-meter.js';
 import GAUGES from './duel-meter.css';
 import TRIALS from './opening/trials.css';
+import CHOICE from './dreams/paper/choice.css';
 
 export class UI {
   constructor(g) {
     this.g = g;
     this.el = document.getElementById('ui');
     const st = document.createElement('style');
-    st.textContent = CSS + GAUGES + OPENING + TRIALS;
+    st.textContent = CSS + GAUGES + OPENING + TRIALS + CHOICE;
     document.head.append(st);
     this.el.innerHTML = `${vitals}<div class="keys"></div><div class="combo"><b></b><span>斩</span></div><div class="hint"></div><div class="lesson"></div><div class="press"></div>${bossMeter}<div class="pops"></div><div class="card"><section><div></div><p></p></section><blockquote></blockquote></div><div class="veil"></div><div class="nap"><img alt=""></div><div class="fin"></div><div class="title"></div><div class="stat"></div>`;
     const q = (s) => this.el.querySelector(s);

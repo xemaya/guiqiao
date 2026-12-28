@@ -44,6 +44,8 @@ node tools/combat/build.mjs --butterfly  # 离线试打 .shots/butterfly.html，
 | Esc / M | 停 / 静音 | |
 | Q | 清晰画面与原版画面切换 | 使用当前构建的图集 |
 
+[桥头重看](http://localhost:5240/at?paper@half)可用临时存档直达最后的半寸。松开上一拍的按键后，用 A / D 或 ← / → 选择，Enter 确认。手柄用左摇杆或十字键，PS5 按 ×，通用手柄按 A。也可以点选后再点确认。没有默认选项和倒计时。
+
 ### 手柄
 
 左摇杆或十字键控制方向。游戏会识别 DualSense 和 DualSense Edge。若转接器隐藏了型号，在「设置 → 手柄 → 按键布局」选 PS5，或打开[本次直接使用 PS5 布局](http://localhost:5240/?pad=ps5)。
