@@ -7,6 +7,8 @@ import { M } from '../batch.js';
 import { cutout } from '../drawings/cutout.js';
 import { Ring } from '../hazards.js';
 import { WATER } from '../level.js';
+import { relic, rupture } from '../drawings/relics.js';
+import { mark } from '../drawings/strikes.js';
 import { roomFor } from './footwork.js';
 import { Mid } from './mid.js';
 import { blot } from './blot.js';
@@ -108,7 +110,7 @@ export class Lei extends Mid {
     const g = this.g;
     this.pulse = 1;
     g.sfx('wood');
-    g.fx.ring(this.x, WATER + 6, 260, [0.8, 0.92, 1, 1], 0.9, 0.55, 0.16);
+    this.reverb = { x: this.x, y: WATER + 6, t: 0 };
   }
 
   get fast() {
@@ -283,7 +285,21 @@ export class Lei extends Mid {
         ]);
       while (this.beat < (i || ROUND)) yield 0.008;
       if (!i) this.beat -= ROUND; // the count begins again on the great stroke
-      this.hitDrum();
+      const notes = this.hitDrum();
+      // On the cracked skin a single blow rings twice. Returning the
+      // first note at her end silences its echo, even from far away.
+      if (n === 1 && this.fast && !this.relief) {
+        const note = notes.find((q) => (g.player.x - q.x) * q.dir > 0);
+        if (!note) continue;
+        this.echo = note;
+        this.rig.play('w', [
+          [0.34, 'crush', { x: 12 }, {}],
+          [0.8, 'over', {}, { x: -19, r: 0.12 }],
+        ]);
+        while (this.beat < 2 && !note.back) yield 0.008;
+        this.echo = null;
+        if (!note.back && !note.calm) this.hitDrum();
+      }
     }
     yield 0.35;
     this.move = null;
@@ -301,7 +317,9 @@ export class Lei extends Mid {
     g.sfx('slam');
     g.fx.impact(this.x, this.y, 155);
     const Note = g.challenge && g.tries >= 2 ? ForgivingRing : Ring;
-    for (const s of [1, -1]) g.haz.push(new Note(this, this.x + s * 30, this.y, s, N.ring.v, N.ring.d));
+    const notes = [1, -1].map((s) => new Note(this, this.x + s * 30, this.y, s, N.ring.v, N.ring.d));
+    g.haz.push(...notes);
+    return notes;
   }
 
   // 抡槌: only at whoever stands in the calm eye
@@ -379,7 +397,10 @@ export class Lei extends Mid {
     g.fx.impact(x, y0, 320);
     g.fx.dust(x, y0, 20, 0);
     this.strike([x, y0 + 50, Z.r - 20, 80], Z.d, true);
-    yield 0.43;
+    // There is time inside the opening eight beats for a horizontal
+    // reply to a player who stayed under the mallet. The beat itself
+    // never moves, nor do we shave time off the swing's warning.
+    yield !g.challenge && !this.relief && Math.abs(p.x - this.x) < N.lun.near ? 0.24 : 0.43;
   }
 
   // one of his own rings, come home
@@ -389,7 +410,8 @@ export class Lei extends Mid {
     this.rig.flash = 0.08;
     g.shake(10);
     g.sfx('hitBig');
-    g.fx.ring(this.x, this.y + 170, 230, [0.5, 0.95, 1, 1], 2, 0.4);
+    this.beaten = { x: this.x - this.f * 81, y: this.y + 172, t: 0, f: this.f };
+    this.echo = null;
     if (this.open) {
       this.hurtBy(20);
       return;
@@ -406,6 +428,7 @@ export class Lei extends Mid {
   onBreak() {
     super.onBreak();
     this.studs = 0;
+    this.echo = null;
     for (const h of this.g.haz) if (h.from === this && !h.back) h.gone = 1;
     this.g.haz = this.g.haz.filter((h) => !h.gone);
   }
@@ -447,6 +470,8 @@ export class Lei extends Mid {
       this.studs = this.beat < 1 && this.shook ? ROUND : Math.min(ROUND, Math.floor(this.beat));
       if (this.beat >= 1) this.shook = 0;
     }
+    if (this.reverb && (this.reverb.t += dt) > 0.54) this.reverb = null;
+    if (this.beaten && (this.beaten.t += dt) > 0.59) this.beaten = null;
     this.pulse = damp(this.pulse, 0, 5, dt);
     this.skin = damp(this.skin, this.left, 9, dt);
   }
@@ -483,6 +508,33 @@ export class Lei extends Mid {
 
   overlay(b) {
     super.overlay(b);
+    if (this.reverb) {
+      const { x, y, t } = this.reverb,
+        a = clamp(1 - t / 0.54);
+      for (const s of [-1, 1])
+        mark(b, 'foam', x + s * (54 + 395 * t), y, s * (104 + 103 * t), 16 + 9 * t, 0, a * 0.68, 0.07);
+    }
+    if (this.echo && !this.echo.back) {
+      const x = this.x - this.f * 80,
+        y = this.y + 175,
+        k = clamp(this.beat / 2);
+      relic(b, 'drum', x, y, 175 + 109 * (1 - k), 175 + 109 * (1 - k), 0.52 * (1 - k), 0.29 + 0.29 * k, 0.23);
+    }
+    if (this.beaten) {
+      const { x, y, t, f } = this.beaten;
+      rupture(b, x, y, 264, t / 0.46, -f, 'jade');
+      relic(
+        b,
+        'drum',
+        x - f * 62 * t,
+        y + 123 * t - 214 * t * t,
+        187 + 168 * t,
+        179 + 157 * t,
+        -f * t,
+        0.58 * clamp(1 - t / 0.45),
+        0.26,
+      );
+    }
     if (this.mark) floorMark(b, this.mark, this.mark.y);
     if (this.over) return;
     // the lanterns of the pavilion breathe with him

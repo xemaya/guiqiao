@@ -204,9 +204,9 @@ export class Trial {
   // already be making a different attack by the time a feather lands.
   hurt(amount, move) {
     this.damage += amount;
-    if (this.entry.key !== 'kun') return;
-    const key = move || this.boss.last;
-    const name = this.boss.constructor.is.moves[key]?.[0] || '其他';
+    const b = this.boss;
+    const key = move || b.action || b.move || b.last1 || b.last;
+    const name = key === 'return' ? '追剑' : key === 'gush' ? '齐喷' : b.constructor.is?.moves?.[key]?.[0] || '其他';
     this.byMove.set(name, (this.byMove.get(name) || 0) + amount);
   }
 
@@ -246,6 +246,9 @@ export class Trial {
       ...this.rows().map(([k, v]) => k + ' ' + v),
       '自身血量 ' + Math.ceil(g.player.hp) + '/' + g.player.maxHp,
       this.entry.key === 'kun' ? '露结或露弦 ' + this.windows + '次' : null,
+      this.entry.key === 'paper'
+        ? '返鹤 ' + (this.boss.answers || 0) + '次，破景 ' + this.boss.broken.size + '/3'
+        : null,
       this.byMove.size ? '失血明细　' + this.damageLine() : null,
     ]
       .filter(Boolean)

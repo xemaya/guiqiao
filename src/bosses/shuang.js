@@ -4,8 +4,11 @@
 // 挑战 (g.challenge): first they stand on both sides of her and the rope hangs loose between them: a road through both does nothing. Then they close up, the rope draws tight and lights, and it is as it always was, until they part again.
 // Their lights never come closer together than SPACE; nobody ever has to turn the one and go through the other at the same moment.
 import { clamp, damp, E, lerp, PI, segBox, sign, pick } from '../util.js';
+import { braid } from '../drawings/kite-silk.js';
+import { rupture } from '../drawings/relics.js';
+import { mark, satin } from '../drawings/strikes.js';
 import { Figure } from '../figure.js';
-import { M, STRIDE } from '../batch.js';
+import { STRIDE } from '../batch.js';
 import { bladeCut, bladeHit } from '../combat/blade.js';
 import { Foe } from '../foes/foe.js';
 import { Burst } from '../hazards.js';
@@ -132,6 +135,7 @@ export class Shuang extends Mid {
   }
 
   get guardCue() {
+    if (!this.knotted && !this.slack && this.both(this.g.player.seams)) return '按 L 归鞘';
     if (this.slack) return '先避夹击';
     if (this.knotted) return '格白或迎红';
     return this.loose ? '等绳紧' : this.G.answer;
@@ -223,6 +227,12 @@ export class Shuang extends Mid {
 
   answerTo(p, rally) {
     if (!this.n) return 'fan';
+    // Cover the wrist taking repeated blows, only between exchanges.
+    if (this.protect && !this.knotted && !this.loose) {
+      const target = this.protect;
+      this.protect = this.struck = null;
+      return target === this.big ? 'fan' : 'pi';
+    }
     // If she chased through the loose rope, strike from either end.
     // On a cornered target lift the heavy sword instead of retreating.
     const flanked = (this.x - p.x) * (this.big.x - p.x) < 0,
@@ -368,9 +378,12 @@ export class Shuang extends Mid {
     yield* this.beside();
     B.look();
     const [a, b] = this.stage;
+    // The center breaks first, then its neighbours. The delayed
+    // strokes cannot follow her across the stage.
     for (const i of [-1, 0, 1]) {
       const x = p.x + i * step;
-      if (x > a + 30 && x < b - 30) g.haz.push(new Burst(x, B.y, d, h, w, T));
+      if (x > a + 30 && x < b - 30)
+        g.haz.push(new Burst(x, B.y, d, h, w, T + (i && this.late && !this.relief ? 0.27 : 0), this.move));
     }
     B.rig.play('w', [
       [T * 0.5, 'over', { y: 0 }, { y: 6, sy: 1.04 }],
@@ -544,7 +557,8 @@ export class Shuang extends Mid {
     g.sfx('gong');
     g.shake(16);
     g.stop(0.1);
-    g.fx.ring(m, this.y + 100, 260, GOLD, 2.2, 0.45);
+    this.bell = { x: m, y: this.y + 102, t: 0 };
+    this.protect = this.struck = null;
     for (const a of [0, PI]) g.fx.spark(m, this.y + 104, a, 16, GOLD, 1000, 0.6);
     g.popAt(m, this.y + 290, '撞', { size: 9, color: '#ffe9b8', glow: '0 0 20px #a02a08', life: 760 });
     this.jolt = 1;
@@ -578,7 +592,20 @@ export class Shuang extends Mid {
   }
 
   // the same life, and another place
+  cover(q) {
+    if (this.hard || this.relief || this.st !== 'fight' || this.open || this.over) return;
+    const last = this.struck;
+    this.struck = { t: this.t, q, n: last?.q === q && this.t - last.t < 0.69 ? last.n + 1 : 1 };
+    if (this.struck.n >= 3) this.protect = q;
+  }
+
+  onHit(a) {
+    this.cover(this);
+    return super.onHit(a);
+  }
+
   hitOther(q, a) {
+    this.cover(q);
     const g = this.g;
     if (this.over) return false;
     if (!this.open && this.st !== 'stun') this.spent(0.34);
@@ -651,6 +678,8 @@ export class Shuang extends Mid {
     const p = this.g.player,
       B = this.big;
     super.update(dt);
+    if (this.bell && (this.bell.t += dt) > 0.59) this.bell = null;
+    if (this.protect && this.t - this.struck.t > 1.7) this.protect = this.struck = null;
     if (this.snapped) this.snapped += dt;
     if (
       this.drawn &&
@@ -708,38 +737,36 @@ export class Shuang extends Mid {
     }
     const draw = (L) => {
       if (L.length < 2) return;
-      b.tube(
-        L,
-        L.map(() => 3.6),
-        [0.1, 0.01, 0.01, 1],
-        M.BODY,
-        0,
-      );
-      b.tube(
-        L,
-        L.map(() => 2.2 + k),
-        golden ? GOLD : CORD,
-        M.GLOW,
-        (0.35 + k * 0.9) * (1 - 0.75 * this.droop),
-      );
+      braid(b, L, this.t, 8 + 5 * k, 0.98 - 0.48 * this.droop);
+      // The gold stays on the rope even while it swings. Do not draw a
+      // straight chord through a loose or already severed link.
+      if (golden || k > 0.28)
+        satin(b, golden ? 'ore' : 'scarlet', L, 13 + 8 * k, golden ? 1 : 0.73 * k, golden ? 0.6 : 0.17);
     };
     if (this.snapped) {
       draw(P.slice(0, P.length / 2));
       draw(P.slice(P.length / 2));
-    } else draw(P);
-    if (k > 0.1 && !this.snapped)
-      b.seam(
-        a[0],
-        a[1],
-        z[0],
-        z[1],
-        9 * k,
-        golden ? [1, 0.79, 0.32, 0.58] : [1, 0.3, 0.12, 0.5 * k],
-        M.SEAM,
-        0.8,
-        1,
-        3,
+    } else {
+      draw(P);
+      const [x, y] = P[5];
+      mark(
+        b,
+        'knot',
+        x,
+        y,
+        36 + 14 * k,
+        35 + 14 * k,
+        0.18 * Math.sin(this.t * 4),
+        0.62 + 0.35 * k,
+        golden ? 0.53 : 0.12,
       );
+      if (golden) mark(b, 'ore', x, y, 114, 25, 0.12, 1, 0.65);
+    }
+    if (this.bell) {
+      const { x, y, t } = this.bell;
+      rupture(b, x, y, 208, t / 0.55, this.f, 'silk');
+      for (const d of [-1, 1]) mark(b, 'clang', x, y, d * (163 + 126 * t), 51, d * 0.72, clamp(1 - t / 0.44), 0.55);
+    }
   }
 }
 

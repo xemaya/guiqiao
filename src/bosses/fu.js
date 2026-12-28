@@ -3,6 +3,8 @@
 // What it asks: do not run after it. Under the sand nobody reaches it, it has to be fetched.
 //   白沙  three dry veins of water lie in the sand. Through one and home (K, L), and that stretch turns to mud for a while: stand behind it, and let him plough into it.
 //   幻海  a sea that is not there comes up, and he swims. He is thirsty: while he draws breath send his own bubbles into his mouth (J), or turn his bite cleanly.
+
+import { inkPath, relic, rupture } from '../drawings/relics.js';
 import { mark, ICE } from '../drawings/strikes.js';
 import { chance, clamp, damp, E, hash, hyp, lerp, PI, rnd, sign } from '../util.js';
 import { Batch, M, STRIDE } from '../batch.js';
@@ -25,6 +27,7 @@ const N = {
   guard: {
     school: '湿泥',
     punishLimit: 0.34,
+    rewardOnRetry: true,
     answer: '引鱼入泥',
     bank: 0.13,
     opening: 0.09,
@@ -142,7 +145,7 @@ export class Fu extends Keeper {
       this.hurtBy(N.slit);
       this.whole = false;
       this.g.sfx('jie', 5);
-      this.g.fx.ring(this.belly.x, this.belly.y, 220, GOLD, 1.7, 0.4);
+      this.scaleRip = { x: this.belly.x, y: this.belly.y, t: 0, f: this.lie?.f || 1 };
       if (this.over) return false;
     }
     return super.onCut(n, lines, ins, gold, L);
@@ -325,8 +328,12 @@ export class Fu extends Keeper {
       if (this.veins.list.some((q) => q.st === 'wet')) return '站到泥后';
       return '穿脉归鞘';
     }
+    if (this.move === 'lang' || this.g.haz.some((wave) => wave.from === this && wave instanceof Surge && !wave.done))
+      return '迎浪穿';
+    if (this.move === 'bai') return '格开摆尾';
     if (this.biting || (this.move === 'tun' && this.g.combat.tells.get(this)?.melee)) return '格开合口';
     if (this.move === 'pao') return '留泡等吸气';
+    if (!this.inhale) return '等鱼吸气';
   }
 
   choose() {
@@ -743,12 +750,15 @@ export class Fu extends Keeper {
     yield* this.lead(N.pao.wind, false);
     g.sfx('splash');
     const [x, y] = this.mouth;
-    for (let i = 0; i < 5; i++) {
-      const u = (i - 2) * 0.42;
+    // The second school curls in from both banks. No extra bubble
+    // launches at the player on the first demonstration.
+    const n = this.breachCount >= 3 && !this.relief ? 7 : 5;
+    for (let i = 0; i < n; i++) {
+      const u = (i - (n - 1) * 0.5) * (n === 7 ? 0.37 : 0.42);
       g.haz.push(
         new Bubble(this, x + f * i * 4, y, {
           a: f > 0 ? u : PI - u,
-          wait: 0.5 + (i % 3) * 0.55,
+          wait: 0.5 + (i % 3) * 0.55 + (n === 7 && (i === 0 || i === 6) ? 0.54 : 0),
           v: 165,
           life: 9,
           r: 33,
@@ -891,18 +901,32 @@ export class Fu extends Keeper {
       this.jaw = 1;
     };
     yield N.lang.wind - 0.36;
-    const x = clamp(p.x - f * 560, this.lock[0] - 140, this.lock[1] + 140);
-    g.haz.push(
-      new Surge(this, x, 0, f, {
+    const crest = (dir, after) => {
+      // At a wall the returning wave may have no visible runway.
+      // Send it back from open water with the same readable travel time.
+      if ((dir > 0 ? p.x - this.lock[0] : this.lock[1] - p.x) < 331) dir = -dir;
+      const x = clamp(p.x - dir * 560, this.lock[0] - 98, this.lock[1] + 98);
+      const q = new Surge(this, x, 0, dir, {
         h: N.lang.h,
         w: 42,
         dmg: N.lang.d,
         v: Math.max(620, Math.abs(p.x - x) / 0.56),
-        wait: 0.04,
-      }),
-    );
-    g.sfx('wind');
-    yield 0.66;
+        wait: after ? 0.26 : 0.04,
+      });
+      g.haz.push(q);
+      g.sfx('wind');
+      return q;
+    };
+    const first = crest(f, false);
+    yield 0.81;
+    for (let i = 0; i < 25 && !first.done && g.haz.includes(first); i++) yield 0.02;
+    // Going through the wave *towards* the fish cuts its undertow.
+    // The return crest is announced on the opposite bank, never on her.
+    if (!first.met && !this.relief && !p.dead && (this.g.challenge || this.swum > 1)) {
+      this.backwash = crest(-f, true);
+      yield 0.91;
+      this.backwash = null;
+    }
     this.jaw = 0;
   }
 
@@ -968,7 +992,7 @@ export class Fu extends Keeper {
 
   onBreak() {
     if (this.ridge?.look && this.ridge.look === this.g.cam.look) this.g.cam.look = null;
-    this.mark = this.ridge = this.wag = this.heave = null;
+    this.mark = this.ridge = this.wag = this.heave = this.backwash = null;
     this.fin = this.tail = this.swing = this.inhale = this.out = 0;
     this.biting = false;
     this.jaw = 0;
@@ -977,6 +1001,7 @@ export class Fu extends Keeper {
 
   update(dt) {
     this.base(dt);
+    if (this.scaleRip && (this.scaleRip.t += dt) > 0.62) this.scaleRip = null;
     this.fl = Math.max(0, this.fl - dt);
     this.held = false;
     const o = [this.px, this.py],
@@ -1257,19 +1282,30 @@ export class Fu extends Keeper {
   }
 
   overlay(b) {
+    if (this.scaleRip) {
+      const { x, y, t, f } = this.scaleRip;
+      rupture(b, x, y, 199, t / 0.49, f, 'jade');
+      relic(
+        b,
+        'carp',
+        x + f * 169 * t,
+        y + 235 * t - 301 * t * t,
+        f * 146,
+        114,
+        0.56 * f * (1 - t * 3),
+        0.9 * clamp(1 - t / 0.62),
+        0.16,
+      );
+    }
+    for (const q of this.g.haz)
+      if (q.from === this && q instanceof Surge && !q.met) {
+        const a = clamp(q.t * 7) * (q.down ? clamp(1 - q.down * 3) : 1);
+        relic(b, 'wave', q.x - 127 * q.dir, q.y + 118, 313 * q.dir, 274, 0.067 * q.dir, 0.76 * a, 0.1);
+      }
     if (this.mark) floorMark(b, this.mark, 0);
     if (this.ridge) {
       const k = clamp(this.ridge.t / this.ridge.T);
-      b.seam(
-        this.px,
-        26,
-        this.ridge.end + this.dir * 124,
-        26,
-        lerp(4, 18, k),
-        [1, 0.13, 0.05, 0.25 + 0.6 * k],
-        M.AIM,
-        0,
-      );
+      inkPath(b, this.px, 26, this.ridge.end + this.dir * 124, 26, k, true);
     }
     if (this.parting)
       this.mast.line(

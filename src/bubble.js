@@ -10,6 +10,7 @@ export class Bubble {
   constructor(from, x, y, o = {}) {
     Object.assign(this, {
       from,
+      originMove: from?.move || from?.last,
       x,
       y,
       a: 0,

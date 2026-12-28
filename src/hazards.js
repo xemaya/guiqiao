@@ -10,7 +10,7 @@ const RED = [1, 0.12, 0.05, 1],
 export class Fall {
   // an arrow on its way down; the ground says where
   constructor(x, y, wait, dmg, from) {
-    Object.assign(this, { x, y, wait, dmg, from, t: 0 });
+    Object.assign(this, { x, y, wait, dmg, from, t: 0, originMove: from?.move || from?.last });
   }
 
   step(dt, g) {
@@ -23,7 +23,7 @@ export class Fall {
       g.fx.dust(this.x, this.y, 3, 0);
       g.sfx('bow');
       if (Math.abs(p.x - this.x) < 30 && p.y < this.y + 380 && p.y > this.y - 30)
-        p.hurt(this.dmg, sign(p.x - this.x), this.from, true);
+        p.hurt(this.dmg, sign(p.x - this.x), this.from, true, false, this.originMove);
     }
     return k < 0.5;
   }
@@ -46,8 +46,8 @@ export class Fall {
 
 export class Burst {
   // the ground opens: a tongue of lamp fire
-  constructor(x, y, dmg, h = 210, w = 46, wait = 0.18) {
-    Object.assign(this, { x, y, dmg, h, w, wait, t: 0, s: rnd(9) });
+  constructor(x, y, dmg, h = 210, w = 46, wait = 0.18, move = 'fire') {
+    Object.assign(this, { x, y, dmg, h, w, wait, move, t: 0, s: rnd(9) });
   }
 
   step(dt, g) {
@@ -68,7 +68,7 @@ export class Burst {
       p.y < this.y + this.h * 0.8 &&
       p.y > this.y - 40
     ) {
-      if (p.hurt(this.dmg, sign(p.x - this.x), null, true, false, 'fire')) this.hit = 1;
+      if (p.hurt(this.dmg, sign(p.x - this.x), null, true, false, this.move)) this.hit = 1;
     }
     return k < 0.4;
   }
@@ -108,6 +108,7 @@ export class Burst {
 export class Moth {
   // a red butterfly, or a petal off a sleeve, that has picked a side. A cut sends it back.
   constructor(x, y, a, v, dmg, from, o = {}) {
+    this.originMove = from?.action || from?.move || from?.last;
     Object.assign(this, {
       x,
       y,
@@ -221,6 +222,7 @@ export class Moth {
 export class Sent {
   // something thrown that is still his: white, and a cut sends it home. from.gotBack(this) is what it does to him there; paint(b, this) is what it looks like
   constructor(from, x, y, vx, vy, dmg, o = {}) {
+    this.originMove = from?.action || from?.move || from?.last;
     Object.assign(this, { from, x, y, vx, vy, dmg, t: 0, r: 46, g: 0, life: 1.6, home: 1700, ...o });
   }
 
@@ -286,6 +288,7 @@ export class Ring {
   // Low enough to be jumped over. Close to him there is a calm eye: a ring that starts with her inside it never bites.
   // from.gotBack(this) is what it does to him who beat it
   constructor(from, x, y, dir, v, dmg, o = {}) {
+    this.originMove = from?.action || from?.move || from?.last;
     Object.assign(this, { from, x, y, dir, v, dmg, t: 0, h: 118, home: 1700, lead: 0.34, ...o });
     this.x0 = x;
   }

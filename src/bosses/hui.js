@@ -7,10 +7,13 @@
 // He is not beaten. He kneels, his hand on the blade, and from there on dreams/paper has it (half.js).
 import { clamp, damp, E, lerp, PI, pick, rnd, sign, segDist } from '../util.js';
 import { HuiFigure, duelFrame } from '../dreams/paper/hands.js';
+import { issue, returned, releaseOrder, city, drawOrder, stepDream } from '../dreams/paper/decree.js';
+import { mark } from '../drawings/strikes.js';
+import { relic, rupture } from '../drawings/relics.js';
 import { STRIDE } from '../batch.js';
 import { ALL } from '../save.js';
 import { turn, gapOf } from '../gap.js';
-import { river, oldRoads, fallingMark } from '../dreams/paper/river.js';
+import { river, oldRoads, fallingStrings, fallingMark } from '../dreams/paper/river.js';
 import {
   shatter,
   looseSteel,
@@ -32,6 +35,7 @@ const N = {
   turn: [2 / 3, 0.3],
   slow: [1, 1, 1],
   rest: [0.8, 0.7, 0.75],
+  press: [0.54, 0.43, 0.64],
   moves: [
     ['zheng', 'tui', 'ming', 'lang', 'guo'],
     ['zheng', 'tui', 'ming', 'lang', 'guo'],
@@ -123,16 +127,18 @@ const LATE = { ...N, pass: { ...N.pass, home: N.pass.home.map((v) => v * N.slowe
 const FOLD_DRAW = { big: '卷地', k: ['跳过墨浪，或迎着', ['红光', ''], ['K'], '穿过去'] };
 const FOLD_SEAM = { k: [['K'], '穿过掌下金缝', ['L'], '归鞘'] };
 const FOLD_CUT = { k: [['L'], '归鞘'] };
+const WATCH = { big: '云霞', k: ['先避红弦，等它变银'] };
+const AGAIN = { big: '戏台', k: [['guard'], '格开第二袖'] };
 const SCENES = ['tai', 'deng', 'yun'],
   BY = { tai: ['yu', 'sha'], deng: ['sha', 'cheng'], yun: ['cheng', 'yu'] }, // what goes by before it
   TELL = {
     tai: { k: [['白光', ''], ['guard'], '格开，袖子就裂'], big: '你见过这一幕' },
     deng: { k: ['等红路连稳，', ['W', 'K'], '从交点往上穿'], big: '你见过这一幕' },
-    yun: { k: [['K'], '斜着穿过去', ['L'], '归鞘'], big: '你见过这一幕' },
+    yun: { k: [['K'], '穿过银弦', ['L'], '归鞘'], big: '你见过这一幕' },
   },
   OWN = ['zheng', 'tui'], // his own sword, and nothing else about it
   LAWS = '视听食息',
-  GOLD = [0.62, 0.4, 0.06],
+  GOLD = [0.49, 0.22, 0.042],
   STEEL = [0.7, 0.74, 0.82, 1];
 const over = (a, b, c, d) => {
   const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
@@ -154,22 +160,30 @@ function crossing(s, q) {
 
 // 铭文: one character of the law, in gold. The ground says where it will come down
 class Law {
-  constructor(from, x, ch) {
-    Object.assign(this, { from, x, ch, t: 0, wait: N.ming.wind, y: 372 });
+  constructor(from, x, ch, rank) {
+    Object.assign(this, {
+      from,
+      x,
+      ch,
+      rank,
+      t: 0,
+      wait: N.ming.wind + (from.g.tries >= N.spare ? 0 : 0.096 * rank),
+      y: 282 + 26 * (rank % 2),
+    });
   }
 
   step(dt, g) {
     this.t += dt;
     if (!this.w) {
-      this.w = g.words.write(this.ch, this.x, { p: 1, size: 96, top: this.y + 96, col: GOLD, pace: 0.3, quiet: true });
+      this.w = g.words.write(this.ch, this.x, { p: 1, size: 88, top: this.y + 111, col: GOLD, pace: 0.3, quiet: true });
     }
     if (this.t < this.wait) return;
     const p = g.player,
       was = this.y;
     this.y = Math.max(0, this.y - N.ming.v * dt);
-    this.w.top = this.y + 118;
+    this.w.top = this.y + 111;
     if (!this.done && Math.abs(p.x - this.x) < N.ming.w && p.y < was + 90 && p.y + 150 > this.y) {
-      if (p.hurt(N.ming.d, sign(p.x - this.x) || 1, this.from, true)) this.done = 1;
+      if (p.hurt(N.ming.d, sign(p.x - this.x) || 1, this.from, true, false, 'ming')) this.done = 1;
     }
     if (this.y > 0) return;
     if (!this.down) {
@@ -184,7 +198,14 @@ class Law {
   }
 
   draw(b) {
-    if (!this.down) fallingMark(b, this.x, this.y, N.ming.w, this.t, this.wait);
+    if (!this.down) {
+      fallingMark(b, this.x, this.y, N.ming.w, this.t, this.wait);
+      const k = clamp(this.t / this.wait);
+      relic(b, 'ink', this.x, this.y + 54, 129, 148, 0.28 * k - 0.19, 0.33 * k);
+      relic(b, 'slips', this.x, this.y + 119, 91, 49, 0.24 - 0.22 * k, 0.91 * k, 0.07);
+    } else {
+      rupture(b, this.x, 12, 158, this.down / 0.3, this.rank % 2 ? 1 : -1);
+    }
   }
 }
 
@@ -201,6 +222,7 @@ export class Hui extends Self {
       lang: ['山水浪', '红'],
       guo: ['过身', '红'],
       juan: ['卷地', '红'],
+      yin: ['覆印 · 归鹤', '红', 2],
       tai: ['戏台 · 连袖', '白', 2],
       deng: ['莲灯 · 红路', '红', 2],
       yun: ['云霞 · 拨弦', '红', 2],
@@ -211,7 +233,7 @@ export class Hui extends Self {
 
   constructor(g, o) {
     super(g, { w: 28, h: 176, ...o }, N);
-    this.quickSilver=true;
+    this.quickSilver = true;
     this.lines = g.dream.words.said || {};
     this.named = !!g.save.told('paper.named'); // once is enough: afterwards he goes by his own
     this.say = Hui.names[this.named ? 1 : 0];
@@ -266,7 +288,16 @@ export class Hui extends Self {
   }
 
   get dimMarks() {
-    return !!(this.bind || this.fold?.shown || this.fold?.held);
+    return !!(
+      this.bind ||
+      this.fold?.shown ||
+      this.fold?.held ||
+      this.order ||
+      this.revealing ||
+      this.reeling ||
+      this.aims ||
+      this.phase === 3
+    );
   }
 
   // 挑战, and she has not lost to him so often yet that he gives way
@@ -287,6 +318,17 @@ export class Hui extends Self {
     if (this.over || this.st === 'intro') return null;
     if (this.phase === 3) return { quiet: true, name: '', cue: '' };
     if (this.open) return { name: '破刃', cue: this.payoff && this.g.combat.hasHeavy ? '蓄力追击' : '追击' };
+    if (this.order) {
+      const o = this.order;
+      if (o.stage === 'lift') return { name: '覆印', cue: '离开朱印', ratio: clamp(1 - o.t / 1.08) };
+      const crane = o.crane;
+      if (!crane) return { name: '归鹤', cue: '等鹤近身' };
+      if (crane.back) return { name: '归鹤', cue: '还印' };
+      const dx = this.g.player.x - crane.x;
+      if (crane.spent || dx * crane.vx < 0) return { name: '归鹤', cue: '等追剑' };
+      const eta = Math.abs(dx / crane.vx);
+      return { name: '归鹤', cue: eta > 0.45 ? '等鹤近身' : '单按 J 返鹤', ratio: clamp(eta / 0.61) };
+    }
     if (this.fold) {
       const f = this.fold;
       return {
@@ -322,12 +364,21 @@ export class Hui extends Self {
     }
     if (this.phase === 2 && this.broken.size < 3) {
       const name = { tai: '戏台', deng: '莲灯', yun: '云霞' }[this.scene] || '旧景';
-      const cue =
-        { tai: '格袖', deng: this.torn >= 2 ? '' : this.roads.length ? '穿过交点' : '等红路连稳', yun: '穿弦归鞘' }[
-          this.scene
-        ] || answer;
+      const s = this.strings;
+      let cue = answer;
+      if (this.scene === 'tai') {
+        const again = this.strict && this.fails.tai < 2;
+        cue = again && !this.firstSleeve ? '连格两袖' : again ? '格第二袖' : '格袖';
+      } else if (this.scene === 'deng') {
+        cue = this.torn >= 2 ? '' : this.roads.length ? '穿过交点' : this.aims ? '避开红路' : '等红路连稳';
+      } else if (this.scene === 'yun') {
+        cue = !s ? '等弦落下' : !s.armed ? '先避红弦' : s.L.some((q) => q.cut) ? '归鞘' : '穿弦归鞘';
+      }
       return {
-        name, cue, parts: 3, ratio: (3 - this.broken.size) / 3,
+        name,
+        cue,
+        parts: 3,
+        ratio: (3 - this.broken.size) / 3,
         motifs: ['水袖', '莲灯', '银弦'],
         values: SCENES.map((scene) => (this.broken.has(scene) ? 0 : 1)),
         active: SCENES.indexOf(this.scene),
@@ -396,7 +447,7 @@ export class Hui extends Self {
   }
 
   hurtBy(d, weapon = this.whole || this.open) {
-    if (this.over || this.phase > 2) return;
+    if (this.over || this.phase > 2 || this.order) return;
     const lo = N.turn[this.phase - 1] * this.maxHp,
       k = (this.whole ? 1 : this.share) * (this.st === 'stun' ? 1.35 : 1),
       once = this.hard && this.open;
@@ -422,6 +473,7 @@ export class Hui extends Self {
     // 挑战: hacking at him does not make him reel either
     if (
       this.scene ||
+      this.order ||
       this.revealing ||
       this.reeling ||
       this.bind ||
@@ -520,14 +572,41 @@ export class Hui extends Self {
     this.disarming = true;
 
     this.sweep = null;
+    // Separate on his own feet before the break. Don't move her, lock
+    // the controls or teleport through an ongoing sheath.
+    // Settle after a cross or an ink page. A single short hold avoids
+    // choosing the side she is about to land on, without waiting for
+    // a player who keeps chaining attacks.
+    yield 0.14;
+    for (let i = 0; i < 14 && (g.player.dashing || g.seq); i++) yield 0.02;
+    if (Math.abs(g.player.x - this.x) < 208) {
+      const p = g.player,
+        side = sign(this.x - p.x || -this.f);
+      const room = side > 0 ? this.lock[1] - p.x : p.x - this.lock[0];
+      const to = p.x + (room < 298 ? -side : side) * 263;
+      yield* this.goes(to, 0.295);
+    }
     this.rig.names = ARMED;
     this.rig.play('break', [
       [0.15, 'stand', { x: -6, r: 0.045 }, { x: -9, r: 0.055 }],
       [0.14, 'wind', { x: -11, r: -0.12 }, { x: 10, r: 0.018 }],
       [0.1, 'wind', { x: 10 }, { x: 8 }],
     ]);
+    // She can cross during his retreat. A second weight shift, only
+    // if she caught up, keeps the break clear of her finishing slash.
+    const p = g.player;
+    this.tick = (dt) => {
+      const side = sign(this.x - p.x || -this.f);
+      const reach = 216 - Math.abs(this.x - p.x);
+      if (reach > 0 && !p.dashing) {
+        this.x = clamp(this.x + side * Math.min(reach, dt * 770), this.lock[0] + 63, this.lock[1] - 63);
+      }
+      this.f = sign(p.x - this.x || this.f);
+    };
     g.sfx('shing');
     yield 0.32;
+    for (let i = 0; i < 8 && Math.abs(this.x - p.x) < 180; i++) yield 0.02;
+    this.tick = null;
     // The crack begins on the steel, not at his feet. Respect the same
     // promise as the player's sheath: arrest, fracture, only then release.
     shatter(this);
@@ -592,13 +671,20 @@ export class Hui extends Self {
     this.tick = null;
     if (p.dead) return void this.next(1);
     const reply = this.reply;
-    const m = this.force || reply || (this.due_ || this.owes_ || this.owedFold ? null : left) || this.choose();
+    const firstSeal = this.phase === 2 && !this.used.yin && !this.broken.size && g.tries < N.spare;
+    const m =
+      this.force ||
+      (firstSeal ? 'yin' : null) ||
+      reply ||
+      (this.due_ || this.owes_ || this.owedFold ? null : left) ||
+      this.choose();
     if (reply && m === reply) this.replied = this.broken.size;
     this.force = null;
     this.last2 = this.last;
     this.last = m;
     this.action = m;
     this.scene = SCENES.includes(m) ? m : null;
+    this.firstSleeve = null;
     this.answerAt = null;
     this.used[m] = (this.used[m] || 0) + 1;
     this.turn_n++;
@@ -609,7 +695,7 @@ export class Hui extends Self {
     if (this.co !== action) return;
     this.action = null;
     if (this.scene) this.missed(m);
-    if (this.co === action && this.st === 'fight') this.next(this.by(N.rest));
+    if (this.co === action && this.st === 'fight') this.next(this.by(g.tries >= N.spare ? N.rest : N.press));
   }
 
   // he does not stand there to be cut at. Back, if there is paper behind him; if not, past her
@@ -830,7 +916,9 @@ export class Hui extends Self {
     signature(this, false);
     g.fx.petals(this.scriptName.x, 242, 11, [[0.083, 0.07, 0.065, 1]], 265, 0);
     this.fr = 'hurt';
-    this.vx = -this.f * 160;
+    const step = sign(this.x - p.x || -this.f);
+    const room = step > 0 ? this.lock[1] - this.x : this.x - this.lock[0];
+    this.vx = room > 145 ? step * 190 : 0;
     yield 0.45;
     this.vx = 0;
     this.toSay = 'name';
@@ -967,6 +1055,15 @@ export class Hui extends Self {
     if (k === 'tai' && this.sleeve) {
       const X = this.x + this.sleeve.f * this.sleeve.reach;
       this.answerAt = [clamp(p.x + p.f * 24, Math.min(this.x, X), Math.max(this.x, X)), this.sleeve.y];
+      // The stage has an encore in challenge. Meeting the first sleeve
+      // stops the cloth right at the blade, but does not skip the second.
+      if (this.strict && this.fails.tai < 2 && this.sleeve.i === 0) {
+        this.sleeve.reach = Math.abs(this.answerAt[0] - this.x);
+        this.firstSleeve = { x: this.answerAt[0], y: this.answerAt[1], t: 0 };
+        if (!this.quiet) this.g.hintNow = AGAIN;
+        this.answerAt = null;
+        return;
+      }
     }
     const crossedBack = this.returning && this.outflanked;
     super.onParry(p, fine);
@@ -995,6 +1092,7 @@ export class Hui extends Self {
       }
       return super.onHit(a);
     }
+    if (this.disarming || this.t - this.metT < N.each) return false;
     this.worn('hit');
     return true;
   }
@@ -1008,7 +1106,7 @@ export class Hui extends Self {
   }
 
   get blocksUltimate() {
-    return this.strict && !this.open;
+    return !!this.order || this.phase > 2 || (this.strict && !this.open);
   }
 
   onButterfly(power) {
@@ -1034,7 +1132,7 @@ export class Hui extends Self {
       );
     if (this.scene === 'deng' && this.torn >= 2 && this.g.hintNow === TELL.deng) this.g.hintNow = null;
     const S = this.strings;
-    if (!S || this.over) return;
+    if (!S || this.over || S.armed === false) return;
     const a = Math.atan2(s.b[1] - s.a[1], s.b[0] - s.a[0]);
     for (const q of S.L) {
       if (q.cut || !over(s.a, s.b, q.a, q.b)) continue;
@@ -1086,7 +1184,7 @@ export class Hui extends Self {
   missed(k) {
     const g = this.g;
     this.scene = null;
-    if (g.hintNow === TELL[k]) g.hintNow = null;
+    if (g.hintNow === TELL[k] || g.hintNow === AGAIN || g.hintNow === WATCH) g.hintNow = null;
     if (this.broken.has(k) || this.over) return;
     if (++this.fails[k] >= this.given(N.mercy)) this.lost(k);
   }
@@ -1095,6 +1193,7 @@ export class Hui extends Self {
     if (this.phase !== 2 || this.over || this.broken.has(k)) return;
     const g = this.g,
       page = this.page;
+    if (this.answerAt) this.partingEcho = { x: this.answerAt[0], y: this.answerAt[1], t: 0, key: k };
     this.broken.add(k);
     this.left = 3 - this.broken.size;
     this.shown = 1;
@@ -1145,7 +1244,8 @@ export class Hui extends Self {
   *shows(k) {
     const page = this.page;
     const { tai, deng, yun } = this.fails;
-    if ((this.fails[k] || tai + deng + yun >= this.given(N.tell)) && !this.quiet) this.g.hintNow = TELL[k];
+    if ((this.fails[k] || tai + deng + yun >= this.given(N.tell)) && !this.quiet)
+      this.g.hintNow = k === 'yun' && this.g.tries < N.spare ? WATCH : TELL[k];
     if (!page) return;
     this.rig.play('v', [
       [0.24, 'veil', { sy: 0.96 }, {}],
@@ -1166,8 +1266,17 @@ export class Hui extends Self {
     this.rig.stop();
   }
 
+  *yin() {
+    yield* issue(this);
+  }
+
+  gotBack(q) {
+    returned(this, q);
+  }
+
   *tai() {
     yield* this.shows('tai');
+    if (this.strict && this.fails.tai < 2 && !this.quiet) this.g.hintNow = AGAIN;
     const k = this.slow_('tai'),
       W = N.tai.wind;
     yield* sleeves(this, { ...N.tai, wind: { first: W.first * k, then: W.then * k } });
@@ -1178,6 +1287,7 @@ export class Hui extends Self {
     const g = this.g,
       p = g.player,
       B = N.deng;
+    this.torn = 0;
     yield* this.shows('deng');
     const k = this.slow_('deng'),
       wind = B.wind * k,
@@ -1210,7 +1320,6 @@ export class Hui extends Self {
     this.tick = null;
     const L = A.L;
     this.aims = null;
-    this.torn = 0;
     this.rig.play('h', [[0.6, 'thrust', { sx: 1.1, x: 14 }, {}]]);
     g.sfx('dash', 2);
     g.shake(6);
@@ -1234,6 +1343,7 @@ export class Hui extends Self {
       S = (this.strings = {
         t: 0,
         hum: 0,
+        armed: g.tries >= N.spare,
         out: 0,
         L: [-170, 0, 170].map((d) => ({ a: [x + d * 1.7, 760], b: [x + d, 4], cut: 0, sd: rnd(9) })),
       });
@@ -1245,9 +1355,15 @@ export class Hui extends Self {
     for (let i = 0; i < 2; i++) {
       this.rig.play('w', [[2, 'wind', { x: 0 }, { x: -12 }]]);
       S.lit = 1;
-      yield* this.lead((i ? B.again : B.wind) * k, true);
+      S.voiceAt = S.t;
+      S.voice = (i ? B.again : B.wind) * k;
+      yield* this.lead(S.voice, true);
       S.lit = 0;
       S.hum = 1;
+      if (!S.armed) {
+        S.armed = true;
+        if (!this.quiet && (!g.hintNow || g.hintNow === TELL.yun || g.hintNow === WATCH)) g.hintNow = TELL.yun;
+      }
       this.rig.play('h', [[0.5, 'spin', { sx: 1.1 }, {}]]);
       g.sfx('qin', { k: 2 + i, v: 1 });
       g.sfx('snag');
@@ -1470,7 +1586,7 @@ export class Hui extends Self {
     this.rig.play('w', [[3, 'veil', { sy: 0.97 }, {}]]);
     g.sfx('brush', 4);
     const x = p.x;
-    [-1, 0, 1, 2].forEach((i, n) => g.haz.push(new Law(this, x + s * i * N.ming.gap, LAWS[n])));
+    [-1, 0, 1, 2].forEach((i, n) => g.haz.push(new Law(this, x + s * i * N.ming.gap, LAWS[n], n)));
     if (!this.goesOn) {
       yield N.ming.wind + 0.45;
       yield 0.3;
@@ -1508,6 +1624,7 @@ export class Hui extends Self {
       [0.5, 'thrust', { x: 10 }, {}],
     ]);
     g.sfx('dash', 2);
+    this.turnInk = { x: x0, dir: f, t: 0 };
     this.sweep = { kind: 'cross', x: x0, y: this.y, r: Math.abs(x1 - x0), t: 0, f, seed: 3 };
     g.shake(5, f * 6);
     let t = 0,
@@ -1564,7 +1681,9 @@ export class Hui extends Self {
   // ---- with nothing in it
   *lan() {
     yield* this.close(110);
-    yield* this.blow(N.lan.wind, 'block', { ...N.lan, v: 160 }, { bare: 1 });
+    // Late in the exchange every lunge costs him another half step.
+    const tired = Math.min(1, this.met_ / 4);
+    yield* this.blow(N.lan.wind + 0.22 * tired, 'block', { ...N.lan, v: 160 - 56 * tired }, { bare: 1 });
     yield 0.4;
   }
 
@@ -1575,7 +1694,8 @@ export class Hui extends Self {
     const to = clamp(p.x + sign(this.mid - p.x || 1) * 128, this.lock[0] + 64, this.lock[1] - 64);
     if (Math.abs(this.x - to) > 160) yield* this.goes(to, 0.39);
     yield* this.close(130);
-    yield* this.blow(N.zhua.wind, 'catch', { ...N.zhua, v: 260 }, { bare: 1 });
+    const tired = Math.min(1, this.met_ / 4);
+    yield* this.blow(N.zhua.wind + 0.26 * tired, 'catch', { ...N.zhua, v: 260 - 87 * tired }, { bare: 1 });
     yield 0.4;
   }
 
@@ -1599,9 +1719,10 @@ export class Hui extends Self {
     if (this.over || this.disarming || this.t - this.metT < N.each) return;
     this.metT = this.t;
     palm(this, kind === 'meet');
+    this.ember = { x: this.handPrint.x, y: this.handPrint.y, lamp: this.met_, t: 0 };
     this.halt();
     this.rig.stop();
-    this.vx = -this.f * (kind === 'pass' ? 44 : 123);
+    this.vx = sign(this.x - this.g.player.x || -this.f) * (kind === 'pass' ? 88 : kind === 'meet' ? 196 : 385);
     this.run(this.falter(kind));
     this.met_++;
   }
@@ -1615,7 +1736,7 @@ export class Hui extends Self {
       [last ? 0.45 : 0.22, 'hurt', { r: 0.062 }, { r: -0.043, x: -4 }],
       [0.55, 'empty', { r: -0.064, x: -4 }, {}],
     ]);
-    this.tick = (dt) => (this.vx = damp(this.vx, 0, 7, dt));
+    this.tick = (dt) => (this.vx = damp(this.vx, 0, held ? 6 : 3.5, dt));
     yield held ? 0.47 : 0.32;
     this.vx = 0;
     this.tick = null;
@@ -1633,9 +1754,11 @@ export class Hui extends Self {
     this.action = null;
     this.returning = this.outflanked = false;
     this.sweep = null;
+    releaseOrder(this);
     this.closeFold();
     if (this.strings) this.strings = null;
     this.aims = this.sleeve = null;
+    if (this.g.hintNow === AGAIN || this.g.hintNow === WATCH) this.g.hintNow = null;
     this.bind = null;
     this.approaching = false;
     this.rig.against = null;
@@ -1689,6 +1812,7 @@ export class Hui extends Self {
   update(dt) {
     this.rig.names = (this.phase === 3 && !this.disarming) || this.broke_ || this.sleeve ? BARE : ARMED;
     stepSteel(this, dt);
+    stepDream(this, dt);
     super.update(dt);
     if ((this.blowT -= dt) < 0) this.blows = 0;
     if (this.g.seq) this.inked = true;
@@ -1707,7 +1831,18 @@ export class Hui extends Self {
   ring(b) {
     // A combat mark drawn a second time on his robe would sit on top
     // of both swords and the lifted gold seam. Keep its collision intact.
-    if (!this.dimMarks) super.ring(b);
+    if (this.dimMarks) return;
+    // A stamp held over the pale robe used to become a hard black bar.
+    // Keep the exact cut orientation and the horizontal player marks,
+    // but let them take pigment from his sleeve.
+    for (const c of this.cracks) {
+      const k = clamp(c.t * 12) * clamp((5 - c.t) * 2);
+      mark(b, 'ore', this.x + c.x, this.cy + c.y, 84 * k, 13, c.a, k * 0.82, 0.18, [0.82, 0.61, 0.35]);
+    }
+    for (const m of this.marks) {
+      const k = clamp(m.t * 14);
+      mark(b, 'foam', this.x + m.x, this.cy + m.y, 167 * k, 19, m.a, k * 0.91, 0.24, [0.45, 0.88, 0.97]);
+    }
   }
 
   pips(b) {
@@ -1719,7 +1854,11 @@ export class Hui extends Self {
     const o = this.own;
     if (this.gone_) return;
     o.reset();
-    if (!this.over) looseSteel(b, this);
+    if (!this.over) {
+      looseSteel(b, this);
+      drawOrder(b, this);
+      fallingStrings(b, this);
+    }
     this.rig.draw(o);
     drawSleeve(o, this, [0.62, 0.62, 0.68, 1]);
     const n = o.n * STRIDE;
@@ -1735,6 +1874,7 @@ export class Hui extends Self {
   }
 
   backdrop(r) {
+    city(r, this);
     paintName(r, this);
   }
 

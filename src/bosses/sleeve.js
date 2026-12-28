@@ -20,7 +20,7 @@ export function* sleeves(e, B) {
     ]);
     g.sfx('silk');
     g.sfx('swing', 2 + i);
-    const S = (e.sleeve = { t: 0, f: e.f, y: e.y + 112, reach: B.reach });
+    const S = (e.sleeve = { i, t: 0, f: e.f, y: e.y + 112, reach: B.reach });
     let done = 0;
     e.tick = (dt) => {
       S.t += dt;

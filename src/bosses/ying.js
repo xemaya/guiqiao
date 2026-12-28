@@ -6,6 +6,9 @@
 // The water shows nothing where it stands: it is a shadow already.
 // 挑战 (g.challenge): every shape first does what has to be run from and goes straight on into what undoes it; and she, too, drives before she draws her roads.
 import { chance, clamp, damp, hash, lerp, PI, pick, rnd, sign, TAU } from '../util.js';
+import { braid } from '../drawings/kite-silk.js';
+import { inkPath, brush, relic, rupture } from '../drawings/relics.js';
+import { mark } from '../drawings/strikes.js';
 import { Figure, frameOf, stamp } from '../figure.js';
 import { M, STRIDE } from '../batch.js';
 import { gapOf, joint, turn } from '../gap.js';
@@ -306,8 +309,9 @@ export class Ying extends Self {
     // Rarely in the same order twice: remove the face that actually fell.
     const forms = ['ling', 'pao', 'fu'];
     return {
+      cue: this.gap && Math.abs(this.gap.a) > 0.6 ? '顺斜缝穿' : undefined,
       motifs: ['水袖', '骨节', '湿泥'],
-      values: forms.map((k) => this.torn_.has(k) ? 0 : 1),
+      values: forms.map((k) => (this.torn_.has(k) ? 0 : 1)),
       active: forms.indexOf(this.shape),
     };
   }
@@ -393,6 +397,7 @@ export class Ying extends Self {
     if (this.phase > 1 || this.over || this.open || this.shape !== k || this.torn_.has(k)) return;
     const g = this.g;
     this.torn_.add(k);
+    this.shard = { x: this.x, y: this.cy, t: 0, f: this.f, k };
     this.fails[k] = 0;
     this.whole = true;
     // In normal mode, pay for each shed skin when it comes off, leaving
@@ -471,6 +476,7 @@ export class Ying extends Self {
   }
 
   onBreak() {
+    if (this.slantHint && this.g.hintNow === this.slantHint) this.g.hintNow = null;
     super.onBreak();
     this.spot = this.trace = this.sleeve = this.tied = null;
     if ([CROSS, TIED, HOOKED].includes(this.g.hintNow)) this.g.hintNow = null;
@@ -521,7 +527,7 @@ export class Ying extends Self {
 
   onCut(n, lines, ins, gold, L = []) {
     if (this.parting) return super.onCut(n, lines, ins, gold, L);
-    const own = this.shape === 'pao' && L.some((s) => s.gap && s.gap.src === this),
+    const own = this.shape === 'pao' && this.gap_ && L.some((s) => s.gap === this.gap_),
       in_ = this.shape === 'fu' && this.hook > 0 && L.includes(this.catchLine),
       r = super.onCut(n, lines, ins, gold, L);
     if (!this.over && own) this.shed('pao');
@@ -593,7 +599,22 @@ export class Ying extends Self {
 
   bare() {
     this.vis = this.strict ? N.hard.show : N.show;
-    this.gap_ = gapOf(this, this.x, this.cy, pick([0, 0, 0.5]) * -this.f, 104);
+    // After one stolen mask has fallen he remembers the second joint
+    // of the cook. Plain level dashes no longer take all three shapes.
+    const angled = !this.relief && (this.strict || this.torn_.size > 0);
+    const angle = angled ? 0.714 * sign(this.x - this.g.player.x || 1) : 0;
+    this.gap_ = gapOf(this, this.x, this.cy, angle, 122);
+    if (angled && !this.quiet) {
+      const g = this.g;
+      const hint = { big: '斜缝', k: [['W', 'A/D', 'K'], '斜穿，再按', ['L']] };
+      if (!g.hintNow || g.hintNow === SHAPE.pao.tell || g.hintNow === SEEN) {
+        g.hintNow = hint;
+        this.slantHint = hint;
+        g.after(this.vis, () => {
+          if (g.hintNow === hint) g.hintNow = null;
+        });
+      }
+    }
     this.g.sfx('qing', 3);
   }
 
@@ -1113,6 +1134,7 @@ export class Ying extends Self {
   }
 
   update(dt) {
+    if (this.shard && (this.shard.t += dt) > 0.54) this.shard = null;
     super.update(dt);
     if (!this.figs) return;
     this.grown = damp(this.grown, this.up || this.st !== 'intro' ? 1 : 0, 4, dt);
@@ -1211,22 +1233,7 @@ export class Ying extends Self {
 
   // a line without its edge: dark red, a thread of light in it, thin toward the end
   thread(b, P, w, k) {
-    b.tube(
-      P,
-      P.map((_, i) => w * (1 - 0.55 * (i / (P.length - 1)))),
-      [0.3, 0.012, 0.01, 0.95 * k],
-      M.GLOW,
-      0,
-      0,
-    );
-    b.tube(
-      P.map(([x, y]) => [x + 0.6, y + 0.8]),
-      P.map((_, i) => w * 0.3 * (1 - 0.5 * (i / (P.length - 1)))),
-      [0.95, 0.12, 0.05, 0.85 * k],
-      M.GLOW,
-      0.25,
-      0,
-    );
+    braid(b, P, this.t, Math.max(5, w * 1.7), k);
   }
 
   // what it hangs in. k: how tight
@@ -1345,19 +1352,28 @@ export class Ying extends Self {
         g.env ? g.env.ink : 0,
       );
     if (this.spot) floorMark(b, this.spot, 0);
-    if (this.hook > 0)
-      b.seam(
-        this.x - 170,
-        this.cy + 8,
-        this.x + 170,
-        this.cy - 8,
-        11 * clamp(this.hook),
-        [0.4, 0.95, 1, 0.95],
-        M.SEAM,
-        0.9,
-        1,
-        4,
+    if (this.shard) {
+      const { x, y, t, f, k } = this.shard,
+        a = clamp(1 - t / 0.53);
+      const motif = { ling: 'sleeve', pao: 'jade', fu: 'carp' }[k];
+      relic(b, motif, x - f * 175 * t, y + t * 296 - 318 * t * t, f * 176, 133, -0.52 * f * t, 0.7 * a, 0.04);
+      rupture(b, x, y, 157, t / 0.43, f);
+    }
+    if (this.hook > 0) {
+      const a = clamp(this.hook * 2);
+      brush(
+        b,
+        'celadon',
+        [
+          [this.x - 168, this.cy + 8],
+          [this.x + 168, this.cy - 8],
+        ],
+        53,
+        a,
+        0.42,
       );
+      mark(b, 'knot', this.x, this.cy, 42, 42, -0.04, a, 0.16);
+    }
     if (this.tied) {
       const Q = this.tied,
         near = clamp(1.4 - Math.hypot(g.player.x - this.x, g.player.cy - this.cy) / 420);
@@ -1374,7 +1390,7 @@ export class Ying extends Self {
         if (u <= 0) return;
         const X = lerp(s.a[0], s.b[0], u),
           Y = lerp(s.a[1], s.b[1], u);
-        b.seam(...s.a, X, Y, 5 + 7 * k, [1, 0.12, 0.05, 0.5 + 0.45 * k], M.AIM, 0.5 + k, 1, i + 2);
+        inkPath(b, ...s.a, X, Y, k, true);
         g.fx.butterfly(b, X, Y + 6, 12, t * 5 + i, 0.4, RED, 1);
       });
     }

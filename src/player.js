@@ -1174,7 +1174,7 @@ export class Player {
     if (this.g.lesson && this.g.lesson.hold(src, red)) return null;
     this.g.combat.counter = null;
     this.g.combat.tells.delete(src);
-    this.loseHealth(dmg, move);
+    this.loseHealth(dmg, move ?? src?.originMove);
     const g = this.g;
     if (dmg > 0) g.input?.haptics?.play('hurt');
     this.to('hurt');

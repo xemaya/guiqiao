@@ -15,7 +15,9 @@ export class Blows {
   }
 
   wave(x, y, dir, dmg, life = 0.8) {
-    this.g.waves.push({ x, y, dir, dmg, life, t: 0, x0: x });
+    const b = this.g.bossFoe;
+    const move = b?.action || b?.move || b?.last1 || b?.last;
+    this.g.waves.push({ x, y, dir, dmg, life, t: 0, x0: x, move });
   }
 
   fall(x, wait, dmg, from) {
@@ -112,7 +114,13 @@ export class Blows {
       [a, b] = g.bounds();
     w.t += dt;
     w.x += w.dir * 640 * dt;
-    if (!w.hit && Math.abs(p.x - w.x) < 30 && p.y < w.y + 46 && p.y > w.y - 40 && p.hurt(w.dmg, w.dir, null, true))
+    if (
+      !w.hit &&
+      Math.abs(p.x - w.x) < 30 &&
+      p.y < w.y + 46 &&
+      p.y > w.y - 40 &&
+      p.hurt(w.dmg, w.dir, null, true, false, w.move)
+    )
       w.hit = 1;
     if (chance(dt * 50)) g.fx.dust(w.x, w.y, 1, w.dir, [0.9, 0.5, 0.25, 0.5]);
     return w.t < w.life && w.x > a && w.x < b;

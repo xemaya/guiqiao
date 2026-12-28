@@ -3,6 +3,7 @@
 import { M } from '../../batch.js';
 import { frameOf, PAINT, sizeOf } from '../../figure.js';
 import { clamp, E, hash, lerp, PI, smooth } from '../../util.js';
+import { brush } from '../../drawings/relics.js';
 import { swash } from './river.js';
 
 const blade = frameOf('last', 'hui.thrust'),
@@ -125,10 +126,16 @@ export function looseSteel(b, h) {
 // can part them. The true signature starts where they used to meet.
 export function signature(h, cracked) {
   const g = h.g;
-  const away = h.x < g.player.x ? -1 : 1;
-  const center = (h.x + g.player.x) * 0.5;
-  const half = Math.min(384, (g.r.halfW || 620) / 1.35 - 126);
-  const x = clamp(h.x + away * 174, center - half, center + half);
+  const p = g.player,
+    center = (h.x + p.x) * 0.5;
+  // At a wall the camera cannot centre the two wrists. Write on the
+  // open side of the pair and keep the whole name clear of both edges.
+  const half = Math.min(490, (g.r.halfW || 650) / 1.36);
+  const low = Math.max(h.lock[0] + 111, center - half + 101);
+  const high = Math.min(h.lock[1] - 111, center + half - 101);
+  const free = [Math.min(h.x, p.x) - 184, Math.max(h.x, p.x) + 184, center].map((v) => clamp(v, low, high));
+  const score = (v) => Math.min(Math.abs(v - h.x), Math.abs(v - p.x)) + ((v - h.x) * (p.x - h.x) < 0 ? 20 : 0);
+  const x = free.sort((a, b) => score(b) - score(a))[0];
   h.scriptName = { x, t: 0, cracked };
 }
 
@@ -148,8 +155,8 @@ export function paintName(r, h) {
   label('子', x + 14 * split, 286 + 12 * split, 91, 0.65 * a, 1, ink);
   label('休', x - 56 * split, 197 - 29 * split, 98, 0.65 * a, 1, ink);
   if (!cracked) {
-    const u = smooth(0.2, 0.75, t);
-    label('惠施', x, 229, 92, (1 - smooth(1.4, 1.9, t)) * 0.92, u, [0.04, 0.054, 0.061]);
+    const u = smooth(0.13, 0.56, t);
+    label('惠施', x, 229, 94, (1 - smooth(1.48, 1.9, t)) * 0.98, u, [0.04, 0.054, 0.061]);
   }
 }
 
@@ -184,7 +191,9 @@ function swordMark(b, q) {
     widths.push(0.15 + w * 0.25 * Math.sin(PI * v) ** 0.64);
   }
   b.tube(pts, widths, [...ink, 0.79 * a], M.GLOW, 0, 0);
-  swash(b, path, w, kind === 'cross' ? [0.87, 0.073, 0.026, a] : [1, 0.72, 0.34, 0.84 * a], q.seed, 0.15);
+  brush(b, 'soot', pts, 2.05 * w, a * 0.63, 0.05);
+  brush(b, kind === 'cross' ? 'cinnabar' : 'moon', pts, 1.84 * w, a, 0.21);
+  swash(b, path, w * 0.62, kind === 'cross' ? [0.87, 0.073, 0.026, a] : [1, 0.72, 0.34, 0.69 * a], q.seed, 0.15);
   if (kind !== 'cross') swash(b, path, w * 0.4, [0.79, 0.91, 0.92, 0.93 * a], q.seed + 3.03, 0.07);
 }
 

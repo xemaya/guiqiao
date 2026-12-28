@@ -161,13 +161,35 @@ export function duelFrame(h, g) {
     half = g.r.halfW,
     top = g.r.halfH;
   const folding = h.fold;
-  const low = folding ? Math.min(x, y, y + folding.dir * folding.length) : Math.min(x, y);
-  const high = folding ? Math.max(x, y, y + folding.dir * folding.length) : Math.max(x, y);
+  const edge = folding
+    ? y + folding.dir * folding.length
+    : (h.scriptName?.x ?? (h.order?.stage === 'lift' ? h.order.x : (h.order?.crane?.x ?? y)));
+  const low = Math.min(x, y, edge),
+    high = Math.max(x, y, edge);
   const wide =
-    h.scene || h.roads.length || h.aims || h.strings || h.last === 'ming' || h.last === 'guo' || h.last === 'lang';
+    h.order ||
+    h.scene ||
+    h.roads.length ||
+    h.aims ||
+    h.strings ||
+    h.last === 'ming' ||
+    h.last === 'guo' ||
+    h.last === 'lang';
   const hand = h.phase === 3;
-  const zoom = hand ? 1.42 : h.revealing || h.reeling ? 1.3 : folding ? 1.07 : wide ? 1.06 : 1.19;
-  const margin = wide ? 305 : hand ? 172 : 240;
+  const zoom = hand
+    ? h.disarming
+      ? 1.56
+      : 1.48
+    : h.order
+      ? 1.03
+      : h.revealing || h.reeling
+        ? 1.36
+        : folding
+          ? 1.07
+          : wide
+            ? 1.06
+            : 1.19;
+  const margin = h.scriptName ? 135 : hand ? 172 : wide ? 305 : 240;
   const poised = h.aims || h.roads.length || h.home;
   const flight = p.st === 'dash' && p.d?.[1] > 0 ? p.d[1] * (p.dl - p.dgone) : 0;
   const rise = Math.max((p.vy || 0) * 0.15, flight, 0);
@@ -181,6 +203,6 @@ export function duelFrame(h, g) {
   // Preserve the space between the feet and the name plate on short screens.
   // Frame the red roads before she cuts upwards. The aftershock may
   // begin while she is still rising, so delay the close-up until she lands.
-  const ty = Math.max(hand ? 94 : wide && !folding ? 143 : 112, highStep * 0.5 + 35);
+  const ty = Math.max(hand ? 100 : h.scriptName ? 153 : wide && !folding ? 143 : 112, highStep * 0.5 + 35);
   return { tx: (low + high) * 0.5 + (x - y) * 0.045, ty, z };
 }

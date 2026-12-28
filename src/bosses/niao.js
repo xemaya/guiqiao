@@ -3,7 +3,9 @@
 // The last pair tilts up like a bird taking flight.
 // Three of them, and the roof comes down on his own head.
 // 挑战 (g.challenge): he feasts and seats her before he shuts anything, and a cage comes down with its hinges tight. His own throne, driven into the bars, is what knocks them open, for a while.
-import { split } from '../drawings/strikes.js';
+
+import { inkPath, rupture } from '../drawings/relics.js';
+import { mark, split } from '../drawings/strikes.js';
 import { chance, clamp, damp, E, hash, hex, lerp, PI, rnd, sign, TAU } from '../util.js';
 import { cutout } from '../drawings/cutout.js';
 import { M } from '../batch.js';
@@ -101,6 +103,8 @@ export class Niao extends Mid {
   }
 
   get guardCue() {
+    if (this.cage.w && this.g.player.seams.some((s) => s.gap?.src === this.cage)) return '按 L 归鞘';
+    if (this.chair && this.cage.w && !this.cage.loose) return '迎着宝座穿';
     if (!this.shuts) return this.G.answer;
     if (!this.cage.w) return '先避连招';
     return this.cage.loose ? this.G.answer : '等宝座撞栏杆';
@@ -172,21 +176,33 @@ export class Niao extends Mid {
       [0.12, 'cut', { sx: 1.1, x: 12 }, { x: 4 }],
       [0.8, 'cut', { x: 4 }, {}],
     ]);
-    for (let i = 0; i < 3; i++) {
+    // A quick return spoils the rest of this feast, never a later one.
+    const feast = {};
+    for (let i = 0; i < 3 && !feast.stopped; i++) {
       this.f = sign(p.x - this.x || 1);
       const x = this.x + this.f * 60,
         y = this.y + 190,
         T = clamp(Math.abs(p.x - x) / B.v, 0.45, 1.1),
         vy = (p.cy - y + 0.5 * B.g * T * T) / T;
       g.sfx('swing', i);
-      g.haz.push(new Sent(this, x, y, (p.x + p.vx * 0.2 - x) / T, vy, B.d, { life: 2.6, r: 50, g: B.g, paint: dish }));
+      g.haz.push(
+        new Sent(this, x, y, (p.x + p.vx * 0.2 - x) / T, vy, B.d, {
+          life: 2.6,
+          r: 50,
+          g: B.g,
+          paint: dish,
+          feast,
+          single: !this.relief,
+        }),
+      );
       yield 0.26;
     }
     yield 0.28;
   }
 
-  gotBack() {
+  gotBack(q) {
     const g = this.g;
+    if (q?.feast) q.feast.stopped = true;
     if (this.over) return;
     this.rig.flash = 0.06;
     g.sfx('clang');
@@ -460,7 +476,8 @@ class Cage extends Rule {
     this.stage = boss.stage.slice();
     this.x = boss.mid;
     this.w = 0;
-    this.next = this.strewn = null;
+    this.next = this.strewn = this.collision = null;
+    this.rushed = false;
     this.left = 0;
     this.sprung = false;
   }
@@ -476,6 +493,11 @@ class Cage extends Rule {
     const g = this.g;
     this.left = this.span = this.g.challenge ? N.hard.show : N.hard.show + 0.45;
     this.sprung = true;
+    if (this.rushed) {
+      this.left += 0.72;
+      this.span = this.left;
+      this.rushed = false;
+    }
     this.shook = 1;
     g.sfx('perfect');
     for (const q of this.sides) g.fx.spark(q.gap.x, q.gap.y, q.s > 0 ? PI : 0, 12, GILT, 620, 1.1);
@@ -601,6 +623,7 @@ class Cage extends Rule {
   step(dt) {
     this.t += dt;
     this.shook = damp(this.shook || 0, 0, 6, dt);
+    if (this.collision && (this.collision.t += dt) > 0.62) this.collision = null;
     this.k = damp(this.k, this.w ? 1 : 0, 7, dt);
     // held open while a seam of hers lies in one of them
     if (this.left > 0 && !this.g.player.seams.some((s) => s.gap && s.gap.src === this)) {
@@ -670,8 +693,13 @@ class Cage extends Rule {
       for (const s of [-1, 1]) {
         const X = q.x + s * q.w;
         split(b, X, this.y, 96, k);
-        b.seam(X, this.y, X, this.y + 60 + 380 * k, 3 + 5 * k, [1, 0.13, 0.05, 0.25 + 0.6 * k], M.AIM, 0.4 + 0.5 * k);
+        inkPath(b, X, this.y + 60 + 380 * k, X, this.y, k, true);
       }
+    }
+    if (this.collision) {
+      const { x, y, t, dir, turned } = this.collision;
+      rupture(b, x, y, turned ? 251 : 177, t / 0.55, dir, turned ? 'jade' : 'silk');
+      mark(b, 'sparks', x, y, -dir * 222, 143, dir * 0.11, clamp(1 - t / 0.43), 0.42);
     }
     if (!this.w) return;
     for (const s of this.sides) {
@@ -680,8 +708,11 @@ class Cage extends Rule {
         near = clamp(1 - Math.abs(p.x - X) / 460),
         held = p.seams.some((u) => u.gap === s.gap);
       cutout(b, 'sky', 'court.rail', X + sh, this.y + 214, 49, 436);
-      if (!this.from && (this.loose || held))
-        joint(b, s.gap, near, this.left ? 0.35 * clamp(this.left / 0.7) : 0.35, held, t, ink);
+      if (!this.from && (this.loose || held)) {
+        const pulse = clamp(1 - (this.span - this.left) * 2.5);
+        mark(b, 'ore', X, s.gap.y, 191, 35, s.gap.a, 0.6 + 0.4 * pulse, 0.35);
+        joint(b, s.gap, near, this.left ? 0.48 + 0.41 * clamp(this.left / 0.7) : 0.7, held, t, ink);
+      }
     }
   }
 }
@@ -704,8 +735,12 @@ class Seat {
     this.x += this.dir * this.v * dt;
     if (chance(dt * 40)) g.fx.dust(this.x - this.dir * 40, this.y, 1, -this.dir);
     if (!this.spent && Math.abs(p.x - this.x) < this.w && p.y < this.y + this.h) {
-      const q = p.hurt(this.dmg, this.dir, this.from, true);
+      const q = p.hurt(this.dmg, this.dir, this.from, true, false, 'zuo');
       if (q === 'hit' || q === 'pass') this.spent = 1;
+      if (q === 'pass' && p.dashing && p.d?.[0] * this.dir < -0.25) {
+        this.turned = true;
+        g.sfx('snip');
+      }
     }
     const c = this.from.cage,
       wall = c && c.w ? c.bar(this.dir) : this.dir > 0 ? b : a;
@@ -713,7 +748,13 @@ class Seat {
       g.sfx('break');
       g.shake(6);
       g.fx.petals(this.x, this.y + 60, 14, [GILT, LACQ], 460, 0);
-      if (c && c.w) c.spring();
+      if (c && c.w) {
+        c.collision = { x: wall, y: this.y + 89, t: 0, dir: this.dir, turned: this.turned };
+        if (c.left <= 0) {
+          c.rushed = !!this.turned;
+          c.spring();
+        }
+      }
       return false;
     }
     return this.t < 5;
@@ -724,7 +765,15 @@ class Seat {
       k = clamp(this.t / 0.3),
       r = this.go ? Math.sin(this.t * 30) * 0.05 : 0;
     cutout(b, 'sky', 'court.seat', x, y + 76 * k, 102 * k * f, 154 * k, { angle: r });
-    if (!this.go) b.glow(x, y + 80, 90, RED, 0.35 + 0.2 * Math.sin(this.t * 14));
+    if (!this.go) {
+      b.glow(x, y + 80, 90, RED, 0.35 + 0.2 * Math.sin(this.t * 14));
+      const c = this.from.cage;
+      if (c?.w && !c.loose) {
+        const target = c.bar(f);
+        inkPath(b, x, y + 34, target, y + 34, clamp(this.t / N.zuo.wind), true);
+        mark(b, 'danger', target, y + 78, 91, 36, PI * 0.5, k, 0.16);
+      }
+    } else mark(b, this.turned ? 'ore' : 'scarlet', x, y + 34, f * 202, 46, 0.03 * f, 0.85, 0.24, null, 0.91, 0.5);
   }
 }
 

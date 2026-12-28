@@ -28,7 +28,9 @@ export class Guarded extends Boss {
   }
 
   get relief() {
-    return this.g.tries || 0;
+    // Give her two fresh attempts at the full encounter. Individual
+    // hints still use the actual loss count, as do the training lessons.
+    return this.g.tries >= EASE.steady ? this.g.tries : 0;
   }
 
   // she has lost to him before: more gets through
@@ -75,7 +77,8 @@ export class Guarded extends Boss {
   breach() {
     if (!this.G.school) return;
     this.breachCount++;
-    const eased = this.relief;
+    // The mud trap keeps its per-attempt reward for leading the fish in.
+    const eased = this.G.rewardOnRetry ? this.g.tries || 0 : this.relief;
     const limit = this.g.challenge
       ? CHALLENGE.slice
       : this.G.punishLimit && eased < 3

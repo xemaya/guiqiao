@@ -204,3 +204,22 @@ test('七窍魔要手动收完最后一鞘，梦主解除兵刃后停在结算�
   action('back');
   assert(!g.book.end && !g.trial);
 });
+
+test('十四场战报按实际招式归因。追剑已起也不会把归鹤算成追剑', () => {
+  for (const e of trials) {
+    list();
+    const b = enter(e.key);
+    const [move, [name]] = Object.entries(b.constructor.is.moves)[0];
+    p.inv = 0;
+    p.hurt(7, 1, b, true, false, move);
+    assert(g.trial.report().includes(name + ' 7'), e.key + ' ' + g.trial.report());
+    if (e.key === 'paper') {
+      b.action = 'return';
+      p.inv = 0;
+      p.hurt(9, 1, { originMove: 'yin' }, true);
+      assert.match(g.trial.report(), /覆印 · 归鹤 9/);
+    }
+    g.flow.pause();
+    action('choose');
+  }
+});

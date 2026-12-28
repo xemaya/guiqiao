@@ -255,7 +255,14 @@ window.bot.tactics = (() => {
       if (!n && b.open) return a.set(a.face(b), 0), true;
       if (!n) return false;
       if (b.open || b.st === 'stun') return burst(a, n);
-      if (glance(a, n)) return true;
+      // In a group the nearest figure can be the one not attacking.
+      // Face the wrist carrying the live cue, retaining the same delay.
+      const wrist = b.attacking;
+      if (b.line?.slit != null && Math.abs(a.p.x - b.line.slit) < 74) {
+        a.set(0, 0);
+        return true;
+      }
+      if (glance(a, wrist ? { e: wrist, d: Math.abs(a.p.x - wrist.x) } : n)) return true;
       if (b.move === 'lun' || b.line) return a.set(0, 0), a.soon(), true;
       return false;
     },
@@ -390,7 +397,7 @@ window.bot.tactics = (() => {
       const w = a.g.waves.find((u) => Math.sign(p.x - u.x) === u.dir && Math.abs(p.x - u.x) < 190);
       if (w && p.ground) return a.jump(), true;
       if (!n) return true;
-      if (b.shape === 'pao' && (b.gap || p.seams.some((s) => s.gap && s.gap.src === b))) return along(a, b, n);
+      if (b.shape === 'pao' && (b.gap || p.seams.some((s) => s.gap && s.gap.src === b))) return KNOW.ding(a, b, n);
       if (b.shape === 'fu') {
         if (b.hook > 0 && p.seams.length) return a.press('sheath'), true;
         if (b.charge) {
@@ -461,6 +468,16 @@ window.bot.tactics = (() => {
     // 断戈卫: whatever his light says. Then the line in his chest
     ge(a, b, n) {
       if (!n) return false;
+      if (b.gap && b.gap.a) {
+        const p = a.p,
+          f = a.face(b);
+        if (p.seams.some((s) => s.gap === b.gap)) return a.press('sheath'), true;
+        const y = Math.sign(b.gap.a) * f;
+        const align = p.thread(f * Math.SQRT1_2, y * Math.SQRT1_2);
+        if (align?.q === b.gap && p.canDash) a.set(f, y), a.press('dash');
+        else a.set(n.d > 132 ? f : n.d < 81 ? -f : 0, 0);
+        return true;
+      }
       if (b.gap) return along(a, b, n);
       if (b.st === 'stun') return burst(a, n);
       return glance(a, n) || !!b.move;
@@ -712,6 +729,17 @@ window.bot.tactics = (() => {
     paper(a, b, n) {
       const { p, g } = a;
       if (b.bind) return g.key('atk'), true;
+      if (b.order) {
+        const o = b.order,
+          crane = o.crane;
+        if (o.stage === 'lift') {
+          if (o.t > 0.55 && Math.abs(o.x - p.x) < 156) a.set(o.x < b.mid ? 1 : -1, 0);
+        } else if (crane && !crane.back && !crane.spent) {
+          a.turn(a.face(crane));
+          if (Math.hypot(crane.x - p.x, crane.y - p.cy) < Math.hypot(crane.vx, crane.vy) * 0.166 + 30) a.press('atk');
+        }
+        return true;
+      }
       if (b.open || b.st === 'stun') return n ? burst(a, n) : false;
       if (through(a)) return true;
       // At the bridge, put the blade down on the visible silver lift.
@@ -740,6 +768,11 @@ window.bot.tactics = (() => {
         return true;
       }
       if (b.strings) {
+        if (b.strings.armed === false) {
+          const closest = b.strings.L.map((q) => q.b[0]).sort((x, y) => Math.abs(p.x - x) - Math.abs(p.x - y))[0];
+          if (Math.abs(p.x - closest) < 65) a.set(closest < b.mid ? 1 : -1, 0);
+          return true;
+        }
         if (p.seams.some((s) => s.str === b.strings)) return a.press('sheath'), true;
         const q = b.strings.L.filter((s) => !s.cut).sort((u, v) => Math.abs(u.b[0] - p.x) - Math.abs(v.b[0] - p.x))[0];
         if (q && p.canDash && Math.abs(q.b[0] - p.x) < 260) a.set(Math.sign(q.b[0] - p.x) || 1, 0), a.press('dash');

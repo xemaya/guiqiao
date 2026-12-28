@@ -154,7 +154,10 @@ export function showGuard(ui, b, combat, pad) {
   const turning = rule && !down && b.left <= 0.01;
   const remaining = rule && !turning ? rule.school + '　' + Math.round(b.left * 10) / 10 + ' / ' + rule.n : '';
   const name = quiet ? '' : (custom?.name ?? (down ? '破刃' : remaining));
-  const instruction = quiet || turning ? '' : (custom?.cue ?? (down ? punish : rule && guardCue(b, rule)));
+  // A trace has already left the player's list during the click. Avoid
+  // asking for a second dash while that same trace is still settling.
+  const closing = ui.g.seq && !ui.g.seq.done;
+  const instruction = quiet || turning || closing ? '' : (custom?.cue ?? (down ? punish : rule && guardCue(b, rule)));
   const timed = down ? b.stunT / (b.breakTime || 2.3) : (custom?.time ?? (duel && !duel.parts ? duel.ratio : null));
   const progress = timed ?? (count ? left / count : b.poise / b.need);
   const kind = down ? 'broken' : timed != null ? 'window' : count ? 'guard' : 'poise';

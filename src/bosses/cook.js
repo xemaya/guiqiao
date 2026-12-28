@@ -4,7 +4,9 @@ import { clamp, lerp, damp, hyp, PI, E, rnd, sign, chance, pick, segDist } from 
 import { stamp, frameOf } from '../figure.js';
 import { Batch, M } from '../batch.js';
 import { shatter, centre } from '../slice.js';
-import { WARN } from '../boss.js';
+import { braid } from '../drawings/kite-silk.js';
+import { inkPath, brush, rupture } from '../drawings/relics.js';
+import { mark } from '../drawings/strikes.js';
 import { Keeper } from './pillar.js';
 import { chord, gapOf, hanging, joint, line } from '../gap.js';
 import { Stones } from '../rules/stones.js';
@@ -261,7 +263,10 @@ export class Cook extends Keeper {
     const L = this.by(N.slant);
     const escaped = this.thread?.crossed;
     this.gapA = this.slant((escaped ? 0 : L[this.sets % L.length]) * SLOPE * sign(this.x - this.g.player.x || 1));
-    if (escaped) {
+    // Slipping through the gap in the advancing blades carries their
+    // pull back to the ruler. There is still one real joint to cut.
+    if (escaped || this.followSilk) {
+      this.followSilk = false;
       this.vis += 0.26;
       this.g.sfx('wipe');
     }
@@ -387,21 +392,8 @@ export class Cook extends Keeper {
     const line = this.thread;
     const lay = (P, strength) => {
       if (P.length < 2 || strength < 0.01) return;
-      const edges = P.map((_, i) => 0.65 + 0.32 * Math.sin((PI * i) / (P.length - 1)));
-      b.tube(
-        P,
-        edges.map((w) => w * 2.9),
-        [0.014, 0.105, 0.13, 0.77 * strength],
-        M.GLOW,
-        0,
-      );
-      b.tube(
-        P,
-        edges.map((w) => w * 1.35),
-        [0.77, 1, 0.93, strength],
-        M.GLOW,
-        0.25,
-      );
+      if (line && !line.crossed) brush(b, 'celadon', P, 25, 0.61 * strength, 0.17);
+      braid(b, P, this.t, 8, strength, true);
     };
     if (line && !line.crossed)
       lay(line.commit || this.plumb(line), line.past ? clamp(1 - line.past / 0.16) : clamp(line.t * 10));
@@ -746,20 +738,34 @@ export class Cook extends Keeper {
   crush(src) {
     // Debris from the previous hall can arrive during the wipe. The
     // turn owns the camera and her controls until the cut finishes.
-    if (this.st === 'intro' || this.st==='turn' || this.over) return;
+    if (this.st === 'intro' || this.st === 'turn' || this.over) return;
     const g = this.g;
+    // The first falling stone can unseat the first joint. A second
+    // exposes the slanted seam instead of doing the player's work.
+    const needsCut = !this.open && this.left === 1 && !this.relief;
     g.stop(0.12);
     g.shake(18);
     this.rig.flash = 0.1;
-    this.hurtBy(N.crushed.hp);
+    if (!needsCut) this.hurtBy(N.crushed.hp);
     g.sfx('hitBig');
     // A stone landing on a broken guard still does damage. Replacing the
     // opening with a recoil would skip recover() and leave zero joints.
     if (this.over || this.open) return;
     this.poise += N.crushed.poise;
     if (!g.challenge) this.vis = Math.max(this.vis, 1.6);
-    if (this.wear(1)) return;
-    this.gapA = this.slant(this.gapA);
+    if (!needsCut && this.wear(1)) return;
+    if (needsCut) {
+      this.vis = this.showTime = Math.max(this.vis, 1.55);
+      if (!this.g.player.seams.some((s) => s.gap === this.own_)) this.own_ = null;
+      const hint = { big: '骨节已松', k: [['W', 'A/D', 'K'], '斜穿，再按', ['L']] };
+      if (!this.quiet) {
+        g.hintNow = hint;
+        g.after(1.75, () => {
+          if (g.hintNow === hint) g.hintNow = null;
+        });
+      }
+    }
+    this.gapA = this.slant(this.gapA || 0);
     this.halt();
     this.onBreak();
     this.stunT = 1.2;
@@ -798,6 +804,7 @@ export class Cook extends Keeper {
   onBreak() {
     this.clearThreadHint();
     this.thread = null;
+    this.followSilk = false;
     if (this.over) this.fray = null;
     else if (this.open && !this.fray?.joint) this.splitJoint();
     this.closing = false;
@@ -1135,8 +1142,9 @@ export class Cook extends Keeper {
     const L = this.line;
     if (L) {
       const k = clamp(L.t / L.T);
-      b.seam(this.x, this.y + 92, this.x + this.f * 900, this.y + 92, lerp(2, 12, k), WARN(true, k), M.AIM, 0);
+      inkPath(b, this.x, this.y + 92, this.x + this.f * 741, this.y + 92, k, true);
     }
+    if (this.fray?.joint) rupture(b, this.x, this.y + 128, 158, this.fray.t / 0.46, this.f, 'jade');
     if (this.vis > 0 && this.own_ && !this.over)
       joint(
         b,
@@ -1182,6 +1190,9 @@ class Curtain {
   onThread(p) {
     this.past = 1;
     this.o.poise += N.lian.give;
+    if (this.o.vis > 0 && !this.o.open) {
+      this.o.vis = Math.min(this.o.showTime, this.o.vis + 0.36);
+    } else if (this.o.st === 'fight' && this.o.last1 === 'lian') this.o.followSilk = true;
     this.g_ = 1;
   }
 
@@ -1212,7 +1223,7 @@ class Curtain {
       p.perfectT = 0;
       if (p.st !== 'sheath' && !p.dead) {
         p.inv = 0;
-        p.hurt(N.lian.d, this.dir, null, true);
+        p.hurt(N.lian.d, this.dir, null, true, false, 'lian');
       }
       this.gap = null;
     }
@@ -1229,27 +1240,17 @@ class Curtain {
       const dx = i * 23,
         x = this.x + dx + Math.sin(this.t * 4 + i) * 2,
         m = q.y + Math.tan(q.a) * dx;
-      b.tube(
-        [
-          [x, 1000],
-          [x, m + 48],
-        ],
-        [1.3, 1.3],
-        [0.62, 0.05, 0.03, k],
-        M.GLOW,
-        0,
-      );
-      if (m > 130)
-        b.tube(
-          [
-            [x, m - 48],
-            [x, 4],
-          ],
-          [1.3, 1.3],
-          [0.62, 0.05, 0.03, k],
-          M.GLOW,
-          0,
-        );
+      const strand = (high, low) => {
+        const points = [];
+        for (let n = 0; n <= 12; n++) {
+          const s = n / 12;
+          points.push([x + Math.sin(s * PI) * Math.sin(this.t * 4.2 + s * 9 + i) * 3, lerp(low, high, s)]);
+        }
+        braid(b, points, this.t + i, 8, 0.96 * k);
+      };
+      strand(812, m + 48);
+      if (m > 130) strand(m - 48, 4);
+      mark(b, 'chime', x, m + 61, 24, 31, 0.14 * i, k, 0.1);
       for (let j = -3; j < 9; j++) {
         const y = q.y + (j + (i > 0 ? 0.5 : 0)) * 124,
           d = y - m;

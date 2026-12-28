@@ -13,6 +13,7 @@ export class Surge {
   constructor(from, x, y, dir, o = {}) {
     Object.assign(this, {
       from,
+      originMove: from?.action || from?.move || from?.last,
       x,
       y,
       dir,

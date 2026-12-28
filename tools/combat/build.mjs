@@ -17,6 +17,7 @@ const resources = [
   'cast_valley',
   'close/omens',
   'close/strikes',
+  'close/relics',
   'close/wards',
   'close/duel',
   'close/seals',

@@ -128,7 +128,7 @@ export class Painter {
       dark: v.dark,
       vig: g.env.vig,
       hull: H,
-      hullA: this.ringA,
+      hullA: this.ringA * (g.bossFoe?.dimMarks ? 0.18 : 1),
       focus: g.combat.ultimate ? g.cam.project(g.r, ...g.combat.ultimate.centre) : g.cam.project(g.r, p.x, p.cy),
       wake: g.combat.ultimate?.wake,
     };

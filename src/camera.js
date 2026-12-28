@@ -102,9 +102,11 @@ export class Camera {
     const p = g.player,
       lv = g.level,
       { tx: want, ty, z, V } = this.aim(g, real);
-    // never past the ends of the road, or of the arena
+    // The horns of the jade ox overhang the stop under its feet.
+    // This is a framing margin only. The room still owns the bounds.
     const hw = g.r.halfW / this.zoom,
-      [b0, b1] = g.arena ? [g.arena.lock[0] - 120, g.arena.lock[1] + 120] : [lv.x0 - 60, lv.x1 + 60];
+      extra = g.bossFoe?.cameraMargin ?? 120,
+      [b0, b1] = g.arena ? [g.arena.lock[0] - extra, g.arena.lock[1] + extra] : [lv.x0 - 60, lv.x1 + 60];
     const tx = b1 - b0 > hw * 2 ? clamp(want, b0 + hw, b1 - hw) : (b0 + b1) / 2;
     const from = this.bx === undefined || Math.abs(this.bx - tx) > 1600 ? tx : this.bx;
     this.bx = damp(from, tx, V ? 6.5 : g.seq ? 2 : 5.2, real);

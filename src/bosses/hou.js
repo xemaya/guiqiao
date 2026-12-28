@@ -2,6 +2,8 @@
 // What he asks: do not run after him, his chair is faster. Three empty places hang in front of him. Send his flying edicts back (J): one of a volley sticks to one place.
 // Three of them, and the whole wall of paper behind his chair comes down on his own head.
 import { chance, clamp, damp, E, hash, hex, lerp, PI, rnd, sign } from '../util.js';
+import { relic, rupture } from '../drawings/relics.js';
+import { mark } from '../drawings/strikes.js';
 import { cutout } from '../drawings/cutout.js';
 import { M } from '../batch.js';
 import { isChargedStrike } from '../combat/tuning.js';
@@ -142,6 +144,12 @@ export class Hou extends Mid {
   }
 
   choose() {
+    // Smash the hollow seal with a committed heavy cut: the servants
+    // stop the chair. He must answer with a stationary, returnable fan.
+    if (this.sealReply) {
+      this.sealReply = false;
+      return 'fei';
+    }
     if (this.g.challenge) {
       // Each fan is earned with a dodge. If she closes in, turning the
       // sleeve pins the chair for the next return.
@@ -208,7 +216,7 @@ export class Hou extends Mid {
     const x = this.x + this.f * 74,
       y = this.y + 128,
       a = Math.atan2(target[1] - y, target[0] - x),
-      volley = {};
+      volley = { fan: [] };
     for (let i = 0; i < 5; i++) {
       const u = a + (i - 2) * N.fei.fan;
       g.haz.push(
@@ -221,6 +229,7 @@ export class Hou extends Mid {
         }),
       );
     }
+    volley.fan = g.haz.filter((q) => q.volley === volley);
     if (!this.taught && !g.hintNow) {
       this.taught = true;
       g.hintNow = TELL;
@@ -232,6 +241,44 @@ export class Hou extends Mid {
     // giving it room does not spoil a successful return.
     if (this.stuck > 0) yield 0.34;
     else yield* glide(this, roomFor(this, 625, 0, 130), 0.46);
+    // Below half he unfolds a second, narrow fan. Meeting a single
+    // scroll or breaking the dropped seal suppresses the entire answer.
+    const stopped = () => volley.one || this.stuck > 0 || volley.fan.some((q) => q.back);
+    if (this.hp >= this.maxHp * N.half || this.relief || stopped() || p.dead) return;
+    const d = p.x - this.x;
+    if (Math.abs(d) < 289) return;
+    this.f = sign(d);
+    const X = this.x + this.f * 82,
+      Y = this.y + 152;
+    this.reissue = { x: X, y: Y, t: 0 };
+    this.tick = (dt) => {
+      this.reissue.t += dt;
+    };
+    this.rig.play('recall', [[0.57, 'wind', { x: 1 }, { x: -19, r: 0.09 }]]);
+    yield 0.25;
+    if (!stopped()) {
+      const aim = Math.atan2(p.cy - Y, p.x - X);
+      this.glintJaw(false);
+      yield 0.34;
+      if (!stopped()) {
+        this.rig.play('send', [[0.38, 'cut', { x: 13 }, { x: 2 }]]);
+        g.sfx('silk');
+        for (const i of [-1, 0, 1]) {
+          const a = aim + i * 0.24;
+          g.haz.push(
+            new Sent(this, X, Y, Math.cos(a) * 709, Math.sin(a) * 709, N.fei.d, {
+              life: 2,
+              r: 44,
+              volley,
+              single: g.tries < 2,
+              paint: (b, q) => edict(b, q.x, q.y, Math.sin(q.t * 10 + i) * 0.36, 1, q.back),
+            }),
+          );
+        }
+      }
+    }
+    this.reissue = this.tick = null;
+    yield 0.26;
   }
 
   // sent home: it sticks to one of the empty places. The others of the same volley only slap him
@@ -249,6 +296,8 @@ export class Hou extends Mid {
     q.volley.one = 1;
     const i = Math.max(0, Math.min(2, N.guard.n - this.left));
     this.pop[i] = 1;
+    const [x, y] = this.place(i);
+    this.writ = { x, y, f: this.f, t: 0 };
     g.sfx('jie', i + 1);
     g.fx.petals(...this.place(i), 9, [GILT, SEAL], 280, 0.2);
     this.wear(1);
@@ -293,8 +342,10 @@ export class Hou extends Mid {
       const m = this.mark;
       if (!m) return;
       m.t += dt;
-      if (m.t < B.wind - 0.42) m.x = clamp(damp(m.x, p.x, 12, dt), a + 90, b - 90);
-      this.f = sign(p.x - this.x || 1);
+      if (m.t < B.wind - 0.42) {
+        m.x = clamp(damp(m.x, p.x, 12, dt), a + 90, b - 90);
+        this.f = sign(p.x - this.x || 1);
+      }
     };
     yield* this.lead(B.wind, true);
     const x = this.mark.x;
@@ -391,6 +442,7 @@ export class Hou extends Mid {
 
   update(dt) {
     super.update(dt);
+    if (this.writ && (this.writ.t += dt) > 0.55) this.writ = null;
     this.stuck = Math.max(0, (this.stuck || 0) - dt);
     if (!this.pop) return;
     for (let i = 0; i < 3; i++) this.pop[i] = damp(this.pop[i], 0, 4, dt);
@@ -400,6 +452,8 @@ export class Hou extends Mid {
 
   onBreak() {
     super.onBreak();
+    this.reissue = null;
+    this.sealReply = false;
     if (this.seals) for (const q of this.seals) q.over();
     this.seals = [];
   }
@@ -552,6 +606,16 @@ export class Hou extends Mid {
 
   overlay(b) {
     super.overlay(b);
+    if (this.writ) {
+      const { x, y, f, t } = this.writ;
+      const a = clamp(1 - t / 0.54);
+      rupture(b, x, y, 167, t / 0.46, f, 'silk');
+      mark(b, 'writ', x + f * 54 * t, y, 125, 36, -0.41 * f, a, 0.13);
+    }
+    if (this.reissue) {
+      const { x, y, t } = this.reissue;
+      relic(b, 'slips', x, y, 123 * this.f, 85, 0.26 * this.f * (1 - t), clamp(t * 8), 0.12);
+    }
     if (this.mark) {
       const k = clamp(this.mark.t / this.mark.T),
         u = E.in(clamp((k - 0.62) / 0.38));
@@ -636,6 +700,11 @@ class Seal {
     ) {
       this.split = 0.001;
       this.leave();
+      if (!this.o.over && this.o.st === 'fight') {
+        this.o.stuck = N.held;
+        this.o.sealReply = true;
+        g.fx.fracture(this.x, this.y + 88, p.f);
+      }
       g.sfx('break');
       g.shake(10);
       g.fx.petals(this.x, this.y + 60, 26, [WHITE, PEEL, GILT], 560, 0.1);
@@ -651,6 +720,7 @@ class Seal {
   draw(b) {
     if (this.split) {
       const k = clamp(this.split * 4);
+      rupture(b, this.x, this.y + 86, 217, this.split / 0.6, -1, 'ink');
       for (const e of [-1, 1]) half(b, this.x + e * (20 + 40 * E.out(k)), this.y, this.w, e, k);
       return;
     }

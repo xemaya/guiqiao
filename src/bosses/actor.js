@@ -1,12 +1,12 @@
 // 伶人, the singer with the long sleeves. One night, four parts: 生 in spring, 旦 in summer, 净 in autumn, 丑 in winter.
-import { split } from '../drawings/strikes.js';
+import { inkPath, relic, rupture } from '../drawings/relics.js';
+import { mark, split } from '../drawings/strikes.js';
 import { fighter, paint } from '../foes/gesture.js';
 import { AIR } from '../look.js';
 import { clamp, lerp, damp, hyp, PI, E, rnd, sign, chance, pick, segDist, segBox } from '../util.js';
 import { frameOf, ribbon } from '../figure.js';
 import { M, STRIDE } from '../batch.js';
 import { Foe } from '../foes/foe.js';
-import { WARN } from '../boss.js';
 import { roomFor, glide } from './footwork.js';
 import { turn } from '../gap.js';
 import { Keeper, Pillar } from './pillar.js';
@@ -151,7 +151,7 @@ export class Actor extends Keeper {
     super(g, { name: '伶人', hp: N.hp, w: 40, h: 226, need: N.need, ...o }, N.guard);
     this.turns = N.turn;
     this.costume = 0;
-    this.quickSilver=true;
+    this.quickSilver = true;
     this.torn = 0;
     this.paintedBreak = true;
     this.rig = fighter(this, 'boss', 'actor', {
@@ -235,7 +235,7 @@ export class Actor extends Keeper {
   get challengeWindow() {
     const g = this.g;
     if (!g.challenge || this.over) return false;
-    if (this.fold?.live) return true;
+    if (this.fold?.live || this.lowCurtain) return true;
     if (this.st !== 'fight') return false;
     if (this.faced || this.thrusting) return true;
     if (this.last === 'bind') return this.lash.some((q) => q.k >= 0.24);
@@ -248,9 +248,19 @@ export class Actor extends Keeper {
     );
   }
 
-  get challengeCue() {
+  // Winter's curtains hurt on the downstroke. Only the hanging hem can
+  // be caught, and a whole row of them shares one stitch.
+  get lowCurtain() {
+    return !this.hemTaken && this.rains?.some((q) => q.t >= 0.16 && q.t < 0.66);
+  }
+
+  get guardCue() {
     if (this.g.player.seams.some((s) => s.silk === this.costume || s.faceCostume === this.costume)) return '按 L 归鞘';
+    if (this.lowCurtain) return '横穿落袖';
     if (this.fold?.live) return '斜穿折袖';
+  }
+
+  get challengeCue() {
     if (this.drop) return '避开落点';
     if (this.floor) return '跳过低扫';
     if (this.faced) return '看水中倒影';
@@ -316,9 +326,9 @@ export class Actor extends Keeper {
     const m = this.force || pick(set.length ? set : all);
     this.force = null;
     this.last = m;
-    if (this.maskAfterTurn && m==='whirl') {
-      this.maskAfterTurn=false;
-      this.force='faces';
+    if (this.maskAfterTurn && m === 'whirl') {
+      this.maskAfterTurn = false;
+      this.force = 'faces';
     }
     if (m === 'faces') this.sinceFaces = 0;
     this.met = 0;
@@ -541,7 +551,7 @@ export class Actor extends Keeper {
       {
         const t = this.rig.j.head;
         g.sfx('glint');
-        g.fx.glint(t[0] + f * 60, t[1] - 70, PALE, 1.2,true);
+        g.fx.glint(t[0] + f * 60, t[1] - 70, PALE, 1.2, true);
       }
       yield 0.33;
       this.rig.play('s', [
@@ -760,6 +770,7 @@ export class Actor extends Keeper {
     this.ground = false;
     this.vy = 0;
     this.float = 1;
+    this.hemTaken = false;
     const R = (this.rains = []),
       dir = chance(0.5) ? 1 : -1,
       x0 = this.mid - dir * 640,
@@ -778,6 +789,13 @@ export class Actor extends Keeper {
           g.sfx('silk');
           g.shake(6);
           g.fx.dust(q.x, 0, 6, 0);
+        }
+        // Keep the actual segment that crossed the hem. A sleeve that
+        // fell behind her after K began cannot consume the early path.
+        if (!this.hemTaken && q.t >= 0.16 && q.t < 0.66 && p.dashing) {
+          if (q.lastDash === p.dashN && (q.prevX - q.x) * (p.x - q.x) <= 0 && p.cy < 560) q.crossing = p.dashN;
+          q.lastDash = p.dashN;
+          q.prevX = p.x;
         }
         if (q.t > 0 && q.t < 0.15 && !q.done && Math.abs(p.x - q.x) < 54) {
           if (p.hurt(N.rain.d, sign(p.x - q.x), this, true)) q.done = 1;
@@ -809,7 +827,7 @@ export class Actor extends Keeper {
       [x, y] = L ? [this.x + this.f * 118, this.y + N.bind.y] : this.rig.j.tip;
     g.sfx('glint');
     if (red) blot(g, x, y);
-    g.fx.glint(x, y, red ? VER : PALE, 1.5,!red && !!this.aimAt);
+    g.fx.glint(x, y, red ? VER : PALE, 1.5, !red && !!this.aimAt);
   }
 
   // 缠袖: one long sleeve at the height of her heart. Whoever is caught is drawn in; whoever goes through it finds it still hanging there, stretched: go across
@@ -822,6 +840,7 @@ export class Actor extends Keeper {
       [0.3, 'gather', { x: 0 }, { x: -14, r: 0.05 }],
       [0.7, 'gather', { x: -14, r: 0.05 }, { x: -25, r: 0.07, sy: 0.98 }],
     ]);
+    const untouched = this.left;
     const F = (this.level_ = { t: 0, T: B.wind * sl });
     this.tick = (dt) => {
       F.t += dt;
@@ -858,7 +877,23 @@ export class Actor extends Keeper {
     yield 0.24;
     this.lash = [];
     this.tick = null;
-    yield 0.25;
+    // Once she has seen a cast, a cloth she ignored comes back low. A
+    // real crossing holds it even if she is still waiting for the click.
+    const caught = p.seams.some((s) => s.silk === this.costume);
+    if (
+      this.castSeen &&
+      this.phase === 2 &&
+      !g.challenge &&
+      !this.relief &&
+      !caught &&
+      untouched === this.left &&
+      !p.dead
+    ) {
+      this.last = 'sweep';
+      yield 0.16;
+      yield* this.sweep(sl);
+    } else yield 0.25;
+    this.castSeen = true;
   }
 
   // 丑: what the three before him did, two and two, and no breath between them. The lights are as honest as ever
@@ -889,7 +924,7 @@ export class Actor extends Keeper {
 
   onCut(n, lines, ins, gold, L = []) {
     const g = this.g,
-      wasOpen=this.open,
+      wasOpen = this.open,
       silk = L.some((s) => s.silk === this.costume),
       canCut = this.st !== 'stun' || (this.off && silk && (g.challenge || L.some((s) => s.folded)));
     if (!this.over && canCut && (this.lash.length || silk)) {
@@ -899,11 +934,11 @@ export class Actor extends Keeper {
     }
     // A seam tied before the faces appeared cannot guess the real one.
     // A genuine crossing still counts if his masks vanished before L.
-    if (!this.over && !this.open && L.some((s)=>s.faceCostume===this.costume)) this.found();
+    if (!this.over && !this.open && L.some((s) => s.faceCostume === this.costume)) this.found();
     if (!wasOpen && this.open) {
       // Cutting the sleeve only uncovers him. Do not cash all of the
       // folded traces into this same click before she can even pursue.
-      this.marks.length=0;
+      this.marks.length = 0;
       this.spend();
       return false;
     }
@@ -911,7 +946,7 @@ export class Actor extends Keeper {
   }
 
   onHit(a) {
-    if(this.faced){
+    if (this.faced) {
       this.found();
       return true;
     }
@@ -942,6 +977,26 @@ export class Actor extends Keeper {
       s.hits.add(this);
       this.g.sfx('silk');
       return;
+    }
+    if (this.rains && !this.hemTaken && !s.free && Math.abs(s.b[0] - s.a[0]) > Math.abs(s.b[1] - s.a[1])) {
+      const p = this.g.player;
+      const q = this.rains.find(
+        (v) =>
+          (v.crossing != null && v.crossing === p.dashN) ||
+          (v.t >= 0.16 &&
+            v.t < 0.66 &&
+            v.lastDash === p.dashN &&
+            (v.prevX - v.x) * (s.b[0] - v.x) <= 0 &&
+            s.b[1] < 560),
+      );
+      if (q) {
+        this.hemTaken = q.torn = true;
+        this.hemRip = { x: q.x, y: p.cy, t: 0, f: p.f };
+        s.silk = this.costume;
+        s.hits.add(this);
+        this.g.sfx('snip');
+        return;
+      }
     }
     if (this.faced && !s.free && s.hits.has(this)) s.faceCostume = this.costume;
     if (this.g.challenge) {
@@ -1118,6 +1173,8 @@ export class Actor extends Keeper {
     const r = this.rig;
     this.base(dt);
     this.torn = Math.max(0, this.torn - dt);
+    if (this.curtainCall && (this.curtainCall.t += dt) > 0.76) this.curtainCall = null;
+    if (this.hemRip && (this.hemRip.t += dt) > 0.5) this.hemRip = null;
     if (this.fold) {
       this.fold.t += dt;
       const p = this.g.player;
@@ -1213,16 +1270,16 @@ export class Actor extends Keeper {
     yield 0.35;
     this.rig.play('t', this.twirl(0.08, 9));
     g.sfx('spin');
-    const [name, cloth, ring] = PART[ph];
+    const [name, cloth] = PART[ph];
     g.fx.petals(this.x, this.cy, 60, cloth, 900, 0.3);
-    g.fx.ring(this.x, this.cy, 420, ring, 2, 0.7);
+    this.curtainCall = { x: this.x, y: this.cy, t: 0, ph };
     g.ui.chapter(name, '', 1500);
     // Carry the change of costume across the stage, even when cornered.
     yield* glide(this, roomFor(this, 480, 325), 0.72);
     this.bark(this.script['p' + ph]);
     if (g.challenge) this.exchange = 0;
     else {
-      this.maskAfterTurn=ph===3;
+      this.maskAfterTurn = ph === 3;
       this.force = N.first[ph];
     }
     this.sinceFaces = 9;
@@ -1308,44 +1365,67 @@ export class Actor extends Keeper {
   overlay(b) {
     this.ring(b);
     if (!this.faced) this.pips(b); // three of him: that would tell which one he is
+    if (this.curtainCall) {
+      const { x, y, t, ph } = this.curtainCall,
+        k = clamp(t / 0.74);
+      const tint = ph === 2 ? null : ph === 3 ? [0.72, 0.87, 1.16] : [0.62, 0.76, 0.84];
+      for (const d of [-1, 1]) {
+        const X = lerp(x, this.x, 0.45) + d * 193 * E.out(k);
+        relic(
+          b,
+          'sleeve',
+          X,
+          y + 105 * Math.sin(k * PI) - 54 * k,
+          d * (175 + 163 * k),
+          202,
+          -d * (0.17 + 1.13 * k),
+          0.83 * (1 - k * k),
+          0.11,
+          tint,
+        );
+      }
+    }
+    if (this.hemRip) {
+      const { x, y, f, t } = this.hemRip;
+      rupture(b, x, y, 149, t / 0.47, f, 'silk');
+    }
     const A = this.aimAt;
     if (A && A.o) {
       const k = clamp(A.t / A.T),
         a = this.f > 0 ? A.a : PI - A.a;
-      b.seam(
+      inkPath(
+        b,
         A.o[0],
         A.o[1],
-        A.o[0] + Math.cos(a) * (A.length + 150),
-        A.o[1] + Math.sin(a) * (A.length + 150),
-        lerp(2, 6, k),
-        WARN(false, k),
-        M.AIM,
-        0,
+        A.o[0] + Math.cos(a) * (A.length + 95),
+        A.o[1] + Math.sin(a) * (A.length + 95),
+        k,
+        false,
       );
     }
     if (this.floor) {
       const k = clamp(this.floor.t / this.floor.T);
-      b.seam(this.x - 1300, this.y + 22, this.x + 1300, this.y + 22, lerp(2, 11, k), WARN(true, k), M.AIM, 0);
+      for (const d of [-1, 1]) inkPath(b, this.x, this.y + 22, this.x + d * 1300, this.y + 22, k, true);
     }
     if (this.level_) {
       const k = clamp(this.level_.t / this.level_.T),
         y = this.y + N.bind.y;
-      b.seam(this.x, y, this.x + this.f * 1300, y, lerp(4, 16, k), WARN(true, k), M.AIM, 0);
+      inkPath(b, this.x, y, this.x + this.f * N.bind.reach, y, k, true);
     }
     if (this.parting) this.pillar.line(b, this.road, this.went, this.t, this.g.env ? this.g.env.ink : 0);
     if (this.drop) {
       const k = clamp(this.drop.t / this.drop.T);
-      b.seam(this.drop.x, 0, this.drop.x, 900, lerp(3, 18, k), WARN(true, k), M.AIM, 0);
-      split(b,this.drop.x,0,230,k);
+      inkPath(b, this.drop.x, 730, this.drop.x, 0, k, true);
+      split(b, this.drop.x, 0, 230, k);
     }
     for (const q of this.rains || []) {
       if (q.t < 0) {
         const k = clamp(1 + q.t / 0.68);
-        b.seam(q.x, -4, q.x, 800, lerp(3, 12, k), WARN(true, k), M.FAN, 0);
-        split(b,q.x,0,110,k);
+        inkPath(b, q.x, 720, q.x, 0, k, true);
+        split(b, q.x, 0, 110, k);
       } else {
         const k = E.out(clamp(q.t / 0.1)),
-          up = E.io(clamp((q.t - 0.34) / 0.3));
+          up = q.torn ? 1 : E.io(clamp((q.t - 0.66) / 0.26));
         if (up < 1) {
           const P = [];
           for (let i = 0; i <= 18; i++) {
@@ -1357,6 +1437,10 @@ export class Actor extends Keeper {
             ]);
           }
           silk(b, P, { up: 1 });
+          if (!this.hemTaken && q.t >= 0.16 && q.t < 0.66) {
+            mark(b, 'ore', q.x, 108, 126, 24, 0.01, 1, 0.53);
+            mark(b, 'knot', q.x, 109, 38, 39, -0.12, 1, 0.21);
+          }
         }
       }
     }
@@ -1369,18 +1453,7 @@ export class Actor extends Keeper {
       for (const a of FAN) {
         if (this.fan) {
           const k = clamp(this.fan.t / this.fan.T);
-          b.seam(
-            x,
-            110,
-            x + Math.cos(a) * 560,
-            110 + Math.sin(a) * 560,
-            lerp(1, 6, k),
-            WARN(true, k * k),
-            M.FAN,
-            0,
-            1,
-            a * 3.5 + x * 0.001,
-          );
+          inkPath(b, x, 110, x + Math.cos(a) * 560, 110 + Math.sin(a) * 560, k * k, true);
         } else {
           const t = this.fanHit.t,
             k = E.out(clamp(t / 0.1)) * (1 - E.io(clamp((t - 0.26) / 0.26)));

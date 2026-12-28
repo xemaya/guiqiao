@@ -1,5 +1,7 @@
 // The dark line under his hand is also the river. On 卷地 he lifts it
 // off the page. The only damaging part is the moving crest, never the wake.
+import { braid, castDown, strikeRoot } from '../../drawings/kite-silk.js';
+import { relic, inkPath } from '../../drawings/relics.js';
 import { M } from '../../batch.js';
 import { cutout } from '../../drawings/cutout.js';
 import { clamp, hash, lerp, PI, smooth } from '../../util.js';
@@ -189,12 +191,18 @@ export function oldRoads(b, h) {
   if (A) {
     const k = clamp(A.t / A.T);
     for (const [a, c] of A.L) {
-      b.seam(...a, ...c, lerp(3.5, 8, k), color(red, 0.36 + 0.59 * k), M.AIM, 0.12);
+      inkPath(b, ...a, ...c, k, true, 0.82);
       for (const [x, y] of [a, c]) {
         b.glow(x, y, 39, [1, 0.54, 0.16, 1], 0.34);
-        cutout(b, 'last', 'light.lotus', x, y, 52, 43, { alpha: 0.55 + 0.45 * k });
+        relic(b, 'lantern', x, y + 10, 72, 66, 0.07 * Math.sin(x + A.t * 4), 0.61 + 0.39 * k, 0.15);
       }
     }
+  }
+  // Leave the ends hanging until she severs the exact road.
+  for (const q of h.roads) {
+    const a = 1 - smooth(0.6, 1.15, q.t);
+    for (const [x, y] of [q.a, q.b])
+      relic(b, 'lantern', x, y + 14 + q.t * 8, 73, 69, 0.09 * Math.sin(x + q.t * 4), a, 0.21);
   }
   // On a retry the lantern settles at the actual crossing. Before the
   // roads set it is absent. It goes out as soon as the answer lands.
@@ -205,7 +213,7 @@ export function oldRoads(b, h) {
     const lit = smooth(0, 0.095, age),
       rise = smooth(0, 0.56, age);
     b.glow(x, y, 50, [1, 0.7, 0.28, 1], lit * 0.46);
-    cutout(b, 'last', 'light.lotus', x, y, 43, 35, { alpha: lit });
+    relic(b, 'lantern', x, y, 69, 61, 0, lit, 0.29);
     if (rise > 0 && rise < 1) {
       const along = rise * 50;
       b.seam(x, y + along - 3, x, y + along + 23, 7, [1, 0.78, 0.36, Math.sin(PI * rise)], M.TRACE, 0.53, 1, 2.1);
@@ -217,7 +225,7 @@ export function oldRoads(b, h) {
   for (const q of S.L) {
     const [x, y] = q.a,
       [X, Y] = q.b;
-    const hot = S.lit || S.hum > 0.2;
+    const hot = !S.armed || (S.lit && S.t - S.voiceAt > S.voice - 0.34);
     const j = (4 + 14 * S.hum) * Math.sin(S.t * 42 + q.sd);
     if (q.cut) {
       const k = clamp((S.t - q.cutAt) / 0.48),
@@ -230,10 +238,20 @@ export function oldRoads(b, h) {
       swash(b, [X, Y, X + 45, 47, r - 88 * k, s * 0.73, r - 130 * k, s * (1 - k)], 9, color(ochre, a), 3.6);
       continue;
     }
-    const path = [x, y, lerp(x, X, 0.32) + j, y * 0.69, lerp(x, X, 0.78) - j, y * 0.22, X, Y];
-    const alpha = on * (hot ? 0.95 : 0.67);
-    swash(b, path, hot ? 14 : 9, color(hot ? red : soot, alpha), q.sd, 0.18, 20);
-    b.seam(X, Y, x, y, 2.65 + S.hum * 6, color(hot ? red : soot, alpha), M.FAN, 0.08, 1, q.sd);
-    cutout(b, 'people', 'lamp.on', X, 13, 17, 32, { tint: hot ? [1, 0.67, 0.38] : [0.57, 0.55, 0.47], alpha });
+    const path = [];
+    for (let i = 0; i <= 15; i++) {
+      const u = i / 15;
+      path.push([lerp(x, X, u) + j * 0.69 * Math.sin(u * PI * 2), lerp(y, Y, u)]);
+    }
+    const alpha = on * (hot ? 0.91 : 0.86);
+    braid(b, path, S.t, hot ? 12 : 10, alpha, !hot);
+    if (S.hum > 0) strikeRoot(b, X, Y, 1 - S.hum, 1, 29);
+    cutout(b, 'people', 'lamp.on', X, 15, 23, 39, { tint: hot ? [1, 0.64, 0.3] : [0.4, 0.64, 0.81], alpha });
   }
+}
+
+export function fallingStrings(b, h) {
+  const S = h.strings;
+  if (!S || !S.hum) return;
+  for (const q of S.L) if (!q.cut) castDown(b, ...q.a, ...q.b, 1 - S.hum, 1, 30);
 }

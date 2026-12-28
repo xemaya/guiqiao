@@ -97,7 +97,7 @@ void main(){vec2 w=aP.xy;vN=aP.zw;vW=w;if(uFlipY>-9000.){w.y=2.*uFlipY-w.y;float
  vU=aU;vC=aC;vM=int(floor(aM.x+.5));vE=aM.y;vW=w;gl_Position=vec4(project(w),0,1);}`,
   `in vec2 vN,vU,vW;in vec4 vC;flat in int vM;in float vE;out vec4 o;
 uniform vec3 uSun,uKeyC,uSkyC,uGndC,uRimC;uniform float uT,uFlipY,uInk;uniform vec2 uLose,uPaint;uniform sampler2D ${SHEETS.map((_, i) => 'uA' + i)};${NOISE}
-uniform int uBrush,uStrike;
+uniform int uBrush,uStrike,uRelic;
 vec4 art(int k,vec2 u,vec2 x,vec2 y){return ${SHEETS.map((_, i) => `${i < SHEETS.length - 1 ? `k==${i}?` : ''}textureGrad(uA${i},u,x,y)`).join(':')};}
 ${stroke}
 ${threads}
@@ -115,10 +115,11 @@ void main(){
    o=vM==-7?silkThread(vU,vN,vE,opacity,aa):inkFall(vU,vN,vE,opacity,aa);return;
  }
  if(vM<=-5){
-   if(uStrike<0){o=vM==-5?returnMark(vN,vE,max(length(dFdx(vN)),length(dFdy(vN)))):vec4(0.);return;}
+   int plate=vM==-9?uRelic:uStrike;
+   if(plate<0){o=vM==-5?returnMark(vN,vE,max(length(dFdx(vN)),length(dFdy(vN)))):vec4(0.);return;}
    // Alpha is premultiplied on upload. Preserve the dark lining of a
    // silver edge on pale water. Only the brightest pigment takes bloom.
-   vec4 s=art(uStrike,vU,ux*.84,uy*.84);
+   vec4 s=art(plate,vU,ux*.84,uy*.84);
    if(s.a<.012)discard;
    float k=smoothstep(.46,.97,dot(s.rgb,vec3(.26,.61,.13))/s.a);
    float a=c.a*(uFlipY>-9000.?.45:1.);

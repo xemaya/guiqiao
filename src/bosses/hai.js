@@ -5,9 +5,10 @@
 //   脊背  when it stamps (地) jump what comes along the floor: the line on its back lies in the air
 // Along the line and home (K, L): the joint hangs loose, and the line goes out. A second time, and that piece falls off, and with it what it did with it.
 // Everything else only rings.
-import { clamp, damp, lerp, PI, rnd, sign } from '../util.js';
+import { clamp, damp, PI, rnd, sign } from '../util.js';
 import { Batch, M } from '../batch.js';
-import { WARN } from '../boss.js';
+import { inkPath, rupture, relic } from '../drawings/relics.js';
+import { mark } from '../drawings/strikes.js';
 import { gapOf, joint } from '../gap.js';
 import { rubble } from '../rubble.js';
 import { floorMark } from './ge.js';
@@ -65,6 +66,24 @@ export class Hai extends Mid {
     this.chips = 0;
     this.lay();
     this.rig.update(0.001, this.x, this.y, -1, 'sleep');
+  }
+
+  // The head extends beyond the point where the hooves stop. Give the
+  // camera room to see it without moving the arena or any of the joints.
+  get cameraMargin() {
+    return 470;
+  }
+
+  frameDuel(g) {
+    const p = g.player;
+    const left = Math.min(this.x - 370, p.x - 168);
+    const right = Math.max(this.x + 370, p.x + 168);
+    const top = Math.max(435, p.y + 204);
+    return {
+      tx: (left + right) / 2,
+      ty: Math.max(143, top / 2 - 71),
+      z: Math.min(1, g.r.halfW / ((right - left) / 2 + 52), g.r.halfH / (top / 2 + 131)),
+    };
   }
 
   get cells() {
@@ -159,6 +178,26 @@ export class Hai extends Mid {
     this.f = sign(p.x - this.x || 1);
     this.move = this.last = m;
     yield* this[m]();
+    // Once a foreleg cracks he can no longer brake after a miss.
+    // Slipping between the horns stops the charge. Jumping past him
+    // instead makes him turn off the far hoof and come back low.
+    if (
+      m === 'chong' &&
+      this.has.leg === 1 &&
+      !this.foiled &&
+      !this.relief &&
+      !this.ranBack &&
+      !p.dead &&
+      Math.abs(p.x - this.x) > 235
+    ) {
+      this.f = sign(p.x - this.x || 1);
+      this.ranBack = true;
+      this.to_('stand', { body: 0.1, head: -0.31, fore: 0.39 }, 11);
+      g.fx.impact(this.x, this.y, 161, -this.f);
+      yield 0.22;
+      yield* this.chong();
+      this.ranBack = false;
+    }
     this.move = null;
     this.next(N.rest);
   }
@@ -220,7 +259,13 @@ export class Hai extends Mid {
     while (t < end + 0.28) yield 0.02;
     this.going = false;
     this.still();
-    if (this.foiled || (g.challenge && (done !== 'hit' || g.tries >= 2))) yield* this.show('leg');
+    if (
+      this.foiled ||
+      (g.challenge &&
+        (done !== 'hit' || g.tries >= 2) &&
+        (this.has.leg !== 1 || this.ranBack || this.relief || Math.abs(g.player.x - this.x) <= 235))
+    )
+      yield* this.show('leg');
     else {
       this.to_('stand', { head: -0.2 }, 6);
       yield 0.27;
@@ -310,7 +355,9 @@ export class Hai extends Mid {
       T = g.challenge ? (k === 'leg' ? 1.45 : 1.75) + Math.min(g.tries, 5) * 0.22 : N.open + (g.tries || 0) * 0.35;
     // The line itself is the receipt. It survives its glow going out; a
     // later cut cannot spend the same joint twice.
-    if (g.challenge) this.lines[k].exposed = this.has[k];
+    // A new fracture has a different identity. A held line stays
+    // payable after the light fades, but never on the next piece.
+    this.lines[k] = { ...this.lines[k], exposed: this.has[k] };
     this.lit_ = { k, t: T, T };
     this.chips = 0;
     this.still();
@@ -341,6 +388,7 @@ export class Hai extends Mid {
   onBreak() {
     super.onBreak();
     this.aim = this.lit_ = this.turned = null;
+    this.ranBack = false;
     this.going = false;
   }
 
@@ -405,10 +453,7 @@ export class Hai extends Mid {
   onCut(n, lines, ins, gold, L = []) {
     if (this.over) return false;
     const S = L.filter(
-      ({ gap }) =>
-        gap &&
-        gap.src === this &&
-        (!this.g.challenge || (gap === this.lines[gap.part] && gap.exposed === this.has[gap.part])),
+      ({ gap }) => gap && gap.src === this && gap === this.lines[gap.part] && gap.exposed === this.has[gap.part],
     );
     this.marks.length = 0;
     if (!S.length) {
@@ -449,7 +494,7 @@ export class Hai extends Mid {
     this.lit_ = null;
     g.sfx('jie', 3 + this.lost);
     for (const e of [0, PI]) g.fx.spark(q.x, q.y, q.a + e, 18, [1, 0.8, 0.4, 1], 1200, 0.14);
-    g.fx.ring(q.x, q.y, 200, [1, 0.76, 0.34, 1], 1.8, 0.4);
+    this.fracture = { x: q.x, y: q.y, a: q.a, t: 0, f: this.f, broken: !this.has[k] };
     if (this.has[k]) {
       this.rig.slack[k] = 1;
       this.rig.squash(2);
@@ -485,7 +530,14 @@ export class Hai extends Mid {
 
   update(dt) {
     super.update(dt);
+    if (this.fracture && (this.fracture.t += dt) > 0.6) this.fracture = null;
     if (this.lines) this.lay();
+    // The wider framing also admits the completion notice at the
+    // entrance. Let it recede while he fights, then return as he falls.
+    for (const w of this.g.words.list) {
+      if (w.out || w.z === 1 || Math.abs(w.x - this.stage[0]) > this.cameraMargin) continue;
+      w.a = damp(w.a, this.over ? 1 : 0.16, 5, dt);
+    }
     // A horizontal K cannot enter a raised spine or the slant in the neck.
     // Once the line is threaded only L matters, even if the joint closes.
     const g = this.g;
@@ -500,50 +552,50 @@ export class Hai extends Mid {
     if (this.rig.on.neck) super.glow(b);
   }
 
-  // three stones over it: a piece that hangs by half is half a stone
-  pips(b) {
-    if (this.st === 'intro' || this.lit_) return;
-    const y = this.y + this.h + 74;
-    PARTS.forEach((k, i) => {
-      const x = this.x + (i - 1) * 46,
-        n = this.has[k] / N.each;
-      b.quad(x, y, 34, 34, PI / 4, [0.04, 0.03, 0.03, 0.8], M.GLOW, 0);
-      if (n) b.quad(x, y, 22, 22, PI / 4, [1, 0.76, 0.34, n < 1 ? 0.42 : 1], M.GLOW, 1.2);
-    });
-  }
+  // The three stones with half states are on the life strip. A second
+  // row over his spine would cover her hands during a jumping cut.
+  pips() {}
 
   overlay(b) {
     super.overlay(b);
+    if (this.fracture) {
+      const { x, y, a, t, f, broken } = this.fracture;
+      rupture(b, x, y, broken ? 269 : 180, t / 0.53, f, 'jade');
+      mark(b, 'ore', x, y, 258, 28, a, clamp(1 - t / 0.29), 0.41);
+    }
     if (this.gap) {
       const q = this.gap,
         k = clamp(this.lit_.t / this.lit_.T);
-      if (this.lit_.t > 0.6 || Math.sin(this.t * 26) > -0.3) {
-        // A dark jade recess separates the active joint from the ox's own gold inlay.
-        const half = q.len / 2 + 10,
-          dx = Math.cos(q.a) * half,
-          dy = Math.sin(q.a) * half;
-        b.tube(
-          [-1, -0.86, 0, 0.86, 1].map((u) => [q.x + u * dx, q.y + u * dy]),
-          [2, 7, 9, 7, 2],
-          [0.014, 0.054, 0.043, 0.87],
-          M.GLOW,
-          0,
-          0,
-        );
-        joint(
-          b,
-          q,
-          1,
-          0.5 + 0.5 * k,
-          this.g.player.seams.some((s) => s.gap === q),
-          this.t,
-          this.g.env ? this.g.env.ink : 0,
-        );
-      }
+      // Even on the last sixth of a second the actual gold never blinks out.
+      const age = this.lit_.T - this.lit_.t;
+      if (age < 0.45) relic(b, 'jade', q.x, q.y, 174, 156, q.a, clamp(1 - age / 0.45) * 0.57, 0.11);
+      // A dark jade recess separates the active joint from the ox's own gold inlay.
+      const half = q.len / 2 + 10,
+        dx = Math.cos(q.a) * half,
+        dy = Math.sin(q.a) * half;
+      b.tube(
+        [-1, -0.86, 0, 0.86, 1].map((u) => [q.x + u * dx, q.y + u * dy]),
+        [2, 7, 9, 7, 2],
+        [0.014, 0.054, 0.043, 0.87],
+        M.GLOW,
+        0,
+        0,
+      );
+      joint(
+        b,
+        q,
+        1,
+        0.5 + 0.5 * k,
+        this.g.player.seams.some((s) => s.gap === q),
+        this.t,
+        this.g.env ? this.g.env.ink : 0,
+      );
     }
     if (this.aim) {
       const k = clamp(this.aim.t / this.aim.T);
-      b.seam(this.x, this.y + 90, this.x + this.f * 900, this.y + 90, lerp(3, 16, k), WARN(true, k), M.AIM, 0);
+      const end = clamp(this.x + this.f * 999, this.stage[0], this.stage[1]);
+      inkPath(b, this.x + this.f * 74, this.y + 90, end, this.y + 90, k, true);
+      if (this.ranBack) mark(b, 'danger', this.x + this.f * 174, this.y + 122, this.f * 233, 71, 0.12, k, 0.31);
     }
     if (this.mark) floorMark(b, this.mark, this.y);
   }

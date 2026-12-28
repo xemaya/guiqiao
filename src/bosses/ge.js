@@ -1,13 +1,14 @@
 // 断戈卫: the first who bars her way, and the last lesson of the first road. He still keeps a ford nobody relieved him from.
 // One thing at a time: turn the white blade (J) and one plate of him falls; go through the red one (K) and the other falls; then he kneels, a gold line
 // shows in his chest, through it and home (K, L). Nothing else ends him, and he cannot end her.
-import { split } from '../drawings/strikes.js';
-import { clamp, damp, lerp, PI, sign } from '../util.js';
-import { M } from '../batch.js';
-import { WARN } from '../boss.js';
+
+import { inkPath, rupture } from '../drawings/relics.js';
+import { glide, roomFor } from './footwork.js';
+import { mark, split } from '../drawings/strikes.js';
+import { clamp, damp, PI, sign } from '../util.js';
 import { gapOf, joint } from '../gap.js';
 import { Mid } from './mid.js';
-import { drawPlate, loosePlate } from '../drawings/ford.js';
+import { drawPlate, loosePlate, plateSeal } from '../drawings/ford.js';
 
 const N = {
   name: '断戈卫',
@@ -36,9 +37,15 @@ const TURN = 0.4, // so long before the thrust his direction is settled
     heng: { k: [['白光', ''], ['guard'], '格开，掉一片甲'], big: '先等他出手' },
     ci: { k: [['红光', ''], ['K'], '迎着穿，掉另一片'], big: '这一下格不住' },
     open: { k: [['K'], '穿过胸口的金缝', ['L'], '归鞘'], big: '甲都掉了' },
+    slope: { k: [['W', 'A/D', 'K'], '沿斜缝穿过，再按', ['L']], big: '从斜缝的低处起步' },
   };
 
 export class Ge extends Mid {
+  // The ford is a lesson. Keep its early assistance.
+  get relief() {
+    return this.g.tries || 0;
+  }
+
   static is = { name: N.name, moves: { heng: ['横戈', '白'], ci: ['断戈直刺', '红'], dun: ['顿地', '地'] } };
 
   constructor(g, o) {
@@ -69,11 +76,20 @@ export class Ge extends Mid {
 
   get guardDisplay() {
     const { white, red } = this.plates;
+    let cue = white && red ? '格白　穿红' : white ? '格开白光' : '迎红穿';
+    if (this.move === 'dun') cue = '避开落点';
+    if (this.move === 'ci') cue = '迎红穿';
+    if (this.move === 'heng') cue = '格开白光';
+    if (this.open) {
+      if (!this.gap) cue = '追击';
+      else if (this.g.player.seams.some((s) => s.gap === this.gap)) cue = '归鞘';
+      else cue = this.gap.a ? '顺斜缝穿' : '穿缝归鞘';
+    }
     return {
       name: this.open ? '破甲' : '残甲',
       values: [white, red],
       colors: ['ivory', 'vermilion'],
-      cue: this.open ? this.gap ? '穿缝归鞘' : '追击' : white && red ? '格白　穿红' : white ? '格开白光' : '迎红穿',
+      cue,
     };
   }
 
@@ -106,7 +122,17 @@ export class Ge extends Mid {
     const m = this.force || this.choose();
     this.force = null;
     g.hintNow = (!this.learnt[m] && TELL[m]) || null;
-    yield w;
+    // After the two lessons his shaft becomes a pivot. Strike the ford,
+    // turn into the space it leaves and attack with the remaining plate.
+    const pivot = taught && this.last === 'dun' && m !== 'dun' && !this.relief;
+    if (pivot) {
+      this.still();
+      const to = roomFor(this, m === 'ci' ? 423 : 238, 156);
+      this.to_('walk');
+      g.fx.dust(this.x, this.y, 7, -sign(to - this.x));
+      yield* glide(this, to, Math.min(0.46, 0.2 + Math.abs(to - this.x) / 1850));
+      this.pace(210, 306, 450);
+    } else yield !taught && this.last === m ? Math.min(0.52, w) : w;
     const range = m === 'heng' ? 350 : m === 'ci' ? 540 : 380;
     for (let i = 0; i < 200 && Math.abs(p.x - this.x) > range; i++) yield 0.02;
     this.still();
@@ -123,7 +149,9 @@ export class Ge extends Mid {
     if (!this.learnt.ci) return 'ci';
     const L = Object.keys(PLATE).filter((m) => this.plates[PLATE[m]]);
     this.n = (this.n || 0) + 1;
-    if (this.n % 3 === 0) return 'dun';
+    // A new plate after the first break always has a ground beat before
+    // it. A failed answer cannot trap her in repeated ground strikes.
+    if (this.last !== 'dun' && ((this.round && this.left === 2) || this.n % 3 === 0)) return 'dun';
     return L.find((m) => m !== this.last) || L[0] || 'dun';
   }
 
@@ -176,6 +204,7 @@ export class Ge extends Mid {
       [0.7, 'thrust', { sx: 1.07, x: 18 }, { x: 8 }],
     ]);
     this.vx = f * N.ci.v;
+    this.lunge = { x: this.x, y: this.y + 98, f, t: 0 };
     g.sfx('swing', 3);
     g.fx.dust(this.x, this.y, 9, -f);
     let t = 0,
@@ -215,7 +244,7 @@ export class Ge extends Mid {
     g.fx.dust(x, this.y, 20, 0);
     this.strike([x, this.y + 40, N.dun.r - 20, 60], N.dun.d, true);
     for (const s of [1, -1]) g.wave(x + s * 60, this.y, s, N.dun.wave, 0.5);
-    yield 0.54;
+    yield this.round && !this.relief ? 0.33 : 0.54;
   }
 
   // ---- his two plates
@@ -246,6 +275,12 @@ export class Ge extends Mid {
   onParry(p, fine) {
     if (this.over || this.st === 'stun') return;
     super.onParry(p, fine);
+    // After the lesson an incidental cover during a flurry is still safe.
+    // Only a deliberate guard takes the white plate off the next suit.
+    if (this.g.challenge && this.round > 0 && this.g.tries < 3 && !fine && !p.fine) {
+      this.refuse('停手再格', this.h + 50, 0.75);
+      return;
+    }
     this.drop('white');
   }
 
@@ -274,7 +309,13 @@ export class Ge extends Mid {
 
   expose() {
     super.expose();
-    this.g.hintNow = TELL.open;
+    // The fourth plate in challenge is lifted by the broken shaft.
+    // Pick the low end once, from the side she will land on.
+    const p = this.g.player;
+    const slope = this.g.challenge && this.g.tries < 3 && this.round === this.stops.length - 1;
+    const side = p.dashing && p.d?.[0] ? -sign(p.d[0]) : sign(this.x - p.x || 1);
+    this.own_ = gapOf(this, this.x, this.y + (slope ? 132 : 86), slope ? side * 0.72 : 0, 150);
+    this.g.hintNow = slope ? TELL.slope : TELL.open;
   }
 
   crossed(s) {
@@ -288,7 +329,7 @@ export class Ge extends Mid {
 
   onCut(n, lines, ins, gold, L = []) {
     if (this.over) return false;
-    if (!L.some((s) => s.gap && s.gap.src === this)) {
+    if (this.own_.paid || !L.some((s) => s.gap === this.own_)) {
       const r = super.onCut(n, lines, ins, gold, L);
       this.chipped(2 * n);
       return r;
@@ -296,11 +337,12 @@ export class Ge extends Mid {
     const g = this.g;
     this.marks.length = 0;
     this.spend();
+    this.own_.paid = true;
     this.hp = Math.min(this.hp, this.least);
     this.round++;
     g.hintNow = null;
     g.sfx('jie', 5);
-    g.fx.ring(this.x, this.cy, 220, [1, 0.76, 0.34, 1], 1.8, 0.4);
+    this.sever = { x: this.x, y: this.own_.y, f: this.f, t: 0 };
     if (this.round >= this.stops.length) this.finish();
     else {
       this.hp -= this.maxHp * 0.05;
@@ -325,7 +367,7 @@ export class Ge extends Mid {
   // left kneeling too long he gets up with one plate on; cut through, he has to put on both
   up() {
     const g = this.g;
-    if (g.hintNow === TELL.open) g.hintNow = null;
+    if (g.hintNow === TELL.open || g.hintNow === TELL.slope) g.hintNow = null;
     this.plates = this.again ? { white: 1, red: 1 } : this.last === 'ci' ? { white: 1, red: 0 } : { white: 0, red: 1 };
     this.left = this.plates.white + this.plates.red;
     this.again = false;
@@ -342,9 +384,11 @@ export class Ge extends Mid {
 
   update(dt) {
     super.update(dt);
+    if (this.sever && (this.sever.t += dt) > 0.54) this.sever = null;
+    if (this.lunge && (this.lunge.t += dt) > 0.36) this.lunge = null;
     if (this.own_) {
       this.own_.x = this.x;
-      this.own_.y = this.y + 86;
+      this.own_.y = this.y + (this.own_.a ? 132 : 86);
     }
   }
 
@@ -352,19 +396,11 @@ export class Ge extends Mid {
   pips(b) {
     if (this.st === 'intro' || this.open) return;
     const y = this.y + this.h + 78;
-    for (const [i, k, c] of [
-      [-1, 'white', [1, 0.93, 0.78, 1]],
-      [1, 'red', [0.7, 0.043, 0.014, 1]],
+    for (const [i, side] of [
+      [-1, 'white'],
+      [1, 'red'],
     ]) {
-      const side = this.f * i;
-      const at = (u, v) => [this.x + side * u, y + v];
-      const plate = [at(3, 9), at(18, 12), at(24, -10), at(4, -6)];
-      b.shape(plate, [0.024, 0.016, 0.014, 0.93], M.PAPER, 0, 1);
-      if (this.plates[k]) {
-        b.shape([at(5, 7), at(16, 9), at(21, -7), at(6, -4)], c, M.PAPER, 0, 1);
-      } else {
-        b.tube([at(6, 7), at(16, 8), at(20, -6)], [0.7, 0.9, 0.6], [0.55, 0.38, 0.17, 0.85], M.PAPER, 0);
-      }
+      if (this.plates[side]) plateSeal(b, this.x + this.f * i * 16, y, side);
     }
   }
 
@@ -382,7 +418,18 @@ export class Ge extends Mid {
       );
     if (this.aim) {
       const k = clamp(this.aim.t / this.aim.T);
-      b.seam(this.x, this.y + 96, this.x + this.f * 760, this.y + 96, lerp(2, 11, k), WARN(true, k), M.AIM, 0);
+      const end = clamp(this.x + this.f * 666, this.stage[0], this.stage[1]);
+      inkPath(b, this.x + this.f * 52, this.y + 96, end, this.y + 96, k, true);
+    }
+    if (this.lunge) {
+      const { x, y, t, f } = this.lunge,
+        L = Math.abs(this.x - x) + 212;
+      mark(b, 'fang', x, y, f * L, 68, 0, clamp(1 - t / 0.36) * 0.86, 0.15, null, 0, 0.5);
+    }
+    if (this.sever) {
+      const { x, y, t, f } = this.sever;
+      rupture(b, x, y, 229, t / 0.54, f);
+      mark(b, 'ore', x, y, 307, 28, 0.04, clamp(1 - t / 0.36), 0.57);
     }
     if (this.mark) floorMark(b, this.mark, this.y);
   }

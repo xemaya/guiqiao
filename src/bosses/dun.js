@@ -8,7 +8,11 @@
 // And whatever a hole does, all of him does: the breath is seen to run there first, he fills, leans or sinks with it, and falls in when it is out. That is for the eye. The nails that shine stand where they always stood.
 // 挑战 (g.challenge): he heaves himself over before the very first hole and before every one after it, sooner twice over, and spits as well once half of them are quiet. The gold is there for a shorter while.
 // With seven marks he stops, and waits for one sheath. There is no hurry any more.
-import { split,mark } from '../drawings/strikes.js';
+import { grant } from '../combat/qi.js';
+import { TUNE } from '../combat/tuning.js';
+import { braid, castDown, strikeRoot } from '../drawings/kite-silk.js';
+import { inkPath, brush, relic, rupture } from '../drawings/relics.js';
+import { split, mark } from '../drawings/strikes.js';
 import { chance, clamp, damp, E, hash, hyp, lerp, PI, pick, rnd, segDist, sign, TAU } from '../util.js';
 import { Batch, M, STRIDE } from '../batch.js';
 import { cutout } from '../drawings/cutout.js';
@@ -92,7 +96,7 @@ const TELL = { k: [['J'], '先答它这一招，再', ['K'], '顺着钉上的金
 // 滴墨: a gout out of an open hole, in a high curve. The ground says where, from the moment it leaves him
 class Gout {
   constructor(from, [x0, y0], x, wait, r = N.di.r) {
-    Object.assign(this, { from, x0, y0, x, wait, t: 0, r, dmg: N.di.d, sd: rnd(9) });
+    Object.assign(this, { from, x0, y0, x, wait, t: 0, r, originMove: from.move, dmg: N.di.d, sd: rnd(9) });
   }
 
   at(u) {
@@ -110,7 +114,7 @@ class Gout {
       g.shake(4);
       g.fx.ink(this.x, 24, 9, 330);
       if (Math.abs(p.x - this.x) < this.r && p.y < 70)
-        this.met = p.hurt(this.dmg, sign(p.x - this.x || 1), this.from, true);
+        this.met = p.hurt(this.dmg, sign(p.x - this.x || 1), this.from, true, false, this.originMove);
     }
     return this.t - this.wait < 0.45;
   }
@@ -119,14 +123,29 @@ class Gout {
     const u = this.t / this.wait;
     if (this.hit) {
       const k = clamp((this.t - this.wait) / 0.45);
-      b.quad(this.x, 5, this.r * 2.4 * (0.7 + 0.4 * k), 26, 0, [0.02, 0.02, 0.04, 0.85 * (1 - k)], M.INK, 0, this.sd);
+      mark(b, 'crack', this.x, 7, this.r * 2.47, 41, 0, 0.91 * (1 - k), 0.02, [0.18, 0.14, 0.13]);
+      for (const dir of [-1, 1])
+        mark(
+          b,
+          'spray',
+          this.x,
+          0,
+          dir * this.r * 1.6,
+          this.r * 0.91,
+          0,
+          0.96 * (1 - k),
+          0.12,
+          [0.15, 0.24, 0.34],
+          0.06,
+          0.08,
+        );
       return;
     }
-    split(b,this.x,0,this.r*2,u);
-    b.seam(this.x, 4, this.x, 330, 3, [RED[0], RED[1], RED[2], 0.2 + 0.5 * u], M.FAN, 0.3);
+    split(b, this.x, 0, this.r * 2, u);
+    mark(b, 'scarlet', this.x, 167, 334, 17, -PI * 0.5, 0.28 + 0.46 * u, 0.12);
     const [x, y] = this.at(u);
-    const [ox,oy]=this.at(Math.max(0,u-.03));
-    mark(b,'drop',x,y,58,96,Math.atan2(y-oy,x-ox)+PI/2,.99,.12,null,.39,.25);
+    const [ox, oy] = this.at(Math.max(0, u - 0.03));
+    mark(b, 'drop', x, y, 58, 96, Math.atan2(y - oy, x - ox) + PI / 2, 0.99, 0.12, null, 0.39, 0.25);
   }
 }
 
@@ -226,11 +245,19 @@ export class Dun extends Keeper {
   get guardDisplay() {
     if (this.loose) return { quiet: true };
     const q = this.lit;
+    const L = this.look_;
+    let cue = '看亮处';
+    if (q) cue = '穿过金钉';
+    else if (this.parting) cue = this.g.player.seams.some((s) => s.gap?.src === this) ? '归鞘' : '顺缝穿';
+    else if (this.gush) cue = '别砍它';
+    else if (L)
+      cue = L.cut ? '视线已断' : L.t < L.T * N.shi.still ? '等视线停住' : L.k > 0.16 ? '避开视线' : '斜穿视线';
+    else if (this.wet) cue = this.wet.kept != null ? '守住干地' : '站进干地';
     return {
       name: '窍钉',
-      values: this.nails.map((n) => n.done ? 0 : 1),
+      values: this.nails.map((n) => (n.done ? 0 : 1)),
       active: q?.i,
-      cue: q ? '穿过金钉' : this.parting ? (this.g.player.seams.some(s => s.gap?.src === this) ? '归鞘' : '顺缝穿') : '看亮处',
+      cue,
       time: q && q.lit / this.given(this.hard ? N.hard.shine : N.shine),
     };
   }
@@ -319,14 +346,21 @@ export class Dun extends Keeper {
   crossed(s) {
     if (s.gap && s.gap.src === this) s.hits.add(this);
     const L = this.look_;
-    if (L && !L.cut && this.st === 'fight') {
-      const a = Math.atan2(s.b[1] - s.a[1], s.b[0] - s.a[0]),
-        b = Math.atan2(L.y1 - L.y0, L.x1 - L.x0),
-        mid = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2],
-        near = [s.a, s.b, mid].some((c) => segDist(c[0], c[1], L.x0, L.y0, L.x1, L.y1) < 62);
-      if (!near || turn(a, b) <= N.shi.slant) return;
+    if (L && (L.k ?? 0) <= 0.16 && !L.cut && !s.free && this.st === 'fight') {
+      // Intersect the full dash. Sampling only the two ends and the
+      // midpoint used to reject a clean quarter-length crossing.
+      const [x, y] = s.a,
+        dx = s.b[0] - x,
+        dy = s.b[1] - y;
+      const vx = L.x1 - L.x0,
+        vy = L.y1 - L.y0,
+        det = dx * vy - dy * vx;
+      if (Math.abs(det) < 0.01 || turn(Math.atan2(dy, dx), Math.atan2(vy, vx)) <= N.shi.slant) return;
+      const u = clamp(((L.x0 - x) * vy - (L.y0 - y) * vx) / det);
+      const v = clamp(((L.x0 - x) * dy - (L.y0 - y) * dx) / det);
+      if (hyp(x + dx * u - L.x0 - vx * v, y + dy * u - L.y0 - vy * v) > 62) return;
       if (L.t < L.T * N.shi.still) this.g.sfx('snag');
-      else this.sever(mid);
+      else this.sever([L.x0 + v * vx, L.y0 + v * vy]);
     }
   }
 
@@ -366,7 +400,7 @@ export class Dun extends Keeper {
     this.pain = 1;
     g.sfx('perfect');
     g.sfx('qing', Math.min(5, this.marks_ - 1));
-    g.fx.ring(x, y, 150, GOLD, 2, 0.45);
+    this.sealed = { x, y, t: 0, dir: q.x > 0 ? 1 : -1 };
     g.fx.spark(x, y, 0, 12, GOLD, 900, 0.4);
     g.fx.spark(x, y, PI, 12, GOLD, 900, 0.4);
     if ([TELL, ALONG, q.ask].includes(g.hintNow)) g.hintNow = null;
@@ -388,7 +422,7 @@ export class Dun extends Keeper {
     const [x, y] = this.spot(q);
     g.sfx('open');
     g.fx.glint(x, y, GOLD, 1.8);
-    g.fx.ring(x, y, 120, GOLD, 1.6, 0.4);
+    this.protrude = { q, t: 0 };
   }
 
   spot(q) {
@@ -587,7 +621,7 @@ export class Dun extends Keeper {
       yield T - B.crouch - 0.34;
       g.combat.signal(this, true, 0.34, at);
       g.sfx('glint');
-      g.fx.glint(...at(), RED, 2,true);
+      g.fx.glint(...at(), RED, 2, true);
       yield 0.34;
       this.lift = 0;
       this.x = R.x;
@@ -656,6 +690,18 @@ export class Dun extends Keeper {
   }
 
   // 一口气: from the far end to the near one; what drops, and where it sticks
+  // Holding a dry patch for one beat stores breath for the crossing.
+  // It never absorbs a hit and never takes the nail for her.
+  collectBreath(W, dt) {
+    const p = this.g.player;
+    if (W.kept != null || p.dead) return;
+    const lane =
+      p.ground && !p.dashing ? W.dry.find((i) => Math.abs(p.x - this.x - i * W.step) < W.step * 0.4) : undefined;
+    W.held = lane != null && lane === W.at ? (W.held || 0) + dt : 0;
+    W.at = lane;
+    if (W.held >= 0.46) W.kept = lane;
+  }
+
   *guan() {
     const g = this.g,
       p = g.player,
@@ -672,7 +718,13 @@ export class Dun extends Keeper {
         const r = ROW.indexOf(q.x) - 3 + d;
         if (Math.abs(r) < 4 && !L.some((w) => w.r === r)) L.push({ r, q, x: this.x + r * B.step });
       }
-    const W = (this.wet = { t: 0, T, L, step: B.step, dry: [-3, -2, -1, 0, 1, 2, 3].filter((r) => !L.some((w) => w.r === r)) });
+    const W = (this.wet = {
+      t: 0,
+      T,
+      L,
+      step: B.step,
+      dry: [-3, -2, -1, 0, 1, 2, 3].filter((r) => !L.some((w) => w.r === r)),
+    });
     if (!g.tries && !this.toldDry) g.hintNow = DRY;
     this.toldDry = 1;
     g.sfx('breath');
@@ -680,6 +732,7 @@ export class Dun extends Keeper {
     this.fills({ x: -s * 330 }, 1);
     this.tick = (dt) => {
       W.t += dt;
+      this.collectBreath(W, dt);
       this.rise = damp(this.rise, 0.42, 4, dt);
       if (chance(dt * 46)) this.whiff(this.x - s * 330, -1);
     };
@@ -688,6 +741,7 @@ export class Dun extends Keeper {
     this.body.full = 0.25;
     this.tick = (dt) => {
       W.t += dt;
+      this.collectBreath(W, dt);
       this.rise = damp(this.rise, 0, 5, dt);
     };
     const drops = [];
@@ -729,6 +783,12 @@ export class Dun extends Keeper {
     this.now = q;
     this.answered = true;
     this.won(q);
+    if (W.kept != null && !drops.some((h) => h.met === 'hit')) {
+      if (grant(p, TUNE.dash) > 0) {
+        g.popAt(p.x, p.cy + 121, '回气', { size: 6, life: 600, color: '#cbf6e2', glow: '0 0 13px #082d31' });
+      }
+      this.respite = { x: this.x + W.kept * B.step, t: 0, q };
+    }
     g.hintNow = STUCK;
     while (q.lit > 0) yield 0.03;
     if (g.hintNow === STUCK) g.hintNow = null;
@@ -810,7 +870,7 @@ export class Dun extends Keeper {
     g.sfx('splash');
     g.sfx('roar');
     g.shake(13);
-    g.fx.ring(this.x, 60, B.reach, RED, 1.6, 0.4, 0.12);
+    this.vent = { t: 0 };
     let met = 0;
     this.tick = (dt) => {
       G.k += dt;
@@ -858,7 +918,7 @@ export class Dun extends Keeper {
     this.shown_ = true;
     g.combat.signal(this, red, 0.34, at);
     g.sfx('glint');
-    g.fx.glint(...at(), red ? RED : PALE, 1.8,true);
+    g.fx.glint(...at(), red ? RED : PALE, 1.8, true);
     yield 0.34;
   }
 
@@ -889,7 +949,7 @@ export class Dun extends Keeper {
     g.haz.push(this.hum);
     this.shown_ = true; // it brings its own
     g.sfx('beng');
-    g.fx.ring(x, 60, 150, PALE, 1.6, 0.4);
+    this.note = { x, t: 0 };
     const h = this.hum;
     for (let t = 0; t < 2.6 && !this.answered && g.haz.includes(h); t += 0.03) yield 0.03;
   }
@@ -922,7 +982,7 @@ export class Dun extends Keeper {
     this.shown_ = true;
     g.combat.signal(this, false, 0.34, point);
     g.sfx('glint');
-    g.fx.glint(A.x, A.y, PALE, 1.8,true);
+    g.fx.glint(A.x, A.y, PALE, 1.8, true);
     yield 0.34;
     g.sfx('swing', 4);
     g.shake(8);
@@ -1035,7 +1095,7 @@ export class Dun extends Keeper {
 
   bite(x, d) {
     const p = this.g.player;
-    return p.hurt(d, sign(p.x - x || 1), this, true);
+    return p.hurt(d, sign(p.x - x || 1), this, true, false, this.gush ? 'gush' : this.move);
   }
 
   // 四 两边来浪: one from this side, one from that. Through the one, and back through the other
@@ -1097,7 +1157,7 @@ export class Dun extends Keeper {
     this.shown_ = true;
     g.combat.signal(this, false, 0.34, point);
     g.sfx('glint');
-    g.fx.glint(C.x, 150, PALE, 1.8,true);
+    g.fx.glint(C.x, 150, PALE, 1.8, true);
     yield 0.34;
     g.sfx('splash');
     this.lets(q);
@@ -1138,7 +1198,7 @@ export class Dun extends Keeper {
     this.shown_ = true;
     g.combat.signal(this, true, 0.34, at);
     g.sfx('glint');
-    g.fx.glint(...at(), RED, 1.8,true);
+    g.fx.glint(...at(), RED, 1.8, true);
     yield 0.34;
     g.sfx('splash');
     let met = null,
@@ -1164,8 +1224,8 @@ export class Dun extends Keeper {
     this.fills(q, 0.3, -s * 0.7); // he bends over to look at her
     this.tick = (dt) => {
       L.t += dt;
-      [L.x0, L.y0] = this.spot(q);
       if (L.t > L.T * B.still || L.cut) return;
+      [L.x0, L.y0] = this.spot(q);
       // to her heart, and on into the ground
       const dx = p.x - L.x0,
         dy = Math.min(-60, p.cy - L.y0),
@@ -1233,7 +1293,7 @@ export class Dun extends Keeper {
     g.sfx('roar');
     g.shake(14);
     this.pain = 1;
-    g.fx.ring(this.x, 20, 900, RED, 1.6, 0.6, 0.12);
+    g.fx.impact(this.x, 0, 249);
     g.fx.dust(this.x, 0, 14, 0);
     let t = 0,
       met = null;
@@ -1368,6 +1428,9 @@ export class Dun extends Keeper {
     const g = this.g,
       p = g.player;
     this.base(dt);
+    if (this.look_?.cut) this.look_.cut += dt;
+    for (const k of ['sealed', 'note', 'protrude', 'vent', 'respite'])
+      if (this[k] && (this[k].t += dt) > 0.6) this[k] = null;
     this.poise = -1;
     this.maxHp = 7;
     this.hp = Math.max(this.over || this.parting || this.loose ? 0.001 : 1, 7 - this.marks_);
@@ -1560,23 +1623,15 @@ export class Dun extends Keeper {
     if (q.i === 1 && this.shell > 0 && !q.done) this.jade(b, x, y);
     if (q.done && !this.loose) {
       // her mark stays in it
-      b.seam(x - 58, y, x + 58, y, 7, [0.55, 0.95, 1, 0.9], M.SEAM, 0.8, 1, q.i);
-      b.seam(x - 50, y, x + 50, y, 3, [1, 0.86, 0.5, 1], M.SEAM, 1, 1, q.i + 2);
+      mark(b, 'foam', x, y, 119, 21, 0.02, 0.97, 0.38);
+      mark(b, 'ore', x, y, 85, 12, 0.02, 0.78, 0.29);
     }
   }
 
   jade(b, x, y) {
     const cut = N.shell.n - this.shell;
-    b.shape(
-      Array.from({ length: 9 }, (_, i) => [
-        x + Math.cos((i / 9) * TAU + 0.2) * 40,
-        y + Math.sin((i / 9) * TAU + 0.2) * 38,
-      ]),
-      [...JADE.slice(0, 3), 0.62],
-      M.PAPER,
-      0.3,
-      7,
-    );
+    relic(b, 'jade', x, y, 114, 109, cut * 0.13, 0.99, 0.11);
+    cutout(b, 'bronze', 'dun.nail', x, y, 63, 60, { tint: [0.41, 1.17, 1.14], e: 0.23 });
     for (let i = 0; i < cut * 2; i++) {
       const a = i * 1.1 + 0.4;
       b.tube(
@@ -1616,6 +1671,9 @@ export class Dun extends Keeper {
         d[i + 1] = y * high + dx * lean * 0.1 * clamp(y / 120) + this.lift;
       }
     }
+    if (b.n + o.n > b.max) return;
+    b.stamped ||= o.stamped;
+    b.relics ||= o.relics;
     b.d.set(o.d.subarray(0, o.n * STRIDE), b.n * STRIDE);
     b.n += o.n;
     if (this.claw) this.claws(b);
@@ -1652,7 +1710,7 @@ export class Dun extends Keeper {
     const C = this.claw,
       k = clamp(C.k);
     b.quad(C.x, 4, 300, 22, 0, [0.01, 0.01, 0.02, 0.9], M.INK, 0, 3);
-    if(C.red)split(b,C.x,0,N.zhao.feel.r*2,clamp(C.t),C.red);
+    if (C.red) split(b, C.x, 0, N.zhao.feel.r * 2, clamp(C.t), C.red);
     for (let i = 0; i < 4; i++) {
       const u = (i - 1.5) * 52,
         h = (180 - Math.abs(u) * 0.5) * k;
@@ -1683,8 +1741,8 @@ export class Dun extends Keeper {
       const x = this.x + r * step,
         q = this.nails.find((v) => v.x === ROW[r + 3]);
       const c = [1, 0.9, 0.62, 1];
-      mark(b,'ore',x,6,step*1.07,27,0,.86*k,.24);
-      b.glow(x,12,68,GOLD,.29*k);
+      mark(b, 'ore', x, 6, step * 1.07, 27, 0, 0.86 * k, 0.24);
+      b.glow(x, 12, 68, GOLD, 0.29 * k);
       for (let i = 0; i < 4; i++) {
         // it is dry there: dust goes up from it
         const u = (hash(i * 7.3 + r) + t * (0.35 + 0.2 * hash(i + r))) % 1;
@@ -1692,7 +1750,11 @@ export class Dun extends Keeper {
       }
       if (!q.done) continue;
       const [X, Y] = this.spot(q);
-      b.seam(X, Y - 20, x, 8, 5, [c[0], c[1], c[2], 0.5 * k], M.SEAM, 0.7, 1, r + 4);
+      const pts = Array.from({ length: 12 }, (_, i) => {
+        const v = i / 11;
+        return [lerp(X, x, v) + Math.sin(v * PI) * Math.sin(t * 4 + v * 6) * 9, lerp(Y - 20, 8, v)];
+      });
+      braid(b, pts, t, 7, 0.63 * k, true);
     }
   }
 
@@ -1729,50 +1791,115 @@ export class Dun extends Keeper {
       const J = this.jet,
         k = clamp(J.t / N.xi.then);
       if (!J.k) {
-        split(b,J.x,0,N.xi.w*2,k);
-        b.seam(J.nx, J.ny, J.x, 8, 3 + k * 3, [RED[0], RED[1], RED[2], 0.2 + 0.5 * k], M.AIM, 0.4);
+        split(b, J.x, 0, N.xi.w * 2, k);
+        inkPath(b, J.nx, J.ny, J.x, 8, k, true);
       } else {
         const a = clamp(1 - (J.k - 0.16) / 0.26);
-        const dx=J.nx-J.x, len=hyp(dx,J.ny);
-        mark(b,'jet',J.x,0,N.xi.w*2.9,len*1.06,-Math.atan2(dx,J.ny),a,.03,null,.5,.03);
-        for(const dir of [-1,1])mark(b,'spray',J.x,0,dir*114,65,0,a*.78,.09,null,.04,.084);
+        const dx = J.nx - J.x,
+          len = hyp(dx, J.ny);
+        mark(b, 'jet', J.x, 0, N.xi.w * 2.9, len * 1.06, -Math.atan2(dx, J.ny), a, 0.03, null, 0.5, 0.03);
+        for (const dir of [-1, 1]) mark(b, 'spray', J.x, 0, dir * 114, 65, 0, a * 0.78, 0.09, null, 0.04, 0.084);
       }
     }
     if (this.gush && !this.gush.k) {
       const k = clamp(this.gush.t / N.gush.wind);
-      split(b,this.x,0,N.gush.reach*2,k);
+      split(b, this.x, 0, N.gush.reach * 2, k);
     }
-    if (this.wet) this.places(b);
+    if (this.wet) {
+      this.places(b);
+      const W = this.wet;
+      if (W.kept != null || W.held > 0) {
+        const x = this.x + (W.kept ?? W.at) * W.step;
+        mark(b, 'foam', x, 9, W.step * 0.94, 31, 0, clamp(W.held / 0.46), 0.35);
+        if (W.kept != null) relic(b, 'carp', x + 8 * Math.sin(W.t * 4), 29, 76, 43, 0.18, 0.84, 0.14);
+      }
+    }
+    if (this.respite) {
+      const { x, t, q } = this.respite,
+        k = clamp(t / 0.56);
+      mark(b, 'ore', lerp(x, q.gap.x, k), lerp(17, q.gap.y, k) + Math.sin(k * PI) * 33, 56, 17, 0.4, 1 - k, 0.72);
+    }
+    if (this.sealed) {
+      const { x, y, t, dir } = this.sealed;
+      rupture(b, x, y, 182, t / 0.5, dir, 'jade');
+    }
+    if (this.protrude?.q.lit) {
+      const { q, t } = this.protrude;
+      const [x, y] = this.spot(q);
+      for (const s of [-1, 1])
+        mark(b, 'ore', x + s * 55 * t, y, s * 145, 26, 0, clamp(1 - t / 0.48), 0.67, null, 0.1, 0.5);
+    }
+    if (this.note) {
+      const { x, t } = this.note;
+      mark(b, 'chime', x, 62, 91, 116, t * 0.2, clamp(1 - t / 0.4), 0.27);
+    }
+    if (this.vent) {
+      const u = this.vent.t;
+      const reach = Math.min(N.gush.reach, 170 + u * N.gush.v);
+      for (const d of [-1, 1]) {
+        mark(
+          b,
+          'jet',
+          this.x + d * (reach - 41),
+          20,
+          d * 172,
+          284,
+          -d * 0.6,
+          clamp(1 - u / 0.46),
+          0.12,
+          [1.2, 0.28, 0.16],
+          0.51,
+          0.12,
+        );
+        mark(b, 'crack', this.x + d * reach * 0.5, 13, reach, 57, 0, clamp(1 - u / 0.54), 0.13);
+      }
+    }
     const R = this.roll;
     if (R && !R.k) {
       const k = clamp(R.t / R.T),
         W = N.fan.half * 2;
       b.quad(R.x, 4, W * (0.3 + 0.7 * k), 30, 0, [0.01, 0.01, 0.02, 0.25 + 0.5 * k], M.INK, 0, 5);
-      split(b,R.x,0,W,k);
+      split(b, R.x, 0, W, k);
     }
     const L = this.look_;
     if (L) {
       const k = clamp(L.t / L.T);
       if (L.cut) {
-        L.cut += 1 / 60;
         const a = clamp(1 - L.cut * 3);
-        b.seam(L.x0, L.y0, lerp(L.x0, L.cx, a), lerp(L.y0, L.cy, a), 5 * a, [RED[0], RED[1], RED[2], a], M.BEAM, 1);
+        const x = lerp(L.x0, L.cx, a),
+          y = lerp(L.y0, L.cy, a);
+        if (a > 0)
+          braid(
+            b,
+            [
+              [L.x0, L.y0],
+              [(L.x0 + x) / 2, (L.y0 + y) / 2 + 23 * (1 - a)],
+              [x, y],
+            ],
+            L.t,
+            13,
+            a,
+          );
+        rupture(b, L.cx, L.cy, 139, L.cut / 0.3, 1, 'silk');
       } else if (!L.k) {
-        // thin as long as it follows her; it stands still, and there is something to cut
-        const on = k > N.shi.still;
-        b.seam(
-          L.x0,
-          L.y0,
-          L.x1,
-          L.y1,
-          on ? 4 + k * 4 : 2,
-          [RED[0], RED[1], RED[2], on ? 1 : 0.4],
-          M.AIM,
-          on ? 1 : 0.4,
-        );
+        // Only the locked line takes a cut. The winding runs at the
+        // same angle as the hit, not at the angle of the moving head.
+        inkPath(b, L.x0, L.y0, L.x1, L.y1, k, true);
+        if (k >= N.shi.still) {
+          const P = Array.from({ length: 13 }, (_, i) => [lerp(L.x0, L.x1, i / 12), lerp(L.y0, L.y1, i / 12)]);
+          braid(b, P, L.t, 12, 0.91);
+          const [x, y] = P[7];
+          mark(b, 'knot', x, y, 38, 38, 0.14, 0.98, 0.29);
+        }
       } else {
-        const a = clamp(1 - L.k * 3);
-        b.seam(L.x0, L.y0, L.x1, L.y1, 25 * a, [1, 0.18, 0.08, a], M.BEAM, 1.5);
+        const points = [
+          [L.x0, L.y0],
+          [L.x1, L.y1],
+        ];
+        brush(b, 'soot', points, 153, clamp(1 - L.k / 0.34) * 0.85);
+        brush(b, 'cinnabar', points, 120, clamp(1 - L.k / 0.31));
+        castDown(b, L.x0, L.y0, L.x1, L.y1, L.k, 0.31, 25);
+        strikeRoot(b, L.x1, L.y1, L.k, 0.31, 36);
       }
     }
     if (this.draught > 0) {
@@ -1781,25 +1908,14 @@ export class Dun extends Keeper {
       for (let i = 0; i < 9; i++) {
         const u = (hash(i * 3.7) + t * (0.7 + hash(i) * 0.4)) % 1,
           x = this.x + (hash(i * 9.1) - 0.5) * 2 * W;
-        b.seam(
-          x,
-          u * 460,
-          x + Math.sin(t + i) * 14,
-          u * 460 + 120,
-          10,
-          [0.8, 0.9, 1, 0.4 * k * Math.sin(u * PI)],
-          M.SEAM,
-          0.3,
-          1,
-          i,
-        );
+        mark(b, 'wind', x, u * 460, 53, 172, Math.sin(t + i) * 0.11, 0.66 * k * Math.sin(u * PI), 0.23);
       }
     }
     if (this.howl) {
       const u = this.howl.t,
         r = 160 + u * 3600;
       for (const s of [-1, 1])
-        b.seam(this.x + s * (r - 90), 12, this.x + s * r, 70, 12 * clamp(1 - u * 2.4), RED, M.SEAM, 1.2);
+        mark(b, 'surge', this.x + s * r, 0, s * 196, 102, 0, clamp(1 - u * 2.4), 0.32, [1.38, 0.42, 0.27], 0.82, 0.04);
     }
   }
 }

@@ -4,6 +4,8 @@
 // At least one deliberate reply to his real reflection is needed before the last can go.
 // 挑战 (g.challenge): the red stroke comes first and they come at her from both sides by turns. A puppet's blade can be turned as ever, but only the man's tears anything.
 import { clamp, damp, lerp, PI, rnd, sign } from '../util.js';
+import { inkPath, brush, relic, rupture } from '../drawings/relics.js';
+import { mark } from '../drawings/strikes.js';
 import { puppet } from '../drawings/puppet.js';
 import { cutout } from '../drawings/cutout.js';
 import { Figure } from '../figure.js';
@@ -211,8 +213,12 @@ export class Nong extends Mid {
     const g = this.g,
       p = g.player,
       s = (this.hard && q.side) || Math.sign(q.x - p.x) || 1;
+    // If a shoulder is against the wall, approach from the free side.
+    // Otherwise a puppet asked to strike from outside the room finishes
+    // right on top of the player and its white glint faces the wrong way.
+    const side = (s < 0 ? p.x - this.stage[0] : this.stage[1] - p.x) < 135 ? -s : s;
     const come = (dt, me) => {
-      const to = clamp(p.x + s * 138, this.stage[0] + 70, this.stage[1] - 70);
+      const to = clamp(p.x + side * 138, this.stage[0] + 70, this.stage[1] - 70);
       me.x = damp(me.x, to, 13, dt);
       me.f = sign(p.x - me.x || 1);
     };
@@ -222,16 +228,23 @@ export class Nong extends Mid {
     ]);
     if (q === this) this.tick = (dt) => come(dt, this);
     else q.at = come;
+    this.attacking = q;
     this.warnWhite(0.34, undefined, q);
     yield Math.max(0.02, T - 0.34);
-    if (q.gone) return;
+    if (q.gone) {
+      this.attacking = null;
+      return;
+    }
     // No change of side after the real flash. A K through the
     // attacking puppet steps behind it even if its owner is elsewhere.
     if (q === this) this.tick = null;
     else q.at = () => {};
     q.flashTip(false);
     yield 0.34;
-    if (q.gone) return;
+    if (q.gone) {
+      this.attacking = null;
+      return;
+    }
     q.rig.play('h', [
       [0.1, 'strike', { sx: 1.16, x: 26 }, { x: 10 }],
       [0.4, 'strike', { x: 10 }, {}],
@@ -248,6 +261,7 @@ export class Nong extends Mid {
         me.f = sign(p.x - me.x || 1);
       }
     };
+    this.attacking = null;
     if (q === this) this.tick = (dt) => bite(dt, this);
     else q.at = bite;
   }
@@ -258,7 +272,8 @@ export class Nong extends Mid {
       B = N.bi,
       [a, b] = this.stage;
     this.rest_();
-    this.line = { t: 0, T: B.wind, y: this.y + 92, k: 0 };
+    this.line = { t: 0, T: B.wind, y: this.y + 92, k: 0, slit: this.slit };
+    this.slit = null;
     this.all('draw', { x: -8, sy: 1.04 }, 10);
     const walk = this.tick;
     this.tick = (dt) => {
@@ -280,7 +295,9 @@ export class Nong extends Mid {
     let done = 0;
     this.tick = (dt) => {
       Q.k += dt;
-      if (Q.k < 0.14 && !done && this.strike([(a + b) / 2, Q.y, (b - a) / 2, B.tall - 56 + 20], B.d, true)) done = 1;
+      const inSlit = Q.slit != null && Math.abs(g.player.x - Q.slit) <= 83;
+      if (Q.k < 0.14 && !inSlit && !done && this.strike([(a + b) / 2, Q.y, (b - a) / 2, B.tall - 56 + 20], B.d, true))
+        done = 1;
       if (Q.k > 0.4) this.line = null;
     };
     yield 0.36;
@@ -322,6 +339,20 @@ export class Nong extends Mid {
 
   // ---- what is done to him
   // k of the six are torn; from: the one it was done to
+  // Even a puppet can cut the painted river. A single gap stays in
+  // the next 判笔 where its turned blade touched the water.
+  pocket(q) {
+    if (this.open || this.over || this.move !== 'lun') return;
+    const [l, r] = this.stage;
+    this.slit = clamp((q.x + this.g.player.x) * 0.5, l + 106, r - 106);
+  }
+
+  get guardCue() {
+    if (this.line?.slit != null) return '站进缺口';
+    if (this.line) return '跳过判笔';
+    if (this.move === 'lun') return '辨影格刀';
+  }
+
   shred(k, from) {
     const L = this.standing.sort((a, b) => (a === from ? -1 : b === from ? 1 : rnd() - 0.5));
     const take = Math.min(k, Math.max(0, L.length - (this.recognised ? 0 : 1)));
@@ -341,6 +372,7 @@ export class Nong extends Mid {
     if (this.over || this.open) return;
     // A fresh J in the normal window counts. It needn't be frame-perfect.
     if (fine || p.fine || this.g.tries >= 3) this.recognised = true;
+    this.shard = { x: this.x, y: this.cy, t: 0, f: this.f };
     super.onParry(p, fine);
     if (!this.over && !this.open) this.shred(this.hard || this.opened ? N.hard.tears : 2);
     if (this.recognised && this.g.hintNow === LAST) this.g.hintNow = null;
@@ -368,7 +400,7 @@ export class Nong extends Mid {
 
   onBreak() {
     super.onBreak();
-    this.line = null;
+    this.line = this.slit = this.attacking = null;
     for (const q of this.standing || []) {
       q.at = null;
       q.rig.stop();
@@ -429,6 +461,7 @@ export class Nong extends Mid {
 
   update(dt) {
     super.update(dt);
+    if (this.shard && (this.shard.t += dt) > 0.51) this.shard = null;
     for (const q of this.masks || []) {
       if (q.y <= this.y + 7) continue;
       q.vy -= 900 * dt;
@@ -474,16 +507,60 @@ export class Nong extends Mid {
   overlay(b) {
     if (this.gone_) facing(b, ...this.rig.j.head, this.gone_ + 1, 0.71, 0);
     super.overlay(b);
+    if (this.shard) {
+      const { x, y, f, t } = this.shard;
+      relic(
+        b,
+        'mirror',
+        x - f * 76 * t,
+        y + 143 * t - 216 * t * t,
+        153,
+        147,
+        0.35 * f * t,
+        0.56 * clamp(1 - t / 0.48),
+        0.06,
+      );
+      rupture(b, x, y, 175, t / 0.46, f, 'jade');
+    }
     const Q = this.line;
+    const gap = Q?.slit ?? this.slit;
+    if (gap != null) {
+      mark(b, 'foam', gap, this.y + 8, 176, 29, 0, 0.83, 0.15);
+      for (const s of [-1, 1]) mark(b, 'ore', gap + s * 83, this.y + 13, 56, 16, s * 0.7, 0.83, 0.24);
+    }
     if (!Q) return;
     const [x0, x1] = this.stage,
       k = clamp(Q.t / Q.T),
       m = (x0 + x1) / 2,
       w = ((x1 - x0) / 2) * (0.25 + 0.75 * k);
-    if (!Q.k) b.seam(m - w, Q.y, m + w, Q.y, lerp(2, 9, k), [1, 0.13, 0.05, 0.25 + 0.6 * k], M.AIM, 0.3 + 0.6 * k);
-    else {
-      const a = clamp(1 - Q.k * 3);
-      b.seam(x0, Q.y, x1, Q.y, 22 * a, [1, 0.16, 0.08, a], M.BEAM, 1.4);
+    const pieces =
+      gap == null
+        ? [[x0, x1]]
+        : [
+            [x0, gap - 83],
+            [gap + 83, x1],
+          ];
+    for (const [lo, hi] of pieces) {
+      if (!Q.k) {
+        const v = Math.max(lo, m - w),
+          z = Math.min(hi, m + w);
+        if (z > v) inkPath(b, v, Q.y, z, Q.y, k, true);
+        if (gap != null) {
+          const end = hi < gap ? hi : lo;
+          mark(b, 'silver', end, Q.y, 116, 13, PI * 0.5, 0.95, 0.26);
+        }
+      } else {
+        const a = clamp(1 - Q.k * 2.9);
+        const cx = (lo + hi) * 0.5;
+        const path = [
+          [lo, Q.y],
+          [hi, Q.y],
+        ];
+        brush(b, 'soot', path, 135 * a, a, 0.07);
+        brush(b, 'cinnabar', path, 95 * a, a, 0.32);
+        mark(b, 'scarlet', cx, Q.y, hi - lo, 26 * a, 0, 0.93 * a, 0.73);
+        for (const side of [-1, 1]) mark(b, 'sparks', cx + side * (hi - lo) * 0.46, Q.y, side * 96, 70, 0, a, 0.15);
+      }
     }
   }
 }
@@ -531,6 +608,7 @@ class Paper extends Foe {
 
   onParry() {
     const o = this.of;
+    o.pocket(this);
     if (!o.hard || o.g.tries >= N.hard.mild) return void o.shred(1, this);
     // turned is turned, but hide is not steel: nothing gives
     this.wob = 1;

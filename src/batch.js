@@ -5,6 +5,7 @@ import { hyp, PI, TAU, clamp, lerp } from './util.js';
 export const STRIDE = 12; // numbers per corner: x y  nx ny  u v  r g b a  mat e
 export const M = {
   // Negative IDs keep all sixteen painted figure slots available.
+  RELIC: -9, // objects belonging to a particular encounter
   BRAID: -7, // local coordinates follow a bent strand, arc length in world units
   FLUX: -8, // ink light travelling down a taut strand
   AIM: -1, // moving aim and ground warnings
@@ -35,7 +36,7 @@ export class Batch {
     this.d = new Float32Array(max * STRIDE);
     this.max = max;
     this.omens = [];
-    this.brushed = this.stamped = false;
+    this.brushed = this.stamped = this.relics = false;
     this.n = 0;
     this.z = 1;
   }
@@ -43,7 +44,7 @@ export class Batch {
   reset() {
     this.n = 0;
     this.omens.length = 0;
-    this.brushed = this.stamped = false;
+    this.brushed = this.stamped = this.relics = false;
   }
 
   v(x, y, nx, ny, u, v, c, m, e) {
@@ -268,7 +269,8 @@ export class Batch {
       d[o] = ox + tx + x * cs - y * sn;
       d[o + 1] = oy + ty + x * sn + y * cs;
       const m = d[o + 10];
-      if (m <= M.RETURN) this.stamped = true;
+      if (m === M.RELIC) this.relics = true;
+      else if (m === M.STRIKE || m === M.RETURN) this.stamped = true;
       else if (m < 0) this.brushed = true;
       else if (m < 5 || (m > 9.5 && m < 15.5)) {
         d[o + 2] = a * cs - b * sn;

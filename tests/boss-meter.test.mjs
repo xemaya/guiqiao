@@ -191,3 +191,25 @@ test('手柄的指令随当前反制变化。听鼓格挡、真破刃蓄力、�
   assert.equal(ui.wardCue.textContent, '↓ J　蓄力');
   g.input.ps5 = false;
 });
+
+test('眼前的浪与摆尾优先于返泡，归鞘结算时不抢提示第二穿', () => {
+  const fish = start('ze', 2, true);
+  fish.move = 'lang';
+  draw(fish);
+  assert.equal(ui.wardCue.textContent, '迎浪穿');
+  fish.move = 'bai';
+  draw(fish);
+  assert.equal(ui.wardCue.textContent, '格开摆尾');
+  const b = start('ge', 1, true);
+  b.move = 'dun';
+  draw(b);
+  assert.equal(ui.wardCue.textContent, '避开落点');
+  const saved = g.seq;
+  try {
+    g.seq = { done: false };
+    draw(b);
+    assert.equal(ui.wardCue.textContent, '');
+  } finally {
+    g.seq = saved;
+  }
+});

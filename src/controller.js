@@ -45,11 +45,23 @@ export function hintKeys(q, pad) {
 export function combatCue(s, pad) {
   if (!pad) return s;
   if (pad === PS5) {
+    if (s === '格白　穿红' || s === '格白或迎红') return pad.guard + ' 格白　' + pad.K + ' 穿红';
+    if (s === '跳过判笔' || s === '跳过低扫') return pad.Space + ' ' + s;
     if (s === '蓄力追击') return pad.heavy + ' 追击';
-    if (/^(架剑|格开白袖|格开白光|格开横槌|格白袖|格袖|回身格剑|再格正剑|弹回音环|弹回飞诏|吸气返泡)$/.test(s))
+    if (
+      /^(架剑|格开白袖|格开白光|格开横槌|格白袖|格袖|格第二袖|连格两袖|回身格剑|再格正剑|弹回音环|弹回飞诏|吸气返泡|格开合口|格开摆尾|辨影格刀)$/.test(
+        s,
+      )
+    )
       return pad.guard + ' ' + s;
+    if (/^(穿弦|穿缝|穿脉|穿腹|穿双剑)归鞘$/.test(s)) return pad.K + ' ' + s.slice(0, -2) + ' ' + pad.L + ' 归鞘';
     if (s === '归鞘') return pad.L + ' ' + s;
-    if (/^(迎红穿|迎浪穿|斜穿线结|斜穿银弦|穿过金钉|穿金缝)$/.test(s)) return pad.K + ' ' + s;
+    if (
+      /^(迎红穿|迎浪穿|斜穿线结|斜穿银弦|斜穿折袖|横穿落袖|穿过金钉|穿金缝|穿过交点|迎着宝座穿|顺斜缝穿|顺横缝穿|斜穿视线|穿栏断笼|斜上穿笼|斜穿红路|一穿双剑|穿到尺后)$/.test(
+        s,
+      )
+    )
+      return pad.K + ' ' + s;
     s = s.replace(/↓ J(　蓄力)?/g, (_, label) => pad.heavy + (label ? '　重击' : '')).replace(/J(?= 返)/g, pad.guard);
   }
   return s.replace(/\b[JKLUHWSAD]\b/g, (k) => pad[k]);

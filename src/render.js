@@ -1,6 +1,6 @@
 // Frame: painted layers -> background buffer -> (water mirrors it) -> play plane triangles -> bloom -> grade / ink world -> brush strokes.
 import { initGL, program, target, texture } from './gl.js';
-import { Batch, STRIDE } from './batch.js';
+import { Batch, M, STRIDE } from './batch.js';
 import { SH } from './shaders.js';
 import { SHEETS } from './figure.js';
 import { clamp } from './util.js';
@@ -112,7 +112,8 @@ export class Renderer {
     SHEETS.forEach((n, i) => (this.seats['uA' + i] = this.cast(n)));
     const marks = batch?.stamped && this.tex['close/strikes'];
     const ink = batch?.brushed && this.tex.blade_ink;
-    let used = marks || ink ? usedSheets(batch) : 0;
+    const objects = batch?.relics && this.tex['close/relics'];
+    let used = marks || ink || objects ? usedSheets(batch) : 0;
     const strike = marks ? lastFree(used) : -1;
     if (strike >= 0) {
       used |= 1 << strike;
@@ -120,8 +121,16 @@ export class Renderer {
     }
     this.seats.uStrike = strike;
     const slot = ink ? lastFree(used) : -1;
-    if (slot >= 0) this.seats['uA' + slot] = ink.tex;
+    if (slot >= 0) {
+      used |= 1 << slot;
+      this.seats['uA' + slot] = ink.tex;
+    }
     this.seats.uBrush = slot;
+    // Props have a split-draw fallback. Leave the existing ink and
+    // strike reservations intact even in an almost-full cast.
+    const relic = objects ? lastFree(used) : -1;
+    if (relic >= 0) this.seats['uA' + relic] = objects.tex;
+    this.seats.uRelic = relic;
     return this.seats;
   }
 
@@ -325,19 +334,25 @@ export class Renderer {
           }
         : this.sheets(b)),
     });
-    if (P === this.P.batch && b.stamped && this.seats.uStrike < 0 && this.tex['close/strikes']) {
-      // A debug stage can actually draw all sixteen casts in one pass.
-      // Temporarily share slot 0 for the spans of attack art only. Keep
-      // the triangle order and the single VBO upload unchanged.
+    const swapStrike = b.stamped && this.seats.uStrike < 0 && this.tex['close/strikes'];
+    const swapRelic = b.relics && this.seats.uRelic < 0 && this.tex['close/relics'];
+    if (P === this.P.batch && (swapStrike || swapRelic)) {
+      // All sixteen casts can be present in the practice room. Let the
+      // extra atlas borrow slot zero only across its own triangle runs.
       let start = 0,
-        marks = false;
+        active = null;
       for (let i = 0; i < b.n; i += 3) {
-        const paint = b.d[(i + 2) * STRIDE + 10] <= -5;
-        if (paint === marks) continue;
+        const mat = b.d[(i + 2) * STRIDE + 10];
+        const next = (mat === M.RELIC && swapRelic) || ((mat === M.STRIKE || mat === M.RETURN) && swapStrike) || null;
+        if (next === active) continue;
         if (i > start) gl.drawArrays(gl.TRIANGLES, start, i - start);
-        marks = paint;
+        active = next;
         start = i;
-        P.set({ uA0: marks ? this.tex['close/strikes'].tex : this.seats.uA0, uStrike: marks ? 0 : -1 });
+        P.set({
+          uA0: active ? active.tex : this.seats.uA0,
+          uStrike: active && active === swapStrike ? 0 : this.seats.uStrike,
+          uRelic: active && active === swapRelic ? 0 : this.seats.uRelic,
+        });
       }
       if (b.n > start) gl.drawArrays(gl.TRIANGLES, start, b.n - start);
     } else gl.drawArrays(gl.TRIANGLES, 0, b.n);

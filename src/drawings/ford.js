@@ -53,6 +53,24 @@ export function drawPlate(b, rig, which, detached = false) {
   }
 }
 
+// The small indicators use the actual contours of the cuirass. The
+// gap a fallen plate leaves is already visible by the boss's name.
+export function plateSeal(b, x, y, which) {
+  const white = which === 'white',
+    P = panel(white ? 0 : 1);
+  const c = white ? [1.4, 1.56, 1.64, 1] : [1.68, 0.35, 0.22, 1];
+  if (b.n + (P.length - 1) * 3 > b.max) return;
+  const point = (i) => {
+    const [u, v, s, t] = P[i];
+    b.v(x + (u - 0.5) * 30, y + (0.5 - v) * 26, 0, 0, s, t, c, PAINT.ford, 0.04);
+  };
+  for (let i = 1; i < P.length; i++) {
+    point(0);
+    point(i);
+    point(i + 1 === P.length ? 1 : i + 1);
+  }
+}
+
 const piece = new Batch(60);
 export function loosePlate(g, rig, which) {
   piece.reset();
