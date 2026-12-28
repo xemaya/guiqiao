@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { vitals } from '../src/vitals.js';
 import { boot } from '../tools/headless.mjs';
 import { TUNE } from '../src/combat/tuning.js';
 
@@ -143,7 +145,7 @@ test('一笔 · 计数初始关闭，选项持久化且不改战斗进度', () =
   }
 });
 
-test('一笔 · 宣纸转墨，回到苇岸即复原，画面和药瓶独立避让线结与红白光', () => {
+test('一笔 · 宣纸状态随画面切换，血气和药瓶独立避让线结与红白光', () => {
   bot.play(9100, 'four');
   g.v.ink = 0.9;
   ui.combat(p, c);
@@ -221,5 +223,31 @@ test('切换输入设备时首领护层和蓄力提示同步换成手柄键，�
   } finally {
     g.bossFoe = old;
     g.input.device = device;
+  }
+});
+
+test('一笔 · 纸鸢翻墨和终章白纸都不对调余血和空槽，低血朱痕保持原来的长度', () => {
+  // The meter is an SVG. Its clip can stay correct even when the stylesheet
+  // switches the meaning of the two colours, so check both layers.
+  const css = readFileSync(new URL('../src/ui.css', import.meta.url), 'utf8');
+  for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!/\.(paperCut|inkFlash|pale)\b/.test(selector)) continue;
+    if (!/\.(lifeTrack|lifeFill|lifeShadow|wound)\b|#(?:moonWhite|lostRed)\b/.test(selector)) continue;
+    assert.doesNotMatch(body, /(?:^|;)\s*(?:fill|color|stop-color|filter)\s*:/, selector.trim());
+  }
+  assert.match(vitals, /class="lifeFill">\s*<path[^>]+fill="url\(#moonWhite\)"/);
+  assert.match(vitals, /class="wound"><path[^>]+fill="url\(#lostRed\)"/);
+  for (const [chapter, x] of [['kun', 20200], ['paper', 3820]]) {
+    bot.play(x, chapter);
+    ui.life(0.76, 0);
+    ui.life(0.37, 0);
+    for (const ink of [0, 0.49, 0.51, 1, 0.51, 0.49, 0]) {
+      g.v.ink = ink;
+      ui.combat(p, c);
+      assert.equal(ui.el.classList.contains('inkFlash'), ink > 0.5);
+      assert.equal(ui.el.classList.contains('paperCut'), chapter === 'paper' || ink > 0.5);
+      assert.equal(ui.now.style.transform, 'scaleX(0.37)');
+      assert.equal(ui.lag.style.transform, 'scaleX(0.76)');
+    }
   }
 });

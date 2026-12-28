@@ -63,14 +63,14 @@
 #ui .lifeEnd {filter:drop-shadow(0 0 1px #ffcf77);}
 #ui .hp.low .lifeEnd {fill:#ed5a33;filter:drop-shadow(0 0 2px #ffbc7e);}
 #ui .hp.low .lifeFill {color:#ffe1c1;}
-#ui.pale .lifeShadow > path:first-child {opacity:.81;}
 #ui .hp.low #moonWhite stop:last-child {stop-color:#f3b88c;}
-/* In a white-paper cut, put dark ink exactly where the white brush was. */
-#ui.paperCut .lifeFill {color:#14282d;}
-#ui.paperCut .lifeFill > path:first-child {fill:#192c30;}
-#ui.paperCut .lifeShadow > path:first-child {fill:#b7af9c;opacity:.8;stroke:#625c50;stroke-width:.68;}
-#ui.inkFlash .lifeShadow > path:first-child {fill:#e3d7ba;opacity:.93;stroke:#443d30;stroke-width:.95;}
-#ui.paperCut .lifeTrack {filter:none;}
+/* Moon white always means life. On paper deepen only the empty ink bed.
+   A fine rim keeps the empty end visible against a passing silhouette. */
+#ui:is(.pale,.paperCut) .lifeShadow > path:first-child {
+  opacity:.86;
+  stroke:#fff1cf66;
+  stroke-width:.75;
+}
 #ui .breath {
   position:absolute;
   left:calc(16 * var(--u));
