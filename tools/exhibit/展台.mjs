@@ -38,6 +38,7 @@ const entries = [
   ['白光格挡课', 'learn@5550'],
   ['纸鸢挑战', 'kun@20200&challenge=1'],
   ['梦主挑战', 'paper@3820&challenge=1'],
+  ['首领试炼', 'learn&trial=kun'],
 ];
 let host;
 const server = createServer((q, s) => {

@@ -68,7 +68,7 @@ export class Burst {
       p.y < this.y + this.h * 0.8 &&
       p.y > this.y - 40
     ) {
-      if (p.hurt(this.dmg, sign(p.x - this.x), null, true)) this.hit = 1;
+      if (p.hurt(this.dmg, sign(p.x - this.x), null, true, false, 'fire')) this.hit = 1;
     }
     return k < 0.4;
   }

@@ -75,17 +75,15 @@ for (const { id } of ORDER.filter((d) => d.boss)) {
 const G = await boot({ also: "import { seed } from './util.js'; globalThis.__seed = seed;" }),
   { g, bot } = G;
 g.render = () => {};
-function face(id) {
+function face(id, tries = 1) {
   bot.play(null, id);
   const p = g.player;
   for (const q of g.groups) q.st = 'done';
-  g.tried = id;
-  g.tries = 0;
   g.god = true;
   globalThis.__seed(3);
   p.reset(g.level.boss.at + 30, 0);
   g.tried = id;
-  g.tries = 1; // no talk before the fight
+  g.tries = tries; // fast already skips talk; retries can select a different opener
   for (let i = 0; i < 1500 && !(g.bossFoe && g.bossFoe.st === 'fight' && p.ctl); i++) g.update(1 / 60);
   return g.bossFoe;
 }
@@ -120,7 +118,7 @@ test('伶人：精准格开两次白袖，他就没了遮挡', () => {
 });
 
 test('纸鸢：断了线就掉下来，过一阵换一节再系上', () => {
-  const b = face('kun'),
+  const b = face('kun', 0),
     on = b.knot.on;
   assert.equal(b.knot.aim, false, '还没出剑羽就露出了结');
   b.unstring();

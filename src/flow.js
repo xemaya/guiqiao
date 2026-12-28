@@ -47,6 +47,7 @@ export class Flow {
 
   // ---- the title. It stands in the first dream; after an ending in the last one, the way she has left it
   home() {
+    this.g.trial?.restore();
     this.closeReplay();
     const g = this.g,
       how = LAST.title && g.book.end;
@@ -87,7 +88,7 @@ export class Flow {
     const g = this.g,
       art = g.chapterArt;
     const start = () => {
-      art?.keep(d, g.book.end);
+      art?.keep(d, g.trial?.owner.save.book.end || g.book.end);
       go();
     };
     if (!art || art.has(d)) return start();
@@ -295,6 +296,7 @@ export class Flow {
   }
 
   pause() {
+    if (this.g.trial) return this.g.trial.panel();
     const g = this.g,
       s = g.ui.stat;
     g.mode = 'pause';
@@ -320,7 +322,7 @@ export class Flow {
     const g = this.g,
       id = g.dream.id,
       far = g.save.game.reach;
-    if (this.loose) return;
+    if (this.loose || g.trial) return;
     g.save.put({
       id,
       x: g.check.x,
@@ -340,7 +342,7 @@ export class Flow {
   wake() {
     const g = this.g,
       d = g.stat.deaths;
-    g.player.flaskMax = flasks(g.bossFoe ? g.tries : 0);
+    g.player.flaskMax = flasks(g.bossFoe ? (g.bossFoe.relief ?? g.tries) : 0);
     g.load(g.dream.id, g.check);
     g.stat.deaths = d;
     g.player.ctl = true;

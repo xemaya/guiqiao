@@ -1147,7 +1147,7 @@ export class Player {
     g.teach && g.teach('parry', fine);
   }
 
-  hurt(dmg, dir, src, red, deflectable = false) {
+  hurt(dmg, dir, src, red, deflectable = false, move) {
     if (this.st === 'dash' || this.outT > 0 || this.perfectT > 0) {
       if (red && !deflectable && src && this.d && this.d[0] * dir < -0.25) this.g.combat.perfect(this, src);
       return 'pass';
@@ -1174,9 +1174,8 @@ export class Player {
     if (this.g.lesson && this.g.lesson.hold(src, red)) return null;
     this.g.combat.counter = null;
     this.g.combat.tells.delete(src);
-    this.hp -= dmg;
+    this.loseHealth(dmg, move);
     const g = this.g;
-    g.stat.hurt += dmg;
     if (dmg > 0) g.input?.haptics?.play('hurt');
     this.to('hurt');
     this.hurtFlag = true;
@@ -1207,6 +1206,20 @@ export class Player {
       this.die();
     }
     return 'hit';
+  }
+
+  loseHealth(dmg, move) {
+    this.g.trial?.hurt(Math.min(dmg, this.hp), move);
+    this.hp = Math.max(0, this.hp - dmg);
+    this.g.stat.hurt += dmg;
+  }
+
+  // Continuation of the low sweep only. No new stun, knockback or
+  // invincibility window: she can still jump or dash out after the hit.
+  graze(dmg) {
+    this.loseHealth(dmg, 'sweep');
+    this.g.flashHurt(0.16);
+    if (!this.hp) this.die();
   }
 
   die() {

@@ -6,7 +6,8 @@ export class Menu {
     this.sel = 0;
   }
 
-  open(btns, act, { back, move, selected = 0 } = {}) {
+  open(btns, act, { back, move, selected = 0, navigate } = {}) {
+    this.navigate = navigate;
     this.back = back;
     this.move = move;
     this.btns = btns;
@@ -33,7 +34,7 @@ export class Menu {
 
   close() {
     this.btns = null;
-    this.back = this.move = null;
+    this.back = this.move = this.navigate = null;
   }
 
   choose(i) {
@@ -66,6 +67,10 @@ export class Menu {
       return true;
     }
     if (circle) return true;
+    if (this.navigate && ['l', 'r', 'u', 'd'].includes(k)) {
+      this.choose(this.navigate(this.sel, k));
+      return true;
+    }
     if (k === 'u' || k === 'l') this.choose((this.sel + n - 1) % n);
     if (k === 'd' || k === 'r') this.choose((this.sel + 1) % n);
     if (sony ? k === 'dash' : k === 'ok' || k === 'atk' || (k === 'jump' && w !== 'u')) this.btns[this.sel].click();

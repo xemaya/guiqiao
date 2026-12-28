@@ -143,6 +143,12 @@ export class Game {
       return;
     }
     this.flow.home();
+    const preview = new URLSearchParams(globalThis.location?.search || '');
+    if (preview.has('trial'))
+      this.ui.titleScreen.showTrials(
+        preview.get('trial'),
+        preview.has('challenge') ? preview.get('challenge') === '1' : this.challenge,
+      );
     this.display = new Display(this);
     this.r.onResize = () => this.display.redraw();
   }
@@ -193,9 +199,9 @@ export class Game {
       ...shelf(this, lv.bottles),
     ];
     this.rules = (D.uses || []).map((K) => new K(this, lv));
-    if (D.beats) this.rules.push((this.beats = new Beats(this, lv)));
+    if (D.beats && !this.trial) this.rules.push((this.beats = new Beats(this, lv)));
     this.ui.bossBar(null);
-    const s = at || { x: lv.start[0], y: lv.start[1] };
+    const s = at || this.trial?.position(lv) || { x: lv.start[0], y: lv.start[1] };
     this.groups = lv.groups.map((g) => ({ ...g, st: g.at < s.x - 100 ? 'done' : 'wait' }));
     for (const R of this.rules) R.enter(s);
     p.reset(s.x, s.y);
@@ -205,7 +211,7 @@ export class Game {
     if (placeOf(D.id) >= 0 && !lv.boss) this.exit = { t: -1e9, x: lv.x1 - 150 }; // nobody holds this dream: she can walk out of it
     this.ui.lesson(null);
     this.ui.press(null);
-    if (D.lesson) this.lesson = new D.lesson(this, hold);
+    if (D.lesson && !this.trial) this.lesson = new D.lesson(this, hold);
   }
 
   key(k, w) {
@@ -557,6 +563,11 @@ export class Game {
   onDeath() {
     this.input.haptics?.stop();
     this.stat.deaths++;
+    if (this.trial) {
+      this.sfx('die');
+      this.talk.clear();
+      return;
+    }
     if (this.bossFoe) this.tries++;
     this.slow = 1.1;
     this.sfx('die');
@@ -615,6 +626,7 @@ export class Game {
     this.input.poll();
     if (this.mode === 'pause') return;
     if (this.mode === 'play') this.input.haptics?.advance(real);
+    this.trial?.advance(real);
     // an old slip is held up: the water goes on, and nothing else does
     if (this.mode === 'play' && this.talk.read(real)) {
       this.t += real;
@@ -672,6 +684,7 @@ export class Game {
     this.fx.update(dt, real);
     this.cam.update(this, real);
     if (this.mode === 'play') this.gauges(real, dt);
+    this.trial?.watch();
     this.snd.update(real, this);
   }
 

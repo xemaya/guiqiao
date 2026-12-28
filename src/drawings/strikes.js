@@ -130,11 +130,11 @@ export function split(b, x, y, width, k, alpha = 1) {
 
 // Sew UVs into a world-space path instead of stretching an entire sash
 // along a straight chord. The simulation owns the original path.
-export function satin(b, key, path, width, alpha = 1, glow = 0.12) {
+export function satin(b, key, path, width, alpha = 1, glow = 0.12, tint = null, trim = 0) {
   const count = path.length - 1;
   if (count < 1 || b.n + 6 * count > b.max || alpha <= 0) return;
   const [s, t, du, dv] = uv[key],
-    color = [1, 1, 1, alpha];
+    color = tint ? [tint[0], tint[1], tint[2], alpha] : [1, 1, 1, alpha];
   b.stamped = true;
   const point = (i, v) => {
     const p = path[i],
@@ -143,7 +143,17 @@ export function satin(b, key, path, width, alpha = 1, glow = 0.12) {
     const dx = hi[0] - lo[0],
       dy = hi[1] - lo[1],
       k = ((v - 0.5) * (Array.isArray(width) ? width[i] : width)) / (Math.hypot(dx, dy) || 1);
-    b.v(p[0] - k * dy, p[1] + k * dx, i / count, v, s + (du * i) / count, t + dv * v, color, M.STRIKE, glow);
+    b.v(
+      p[0] - k * dy,
+      p[1] + k * dx,
+      i / count,
+      v,
+      s + du * (trim + ((1 - 2 * trim) * i) / count),
+      t + dv * v,
+      color,
+      M.STRIKE,
+      glow,
+    );
   };
   for (let i = 0; i < count; i++) {
     point(i, 0);

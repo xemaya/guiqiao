@@ -1,4 +1,5 @@
 import { SHEETS } from './figure.js';
+import { threads } from './drawings/thread-shader.js';
 import { stroke } from './drawings/stroke.js';
 
 const NOISE = `
@@ -99,6 +100,7 @@ uniform vec3 uSun,uKeyC,uSkyC,uGndC,uRimC;uniform float uT,uFlipY,uInk;uniform v
 uniform int uBrush,uStrike;
 vec4 art(int k,vec2 u,vec2 x,vec2 y){return ${SHEETS.map((_, i) => `${i < SHEETS.length - 1 ? `k==${i}?` : ''}textureGrad(uA${i},u,x,y)`).join(':')};}
 ${stroke}
+${threads}
 vec3 pal(float t){return .5+.5*cos(6.2831*(t+vec3(.0,.18,.42)));}
 vec3 lit(vec3 base,float rimk){float r2=min(dot(vN,vN),1.);vec3 N=vec3(vN,sqrt(1.-r2));float d=max(dot(N,uSun),0.);vec3 amb=mix(uGndC,uSkyC,N.y*.5+.5);
  float e=length(vN);float s=dot(vN/max(e,.001),uSun.xy);float rim=smoothstep(.52,1.,e)*smoothstep(-.25,.75,s);
@@ -107,6 +109,11 @@ void main(){
  vec2 ux=dFdx(vU),uy=dFdy(vU);float px=max(length(dFdx(vW)),1e-4);
  if(uFlipY>-9000.&&vW.y>uFlipY)discard;
  vec4 c=vC;vec3 col=c.rgb;float a=c.a,add=0.;float red=smoothstep(.45,.75,c.r-max(c.g,c.b))*step(.6,c.r); // red = a warning; it must never burn out to white, nor vanish on paper
+ if(vM==-7||vM==-8){
+   float aa=min(.35,.58*(abs(ux.y)+abs(uy.y)));
+   float opacity=c.a*(uFlipY>-9000.?.4:1.);
+   o=vM==-7?silkThread(vU,vN,vE,opacity,aa):inkFall(vU,vN,vE,opacity,aa);return;
+ }
  if(vM<=-5){
    if(uStrike<0){o=vM==-5?returnMark(vN,vE,max(length(dFdx(vN)),length(dFdy(vN)))):vec4(0.);return;}
    // Alpha is premultiplied on upload. Preserve the dark lining of a

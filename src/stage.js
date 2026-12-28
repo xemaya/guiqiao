@@ -238,13 +238,14 @@ export class Stage {
       g.tried = id;
       g.tries = 0;
     }
-    if (!mid) g.flow.reel(); // the next film has the whole fight to arrive
+    if (!mid && !g.trial) g.flow.reel(); // the next film has the whole fight to arrive
     const b = (g.bossFoe = new (mid || g.dream.boss)(g, { ...B, y: B.y || 0 }));
-    b.hp *= bossLife(g.tries);
+    const relief = b.relief ?? g.tries;
+    b.hp *= bossLife(relief);
     b.maxHp = b.hp;
     p.mp = p.maxMp;
     p.breathDelay = 0;
-    p.flaskMax = flasks(g.tries);
+    p.flaskMax = flasks(relief);
     p.flask = p.flaskMax; // the same dream wears thinner every time you wake from it
     g.foes.push(b);
     if (B.lock) g.arena = { lock: B.lock, t: 0 };

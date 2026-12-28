@@ -44,20 +44,21 @@ function sorted(b) {
 }
 
 export class Save {
-  constructor() {
-    this.game = named(read(GAME));
-    this.book = { runs: 0, seen: {}, last: null, ...sorted({ slips: {}, ...read(BOOK) }) };
+  constructor(temporary = false) {
+    this.temporary = temporary;
+    this.game = temporary ? {} : named(read(GAME));
+    this.book = { runs: 0, seen: {}, last: null, ...sorted({ slips: {}, ...(temporary ? {} : read(BOOK)) }) };
   }
 
   // game: id x y where she stands, wings, reach = the furthest dream, learnt, stat of this dream, sum of the ones before, done,
   //   from = the dream she has come out of, while she rests in the courtyard, told = what she has been told tonight (beats.js)
   put(game) {
     this.game = game;
-    write(GAME, game);
+    if (!this.temporary) write(GAME, game);
   }
 
   keep() {
-    write(BOOK, this.book);
+    if (!this.temporary) write(BOOK, this.book);
   }
 
   told(id) {
@@ -68,7 +69,7 @@ export class Save {
   tell(id, n) {
     if (this.told(id) === n) return;
     this.game.told = { ...this.game.told, [id]: n };
-    if (this.game.id) write(GAME, this.game);
+    if (!this.temporary && this.game.id) write(GAME, this.game);
   }
 
   // the two washed-out characters at the head of every old letter can be read from now on: 第四章, after 罔两

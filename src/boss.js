@@ -98,7 +98,7 @@ export class Boss extends Foe {
   // words: the fight waits for talk(), nobody waits for bark(). What the dream has not written is not said
   *talk(L) {
     const g = this.g;
-    if (!L || !L.length || (g.fast && !g.slowTalk)) return;
+    if (g.trial || !L || !L.length || (g.fast && !g.slowTalk)) return;
     g.talk.start(L, this);
     while (g.talk.on) yield 0.03;
     yield 0.12;

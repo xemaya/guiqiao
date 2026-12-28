@@ -10,8 +10,8 @@ export class Blows {
   }
 
   // ---- let loose
-  shoot(x, y, a, v, dmg, from) {
-    this.g.shots.push({ x, y, a, v, dmg, from, t: 0 });
+  shoot(x, y, a, v, dmg, from, oil = false) {
+    this.g.shots.push({ x, y, a, v, dmg, from, oil, t: 0 });
   }
 
   wave(x, y, dir, dmg, life = 0.8) {
@@ -79,12 +79,13 @@ export class Blows {
           return false;
         }
     } else if (!s.spent && hers) {
-      const q = p.hurt(s.dmg, sign(c), s.from, true, true);
+      const q = p.hurt(s.dmg, sign(c), s.from, true, true, 'spit');
       if (q === 'hit') return false;
       if (q === 'pass') s.spent = 1;
     }
     const fl = g.level.floorAt(s.x, s.y + 20);
     if (fl !== null && s.y < fl && s.y > fl - 34) {
+      if (s.oil && !s.back && !s.spent) s.from.kindle(s.x, fl);
       g.fx.spark(s.x, s.y, PI / 2, 5);
       return false;
     }
@@ -133,6 +134,9 @@ export class Blows {
         0.55,
       );
       const feather = !!s.from?.knot;
+      if (s.oil && !s.back && !s.spent) {
+        mark(b, 'fire', s.x - c * 82, s.y - n * 82, 117, 38, s.a, 0.9, 0.29);
+      }
       const frozen = s.from?.as === 'she' || s.from?.kind === 'she';
       missile(
         b,

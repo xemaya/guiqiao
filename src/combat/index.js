@@ -188,6 +188,7 @@ export class Combat {
   }
 
   guard(src, fine) {
+    if(this.g.trial) this.g.trial.parries++;
     this.tells.delete(src);
     grant(this.g.player, fine ? T.precise : T.parry);
     if (fine) {
@@ -199,6 +200,7 @@ export class Combat {
   reflect(shot) {
     if (this.reflectionClock <= 0) {
       this.reflectionClock = 0.26;
+      if(this.g.trial) this.g.trial.reflected++;
       if (this.g.player.atk?.guard) this.g.input?.haptics?.play('parry');
       grant(this.g.player, T.reflect);
       this.charge('reflect');

@@ -27,9 +27,13 @@ export class Guarded extends Boss {
     return this.st === 'stun' && !this.off;
   }
 
+  get relief() {
+    return this.g.tries || 0;
+  }
+
   // she has lost to him before: more gets through
   get through() {
-    return Math.min(1, this.G.through + (this.g.tries || 0) * EASE.seep);
+    return Math.min(1, this.G.through + this.relief * EASE.seep);
   }
 
   get share() {
@@ -52,7 +56,7 @@ export class Guarded extends Boss {
   bladeDamage(d, release = true) {
     if (!this.G.school || this.over) return super.bladeDamage(d);
     if (!this.open) {
-      const k = this.g.tries || 0;
+      const k = this.relief;
       this.banked = Math.min(this.bankLimit, this.banked + d * (0.76 + 0.07 * Math.min(k, 4)));
       return;
     }
@@ -71,7 +75,7 @@ export class Guarded extends Boss {
   breach() {
     if (!this.G.school) return;
     this.breachCount++;
-    const eased = this.g.tries || 0;
+    const eased = this.relief;
     const limit = this.g.challenge
       ? CHALLENGE.slice
       : this.G.punishLimit && eased < 3
@@ -117,7 +121,7 @@ export class Guarded extends Boss {
     if (t === undefined) return this.expose();
     if (this.g.challenge && this.G.school && this.breakFloor !== undefined) {
       const travel = clamp((Math.abs(this.x - this.g.player.x) - 305) / 570, 0, 0.85);
-      t = Math.min(t, CHALLENGE.time + travel + Math.min(3, this.g.tries || 0) * 0.15);
+      t = Math.min(t, CHALLENGE.time + travel + Math.min(3, this.relief) * 0.15);
     }
     super.stagger(t);
   }

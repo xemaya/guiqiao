@@ -5,6 +5,8 @@ import { hyp, PI, TAU, clamp, lerp } from './util.js';
 export const STRIDE = 12; // numbers per corner: x y  nx ny  u v  r g b a  mat e
 export const M = {
   // Negative IDs keep all sixteen painted figure slots available.
+  BRAID: -7, // local coordinates follow a bent strand, arc length in world units
+  FLUX: -8, // ink light travelling down a taut strand
   AIM: -1, // moving aim and ground warnings
   BEAM: -2, // a released stroke
   FAN: -3, // several warnings at once

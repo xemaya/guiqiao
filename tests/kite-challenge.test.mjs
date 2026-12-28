@@ -158,7 +158,7 @@ test('普通纸鸢 · 未断线的纸箍扛住反复穿鞘，不能拆开刷药�
   assert.equal(b.segs.length, 12);
 });
 
-test('纸鸢 · 两侧的浪头都要真跳过，站着中一次，落到跟随的纸箍上不补伤', () => {
+test('纸鸢 · 左右横掠的伤害与帧率无关，失手后连续擦伤，迎穿后纸箍无伤', () => {
   for (const side of [1, -1])
     for (const rate of [30, 60, 120]) {
       for (const evade of [false, true]) {
@@ -178,7 +178,7 @@ test('纸鸢 · 两侧的浪头都要真跳过，站着中一次，落到跟随�
         }
         for (let i = 0; i < rate * 6 && b.last !== 'dive'; ++i) step();
         assert.equal(b.last, 'dive');
-        assert.equal(p.hp, p.maxHp - (evade ? 0 : 15), side + ' ' + rate + ' ' + evade);
+        assert.equal(p.hp, p.maxHp - (evade ? 0 : 39), side + ' ' + rate + ' ' + evade);
       }
     }
 });

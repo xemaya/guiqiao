@@ -4,6 +4,7 @@ import { HAN } from '../util.js';
 import { ORDER, placeOf, dreamOf } from '../dreams/index.js';
 import { CLASSIC, CLEAR } from '../detail.js';
 import { OPENING } from '../story.js';
+import { beginTrial, roster, rosterStep, trials } from '../trials.js';
 import { padKeys } from '../controller.js';
 
 const act = (id, label, value = '', aria = '') =>
@@ -55,6 +56,7 @@ export class Title {
           : '',
       anySlip ? act('slips', '旧信') : '',
       book.seen.xu && !OPENING.old ? act('xu', '序') : '',
+      act('trials', '首领试炼'),
       act('guide', '招式'),
       act('options', '设置', this.g.challenge ? '挑战' : ''),
     ].filter(Boolean);
@@ -62,6 +64,12 @@ export class Title {
       <h1 aria-label="间蝶 · 归鞘"><i>间<br>蝶</i><img src="assets/art/opening/lettering.webp" alt="归鞘" draggable="false"></h1>
       <div class="inkList">${options.join('')}</div>
       </section>`;
+  }
+
+  showTrials(key, hard = this.g.challenge) {
+    this.trialHard = !!hard;
+    const entry = trials.find((e) => e.key === key) || trials[0];
+    this.show('trials', 'vs-' + entry.key);
   }
 
   guide() {
@@ -132,6 +140,8 @@ export class Title {
     this.page = page;
     this.displayed = padKeys(g.input);
     e.classList.toggle('leafOpen', page !== 'home');
+    const testing = page === 'trials';
+    e.classList.toggle('trialOpen', testing);
     const headings = { guide: '招式', options: '设置', chapters: '选章', controller: '手柄' };
     const contents =
       page === 'guide'
@@ -146,9 +156,15 @@ export class Title {
     const leaf =
       page === 'home'
         ? this.home()
-        : `<section class="titleLeaf subLeaf ${page}">
+        : testing
+          ? roster(this.trialHard)
+          : `<section class="titleLeaf subLeaf ${page}">
       <h2>${headings[page]}</h2><div class="inkList">${contents}${act('back', '返回')}</div></section>`;
-    const footer = `<div class="guideKeys"><span class="kb"><kbd>↑</kbd><kbd>↓</kbd> 选择　<kbd>Enter</kbd> 确认</span><span class="pad"><kbd>↕</kbd> 选择　<kbd>${this.displayed.accept}</kbd> 确认${page !== 'home' ? '　<kbd>' + this.displayed.back + '</kbd> 返回' : ''}</span></div>`;
+    const arrow = testing ? '十字键' : '↕';
+    const keyboard = testing
+      ? '<kbd>↑↓</kbd> 换章　<kbd>←→</kbd> 选人　<kbd>Enter</kbd> 确认　<kbd>Esc</kbd> 返回'
+      : '<kbd>↑</kbd><kbd>↓</kbd> 选择　<kbd>Enter</kbd> 确认';
+    const footer = `<div class="guideKeys"><span class="kb">${keyboard}</span><span class="pad"><kbd>${arrow}</kbd> 选择　<kbd>${this.displayed.accept}</kbd> 确认${page !== 'home' ? '　<kbd>' + this.displayed.back + '</kbd> 返回' : ''}</span></div>`;
     e.innerHTML = leaf + footer;
     const buttons = [...e.querySelectorAll('button')];
     const back = () => {
@@ -159,6 +175,17 @@ export class Title {
       buttons,
       (a) => {
         if (a === 'back') return back();
+        if (a === 'trials') return this.showTrials();
+        if (testing) {
+          if (a === 'trialMode') {
+            this.trialHard = !this.trialHard;
+            g.sfx('slip');
+            return this.show('trials', a);
+          }
+          const entry = trials.find((e) => a === 'vs-' + e.key);
+          if (entry) beginTrial(g, entry, this.trialHard);
+          return;
+        }
         if (a in headings) {
           g.sfx('slip');
           this.show(a);
@@ -173,6 +200,7 @@ export class Title {
       },
       {
         back: page === 'home' ? null : back,
+        navigate: testing ? rosterStep : null,
         move: () => g.sfx('browse'),
         selected: buttons.findIndex((b) => b.dataset.a === select),
       },

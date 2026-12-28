@@ -2,14 +2,13 @@
 // She plucks them too: three of them shiver and turn red, and then they come all the way down. Whoever goes through them is not cut.
 import { mark, split } from '../drawings/strikes.js';
 import { clamp, damp, hash, lerp, rnd, sign, PI } from '../util.js';
-import { M } from '../batch.js';
+import { braid, castDown, strikeRoot } from '../drawings/kite-silk.js';
 import { Rule } from '../rules/rule.js';
 
 const MANY = 9,
   EDGE = 110,
   SKY = 1500,
-  SILVER = [0.88, 0.94, 1, 1],
-  RED = [1, 0.14, 0.06, 1];
+  SILVER = [0.88, 0.94, 1, 1];
 
 // Use the visible end of a descending string, including its silver bead.
 const tip = (q) => (q.down > 0 ? 0 : lerp(SKY, q.y, clamp(q.k)));
@@ -182,23 +181,33 @@ export class Harp extends Rule {
       if (q.down > 0) {
         q.down -= dt;
         if (!q.met && q.down > 0.1 && Math.abs(p.x - q.x) < 30 && p.y < 420) {
-          const h = p.hurt(q.d, sign(p.x - q.x || 1), this.boss, true);
+          const h = p.hurt(q.d, sign(p.x - q.x || 1), this.boss, true, false, 'bo');
           if (h) q.met = 1;
         }
       }
     }
   }
 
+  draw(b, x, hw) {
+    if (this.g.combat.ultimate) return;
+    for (const q of this.L)
+      if (q.down > 0 && !q.cut && Math.abs(q.x - x) <= hw + 60) castDown(b, q.x, 935, q.x, 0, 0.3 - q.down, 0.3);
+  }
+
   overlay(b, x, hw) {
     for (const q of this.L) {
       if (!this.boss?.challengeWindow && !q.hum && !(q.down > 0) && !q.cut) continue;
       if (q.cut > 1.4 || q.k < 0.01 || Math.abs(q.x - x) > hw + 60) continue;
+      if (q.down > 0) {
+        strikeRoot(b, q.x, 0, 0.3 - q.down, 0.3);
+        continue;
+      }
       const c = q.cut * q.cut * 2600,
         end = tip(q),
         am = q.hum ? 2 + 9 * q.hum : 2 * (1 - q.k) + q.lit * 4,
         P = [];
-      for (let i = 0; i <= 10; i++) {
-        const u = i / 10;
+      for (let i = 0; i <= 24; i++) {
+        const u = i / 24;
         P.push([
           q.x +
             Math.sin(u * PI) * Math.sin(this.t * (q.hum ? 60 : 3) + q.i) * am +
@@ -207,31 +216,10 @@ export class Harp extends Rule {
         ]);
       }
       const k = q.hum,
-        C = [lerp(SILVER[0], RED[0], k), lerp(SILVER[1], RED[1], k), lerp(SILVER[2], RED[2], k)],
-        a = q.cut ? clamp(1 - q.cut) : 0.62 + 0.38 * Math.max(k, q.lit);
-      if (q.down > 0) {
-        b.seam(q.x, 0, q.x, 900, 16 * clamp(q.down / 0.2), [1, 0.3, 0.2, 1], M.BEAM, 1);
-        b.glow(q.x, 30, 120, RED, 0.7);
-      }
+        a = q.cut ? clamp(1 - q.cut) : 0.8 + 0.2 * Math.max(k, q.lit);
       if (k) split(b, q.x, 0, 83, k);
-      const safe = !k && !(q.down > 0);
-      // Fine dark binding under the warm metal stays legible against sky.
-      b.tube(
-        P,
-        P.map(() => 2.12 + k * 1.26 + q.lit),
-        safe ? [0.066, 0.112, 0.22, a] : [0.33, 0.017, 0.007, a],
-        M.GLOW,
-        0,
-        0,
-      );
-      b.tube(
-        P,
-        P.map(() => 1.01 + k * 0.57 + q.lit * 0.5),
-        [...C, a],
-        M.GLOW,
-        safe ? 0.1 : 0.41,
-        0,
-      );
+      const safe = !k;
+      braid(b, P, this.t + q.i * 0.28, safe ? 10 + q.lit * 4 : 13 + 8 * k, a, safe);
       if (q.cut) continue;
       const t = q.x * 0.028 + this.t * 2.6;
       if (safe) {
