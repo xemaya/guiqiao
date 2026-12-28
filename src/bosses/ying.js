@@ -95,7 +95,7 @@ const SEEN = { k: [], big: '你见过他们' },
       w: 34,
       h: 206,
       moves: ['xiu', 'pu'],
-      tell: { k: [['白光', ''], ['J'], '格开，袖子就裂'], big: '你见过他们' },
+      tell: { k: [['白光', ''], ['guard'], '格开，袖子就裂'], big: '你见过他们' },
     },
     pao: {
       cast: [
@@ -301,6 +301,17 @@ export class Ying extends Self {
   }
 
   // 挑战: what undoes it can be done to it now
+  get guardDisplay() {
+    if (this.phase !== 1 || this.open) return;
+    // Rarely in the same order twice: remove the face that actually fell.
+    const forms = ['ling', 'pao', 'fu'];
+    return {
+      motifs: ['水袖', '骨节', '湿泥'],
+      values: forms.map((k) => this.torn_.has(k) ? 0 : 1),
+      active: forms.indexOf(this.shape),
+    };
+  }
+
   get challengeWindow() {
     if (!this.hard || this.st !== 'fight') return false;
     return !!(

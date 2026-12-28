@@ -17,12 +17,14 @@ export const STANDARD = {
 export const PS5 = {
   ...direction,
   J: '□',
-  K: 'L2',
-  L: 'R2',
+  guard: 'R1',
+  heavy: '△',
+  K: '×',
+  L: 'L2',
   H: 'L1',
-  U: '△',
+  U: 'R2',
   Space: '○',
-  accept: '□',
+  accept: '×',
   back: '○',
   skip: 'Create',
   name: 'PS5',
@@ -32,6 +34,26 @@ export const PS5 = {
 // even if the current hint or the physical input family hasn't changed.
 export const padKeys = (i) => (i?.ps5 ? PS5 : STANDARD);
 export const labels = (i) => (i?.device === 'pad' ? padKeys(i) : null);
+
+// Commands marked "guard" used to share J with attacks. Keep their
+// meaning explicit: prose edits and multiple commands cannot swap keys.
+export function hintKeys(q, pad) {
+  if (pad?.heavy && q.length === 2 && q[0] === 'S' && q[1] === 'J') return [pad.heavy];
+  return q.map((k) => (k === 'guard' ? pad?.guard || pad?.J || 'J' : pad?.[k] || k));
+}
+
+export function combatCue(s, pad) {
+  if (!pad) return s;
+  if (pad === PS5) {
+    if (s === '蓄力追击') return pad.heavy + ' 追击';
+    if (/^(架剑|格开白袖|格开白光|格开横槌|格白袖|格袖|回身格剑|再格正剑|弹回音环|弹回飞诏|吸气返泡)$/.test(s))
+      return pad.guard + ' ' + s;
+    if (s === '归鞘') return pad.L + ' ' + s;
+    if (/^(迎红穿|迎浪穿|斜穿线结|斜穿银弦|穿过金钉|穿金缝)$/.test(s)) return pad.K + ' ' + s;
+    s = s.replace(/↓ J(　蓄力)?/g, (_, label) => pad.heavy + (label ? '　重击' : '')).replace(/J(?= 返)/g, pad.guard);
+  }
+  return s.replace(/\b[JKLUHWSAD]\b/g, (k) => pad[k]);
+}
 
 export function connectedPad(index) {
   try {
@@ -55,7 +77,7 @@ export function isDualSense(pad) {
 }
 
 // A short pull responds early; leave enough travel on release for the same
-// squeeze not to generate a second dash or a stray sheath.
+// squeeze not to generate a second sheath or a stray ultimate.
 function trigger(pad, index, was) {
   const b = pad.buttons?.[index];
   return !!b?.pressed || (b?.value || 0) >= (was ? 0.14 : 0.32);
@@ -77,15 +99,17 @@ export function readButtons(pad, ps5, last = {}) {
       view: b(8),
       pause: b(9),
     };
-  // Some unnormalised Sony HID reports put the square first and the
-  // defective cross second. Never include the cross in any held mask.
+  // Raw Sony reports start with square, cross, circle. Standard reports
+  // start with cross, circle, square. Each edge has one combat meaning.
   const raw = rawSony(pad);
   return {
     jump: b(raw ? 2 : 1),
     atk: b(raw ? 0 : 2),
-    dash: trigger(pad, 6, last.dash),
-    sheath: trigger(pad, 7, last.sheath),
-    ult: b(3),
+    dash: b(raw ? 1 : 0),
+    heavy: b(3),
+    guard: b(5),
+    sheath: trigger(pad, 6, last.sheath),
+    ult: trigger(pad, 7, last.ult),
     drink: b(4),
     view: b(8) || b(raw ? 13 : 17),
     pause: b(9),

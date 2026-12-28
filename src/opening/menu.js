@@ -70,12 +70,14 @@ export class Title {
     const list = [
       ['A D', '左摇杆', '移动'],
       ['W / 空格', pad.Space, '跳跃'],
-      ['J', pad.J, '斩击 · 迎白光格挡'],
+      ['J', pad.J, pad.guard ? '斩击' : '斩击 · 迎白光格挡'],
+      ...(pad.guard ? [['J', pad.guard, '迎白光格挡 · 反弹']] : []),
       ['K', pad.K, '耗气穿行 · 留下刀痕'],
       ['L', pad.L, '归鞘 · 斩断沿途之物'],
       ['H', pad.H, '喝药'],
     ];
-    if (save.game.combat?.heavy) list.push(['S J', '↓ + ' + pad.J, '蓄力重击']);
+    if (save.game.combat?.heavy)
+      list.push(['S J', pad.heavy || '↓ + ' + pad.J, pad.heavy ? '重击 · 单按蓄满' : '蓄力重击']);
     if (save.game.combat?.butterfly) list.push(['U', pad.U, '化蝶']);
     return `<div class="commandList">
       <div><small>键盘</small><small>${pad.name}</small></div>
@@ -87,7 +89,8 @@ export class Title {
     const pad = padKeys(this.g.input);
     const lines = [
       [pad.K, '穿行', pad.L, '归鞘'],
-      [pad.J, '斩与格', pad.Space, '跳跃'],
+      [pad.J, pad.guard ? '斩击' : '斩与格', pad.Space, '跳跃'],
+      ...(pad.guard ? [[pad.heavy, '重击', pad.guard, '格挡']] : []),
       [pad.H, '喝药', pad.U, '化蝶'],
     ];
     return (

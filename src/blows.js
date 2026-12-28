@@ -51,9 +51,7 @@ export class Blows {
     if (
       !s.back &&
       !s.spent &&
-      p.atk &&
-      p.atk.hits &&
-      !p.atk.committed &&
+      p.turningBlade &&
       p.t > p.atk.t0 - 0.03 &&
       p.t < p.atk.t1 + 0.05 &&
       hyp(s.x - p.x - p.f * 50, s.y - p.cy) < 125

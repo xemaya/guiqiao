@@ -47,8 +47,8 @@ const N = {
   // ---- 挑战. order: what they do, over and over; tears: how many go when the man himself is turned; mild: who has lost so often gets the puppets back for a parry
   hard: { order: ['bi', 'lun', 'huan', 'lun'], hits: 3, rest: 0.2, tears: 3, mild: 3 },
 };
-const TELL = { k: [['J'], '格开他'], big: '水里只有一个是人' },
-  LAST = { k: ['停手，等真身的', ['白光', ''], '再按', ['J']], big: '看水里的人影' },
+const TELL = { k: [['guard'], '格开他'], big: '水里只有一个是人' },
+  LAST = { k: ['停手，等真身的', ['白光', ''], '再按', ['guard']], big: '看水里的人影' },
   HIDE = [0.92, 0.5, 0.22, 0.82],
   HIDE2 = [0.5, 0.26, 0.66, 0.82],
   FACE = [0.96, 0.92, 0.84, 1];

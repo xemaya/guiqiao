@@ -67,6 +67,21 @@ export class Hai extends Mid {
     this.rig.update(0.001, this.x, this.y, -1, 'sleep');
   }
 
+  get cells() {
+    return PARTS.length * N.each;
+  }
+
+  get guardDisplay() {
+    const l = this.lit_;
+    return {
+      name: '玉骨',
+      values: PARTS.map((key) => this.has[key] / N.each),
+      active: l ? PARTS.indexOf(l.k) : -1,
+      cue: this.open ? '断骨' : l ? CUT[l.k].big + '金缝' : '等金缝',
+      time: l && l.t / l.T,
+    };
+  }
+
   get gap() {
     return this.lit_ && !this.over ? this.lines[this.lit_.k] : null;
   }

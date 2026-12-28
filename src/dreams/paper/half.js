@@ -98,6 +98,7 @@ export class Half extends Rule {
   // -> true: she does not get it
   key(k) {
     if (!this.on) return false;
+    if (k === 'heavy' || k === 'guard') return true;
     if (!this.free) return ['atk', 'dash', 'sheath', 'ult', 'drink'].includes(k);
     const p = this.g.player,
       w = this.means(k);

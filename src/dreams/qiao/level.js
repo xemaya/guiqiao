@@ -115,7 +115,7 @@ export default function level() {
     mids: [{ k: 'shuang', at: 12200, lock: [12040, 13440], x: 12960, cue: 'shuang' }],
     boss: { cue: 'dun', at: IN + 620, lock: [IN + 440, IN + 2040] },
     hints: [
-      { x: 4400, to: 4560, k: [['J'], '白的一刀一刀接完'], big: '他等你接完' },
+      { x: 4400, to: 4560, k: [['guard'], '白的一刀一刀接完'], big: '他等你接完' },
       { x: 8900, to: 9060, k: [['S'], '或', ['W'], '加左右，再按', ['K']], big: '把线截断' },
     ],
     writing: [

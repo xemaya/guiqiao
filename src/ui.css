@@ -220,49 +220,6 @@
 @media(prefers-reduced-motion:reduce) {
   #ui :is(.lifeTrack,.breath,.transform),#ui .yao > * {transition-duration:0s;}
 }
-#ui .bladeTrack {
-  position: absolute;
-  inset: 29px 0 auto;
-  background: #03181ac2;
-  box-shadow: 0 0 0 1px #eeedd84d, 0 1px 4px #0005;
-  border-radius: 3px;
-}
-#ui .bladeValue {
-  position: absolute;
-  inset: 0;
-  transform-origin: left;
-  border-radius: 3px;
-}
-#ui .boss .bladeTrack {
-  top: calc(100% + 5px);
-  height: 4px;
-}
-#ui .bladeValue {
-  background: #f1bc68;
-}
-#ui .broken .bladeValue {
-  background: #fff1b5;
-  box-shadow: 0 0 8px #fff2a5;
-}
-#ui .bladeTrack span {
-  position: absolute;
-  left: calc(100% + 12px);
-  bottom: -5px;
-  color: #fff0ae;
-  font:
-    15px 'Kaiti SC',
-    serif;
-  white-space: nowrap;
-  text-shadow:
-    0 0 6px #130806,
-    0 1px 2px black;
-}
-@media (max-width: 700px) {
-  #ui .bladeTrack span {
-    font-size: 12px;
-    left: calc(100% + 6px);
-  }
-}
 #ui .hint {
   position: absolute;
   left: 50%;
@@ -291,6 +248,16 @@
 }
 #ui.pale:not(.atBlade) .hint {
   --wash: #f3f5eda3;
+}
+#ui:not(.atBlade):has(.boss.on) .hint:not(.on) {
+  transition:opacity .1s;
+  transform:translateX(-50%);
+}
+#ui.inkFlash:not(.atBlade) .hint {
+  --wash:#09141fec;
+}
+#ui.inkFlash.pale:not(.atBlade) .hint {
+  --wash:#faf5e8e6;
 }
 #ui:not(.atBlade) .hint::before {
   content: '';
@@ -370,60 +337,6 @@
   transform: translate(-50%, -50%);
   white-space: nowrap;
   will-change: transform, opacity;
-}
-#ui .boss {
-  position: absolute;
-  left: 50%;
-  bottom: 4.6vh;
-  transform: translateX(-50%);
-  width: min(56vw, 760px);
-  opacity: 0;
-  transition: opacity 0.8s;
-  text-align: center;
-  text-shadow: 0 1px 8px #000;
-}
-#ui .boss.on {
-  opacity: 1;
-}
-#ui .boss b {
-  font:
-    400 clamp(17px, 2.6vh, 27px) MSZ,
-    serif;
-  letter-spacing: 0.4em;
-  padding-left: 0.4em;
-}
-#ui .boss .bar {
-  height: 7px;
-  margin-top: 7px;
-  background: #0009;
-  border-radius: 9px;
-  position: relative;
-  overflow: hidden;
-  box-shadow: 0 0 0 1px #f4d9a055;
-}
-#ui .boss .bar u,
-#ui .boss .bar s {
-  position: absolute;
-  inset: 0;
-  transform-origin: 0 50%;
-  border-radius: 9px;
-}
-#ui .boss .bar s {
-  background: #f7e3b0;
-  transition: transform 0.5s 0.25s;
-}
-#ui .boss .bar u {
-  background: linear-gradient(90deg, #8e1512, #e23b22);
-}
-#ui .boss.cells .bar::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(
-    90deg,
-    #0000 0 calc(100% / var(--cells) - 4px),
-    #0b0908 0 calc(100% / var(--cells))
-  );
 }
 #ui .title {
   position: absolute;
@@ -941,96 +854,3 @@
   color: #04121a;
   background: #58e2ff;
 }
-#ui.pale .boss {
-  color: #17262c;
-  text-shadow:
-    0 0 6px #f3f7f6,
-    0 0 18px #f3f7f6;
-}
-
-/* The colour marked on the life bar is what the first cut after the break
-   will take. The narrow strip below counts real layers of the guard. */
-#ui .bossTitle {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: end;
-  gap: 1em;
-}
-#ui .bossTitle i {
-  color: #fff0c1;
-  font:
-    400 clamp(13px, 1.9vh, 20px) / 1.25 'Kaiti SC',
-    KaiTi,
-    serif;
-  font-style: normal;
-  text-shadow:
-    0 1px 2px #14100d,
-    0 0 5px #20140b,
-    0 0 12px #281804,
-    0 0 2px #130900;
-  white-space: nowrap;
-}
-#ui .wardName {
-  text-align: left;
-}
-#ui .wardCue {
-  text-align: right;
-}
-#ui .openGuard .bossTitle i {
-  color: #ccfff9;
-  text-shadow:
-    0 1px 3px black,
-    0 0 6px #052937,
-    0 0 11px #04685f;
-}
-#ui .boss .bar .banked {
-  position: absolute;
-  inset: 0;
-  transform: scaleX(0);
-  transform-origin: right;
-  background: linear-gradient(0deg, #dfa544, #ffefb6);
-  transition: transform 0.14s ease-out;
-}
-#ui .boss .bladeTrack.divided {
-  --section: 100%;
-  mask-image: repeating-linear-gradient(
-    90deg,
-    #000 0 calc(var(--section) - 3px),
-    #0000 calc(var(--section) - 3px) var(--section)
-  );
-}
-#ui .boss .bladeValue {
-  transition: transform 0.18s;
-}
-#ui .boss .broken .bladeValue {
-  background: #a2efe8;
-  transition: none;
-}
-@media (max-width: 700px) {
-  #ui .boss {
-    width: min(76vw, 510px);
-  }
-  #ui .bossTitle {
-    gap: 4px;
-  }
-  #ui .bossTitle i {
-    font-size: clamp(10px, 2.95vw, 14px);
-  }
-  #ui .bossTitle b {
-    font-size: clamp(14px, 3.5vw, 18px);
-    letter-spacing: 0.17em;
-  }
-}
-
-/* A signature and three old paintings. Once the sword breaks he has
-   only his name. The player can wait or meet his hands. */
-#ui .boss.paperDuel b, #ui .boss.paperDuel .bossTitle i {
-  color: #20212a;
-  text-shadow: 0 1px 2px #fffdf3, 0 0 6px #fffdf3, 0 0 12px #f5f6f4;
-}
-#ui .boss.paperDuel .wardCue { color:#773211; }
-#ui .boss.paperDuel.openGuard .bossTitle i { color:#074d53; }
-#ui .boss.paperDuel .bladeTrack { background: #2721259e; }
-#ui .boss.paperDuel .bar, #ui .boss.paperDuel .bladeTrack { transition: opacity .55s ease; }
-#ui .boss.disarmed .bar, #ui .boss.disarmed .bladeTrack { opacity:0; }
-#ui .boss.disarmed b { color:#393333; letter-spacing:.55em; transition:letter-spacing 1s ease; }

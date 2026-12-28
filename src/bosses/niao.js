@@ -96,6 +96,10 @@ export class Niao extends Mid {
   }
 
   // 挑战: the hinges of the cage she is in have sprung
+  get guardDisplay() {
+    if (this.shuts && this.cage.loose) return { time: this.cage.left / this.cage.span };
+  }
+
   get guardCue() {
     if (!this.shuts) return this.G.answer;
     if (!this.cage.w) return '先避连招';
@@ -470,7 +474,7 @@ class Cage extends Rule {
   spring() {
     if (!this.w || !this.boss?.shuts || this.left > 0) return;
     const g = this.g;
-    this.left = this.g.challenge ? N.hard.show : N.hard.show + 0.45;
+    this.left = this.span = this.g.challenge ? N.hard.show : N.hard.show + 0.45;
     this.sprung = true;
     this.shook = 1;
     g.sfx('perfect');

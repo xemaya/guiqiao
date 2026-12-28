@@ -18,6 +18,9 @@ const resources = [
   'close/omens',
   'close/strikes',
   'close/wards',
+  'close/duel',
+  'close/seals',
+  'close/wards_ui',
   'far_mulberry',
   'far_jade',
   'far_ribs',
@@ -68,7 +71,7 @@ const result = await build({
         es.onLoad({ filter: /\.css$/ }, async ({ path }) => ({
           loader: 'text',
           contents: (await readFile(path, 'utf8')).replace(
-            /url\(assets\/art\/(yao|opening\/wing)\.webp\)/g,
+            /url\(assets\/art\/(yao|opening\/wing|close\/duel|close\/seals|close\/wards_ui)\.webp\)/g,
             (_, key) => 'url(data:image/webp;base64,' + files[key] + ')',
           ),
         }));

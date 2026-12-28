@@ -237,12 +237,13 @@ export class Game {
     if (this.mode !== 'play' || k === 'blur') return;
     // whoever is first to want it gets it: a spoken line, the room, the boss, the lesson, she
     if (k === 'ok' && w === 'pad') return; // on a pad that button is also the jump, and has been heard already
+    const sony = w === 'pad' && this.input.ps5;
     if (this.talk.reading) {
-      this.talk.putBack(k);
+      if (!sony || k === 'dash') this.talk.putBack(sony ? 'atk' : k);
       return;
     }
     if (this.talk.on) {
-      if (['jump', 'atk', 'dash', 'sheath', 'ok'].includes(k)) this.talk.press(k);
+      if (sony ? k === 'dash' : ['jump', 'atk', 'dash', 'sheath', 'ok'].includes(k)) this.talk.press(k);
       return;
     }
     if (this.scn?.insert?.timed && !this.player.ctl) {
@@ -261,7 +262,7 @@ export class Game {
     // L in the same cut has nothing left to sheath.
     if (this.seq && (k === 'sheath' || (k === 'jump' && !this.seq.done))) return;
     if (k === 'ult') this.combat.request();
-    if (['jump', 'atk', 'dash', 'sheath', 'drink'].includes(k)) this.player.press(k);
+    if (['jump', 'atk', 'dash', 'sheath', 'drink', 'guard', 'heavy'].includes(k)) this.player.press(k, sony);
   }
 
   // ---- what anybody on stage may ask for

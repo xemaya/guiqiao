@@ -79,7 +79,7 @@ const N = {
     through: 0.28,
     open: 3.15,
     worth: 1.9,
-    tell: { k: [['白光', ''], ['J'], '格开，袖子就裂'], big: '水袖是他的甲' },
+    tell: { k: [['白光', ''], ['guard'], '格开，袖子就裂'], big: '水袖是他的甲' },
   },
   gives: 0.62, // while he is wrapped, how often he comes with something that can cost him his silk
 };
@@ -89,7 +89,7 @@ const ACTS = [
   { answer: '格开白袖', tell: N.guard.tell },
   { answer: '斜穿长袖', tell: { big: '袖子绷直了', k: [['W'], '加左右，按', ['K'], '斜穿水袖，再按', ['L']] } },
   { answer: '辨认倒影', tell: { big: '看脚下', k: ['水里有倒影的才是真身'] } },
-  { answer: '格袖或返花', tell: { big: '那两重水袖', k: [['J'], '格白袖，或把花打回去'] } },
+  { answer: '格袖或返花', tell: { big: '那两重水袖', k: [['guard'], '格白袖，或把花打回去'] } },
 ];
 
 // In challenge each act has a lead-in and an answer. The actor keeps

@@ -57,8 +57,9 @@ export class Menu {
     const n = this.btns.length;
     if (!n) return true;
     // The circular button jumps in play but backs out of a PS5 menu.
-    const circle = w === 'pad' && this.g.input.ps5 && k === 'jump';
-    if (this.back && (k === 'pause' || circle || (k === 'dash' && w === 'pad' && !this.g.input.ps5))) {
+    const sony = w === 'pad' && this.g.input.ps5;
+    const circle = sony && k === 'jump';
+    if (this.back && (k === 'pause' || circle || (k === 'dash' && w === 'pad' && !sony))) {
       const back = this.back;
       this.close();
       back();
@@ -67,7 +68,7 @@ export class Menu {
     if (circle) return true;
     if (k === 'u' || k === 'l') this.choose((this.sel + n - 1) % n);
     if (k === 'd' || k === 'r') this.choose((this.sel + 1) % n);
-    if (k === 'ok' || k === 'atk' || (k === 'jump' && w !== 'u')) this.btns[this.sel].click();
+    if (sony ? k === 'dash' : k === 'ok' || k === 'atk' || (k === 'jump' && w !== 'u')) this.btns[this.sel].click();
     return true;
   }
 }

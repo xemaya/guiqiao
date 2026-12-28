@@ -1,24 +1,21 @@
 // Each full celadon interval pays for one ordinary crossing.
 import { vitals, vial, qiBrush, endAt } from './vitals.js';
-import { TUNE, isBroken } from './combat/tuning.js';
+import { TUNE } from './combat/tuning.js';
 import CSS from './ui.css';
 import OPENING from './opening/style.css';
-import { labels } from './controller.js';
+import { labels, hintKeys } from './controller.js';
 
-function guardCue(b, rule) {
-  if (b.guardCue) return b.guardCue;
-  if (!b.g?.challenge) return rule.answer;
-  return b.challengeCue || (b.challengeWindow === false ? '等破绽' : rule.answer);
-}
+import { bossMeter, showLife, showGuard } from './duel-meter.js';
+import GAUGES from './duel-meter.css';
 
 export class UI {
   constructor(g) {
     this.g = g;
     this.el = document.getElementById('ui');
     const st = document.createElement('style');
-    st.textContent = CSS + OPENING;
+    st.textContent = CSS + GAUGES + OPENING;
     document.head.append(st);
-    this.el.innerHTML = `${vitals}<div class="keys"></div><div class="combo"><b></b><span>斩</span></div><div class="hint"></div><div class="lesson"></div><div class="press"></div><div class="boss"><div class="bossTitle"><i class="wardName"></i><b></b><i class="wardCue"></i></div><div class="bar"><s></s><u></u><i class="banked"></i></div><div class="bladeTrack"><div class="bladeValue"></div><span></span></div></div><div class="pops"></div><div class="card"><section><div></div><p></p></section><blockquote></blockquote></div><div class="veil"></div><div class="nap"><img alt=""></div><div class="fin"></div><div class="title"></div><div class="stat"></div>`;
+    this.el.innerHTML = `${vitals}<div class="keys"></div><div class="combo"><b></b><span>斩</span></div><div class="hint"></div><div class="lesson"></div><div class="press"></div>${bossMeter}<div class="pops"></div><div class="card"><section><div></div><p></p></section><blockquote></blockquote></div><div class="veil"></div><div class="nap"><img alt=""></div><div class="fin"></div><div class="title"></div><div class="stat"></div>`;
     const q = (s) => this.el.querySelector(s);
     this.hp = q('.hp');
     this.lifeTrack = q('.lifeTrack');
@@ -52,6 +49,9 @@ export class UI {
     this.wardName = q('.wardName');
     this.wardCue = q('.wardCue');
     this.banked = q('.banked');
+    this.bossLife = q('.boss .bar');
+    this.turnMarks = q('.turnMarks');
+    this.seals = q('.seals');
     this.pops = q('.pops');
     this.card = q('.card');
     this.veil = q('.veil');
@@ -124,6 +124,7 @@ export class UI {
     const pad = labels(this.g.input);
     if (this.pad !== pad) {
       this.pad = pad;
+      this.dashes = this.lastMp = undefined;
       this.iconWidth = undefined;
       this.dashKey.textContent = pad?.K || 'K';
       this.drinkKey.textContent = pad?.H || 'H';
@@ -159,7 +160,7 @@ export class UI {
         this.free = free;
         this.dashes = n;
         this.breath.classList.toggle('dry', n === 0 && !free);
-        this.dashCount.textContent = free ? '免' : '×' + n;
+        this.dashCount.textContent = free ? '免' : pad?.K === '×' ? n + '次' : '×' + n;
         this.qiFull.style.transform = 'scaleX(' + (n * TUNE.dash) / p.maxMp + ')';
       }
       this.lastCapacity = p.maxMp;
@@ -187,49 +188,7 @@ export class UI {
       this.focus.setAttribute('aria-valuenow', value);
       this.focus.classList.toggle('ready', value >= 100);
     }
-    const b = this.g.bossFoe,
-      duel = b?.duelStatus;
-    const quiet = !!duel?.quiet;
-    if (this.lastExchange !== quiet) {
-      this.boss.classList.toggle('disarmed', quiet);
-      this.lastExchange = quiet;
-    }
-    if (this.paperDuel !== !!duel) {
-      this.boss.classList.toggle('paperDuel', !!duel);
-      this.paperDuel = !!duel;
-    }
-    if (b && !b.over && b.need) {
-      const down = isBroken(b),
-        rule = b.G?.school ? b.G : null;
-      const ratio = down ? b.stunT / (b.breakTime || 2.3) : rule ? b.left / rule.n : (duel?.ratio ?? b.poise / b.need);
-      this.bladeValue.style.transform = 'scaleX(' + Math.max(0, Math.min(1, ratio)) + ')';
-      this.blade.classList.toggle('broken', down);
-      const label = down ? (b.payoff && combat.hasHeavy ? '破刃　↓ ' + (pad?.J || 'J') : '破刃') : '';
-      if (this.bladeLabel.textContent !== (rule || duel ? '' : label))
-        this.bladeLabel.textContent = rule || duel ? '' : label;
-      const part = rule && !down ? rule.n : duel?.parts || 1;
-      if (this.split !== part) {
-        this.split = part;
-        this.blade.classList.toggle('divided', part > 1);
-        this.blade.style.setProperty('--section', 100 / part + '%');
-      }
-      const name = rule ? (down ? '破刃' : rule.school + '　' + Math.ceil(b.left) + ' / ' + rule.n) : duel?.name || '';
-      const instruction = rule
-        ? down
-          ? b.belly && b.gap === b.belly
-            ? '穿腹归鞘'
-            : b.payoff && combat.hasHeavy
-              ? '↓ J　蓄力'
-              : '追击'
-          : guardCue(b, rule)
-        : duel?.cue || '';
-      const cue = pad && instruction ? instruction.replace(/\b[JKLUHWSAD]\b/g, (k) => pad[k]) : instruction;
-      if (this.wardName.textContent !== name) this.wardName.textContent = name;
-      if (this.wardCue.textContent !== cue) this.wardCue.textContent = cue;
-      this.boss.classList.toggle('openGuard', !!(rule || duel) && down);
-      const v = rule ? Math.min(b.hp, b.banked) / b.maxHp : 0;
-      this.banked.style.transform = 'translateX(' + (b.hp / b.maxHp - 1) * 100 + '%) scaleX(' + v + ')';
-    }
+    showGuard(this, this.g.bossFoe, combat, pad);
   }
 
   // A knot or a weapon glint can pass under more than one stroke. Fade
@@ -333,13 +292,16 @@ export class UI {
     this.hint.classList.toggle('besideSpeech', !!h?.besideSpeech);
     if (h) {
       let s = '';
-      for (const q of h.k)
+      for (const q of (pad?.guard && h.ps5) || h.k)
         s += Array.isArray(q)
           ? q.length === 2 && q[1] === ''
             ? `<span class="cue${q[0] === '红光' ? ' red' : q[0] === '白光' ? ' white' : ''}">${q[0]}</span>`
-            : q.map((k) => `<kbd>${pad ? pad[k] || k : k}</kbd>`).join('')
+            : hintKeys(q, pad)
+                .map((k) => `<kbd>${k}</kbd>`)
+                .join('')
           : `<i>${q}</i>`;
-      this.hint.innerHTML = (h.big ? `<div class="big">${h.big}</div>` : '') + `<div class="row">${s}</div>`;
+      const big = (pad?.guard && h.ps5Big) || h.big;
+      this.hint.innerHTML = (big ? `<div class="big">${big}</div>` : '') + `<div class="row">${s}</div>`;
     }
   }
 
@@ -372,20 +334,7 @@ export class UI {
 
   // cells: into how many the bar is parted, for whoever is counted and not worn down
   bossBar(name, v, cells = 0) {
-    const on = name !== null;
-    this.boss.classList.toggle('on', on);
-    this.boss.style.setProperty('--cells', cells || 1);
-    this.boss.classList.toggle('cells', !!cells);
-    this.hint.style.bottom = on ? 'max(13.5vh, 4.6vh + 54px)' : '';
-    if (on) {
-      if (this.bn !== name) {
-        this.bn = name;
-        this.boss.querySelector('b').textContent = name;
-      }
-      const t = `scaleX(${Math.max(0, v)})`;
-      this.boss.querySelector('u').style.transform = t;
-      this.boss.querySelector('s').style.transform = t;
-    }
+    showLife(this, name, v, cells);
   }
 
   // big brush words

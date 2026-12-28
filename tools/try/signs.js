@@ -1,6 +1,7 @@
 // What reaches where, and how long until it does: drawn over the picture on a sheet of its own, so that the game paints exactly what it always paints.
 //   白 a ring    红 two strokes    弹 a hollow ring with a dot    地 a bar on the ground        every one of them closes until the blow lands
 //   her outline and theirs are the ones that count: they touch, she is hit
+import { labels } from '../../src/controller.js';
 import { Fall, Burst, Moth, Sent, Ring } from '../../src/hazards.js';
 
 const INK = { 白: '#fff3cf', 红: '#ff4326', 弹: '#8fe9ff', 地: '#ffa03a' },
@@ -379,7 +380,12 @@ export class Signs {
       x.fillText(s, 0, y);
     };
     say(left.toFixed(2), 40 + (sign === '地' ? 0 : 14), 15);
-    if (name) say(`${name}　${sign}·${DO[sign] || ''}`, -r - 12, 17);
+    if (name) {
+      const pad = labels(this.g.input);
+      let cue = DO[sign] || '';
+      if (pad) cue = cue.replace('J', pad.guard || pad.J).replace('K', pad.K);
+      say(`${name}　${sign}·${cue}`, -r - 12, 17);
+    }
     x.restore();
   }
 }

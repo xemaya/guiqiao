@@ -277,9 +277,16 @@ export class Flow {
       U = pad?.U || 'U';
     return [
       '生命 ' + Math.ceil(p.hp) + ' / ' + p.maxHp + '　气 ' + Math.floor(p.mp) + ' / ' + p.maxMp,
-      K + ' 穿行耗一格　迎红退气　白光按 ' + J + ' 格挡回气',
-      (g.challenge ? '挑战　等收招再破刃' : J + ' 四连破刃') + '　' + L + ' 归鞘断痕',
-      combat.hasHeavy ? '地面 ↓ + ' + J + ' 蓄力重击　破刃后蓄满追击' : '',
+      K + ' 穿行耗一格　迎红退气　白光按 ' + (pad?.guard || J) + ' 格挡回气',
+      (g.challenge ? (pad?.guard ? J + ' 斩击　' : '') + '挑战　等收招再破刃' : J + ' 四连破刃') +
+        '　' +
+        L +
+        ' 归鞘断痕',
+      pad?.heavy
+        ? (combat.hasHeavy ? pad.heavy + ' 重击，单按蓄满　' : '') + '空中 ' + pad.heavy + ' 落斩'
+        : combat.hasHeavy
+          ? '地面 ↓ + ' + J + ' 蓄力重击　破刃后蓄满追击'
+          : '',
       combat.hasButterfly ? U + ' 化蝶　按一次连穿三次，自动归鞘' : '',
       pad ? pad.Space + ' 跳跃　' + pad.H + ' 喝药　' + pad.accept + ' 确认　' + pad.back + ' 返回' : '',
     ]

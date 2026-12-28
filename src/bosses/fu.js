@@ -57,7 +57,7 @@ const GOLD = [1, 0.76, 0.34, 1],
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const TELL = [
   { k: [['K'], '穿过干水脉', ['L'], '归鞘，再站到湿泥后头'], big: '引他过来' },
-  { k: [['J'], '吸气的时候，把泡打进他嘴里'], big: '他渴' },
+  { k: [['guard'], '吸气的时候，把泡打进他嘴里'], big: '他渴' },
 ];
 
 export class Fu extends Keeper {

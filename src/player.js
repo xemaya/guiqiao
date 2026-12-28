@@ -189,6 +189,8 @@ export class Player {
       holdT: 0,
       holdLock: false,
       freshAttack: 0,
+      slashOnly: false,
+      lastGuard: 9,
       replyTo: null,
       replyT: 0,
       path: null,
@@ -258,7 +260,7 @@ export class Player {
     return this.inv > 0 || this.st === 'dash' || this.st === 'sheath' || this.dead;
   }
 
-  press(k) {
+  press(k, slashOnly = false) {
     if (k === 'jump') this.jumpHeld = 0;
     // Two distinct taps can fall inside the second cut's hitstop. Remember
     // that fourth J just long enough to recognise JJJJL. Auto-repeat never
@@ -267,6 +269,10 @@ export class Player {
     this.buf[k] = k === 'drink' ? 0.45 : T.buffer;
     if (k === 'atk') {
       this.freshAttack = T.buffer;
+      this.slashOnly = slashOnly;
+      // The pad's slash may still be buffered when the player switches
+      // devices. Its ability to turn a blade belongs to this press.
+      if (slashOnly) return;
       // Time a deliberate answer from the physical press, not from the
       // end of the previous cut. Held auto-repeat doesn't go through press.
       for (const [source, flash] of this.g.combat.tells) {
@@ -307,6 +313,7 @@ export class Player {
     this.turnT -= dt;
     this.drop -= dt;
     this.lastCut += dt;
+    this.lastGuard += dt;
     this.runT = (this.runT || 0) - dt;
     if (this.inv <= 0) this.hurtFlag = false;
     if (this.heal > 0 && !this.dead) {
@@ -372,7 +379,10 @@ export class Player {
     }
     this.holdT = inp.atk && this.ctl ? (this.holdT || 0) + dt : 0;
     if (!inp.atk) this.holdLock = false;
-    if (this.holdT > 0.2 && !this.holdLock && !(this.buf.atk > 0)) this.buf.atk = 0.02; // holding J keeps cutting
+    if (this.holdT > 0.2 && !this.holdLock && !(this.buf.atk > 0)) {
+      this.buf.atk = 0.02;
+      this.slashOnly = !!(inp.ps5 && inp.pad?.atk && !inp.h?.atk);
+    }
     // ---- choices, in order of urgency: dash and sheath cancel anything
     if (this.took('dash')) {
       if (this.startDash(ax, ay)) {
@@ -400,10 +410,20 @@ export class Player {
         this.emptySheath();
       }
     }
+    // A timed guard can interrupt an ordinary combo or a wind-up, but
+    // not an already committed heavy, a drink, or a descending strike.
+    if (
+      this.ctl &&
+      this.buf.guard > 0 &&
+      (!this.atk || this.atk.slashOnly || this.atk.charging || this.t >= this.atk.end)
+    ) {
+      this.buf.guard = 0;
+      if (this.lastGuard >= T.parry + TUNE.follow) this.guard(ax);
+    }
     if (this.atk?.charging) {
       this.vx = damp(this.vx, 0, 20, dt);
       if (!this.ctl || !this.ground) this.to(this.ground ? 'idle' : 'air');
-      else if (this.t >= TUNE.chargeFull || (this.t >= TUNE.chargeMin && !inp.atk)) this.heavy();
+      else if (this.t >= TUNE.chargeFull || (!this.atk.auto && this.t >= TUNE.chargeMin && !inp.atk)) this.heavy();
       else {
         this.rig.hot = 0.3 + (1.2 * this.t) / TUNE.chargeFull;
         this.physics(dt, 0);
@@ -424,6 +444,15 @@ export class Player {
       }
     }
     if (this.buf.jump > 0 && inp.jump) this.jumpHeld += dt;
+    if (this.ctl && this.buf.heavy > 0 && (!this.atk || this.t >= this.atk.next)) {
+      this.buf.heavy = 0;
+      if (!this.ground || g.combat.hasHeavy) {
+        if (ax) this.f = sign(ax);
+        else if (this.backCut()) this.f *= -1;
+        if (this.ground) this.beginCharge(true);
+        else this.plunge();
+      }
+    }
     if (this.buf.atk > 0) this.attack(ax, ay);
     if (this.buf.drink > 0 && this.ctl && (!this.atk || (!this.atk.sip && !this.atk.plunge && this.t > this.atk.t1)))
       this.drink();
@@ -432,6 +461,9 @@ export class Player {
       const a = this.atk;
       if (a.charging) {
         this.vx = damp(this.vx, 0, 20, dt);
+      } else if (a.guard) {
+        this.vx = damp(this.vx, 0, 18, dt);
+        if (this.t >= a.end) this.to(this.ground ? 'idle' : 'air');
       } else if (this.st === 'plunge') {
         this.vx = damp(this.vx, 0, 10, dt);
         if (this.t > 0.11) this.vy = -1900;
@@ -843,12 +875,32 @@ export class Player {
     this.syncWings();
   }
 
-  // S + a fresh J winds up. Holding J through a chain never fabricates a heavy.
-  beginCharge() {
+  // R1 has a stance and a timed response, never a damage box. Its
+  // precision depends on spacing of guard taps, not the last square hit.
+  guard(ax) {
+    if (ax) this.f = sign(ax);
+    else if (this.backCut()) this.f *= -1;
+    this.buf.atk = this.buf.fourth = this.buf.heavy = this.freshAttack = 0;
+    this.replyTo = null;
+    this.to('guard');
+    this.fine = this.lastGuard > T.fine;
+    this.lastGuard = 0;
+    this.atk = { guard: true, t0: 0, t1: T.parry, next: T.parry, end: T.parry + TUNE.follow };
+    this.rig.play('guard', MOVES.guard);
+  }
+
+  get turningBlade() {
+    const a = this.atk;
+    return !!(a && (a.guard ? this.t < T.parry : a.hits && !a.committed && !a.slashOnly));
+  }
+
+  // S + J follows the held key. A single heavy button commits to the
+  // same wind-up and release, without tying the move to the slash key.
+  beginCharge(auto = false) {
     this.buf.atk = this.freshAttack = this.combo = this.comboT = 0;
     this.holdLock = true;
     this.to('charge');
-    this.atk = { charging: true, t0: 9, t1: 9, next: 9, end: 9 };
+    this.atk = { charging: true, auto, t0: 9, t1: 9, next: 9, end: 9 };
     this.rig.play('charge', MOVES.charge);
   }
 
@@ -889,12 +941,22 @@ export class Player {
     return behind;
   }
 
+  plunge() {
+    this.buf.atk = 0;
+    this.to('plunge');
+    this.atk = { plunge: 1, t0: 0, t1: 9, next: 0.3, end: 9 };
+    this.vy = 320;
+    this.rig.play('plunge', MOVES.plunge);
+    this.g.sfx('swing', 2);
+  }
+
   // ---- 斩
   attack(ax, ay) {
     if (this.atk && this.t < this.atk.next) return;
     if (!this.ctl) return;
     let n;
     const fresh = this.freshAttack > 0;
+    if (this.slashOnly && ay < 0) ay = 0;
     if (ax) this.f = sign(ax);
     else if (!ay && fresh && this.backCut()) this.f *= -1;
     if (this.ground && ay < -0.5 && fresh && this.g.combat.hasHeavy) {
@@ -903,15 +965,7 @@ export class Player {
     }
     this.freshAttack = 0;
     if (!this.ground) {
-      if (ay < -0.5) {
-        this.buf.atk = 0;
-        this.to('plunge');
-        this.atk = { plunge: 1, t0: 0, t1: 9, next: 0.3, end: 9 };
-        this.vy = 320;
-        this.rig.play('plunge', MOVES.plunge);
-        this.g.sfx('swing', 2);
-        return;
-      }
+      if (ay < -0.5) return this.plunge();
       if (this.airAtk <= 0) return;
       this.airAtk--;
       if (ay > 0.5 && this.airUp) {
@@ -930,9 +984,9 @@ export class Player {
     const a = HIT[n],
       linked = !this.g.lesson && !(this.g.bossFoe && this.g.tries >= EASE.steady) && (!fresh || !!this.atk?.hits);
     this.to('atk');
-    this.atk = { ...a, n, linked, hits: new Set() };
+    this.atk = { ...a, n, linked, slashOnly: this.slashOnly, hits: new Set() };
     this.comboT = a.end + 0.34;
-    this.fine = fresh && this.lastCut > T.fine;
+    this.fine = !this.slashOnly && fresh && this.lastCut > T.fine;
     this.lastCut = 0;
     this.rig.play(n, MOVES[n]);
     if (a.air) {
@@ -1033,6 +1087,11 @@ export class Player {
       }) === false
     )
       return;
+    // One pulse per triangle impact, including a plunge through a crowd.
+    if (g.input?.ps5 && (isChargedStrike(a) || a.n === 'slam') && !a.felt) {
+      a.felt = true;
+      g.input.haptics?.play('strike');
+    }
     // A light cut glancing off a guard shouldn't repeatedly freeze the
     // wind-up. Keep full weight on finishers and real openings.
     const glanced = e.G?.school && e.st === 'fight' && !a.heavy && !a.committed;
@@ -1099,9 +1158,7 @@ export class Player {
     // 格: a cut thrown in time turns a white blade. Red ones do not care.
     if (
       !red &&
-      this.atk &&
-      this.atk.hits &&
-      !this.atk.committed &&
+      this.turningBlade &&
       (reply || (this.t < T.parry && (!this.atk.linked || (this.t >= this.atk.t0 && this.t < this.atk.t1)))) &&
       !this.safe &&
       (Math.sign(-dir) === this.f || this.atk.both || !this.ground || src?.act?.fromBelow)

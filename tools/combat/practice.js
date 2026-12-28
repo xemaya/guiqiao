@@ -191,29 +191,27 @@ class Practice extends Game {
       pad = padKeys(this.input);
     this.caps = keys;
     const guide = rooms[this.current][1];
-    $('#instruction').textContent = keys ? guide.replace(/\b[JKLUH]\b/g, (k) => keys[k]) : guide;
+    const solo = keys?.guard;
+    const answer =
+      solo &&
+      {
+        1: '面向来刀，白锋一亮单按 R1 格挡。',
+        3: '箭头出现空心圈，等它靠近再按 R1 弹回。',
+        4: '穿过金缝，按 L2 归鞘。破刃后单按 △ 蓄力追击。',
+      }[this.current];
+    $('#instruction').textContent = answer || (keys ? guide.replace(/\b[JKLUH]\b/g, (k) => keys[k]) : guide);
     const list = keys
-      ? ['↔', keys.Space, keys.J, '↓ ' + keys.J, keys.K, keys.L, keys.H, keys.U]
+      ? ['↔', keys.Space, keys.J, keys.heavy || '↓ ' + keys.J, keys.K, keys.L, keys.H, keys.U]
       : ['A D', 'W', 'J', '↓ J', 'K', 'L', 'H', 'U'];
-    this.deck.querySelector('footer').innerHTML = ['移动', '跳', '斩与格', '蓄力', '穿', '归鞘', '药', '化蝶']
-      .map((s, i) => '<kbd>' + list[i] + '</kbd>' + s)
-      .join(' ');
+    const actions = ['移动', '跳', solo ? '斩' : '斩与格', '蓄力', '穿', '归鞘', '药', '化蝶'];
+    if (solo) {
+      actions.splice(3, 0, '格');
+      list.splice(3, 0, solo);
+    }
+    this.deck.querySelector('footer').innerHTML = actions.map((s, i) => '<kbd>' + list[i] + '</kbd>' + s).join(' ');
     $('#sheet p').innerHTML =
-      '白光用斩　红光迎穿　空心圈斩回<br>' +
-      pad.name +
-      '　' +
-      pad.Space +
-      ' 跳　' +
-      pad.J +
-      ' 斩　' +
-      pad.K +
-      ' 穿　' +
-      pad.L +
-      ' 归鞘　↓ + ' +
-      pad.J +
-      ' 蓄力　' +
-      pad.U +
-      ' 化蝶';
+      (pad.guard ? '白光格挡　红光迎穿　空心圈弹回<br>' : '白光用斩　红光迎穿　空心圈斩回<br>') +
+      `${pad.name}　${pad.Space} 跳　${pad.J} 斩　${pad.guard ? pad.guard + ' 格　' : ''}${pad.K} 穿　${pad.L} 归鞘　${pad.heavy || '↓ + ' + pad.J} 蓄力　${pad.U} 化蝶`;
   }
 
   enemy() {
@@ -235,10 +233,10 @@ class Practice extends Game {
       return;
     }
     if (this.mode === 'pause') {
-      if (['pause', 'ok', 'jump', 'atk'].includes(k)) this.resume();
+      if (['pause', 'ok', 'jump', 'atk'].includes(k) || (w === 'pad' && this.input.ps5 && k === 'dash')) this.resume();
       return;
     }
-    if (['ult', 'dash', 'atk', 'sheath', 'jump'].includes(k)) this.waitForU = false;
+    if (['ult', 'dash', 'atk', 'sheath', 'jump', 'guard', 'heavy'].includes(k)) this.waitForU = false;
     if (k === 'pause' || k === 'blur') {
       this.stopRoom('歇');
       return;

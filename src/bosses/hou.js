@@ -45,7 +45,7 @@ const N = {
   yin: { wind: 1.0, d: 17, r: 136, stays: 4, top: 128 },
   fu: { wind: 0.6, d: 12 },
 };
-const TELL = { k: ['飞诏到身前，单按', ['J'], '打回去'], big: '还他三张诏书' },
+const TELL = { k: ['飞诏到身前，单按', ['guard'], '打回去'], big: '还他三张诏书' },
   GILT = hex(0xe8b84c),
   PAPER = hex(0xf0cf78),
   SEAL = hex(0xc22a1c),

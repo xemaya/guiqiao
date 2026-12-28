@@ -126,7 +126,7 @@ const FOLD_CUT = { k: [['L'], '归鞘'] };
 const SCENES = ['tai', 'deng', 'yun'],
   BY = { tai: ['yu', 'sha'], deng: ['sha', 'cheng'], yun: ['cheng', 'yu'] }, // what goes by before it
   TELL = {
-    tai: { k: [['白光', ''], ['J'], '格开，袖子就裂'], big: '你见过这一幕' },
+    tai: { k: [['白光', ''], ['guard'], '格开，袖子就裂'], big: '你见过这一幕' },
     deng: { k: ['等红路连稳，', ['W', 'K'], '从交点往上穿'], big: '你见过这一幕' },
     yun: { k: [['K'], '斜着穿过去', ['L'], '归鞘'], big: '你见过这一幕' },
   },
@@ -326,7 +326,12 @@ export class Hui extends Self {
         { tai: '格袖', deng: this.torn >= 2 ? '' : this.roads.length ? '穿过交点' : '等红路连稳', yun: '穿弦归鞘' }[
           this.scene
         ] || answer;
-      return { name, cue, parts: 3, ratio: (3 - this.broken.size) / 3 };
+      return {
+        name, cue, parts: 3, ratio: (3 - this.broken.size) / 3,
+        motifs: ['水袖', '莲灯', '银弦'],
+        values: SCENES.map((scene) => (this.broken.has(scene) ? 0 : 1)),
+        active: SCENES.indexOf(this.scene),
+      };
     }
     return { name: '', cue: answer };
   }
@@ -911,7 +916,7 @@ export class Hui extends Self {
     g.cam.look = [(p.x + this.x) / 2, 0.9];
     while (!B.go && g.t - B.t0 < N.bind && g.t >= B.t0) {
       g.slow = 0.08;
-      g.hintNow = g.t - B.t0 > 0.35 ? { k: [['J']] } : null;
+      g.hintNow = g.t - B.t0 > 0.35 ? { k: [['guard']] } : null;
       g.cam.tz = 1.14;
       yield 0.008;
     }
@@ -943,7 +948,8 @@ export class Hui extends Self {
   key(k) {
     if (this.approaching) return true;
     if (this.bind) {
-      if (k === 'atk' && this.g.t - this.bind.t0 > 0.25) this.bind.go = 1;
+      const parry = this.g.input.device === 'pad' && this.g.input.ps5 ? 'guard' : 'atk';
+      if (k === parry && this.g.t - this.bind.t0 > 0.25) this.bind.go = 1;
       return true;
     }
     if (this.over || this.phase > 2) {

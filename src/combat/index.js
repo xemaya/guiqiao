@@ -199,6 +199,7 @@ export class Combat {
   reflect(shot) {
     if (this.reflectionClock <= 0) {
       this.reflectionClock = 0.26;
+      if (this.g.player.atk?.guard) this.g.input?.haptics?.play('parry');
       grant(this.g.player, T.reflect);
       this.charge('reflect');
       this.g.popAt(shot.x, shot.y + 66, '返', { size: 6, life: 420, color: '#fff3cb', glow: '0 0 8px #442a1c' });

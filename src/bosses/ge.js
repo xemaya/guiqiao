@@ -33,7 +33,7 @@ const N = {
 const TURN = 0.4, // so long before the thrust his direction is settled
   PLATE = { heng: 'white', ci: 'red' },
   TELL = {
-    heng: { k: [['白光', ''], ['J'], '格开，掉一片甲'], big: '先等他出手' },
+    heng: { k: [['白光', ''], ['guard'], '格开，掉一片甲'], big: '先等他出手' },
     ci: { k: [['红光', ''], ['K'], '迎着穿，掉另一片'], big: '这一下格不住' },
     open: { k: [['K'], '穿过胸口的金缝', ['L'], '归鞘'], big: '甲都掉了' },
   };
@@ -65,6 +65,16 @@ export class Ge extends Mid {
     // Leave him kneeling after the last seam. The introductory full-armor
     // pose would otherwise put the detached plates back during his dialogue.
     super.to_(this.over && pose === 'sleep' ? 'hurt' : pose, mod, speed);
+  }
+
+  get guardDisplay() {
+    const { white, red } = this.plates;
+    return {
+      name: this.open ? '破甲' : '残甲',
+      values: [white, red],
+      colors: ['ivory', 'vermilion'],
+      cue: this.open ? this.gap ? '穿缝归鞘' : '追击' : white && red ? '格白　穿红' : white ? '格开白光' : '迎红穿',
+    };
   }
 
   get gap() {

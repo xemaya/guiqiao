@@ -169,9 +169,7 @@ export class Moth {
       }
     } else {
       if (
-        p.atk &&
-        p.atk.hits &&
-        !p.atk.committed &&
+        p.turningBlade &&
         p.t < p.atk.t1 + 0.05 &&
         hyp(this.x - p.x - p.f * 44, this.y - p.cy) < 118
       ) {

@@ -40,7 +40,7 @@ const N = {
     hand: 0.4,
     open: 3,
     worth: 1.7,
-    tell: { k: [['音环到身前', ''], ['J'], '打回去，鼓就破一层'], big: '等它走到，再出刀' },
+    tell: { k: [['音环到身前', ''], ['guard'], '打回去，鼓就破一层'], big: '等它走到，再出刀', ps5Big: '等音环到身前' },
   },
 };
 
@@ -64,7 +64,7 @@ export class Lei extends Mid {
     if (g.challenge)
       this.G = {
         ...N.guard,
-        tell: { big: '先避落点，再格横槌', k: ['等音环近身，单按', ['J'], '打回去'] },
+        tell: { big: '先避落点，再格横槌', k: ['等音环近身，单按', ['guard'], '打回去'] },
       };
     this.rig.clean = true;
     this.beat = g.challenge ? 0 : 3; // beats since the last great stroke, with the part of the one that is running. The first round is a short one

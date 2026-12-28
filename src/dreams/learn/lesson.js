@@ -189,6 +189,11 @@ const LESSONS = [
     name: '格',
     keys: [['J'], '白锋亮起，银弧收拢时按斩'],
     line: '面向来刀。格挡回气，空心圈里的箭可以斩回去',
+    pad: (pad) =>
+      pad.guard && {
+        keys: [[pad.guard], '银弧收拢，白锋亮起时格挡'],
+        line: '面向来刀，按一下就松开。格挡回气，也能把空心圈里的箭弹回去',
+      },
     want: 'parry',
     teacher: ['spear', 6260, 'thrust'],
     need: 2,
@@ -275,7 +280,7 @@ export class Learn {
     const { ui, input } = this.g;
     ui.press(k); // red for K, whatever that key is called on a pad
     const pad = labels(input);
-    if (pad) ui.prs.querySelector('kbd').textContent = pad[k];
+    if (pad) ui.prs.querySelector('kbd').textContent = k === 'J' && pad.guard ? pad.guard : pad[k];
   }
 
   // whoever is still asleep stays where he is
@@ -369,7 +374,8 @@ export class Learn {
       this.frozen = w;
       p.f = sign(src.x - p.x) || p.f;
       p.to('idle');
-      p.buf.atk = p.buf.dash = 0;
+      p.buf.guard = p.buf.heavy = p.buf.atk = p.buf.dash = 0;
+      p.lastGuard = 9;
       if (w === 'pass') p.mp = Math.max(p.mp, TUNE.dash);
       this.g.sfx('glint');
       // This frame can be held for a long time. Keep the weapon itself legible.
@@ -387,7 +393,8 @@ export class Learn {
       return true;
     }
     if (!this.frozen) return false;
-    if (k !== (this.frozen === 'parry' ? 'atk' : 'dash')) return true;
+    const parry = labels(this.g.input)?.guard ? 'guard' : 'atk';
+    if (k !== (this.frozen === 'parry' ? parry : 'dash')) return true;
     this.frozen = null;
     this.miss = 0;
     this.g.ts = 1;

@@ -99,9 +99,7 @@ export class Bubble {
     if (this.t > this.life + this.wait) return this.pop(g);
     // her blade
     if (
-      p.atk &&
-      p.atk.hits &&
-      !p.atk.committed &&
+      p.turningBlade &&
       p.t < p.atk.t1 + 0.05 &&
       hyp(this.x - p.x - p.f * 44, this.y - p.cy) < 92 + this.r
     ) {

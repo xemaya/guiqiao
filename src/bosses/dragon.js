@@ -555,6 +555,10 @@ export class Dragon extends Keeper {
     return !!this.window && this.window.left > 0 && this.st === 'fight' && !this.over;
   }
 
+  get guardDisplay() {
+    if (this.challengeWindow) return { time: this.window.left / this.window.duration };
+  }
+
   get guardCue() {
     if (this.window?.caught) return '归鞘';
     if (this.challengeWindow) return this.phase === 3 ? '斜穿银弦' : '斜穿线结';

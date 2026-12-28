@@ -19,7 +19,7 @@ export const spans = (s, gap = 0.055, d0 = 0) => {
 const PACE = { zhu: 0.045, yin: 0.085, qin: 0.065, fei: 0.026, chen: 0.12 };
 const TURN = '<kbd>J</kbd> 往下　<kbd>Enter</kbd> 跳过',
   SKIP = '<kbd>Enter</kbd> 跳过',
-  putKey = (pad) => '<div class="put"><kbd>' + (pad?.J || 'J') + '</kbd> 收起</div>',
+  advance = (pad) => (pad?.guard ? pad.accept : pad?.J || 'J'),
   HELD = 0.35; // the blow that found the slip must not put it back as well
 
 export class Talk {
@@ -218,7 +218,7 @@ export class Talk {
   prompts(skipOnly) {
     this.pad = labels(this.g.input);
     const skip = this.pad ? '<kbd>' + this.pad.skip + '</kbd> 跳过' : SKIP;
-    this.turn.innerHTML = skipOnly ? skip : this.pad ? '<kbd>' + this.pad.J + '</kbd> 往下　' + skip : TURN;
+    this.turn.innerHTML = skipOnly ? skip : this.pad ? '<kbd>' + advance(this.pad) + '</kbd> 往下　' + skip : TURN;
   }
 
   update(real) {
@@ -239,7 +239,8 @@ export class Talk {
 
   // an old slip. It is held up as soon as nobody is in the way; then everything stands still until she puts it back (J)
   slip(s) {
-    this.bam.innerHTML = `<div class="leaf">${strips(s)}</div>${putKey(labels(this.g.input))}`;
+    this.readPad = labels(this.g.input);
+    this.bam.innerHTML = `<div class="leaf">${strips(s)}</div><div class="put"><kbd>${advance(this.readPad)}</kbd> 收起</div>`;
     this.waits = !this.g.fast || this.g.slowTalk;
     this.reading = false;
   }
@@ -254,6 +255,10 @@ export class Talk {
       this.bam.classList.add('on');
       this.box.classList.add('aside');
       this.turn.classList.add('aside');
+    }
+    if (this.reading && this.readPad !== labels(this.g.input)) {
+      this.readPad = labels(this.g.input);
+      this.bam.querySelector('.put kbd').textContent = advance(this.readPad);
     }
     return this.reading;
   }

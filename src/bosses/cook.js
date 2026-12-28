@@ -154,6 +154,10 @@ export class Cook extends Keeper {
     return !this.over && !this.parting && !this.open && this.vis > 0;
   }
 
+  get guardDisplay() {
+    if (this.challengeWindow && this.showTime) return { time: this.vis / this.showTime };
+  }
+
   get guardCue() {
     return this.challengeCue || '等收招';
   }
@@ -261,6 +265,7 @@ export class Cook extends Keeper {
       this.vis += 0.26;
       this.g.sfx('wipe');
     }
+    this.showTime = this.vis;
     this.thread = null;
     this.g.sfx('qing', 3);
     if (this.left === 1 && !this.toldSlant) {
@@ -545,7 +550,7 @@ export class Cook extends Keeper {
         g.after(4.6, () => (g.hintNow = null));
       } else if (this.toldStone === 1) {
         this.toldStone = 2;
-        g.hintNow = { k: [['S', 'J'], '按住，压满，朝他推倒'], big: '重的推得动石头' };
+        g.hintNow = { k: [['S', 'J'], '按住，压满，朝他推倒'], ps5: [['heavy'], '单按，朝他推倒'], big: '重的推得动石头' };
         g.after(4.6, () => (g.hintNow = null));
       }
     }

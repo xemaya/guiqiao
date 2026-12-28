@@ -60,11 +60,11 @@ const N = {
 };
 // where each nail sits, from the middle of him; m: what that hole does; ask: after two failures, what the chapter it comes from said about it
 const HOLES = [
-  { k: '左耳', m: 'huan', x: -300, y: 178, ask: { k: [['音环到身前', ''], ['J'], '打回去'], big: '等它走到，再出刀' } },
-  { k: '右耳', m: 'bi', x: 300, y: 178, ask: { k: [['J'], '轻三下', ['S', 'J'], '按住，压满'], big: '刀痕挂不住玉' } },
+  { k: '左耳', m: 'huan', x: -300, y: 178, ask: { k: [['音环到身前', ''], ['guard'], '打回去'], big: '等它走到，再出刀', ps5Big: '等音环到身前' } },
+  { k: '右耳', m: 'bi', x: 300, y: 178, ask: { k: [['J'], '轻三下', ['S', 'J'], '按住，压满'], ps5: [['J'], '轻三下', ['heavy'], '单按蓄满'], big: '刀痕挂不住玉' } },
   { k: '左鼻', m: 'xi', x: -52, y: 138, ask: { k: [['红光', ''], '站到钉子前头，引它喷，再让开'], big: '引它过来' } },
   { k: '右鼻', m: 'lang', x: 52, y: 138, ask: { k: [['K', 'K'], '迎着两道浪'], big: '穿过去，再穿回来' } },
-  { k: '左目', m: 'zhao', x: -138, y: 172, ask: { k: [['J'], '格开，再照着水里的钉子穿'], big: '看水里' } },
+  { k: '左目', m: 'zhao', x: -138, y: 172, ask: { k: [['guard'], '格开，再照着水里的钉子穿'], big: '看水里' } },
   {
     k: '右目',
     m: 'shi',
@@ -74,7 +74,7 @@ const HOLES = [
   },
   { k: '口', m: 'xiao', x: 0, y: 72, up: 402, ask: { k: [['W'], '站进风里，上去了再', ['K']], big: '借它这口气' } },
 ];
-const TELL = { k: [['J'], '先答它这一招，再', ['K'], '顺着钉上的金缝'], big: '它疼' },
+const TELL = { k: [['J'], '先答它这一招，再', ['K'], '顺着钉上的金缝'], ps5: ['先答它这一招，再', ['K'], '顺着钉上的金缝'], big: '它疼' },
   ALONG = { k: [['K'], '顺着钉上的金缝穿'], big: '敲不出来' },
   ENOUGH = { k: ['看哪个窍亮，先答那一窍'], big: '别砍它' },
   HOME = { k: [['L'], '归鞘'] },
@@ -221,6 +221,18 @@ export class Dun extends Keeper {
 
   get aside() {
     return 2; // roads go where the nails are, not where he is
+  }
+
+  get guardDisplay() {
+    if (this.loose) return { quiet: true };
+    const q = this.lit;
+    return {
+      name: '窍钉',
+      values: this.nails.map((n) => n.done ? 0 : 1),
+      active: q?.i,
+      cue: q ? '穿过金钉' : this.parting ? (this.g.player.seams.some(s => s.gap?.src === this) ? '归鞘' : '顺缝穿') : '看亮处',
+      time: q && q.lit / this.given(this.hard ? N.hard.shine : N.shine),
+    };
   }
 
   get marks_() {

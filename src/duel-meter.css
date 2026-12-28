@@ -1,0 +1,244 @@
+/* 一抹朱砂，金云为守。A single ink impression stays put under the cut,
+   even at the last sliver of life. Each row in duel.webp is a full brush. */
+#ui {
+  --du: clamp(.72px, min(.086vw, .139vh), 1.62px);
+  --duBase: max(1.6vh, env(safe-area-inset-bottom), 5px);
+  --aboveBoss: calc(var(--duBase) + 87 * var(--du));
+}
+#ui .boss {
+  --brush: url(assets/art/close/duel.webp);
+  --metal: url(assets/art/close/seals.webp);
+  --coins: url(assets/art/close/wards_ui.webp);
+  position: absolute;
+  bottom: var(--duBase);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(68vw, calc(755 * var(--du)));
+  opacity: 0;
+  transition: opacity .4s;
+  isolation: isolate;
+  pointer-events: none;
+  text-align: center;
+  font-size: calc(16 * var(--du));
+  color: #fff9e4;
+  text-shadow: 0 1px 2px #0e0a07, 0 0 5px #110e0c, 0 1px 11px #150e09;
+}
+#ui .boss.on { opacity:1; }
+#ui .boss::before {
+  content:'';
+  position:absolute;
+  z-index:-1;
+  inset:-24% -12% -30%;
+  background: radial-gradient(ellipse closest-side, #0c121acc, #0c121a66 62%, transparent);
+}
+#ui .bossTitle {
+  display:grid;
+  grid-template-columns:1fr auto 1fr;
+  align-items:center;
+  margin:0 5% -.25em;
+  gap:.4em;
+}
+#ui .bossTitle b {
+  font:400 1.62em/1.14 MSZ, 'Kaiti SC', KaiTi, serif;
+  letter-spacing:.19em;
+  padding-left:.19em;
+  white-space:nowrap;
+}
+#ui .bossTitle i {
+  font: 500 1em/1.35 'Kaiti SC', KaiTi, serif;
+  color:#ffe4aa;
+  white-space:nowrap;
+}
+#ui .wardName { text-align:left; }
+#ui .wardCue { text-align:right; }
+#ui .boss .bar {
+  --edge:100%;
+  --debt:100%;
+  position:relative;
+  height:1.98em;
+  filter:drop-shadow(0 .1em .11em #02080caa);
+  background:var(--brush) center/100% 300% no-repeat;
+}
+#ui .boss .bar > :is(s,u,.banked) {
+  position:absolute;
+  inset:13% 2.1% 15%;
+  background:var(--brush) top/100% 300% no-repeat;
+  /* Clip the original painting at an oblique, split nib. Keep both
+     ends inside the real value at 0 and 100 percent. */
+  --nib:min(1.05em, var(--edge), calc(100% - var(--edge)));
+  clip-path:polygon(0 0,calc(var(--edge) + var(--nib)) 0,
+    calc(var(--edge) + .35 * var(--nib)) 33%,
+    calc(var(--edge) + .63 * var(--nib)) 32%,
+    calc(var(--edge) - .25 * var(--nib)) 60%,
+    var(--edge) 59%,calc(var(--edge) - var(--nib)) 100%,0 100%);
+}
+#ui .boss .bar s { filter:grayscale(.9) sepia(.55) brightness(3.3); }
+#ui .boss .bar.wounded s { transition: clip-path .4s .17s ease-out; }
+#ui .boss .bar u { filter:brightness(1.31) saturate(.76); }
+#ui .boss .bar .banked {
+  background-position:bottom;
+  mask:var(--brush) top/100% 300% no-repeat;
+  opacity:0;
+  --width:min(1em, calc(var(--edge) - var(--debt)), var(--debt), calc(100% - var(--edge)));
+  clip-path:polygon(calc(var(--debt) + var(--width)) 0,
+    calc(var(--edge) + var(--width)) 0, calc(var(--edge) - var(--width)) 100%,
+    calc(var(--debt) - var(--width)) 100%);
+  filter:drop-shadow(0 0 .1em #ffa827);
+}
+#ui .turnMarks {
+  position:absolute;
+  inset:0 2.1%;
+}
+#ui .turnMarks i {
+  position:absolute;
+  display:block;
+  top:47%;
+  width:1.23em;
+  height:1.23em;
+  transform:translate(-50%,-50%);
+  background:var(--metal) right center /400% 100%;
+  filter:drop-shadow(0 0 .09em #22110b);
+}
+#ui .cells .turnMarks i {
+  width:.26em;
+  height:51%;
+  background:#201b19;
+  box-shadow:1px 0 #ffd48585;
+  transform:translate(-50%,-50%) skewX(-18deg);
+}
+#ui .boss .bladeTrack {
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  height:1.78em;
+  margin:-.30em auto 0;
+  width:60%;
+  filter:drop-shadow(0 .08em .08em #130d0999);
+}
+#ui .bladeTrack::before {
+  position:absolute;
+  content:'';
+  inset:23% 0;
+  background:var(--brush) center/100% 300% no-repeat;
+}
+#ui .bladeTrack :is(.bladeValue,.bladeMate) {
+  flex:1;
+  height:60%;
+  background:var(--brush) bottom/100% 300% no-repeat;
+  transform:scaleX(var(--reach,0));
+}
+#ui .bladeTrack.plain .bladeValue { transform-origin:left; }
+#ui .bladeTrack:not(.divided) .bladeMate, #ui .broken .bladeMate { display:none; }
+/* The last second of a golden opening must remain visible even with
+   seven large emblems. The two strokes meet their outermost edges. */
+#ui .bladeTrack.divided:not(.broken) .bladeValue { transform-origin:right; }
+#ui .bladeTrack.divided:not(.broken) .bladeMate { transform-origin:left; }
+#ui .bladeTrack.divided:not(.broken,.window) :is(.bladeValue,.bladeMate) {
+  height:40%;
+  opacity:.89;
+  filter:saturate(.72) brightness(.9);
+  transition:transform .27s ease-out;
+}
+#ui .bladeTrack.divided:not(.broken,.window)::before {
+  opacity:.89;
+  mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);
+}
+#ui .bladeTrack.window :is(.bladeValue,.bladeMate) {
+  height:85%;
+  filter:drop-shadow(0 0 .15em #ffb52b);
+}
+#ui .bladeTrack.broken .bladeValue {
+  height:85%;
+  filter:hue-rotate(124deg) saturate(.8) brightness(1.12) drop-shadow(0 0 .14em #68ffec);
+}
+#ui .bladeTrack span {
+  position:absolute;
+  left:102%;
+  font:400 .92em/1.1 'Kaiti SC', KaiTi, serif;
+  white-space:nowrap;
+}
+#ui .seals {
+  display:flex;
+  position:relative;
+  justify-content:center;
+  gap:.55em;
+  height:1.76em;
+}
+#ui .seals i {
+  display:block;
+  width:1.76em;
+  position:relative;
+  background:var(--metal) 33.333% center/400% 100% no-repeat;
+}
+#ui .seals i::after {
+  content:'';
+  position:absolute;
+  inset:0;
+  background:var(--coins) var(--relief, 0% 0%)/400% 400% no-repeat;
+}
+#ui .seals .ivory::after { filter:grayscale(.96) brightness(1.55); }
+#ui .seals .vermilion::after { filter:hue-rotate(-37deg) saturate(2); }
+#ui .bladeTrack.window .seals i:only-child:not(.spent),
+#ui .seals .lit { filter:brightness(1.6) drop-shadow(0 0 .25em #ffdd76); }
+#ui .seals .spent::after {
+  background:var(--metal) 66.667% center/400% 100% no-repeat;
+  inset:-12%;
+}
+#ui .seals .split::after {
+  mask:linear-gradient(133deg,black 44%,transparent 45% 56%,black 57%);
+  transform:rotate(4deg);
+}
+#ui .seals .spent::after { opacity:0; }
+#ui .seals .crack::after { animation:breakSeal .38s both; }
+#ui .seals .split { background:#100f12; border-radius:50%; }
+#ui .seals .spent { background-color:#151618; border-radius:50%; background-size:439% 110%; opacity:.82; }
+@keyframes breakSeal {
+  from { opacity:1; transform:scale(1.05); filter:brightness(1.8); }
+  to { opacity:0; transform:translateY(-32%) scale(1.48) rotate(8deg); }
+}
+#ui .broken .seals { position:absolute; opacity:0; transition:opacity .16s .17s; }
+#ui .boss.openGuard .bossTitle i { color:#adfff5; }
+#ui .boss.paperDuel, #ui:is(.paperCut,.pale) .boss {
+  color:#232022;
+  text-shadow:0 0 2px #fffdf0,0 0 6px #fff7e9,0 0 11px #fff9f1;
+}
+#ui .boss.paperDuel::before, #ui:is(.paperCut,.pale) .boss::before {
+  background:radial-gradient(ellipse closest-side,#fff5e2bd,transparent);
+}
+#ui .boss.paperDuel .bossTitle i, #ui:is(.paperCut,.pale) .bossTitle i { color:#622610; }
+#ui .boss.paperDuel.openGuard .bossTitle i, #ui:is(.paperCut,.pale) .boss.openGuard .bossTitle i { color:#05474b; }
+/* The silhouette can cover either end of the paper for a single frame.
+   Keep a thin paper wash behind the words, never over the brush itself. */
+#ui.inkFlash .bossTitle {
+  position:relative;
+  isolation:isolate;
+  text-shadow:0 0 2px #fffaf0,0 0 5px #fffaf0;
+}
+#ui.inkFlash .bossTitle::before {
+  position:absolute;
+  z-index:-1;
+  content:'';
+  inset:-36% -10% -39%;
+  background:var(--brush) center/100% 300% no-repeat;
+  filter:invert(1) sepia(.22) brightness(1.1) blur(.15em);
+  opacity:.81;
+}
+#ui .boss .bar, #ui .boss .bladeTrack { transition:opacity .38s ease; }
+#ui .boss.disarmed :is(.bar,.bladeTrack,.bossTitle i) { opacity:0; }
+#ui .boss.disarmed::before, #ui.inkFlash .boss.disarmed .bossTitle::before { opacity:0; }
+#ui .boss.paperDuel.disarmed b { color:#393333; }
+#ui .boss.disarmed b { letter-spacing:.55em; transition:letter-spacing 1s ease; }
+@media (max-aspect-ratio: 4/3), (max-width:820px) {
+  #ui .boss { width:min(91vw, calc(740 * var(--du))); }
+}
+@media (max-width:560px) {
+  #ui .boss { width:94vw; font-size:clamp(10px,2.8vw,13px); }
+  #ui .bossTitle { margin-inline:3%; gap:.2em; }
+  #ui .bossTitle b { font-size:1.42em; letter-spacing:.08em; }
+  #ui .boss .bladeTrack { width:75%; }
+}
+@media(prefers-reduced-motion:reduce) {
+  #ui .seals .spent::after {animation:none;}
+  #ui .boss, #ui .boss .bar.wounded s, #ui .boss .bladeTrack :is(.bladeValue,.bladeMate) {transition:none !important;}
+}
