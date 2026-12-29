@@ -55,7 +55,7 @@ export class Guarded extends Boss {
     return this.maxHp * (this.g.challenge ? Math.min(CHALLENGE.bank, this.G.bank) : this.G.bank);
   }
 
-  bladeDamage(d, release = true) {
+  bladeDamage(d, release = true, edge) {
     if (!this.G.school || this.over) return super.bladeDamage(d);
     if (!this.open) {
       const k = this.relief;
@@ -64,14 +64,14 @@ export class Guarded extends Boss {
     }
     // Passing through puts her in position. The blow after it, a counter or a
     // placed sheath gets the stored damage. A grazing dash must not spend it.
-    if (!release) return this.hurtBy(d);
+    if (!release) return this.hurtBy(d, edge);
     const bonus = this.g.challenge ? CHALLENGE.opening : this.G.opening;
     const due = this.banked + (this.firstOpeningHit ? this.maxHp * bonus : 0);
     this.banked = 0;
     this.firstOpeningHit = false;
     // Boss.hurtBy multiplies a stagger by 1.35. Apply the stored value once
     // through the individual phase ceiling rather than multiplying it too.
-    this.hurtBy(d + due / (1.35 * (this.whole ? 1 : this.share)));
+    this.hurtBy(d + due / (1.35 * (this.whole ? 1 : this.share)), edge);
   }
 
   breach() {

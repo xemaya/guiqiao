@@ -51,6 +51,12 @@ const N = {
   mask: 0.88,
   afterName: 0.76,
   pictures: [0.6, 0.51, 0.41],
+  // Shares of the 110 points for a picture. One sleeve, two roads or
+  // a live string can pay part of it early. A replay cannot pay twice.
+  nick: { tai: 55, deng: 32, yun: 55 },
+  // Health fractions. A counter earns its own cut, so an ordinary hit
+  // loses leverage near a scene change, especially during the last reel.
+  inkGuard: { lead: 0.021, tail: 0.06, min: 0.12, stagger: 0.52, share: 0.32, edge: 0.0008 },
   guo: { wind: 0.85, d: 13, near: 300, past: 230, far: 640, t: 0.17 }, // past: so far behind her he stops
   // ---- his feet. A list: the first time she stands before him, the second, and so on
   then: [1, 1, 0.5, 0], // how often the one thing leads to the next, once he goes by his own name
@@ -241,6 +247,7 @@ export class Hui extends Self {
     this.rig = new HuiFigure('last', 'hui', { hip: 88, first: 'kneel', names: ARMED });
     this.broken = new Set(); // the pictures that have run off the paper
     this.fails = { tai: 0, deng: 0, yun: 0 };
+    this.nicks = { tai: 0, deng: 0, yun: 0 };
     this.scene = null;
     this.next_ = 0;
     this.revealing = false;
@@ -368,7 +375,7 @@ export class Hui extends Self {
       let cue = answer;
       if (this.scene === 'tai') {
         const again = this.strict && this.fails.tai < 2;
-        cue = again && !this.firstSleeve ? '连格两袖' : again ? '格第二袖' : '格袖';
+        cue = again && !this.firstSleeve && !this.sleeve?.i ? '连格两袖' : again ? '格第二袖' : '格袖';
       } else if (this.scene === 'deng') {
         cue = this.torn >= 2 ? '' : this.roads.length ? '穿过交点' : this.aims ? '避开红路' : '等红路连稳';
       } else if (this.scene === 'yun') {
@@ -380,7 +387,7 @@ export class Hui extends Self {
         parts: 3,
         ratio: (3 - this.broken.size) / 3,
         motifs: ['水袖', '莲灯', '银弦'],
-        values: SCENES.map((scene) => (this.broken.has(scene) ? 0 : 1)),
+        values: SCENES.map((scene) => (this.broken.has(scene) ? 0 : this.nicks[scene] ? 0.5 : 1)),
         active: SCENES.indexOf(this.scene),
       };
     }
@@ -452,10 +459,27 @@ export class Hui extends Self {
       k = (this.whole ? 1 : this.share) * (this.st === 'stun' ? 1.35 : 1),
       once = this.hard && this.open;
     const floor = weapon || !this.named ? this.stopAt : lo;
+    // The opening for one painting used to spend the NEXT painting's
+    // entire life. Ease out its last few cuts and save room for his reply.
+    // Returning the crane and actually cutting a picture still pay in full.
+    const picture = this.phase === 2 && this.broken.size < 3 && this.g.tries < N.spare;
+    const borrowed = this.phase === 1 && !this.named && this.strict;
+    if ((picture || borrowed) && weapon && !this.g.combat.ultimate) {
+      const rule = N.inkGuard;
+      const room = Math.max(0, this.hp - floor);
+      const lead = picture && !this.scene ? rule.lead * this.maxHp : 0;
+      const strength = lerp(rule.min, 1, clamp((room - lead) / (rule.tail * this.maxHp)));
+      d *= strength * (this.open ? rule.stagger : 1);
+      // Even a six-pillar sheath should leave room to fight him as
+      // the next scene forms. The last few HP can still be taken.
+      if (picture) d = Math.min(d, (room * rule.share + this.maxHp * rule.edge) / k);
+    }
     super.hurtBy(
       Math.min(d, Math.max(0, (this.hp - floor) / k), once ? Math.max(0, (this.hp - this.costs) / k) : Infinity),
     );
     if (this.hp < lo + 1) this.hp = lo - 0.01;
+    if (picture && this.st === 'stun' && this.hp <= floor + 0.022 * this.maxHp)
+      this.stunT = Math.min(this.stunT, 0.21);
     if (this.open && (this.hp <= floor + 0.01 || (once && this.hp <= this.costs + 1)))
       this.stunT = Math.min(this.stunT, 0.12);
   }
@@ -466,6 +490,23 @@ export class Hui extends Self {
     else if (this.owedFold) f = N.afterName;
     else if (this.phase === 2 && this.broken.size < 3) f = N.pictures[this.broken.size];
     return f * this.maxHp;
+  }
+
+  // A real counter may still wound the seal when her weapon has already
+  // reached its limit. The phase boundary and challenge cap still apply.
+  pictureDamage(d) {
+    const saved = this.whole;
+    this.whole = true;
+    this.hurtBy(d / (this.st === 'stun' ? 1.35 : 1), false);
+    this.whole = saved;
+  }
+
+  nick(k, count = 1) {
+    if (this.phase !== 2 || this.scene !== k || this.broken.has(k) || this.over || this.g.tries >= N.spare) return;
+    const more = count - this.nicks[k];
+    if (more <= 0) return;
+    this.nicks[k] = count;
+    this.pictureDamage(N.nick[k] * more);
   }
 
   // worn out he may be; his name and his pictures are something else. While he stands in one he does not reel: it has to be undone the way it once was
@@ -648,7 +689,7 @@ export class Hui extends Self {
     if (
       this.owes_ ||
       (this.owedFold && this.turn_n >= this.foldAfter) ||
-      (this.phase === 2 && this.hp <= this.stopAt + 1)
+      (this.phase === 2 && this.hp <= this.stopAt + this.maxHp * 0.025)
     )
       w = Math.min(w, 0.25);
     const want = bare ? 130 : rnd(...N.stand[(this.gait ^= 1)]);
@@ -783,7 +824,7 @@ export class Hui extends Self {
   choose() {
     const L = this.by(N.moves);
     if (this.phase === 3) return this.last === 'lan' ? 'zhua' : 'lan';
-    if (this.owes_ && (!this.strict || this.turn_n >= (this.bindAgain || 4))) return 'jia';
+    if (this.owes_ && (!this.strict || this.turn_n >= (this.bindAgain || 3))) return 'jia';
     if (this.owedFold && this.turn_n >= this.foldAfter) return 'juan';
     if (this.phase === 1 && this.owedFold && this.foldMisses > 0)
       return Math.abs(this.x - this.g.player.x) < 240 ? 'tui' : 'ming';
@@ -798,7 +839,9 @@ export class Hui extends Self {
     }
     if (!this.begun) {
       this.begun = 1;
-      return this.g.tries < N.spare ? 'guo' : 'zheng';
+      // A returned crane already stopped the pursuit. Reward it with
+      // the first picture immediately, before the extra crossing sword.
+      if (!(this.phase === 2 && this.answers)) return this.g.tries < N.spare ? 'guo' : 'zheng';
     }
     if (this.due_) {
       for (let i = 0; i < 3; i++) {
@@ -824,7 +867,10 @@ export class Hui extends Self {
   get due_() {
     if (this.phase !== 2 || this.broken.size >= 3) return false;
     if (!SCENES.includes(this.last)) return true;
-    if (this.hp > this.stopAt + 1) return false;
+    // If the margin is less than one small cut, let the next picture
+    // come forward rather than inserting a whole invulnerable exchange.
+    const margin = this.g.tries < N.spare ? this.maxHp * 0.01 : 1;
+    if (this.hp > this.stopAt + margin) return false;
     // Give a second look at a missed picture straight away. If it is
     // the only one left, break up consecutive pairs with a real reply.
     // The eighth miss and the assistance after three defeats still stand.
@@ -840,7 +886,8 @@ export class Hui extends Self {
 
   // she has never turned a blade of his, and has cut him so far all the same
   get owes_() {
-    return this.phase === 1 && !this.named && this.hp <= N.mask * this.maxHp + 0.01;
+    const close = this.strict && this.proofs && this.turn_n >= 3 ? 0.026 : 0;
+    return this.phase === 1 && !this.named && this.hp <= (N.mask + close) * this.maxHp + 0.01;
   }
 
   // ---- 对谈: nobody strikes, and what was once said on the bridge comes down on the paper
@@ -1056,6 +1103,7 @@ export class Hui extends Self {
       if (this.strict && this.fails.tai < 2 && this.sleeve.i === 0) {
         this.sleeve.reach = Math.abs(this.answerAt[0] - this.x);
         this.firstSleeve = { x: this.answerAt[0], y: this.answerAt[1], t: 0 };
+        this.nick('tai');
         if (!this.quiet) this.g.hintNow = AGAIN;
         this.answerAt = null;
         return;
@@ -1102,7 +1150,13 @@ export class Hui extends Self {
   }
 
   get blocksUltimate() {
-    return !!this.order || this.phase > 2 || (this.strict && !this.open);
+    return (
+      !!this.order ||
+      this.phase > 2 ||
+      (this.strict && !this.open) ||
+      this.hp <= this.stopAt + 1 ||
+      (this.hard && this.open && this.hp <= this.costs + 1)
+    );
   }
 
   onButterfly(power) {
@@ -1121,11 +1175,12 @@ export class Hui extends Self {
       this.tieFold(this.fold, s);
     const before = this.roads;
     super.crossed(s);
-    if (this.roads.length < before.length)
-      this.answerAt = crossing(
-        s,
-        before.find((q) => !this.roads.includes(q)),
-      );
+    if (this.roads.length < before.length) {
+      const cut = before.filter((q) => !this.roads.includes(q));
+      this.answerAt = crossing(s, cut[0]);
+      this.nick('deng', Math.min(2, this.torn));
+      this.cutLamps = { t: 0, ends: cut.flatMap((q) => [q.a, q.b]) };
+    }
     if (this.scene === 'deng' && this.torn >= 2 && this.g.hintNow === TELL.deng) this.g.hintNow = null;
     const S = this.strings;
     if (!S || this.over || S.armed === false) return;
@@ -1134,6 +1189,7 @@ export class Hui extends Self {
       if (q.cut || !over(s.a, s.b, q.a, q.b)) continue;
       if (turn(a, Math.atan2(q.b[1] - q.a[1], q.b[0] - q.a[0])) < N.slant) continue;
       q.cut = 1;
+      this.nick('yun');
       s.str = S;
       q.cutAt = S.t;
       q.pin = this.answerAt = crossing(s, q);
@@ -1196,9 +1252,7 @@ export class Hui extends Self {
     this.scene = null;
     if (g.hintNow === TELL[k]) g.hintNow = null;
     if (page) page.wipe(k, ...(this.answerAt || []));
-    this.whole = true;
-    this.hurtBy(N.broke);
-    this.whole = false;
+    this.pictureDamage(N.broke - N.nick[k] * this.nicks[k]);
     this.halt();
     this.onBreak();
     this.st = 'fight';

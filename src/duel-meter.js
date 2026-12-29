@@ -179,8 +179,10 @@ export function showGuard(ui, b, combat, pad) {
     ui.blade.classList.toggle('divided', !!count);
   }
   text(ui.wardName, name || '');
-  const plunge = pad?.heavy && !ui.g.player.ground && (instruction === '↓ J　蓄力' || instruction === '蓄力追击');
-  text(ui.wardCue, plunge ? pad.heavy + ' 落斩' : combatCue(instruction || '', pad));
+  const plunge = down && !ui.g.player.ground &&
+    (instruction === '↓ J　蓄力' || instruction === '蓄力追击' || instruction === '追击');
+  const air = pad?.heavy ? pad.heavy + ' 落斩' : '↓ ' + (pad?.J || 'J') + '　落斩';
+  text(ui.wardCue, plunge ? air : combatCue(instruction || '', pad));
   text(ui.bladeLabel, !rule && !custom && !duel && down ? combatCue(heavy ? '破刃　↓ J' : '破刃', pad) : '');
   seals(ui, count, left, custom, rule?.school || name);
   const v = clamp(progress);

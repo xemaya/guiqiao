@@ -206,7 +206,6 @@ export class Butterfly {
     g.player.rig.play('huadie-click', MOVES.click);
     g.player.rig.update(0, this.exit[0], this.base, this.face, 'sh2');
     g.player.rig.squash(-3);
-    g.ui.bossBar(g.bossFoe && !g.bossFoe.over ? g.bossFoe.say : null, g.bossFoe ? g.bossFoe.hp / g.bossFoe.maxHp : 0);
   }
 
   snapCamera(t) {

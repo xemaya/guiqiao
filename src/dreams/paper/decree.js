@@ -181,9 +181,7 @@ export function returned(h, q) {
   h.printBreak = { x: h.x, y: h.cy + 23, t: 0 };
   releaseOrder(h);
   h.stagger(h.hard ? 1.35 : 1.7);
-  h.whole = true;
-  h.hurtBy((h.maxHp * 0.025) / 1.35);
-  h.whole = false;
+  h.pictureDamage(h.maxHp * 0.025);
   g.sfx('snip');
   g.shake(10);
   g.popAt(h.x, h.cy + 157, '还印', { size: 6, life: 640, color: '#682416', glow: '0 0 12px #fffbed' });
@@ -222,7 +220,7 @@ export function stepDream(h, dt) {
           ? 0.12
           : Math.max(0.085, 0.39 - h.broken.size * 0.11);
   h.cityInk = damp(h.cityInk || 0, v, 3.9, dt);
-  for (const k of ['printBreak', 'partingEcho', 'turnInk', 'firstSleeve', 'ember'])
+  for (const k of ['printBreak', 'partingEcho', 'turnInk', 'firstSleeve', 'ember', 'cutLamps'])
     if (h[k] && (h[k].t += dt) > 0.76) h[k] = null;
 }
 

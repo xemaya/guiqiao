@@ -204,6 +204,20 @@ export function oldRoads(b, h) {
     for (const [x, y] of [q.a, q.b])
       relic(b, 'lantern', x, y + 14 + q.t * 8, 73, 69, 0.09 * Math.sin(x + q.t * 4), a, 0.21);
   }
+  // Only the severed road's two lanterns lose their flame. Keep their
+  // fall on the simulation clock so a hitstop holds the very same pose.
+  if (h.cutLamps) {
+    const { t, ends } = h.cutLamps;
+    const spent = smooth(0.04, 0.32, t);
+    const fade = 1 - smooth(0.17, 0.56, t);
+    for (let i = 0; i < ends.length; i++) {
+      const [x, y] = ends[i], d = i % 2 ? 1 : -1;
+      const px = x + d * 70 * t, py = y + 14 + 60 * t - 820 * t * t;
+      const tint = [1 - spent * 0.72, 1 - spent * 0.63, 1 - spent * 0.61];
+      relic(b, 'lantern', px, py, 73, 69, d * t * 2.8, fade, (1 - spent) * 0.21, tint);
+      b.glow(x - d * t * 42, y + 12 + 168 * t, 25, [1, 0.59, 0.17, fade], 0.68 * fade);
+    }
+  }
   // On a retry the lantern settles at the actual crossing. Before the
   // roads set it is absent. It goes out as soon as the answer lands.
   const lamp = h.lotus;

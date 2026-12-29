@@ -698,6 +698,10 @@ export class Game {
     if (this.comboT < 0) this.combo = 0;
     ui.count(this.combo);
     ui.life(clamp(p.hp / p.maxHp), real);
+    // Blows and the sheath settle after stage.direct. Sample health
+    // alongside the seals, including the very frame that starts hitstop.
+    const b = this.bossFoe;
+    if (b) ui.bossBar(b.over || b.st === 'intro' ? null : b.say, b.hp / b.maxHp, b.cells);
     ui.combat(p, this.combat);
     ui.flasks(this.lesson ? 0 : p.flaskMax, p.flask, p.hp < EASE.low);
   }

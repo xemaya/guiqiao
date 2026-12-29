@@ -1,5 +1,5 @@
 // 纸鸢: a kite as long as a street, and in its belly the one who built it. One hide, a line of bamboo hoops and a single lifeline.
-// What she asks: leave the body alone and cut what holds it up. For two of its ages that is one string; in the third the whole sky hangs full of them.
+// She can wound its body in flight, but only cutting the supporting lines will bring it down.
 // 顺线: the string itself is let down first. It comes slack across the place, draws tight with a crack, and he slides down along it, head first. Where it lies is where not to be.
 // 拽落: the same string, once she has been through its knot, is on her blade. The blade going home reels it in, and he comes down at her feet, hoop after hoop, with his lamps out.
 import { mark, split } from '../drawings/strikes.js';
@@ -10,7 +10,8 @@ import { Batch, M, STRIDE } from '../batch.js';
 import { Figure, stamp, ribbon, frameOf } from '../figure.js';
 import { Foe } from '../foes/foe.js';
 import { Freed } from '../foes/freed.js';
-import { Keeper, Pillar } from './pillar.js';
+import { Pillar } from './pillar.js';
+import { ExchangeKeeper } from './exchange.js';
 import { Harp } from './harp.js';
 import { Rule } from '../rules/rule.js';
 
@@ -28,6 +29,9 @@ const SP = 84,
   HK = 0.27;
 const N = {
   hp: 5800,
+  counter: 0.026,
+  stringCut: 0.021,
+  crash: 0.02,
   need: 24,
   turn: [0.55, 0.24],
   slow: [1, 0.84, 0.88],
@@ -87,8 +91,8 @@ const N = {
     school: '线头',
     punishLimit: 0.235,
     answer: '剪断提线',
-    bank: 0.055,
-    opening: 0.037,
+    bank: 0.022,
+    opening: 0.015,
     n: 1,
     through: 0.42,
     open: 2.55,
@@ -100,8 +104,8 @@ const N = {
     school: '银弦',
     answer: '斜穿三弦',
     punishLimit: 0.25,
-    bank: 0.055,
-    opening: 0.038,
+    bank: 0.022,
+    opening: 0.015,
     n: 3,
     through: 0.42,
     open: 3.25,
@@ -119,6 +123,20 @@ const N = {
 
 const fat = (i) => clamp(1.3 - i * 0.045, 0.72, 1.3);
 const SCRAP = new Batch(9000);
+// Repeated hits used to bleach the whole head and draw a stack of straight,
+// luminous bars all along the ribs. Leave the dye visible under the cut.
+function scars(b, part) {
+  for (let i = Math.max(0, part.cracks.length - 2); i < part.cracks.length; i++) {
+    const c = part.cracks[i];
+    const alpha = clamp((5 - c.t) * 2) * 0.85;
+    mark(b, 'ore', part.x + c.x, part.cy + c.y, 67 * clamp(c.t * 12), 13, c.a, alpha, 0.13);
+  }
+  for (const m of part.marks) {
+    const len = (86 + part.h * 0.34) * clamp(m.t * 14);
+    mark(b, 'foam', part.x + m.x, part.cy + m.y, len, 18, m.a, 0.87, 0.19, [0.56, 1.03, 1.1]);
+  }
+}
+
 class Seg extends Foe {
   // one hoop of the body
   constructor(g, o) {
@@ -151,7 +169,8 @@ class Seg extends Foe {
     if (this.gone) return false;
     this.fl = 0.08;
     this.strain(a.dmg);
-    this.d.ribDamage(a.dmg * 0.6, a.from?.atk);
+    if (a.reflected) this.d.repel(this);
+    this.d.ribDamage(a.dmg * 0.6, a.from?.atk || (a.from || a.reflected ? a : null));
     this.crack(a.heavy ? 2 : 1);
     g.sfx(a.heavy ? 'hitBig' : 'hit');
     g.fx.spark(this.x, this.cy, a.dir > 0 ? 0.3 : PI - 0.3, 9);
@@ -213,15 +232,23 @@ class Seg extends Foe {
       Z = this.p1,
       up = D.side,
       P = [],
-      e = this.fl > 0 ? 0.8 : 0,
+      e = 0.22 * smooth(0, 0.08, this.fl),
       tn = D.tint(hot),
       w0 = fat(this.i) * this.k;
+    // As two hoops double back after a pull the quadratic can reverse
+    // its tangent inside one panel. Limit the bend by the panel's half
+    // width, keeping both joins and the physical rib exactly where they are.
+    const mx = (A[0] + Z[0]) / 2, my = (A[1] + Z[1]) / 2;
+    const span = Math.hypot(Z[0] - A[0], Z[1] - A[1]);
+    const radius = frameOf('kite', 'body').o[1] * K * w0;
+    const maxOffset = Math.min(span * 0.15, span * span / Math.max(1, 7 * radius));
+    const bend = Math.min(1, maxOffset / Math.max(1e-6, Math.hypot(c[0] - mx, c[1] - my)));
     for (let i = 0; i <= 5; i++) {
       const t = i / 5,
-        q = 1 - t;
+        weight = 2 * (1 - t) * t * bend;
       P.push([
-        q * q * A[0] + 2 * q * t * c[0] + t * t * Z[0],
-        q * q * A[1] + 2 * q * t * c[1] + t * t * Z[1],
+        lerp(A[0], Z[0], t) + weight * (c[0] - mx),
+        lerp(A[1], Z[1], t) + weight * (c[1] - my),
         w0 * (1 - 0.035 * t),
       ]);
     }
@@ -291,7 +318,7 @@ class Seg extends Foe {
   }
 
   overlay(b) {
-    this.ring(b);
+    scars(b, this);
   }
 }
 
@@ -468,7 +495,7 @@ class Tether extends Rule {
   }
 }
 
-export class Dragon extends Keeper {
+export class Dragon extends ExchangeKeeper {
   static is = {
     name: '纸鸢',
     ages: ['鲲', '鹏', '折翼'],
@@ -515,6 +542,8 @@ export class Dragon extends Keeper {
     this.pursuit = this.exchange = 0;
     this.flights = new Set();
     this.wick = 1; // how bright his lamps burn
+    this.repels = 0;
+    this.doused = false;
     this.cord = null; // the string, let down across the place
     this.wound = 0; // so long her blade has had it
     this.haul = this.slip = null;
@@ -659,6 +688,9 @@ export class Dragon extends Keeper {
 
   recover() {
     super.recover();
+    this.repels = 0;
+    this.doused = false;
+    this.lastRepel = null;
     this.riposte = this.hp < this.beforeFall;
     this.beforeFall = undefined;
     this.furled = true;
@@ -682,7 +714,31 @@ export class Dragon extends Keeper {
       this.crossings = 0;
     }
     const scale = N.ribScale[this.crossings++] || 0;
-    if (scale) this.bladeDamage(amount * scale);
+    if (scale) this.bladeDamage(amount * scale, true, action);
+  }
+
+  portion(left) {
+    if (!this.g.challenge && this.relief) return left;
+    const limit = this.g.challenge ? (this.phase === 3 ? 0.16 : 0.2) : this.G.punishLimit;
+    return left / Math.max(1, Math.ceil(left / (this.maxHp * limit) - 1e-7));
+  }
+
+  // Only the feather that actually hits him, a clean guard, or a dash
+  // against a live red attack counts. A fan hitting together pays once.
+  repel(part = this) {
+    if (this.repels >= 2 || (this.lastRepel != null && this.t - this.lastRepel < 0.42)) return;
+    if (!this.advance(this.maxHp * N.counter)) return;
+    this.repels++;
+    this.lastRepel = this.t;
+    this.doused = true;
+    part.fl = 0.11;
+    this.squeal = 0.32;
+    this.g.fx.add({ x: part.x, y: part.cy, stamp: 'sparks', size: 1.38, life: 0.19, r: this.ang });
+    this.g.sfx('snag');
+  }
+
+  onFoiled() {
+    this.repel();
   }
 
   // The severed cord draws the kite toward the cut instead of letting
@@ -709,17 +765,9 @@ export class Dragon extends Keeper {
     this.lastEdge = null;
     this.stunT += N.haul;
     this.breakTime = this.stunT;
-    // Divide large phases into real exchanges. Never leave a final
-    // fraction of a percent to be chased through a whole extra flight.
-    const end = this.maxHp * (N.turn[this.phase - 1] || 0) - (this.phase < 3 ? 0.5 : 0);
-    const chunk = this.hp - end;
-    const limit = g.challenge ? (this.phase === 3 ? 0.16 : 0.2) : this.G.punishLimit;
-    const cycles = Math.ceil(chunk / (this.maxHp * limit) - 1e-7);
-    if (cycles > 1 && (g.challenge || g.tries < 3))
-      this.breakFloor = Math.max(this.breakFloor || end, this.hp - chunk / cycles);
     // The crash sets up the follow-up. It never crosses a phase or wins
     // a battle if the player releases the controls after every pull.
-    this.banked = Math.min(this.banked, this.bankLimit) + this.maxHp * 0.055;
+    this.banked = Math.min(this.banked, this.bankLimit) + this.maxHp * N.crash;
   }
 
   // some of the nine have been cut through
@@ -731,6 +779,7 @@ export class Dragon extends Keeper {
     // each of the three is made fast to a hoop of his. It gives, and that much of him hangs
     for (let j = 0; j < n && this.left - j > 0; j++) this.gives(Math.ceil(this.left - j) - 1);
     this.window.taken += n;
+    this.advance(this.maxHp * N.stringCut * n);
     this.window.caught = false;
     if (this.window.taken >= this.window.limit) this.window.left = 0;
     this.wear(n);
@@ -1269,9 +1318,13 @@ export class Dragon extends Keeper {
         const flank = clamp(aimX + s * (slot === 1 ? 96 : -86), this.lock[0] + 40, this.lock[1] - 40);
         angle = Math.atan2(-q[1], flank - q[0]);
       } else angle = Math.atan2(aimY - q[1], aimX - q[0]) + [0, -0.124, 0.115, -0.036][slot] * s;
-      g.shoot(q[0], q[1], angle, N.spit.v, N.spit.d, this, oil);
+      // Keep every feather and its advertised bearing. A counter extinguishes
+      // the oil on the next copper feather, never a fire already on the floor.
+      const quenched = oil && this.doused;
+      if (quenched) this.doused = false;
+      g.shoot(q[0], q[1], angle, N.spit.v, N.spit.d, this, oil && !quenched);
       g.sfx('bow');
-      g.fx.add({ x: q[0], y: q[1], size: 0.88, c: GOLD, life: 0.135, stamp: 'sparks', r: angle });
+      g.fx.add({ x: q[0], y: q[1], size: 0.88, c: quenched ? TEAL : GOLD, life: 0.135, stamp: 'sparks', r: angle });
       this.spd = -90;
       yield this.relief ? 0.21 * k : slot === 3 ? 0.245 : this.by(N.spit.step) * k;
     }
@@ -1391,6 +1444,7 @@ export class Dragon extends Keeper {
 
   onParry(p, fine) {
     if (this.over || this.st === 'stun') return;
+    if (fine) this.repel();
     this.poise += fine ? 2 : 1;
     this.whole = true;
     this.bladeDamage(fine ? 26 : 12);
@@ -1714,7 +1768,8 @@ export class Dragon extends Keeper {
     }
     // his lamps: out when he lies on the ground, a third of them with every silver string
     const lamps = this.st === 'stun' && !this.haul ? 0.12 : this.phase > 2 && !this.over ? 0.4 + 0.2 * this.left : 1;
-    this.wick = damp(this.wick, lamps, this.st === 'stun' ? 9 : 2.5, dt);
+    const dim = this.lastRepel == null ? 0 : 0.34 * (1 - smooth(0.05, 0.48, this.t - this.lastRepel));
+    this.wick = damp(this.wick, lamps * (1 - dim), dim || this.st === 'stun' ? 9 : 2.5, dt);
     this.wind_(dt);
     if (this.st === 'stun') {
       this.stunT -= dt;
@@ -1981,6 +2036,7 @@ export class Dragon extends Keeper {
 
   onHit(a) {
     this.fl = 0.07;
+    if (a.reflected) this.repel();
     return super.onHit(a);
   }
 
@@ -2009,7 +2065,8 @@ export class Dragon extends Keeper {
     }
     const roar = this.jaw > 0.5,
       tn = this.tint(this.hot);
-    stamp(o, 'kite', roar ? 'roar' : 'head', (x, y, w) => this.hd(x, y, w), { tint: tn, e: this.fl > 0 ? 0.8 : 0 });
+    const flash = 0.19 * smooth(0, 0.1, this.fl);
+    stamp(o, 'kite', roar ? 'roar' : 'head', (x, y, w) => this.hd(x, y, w), { tint: tn, e: flash });
     this.paint(b);
     const e = this.hd(735, roar ? 200 : 240),
       h = this.hot;
@@ -2035,7 +2092,7 @@ export class Dragon extends Keeper {
     }
     this.string(b);
     this.lines(b);
-    this.ring(b);
+    scars(b, this);
     this.knot.show(b);
     if (this.knot.aim) this.pips(b, this.knot.x, this.knot.cy + 56, 1);
     else if (this.phase > 2) this.pips(b, this.px, this.py + 118, 1);

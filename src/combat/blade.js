@@ -35,10 +35,12 @@ export function bladeHit(b, a) {
     g.fx.fracture(b.x, b.cy, a.dir, true);
     g.popAt(b.x, b.cy + 118, '断刃', { size: 7, color: '#fff0be', glow: '0 1px 10px #572607', life: 540 });
   }
-  b.bladeDamage(a.dmg);
+  // Separate hit packets from the same swing share an owner on the kite.
+  const edge = direct ? a.from?.atk || a : a;
+  b.bladeDamage(a.dmg, true, edge);
   if (payoff) {
     b.whole = true; // the same for everybody, however much an open guard is worth
-    b.hurtBy(T.breakBonus);
+    b.hurtBy(T.breakBonus, edge);
     b.whole = false;
   }
   if (!b.over) pressure(b, direct ? T.poise[a.move] || 0 : a.reflected ? T.blade.return : 0);
@@ -54,7 +56,7 @@ export function bladeCut(b, n, inside, gold, cracks, seams) {
   const standing = !isBroken(b) && !skilled && !b.G; // his own guard has taken its share already
   // Straight-line spam is weak against guard. Banking cracks is still worthwhile.
   const scale = standing ? T.guardedCut : 1;
-  b.bladeDamage(Math.round((base * scale + reward) * g.combat.cutScale), skilled);
+  b.bladeDamage(Math.round((base * scale + reward) * g.combat.cutScale), skilled, g.seq);
   pressure(b, skilled ? T.blade.placed : T.blade.light);
   if (skilled && !g.seq?.focusPaid) {
     if (g.seq) g.seq.focusPaid = true;

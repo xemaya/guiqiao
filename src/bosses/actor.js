@@ -9,7 +9,8 @@ import { M, STRIDE } from '../batch.js';
 import { Foe } from '../foes/foe.js';
 import { roomFor, glide } from './footwork.js';
 import { turn } from '../gap.js';
-import { Keeper, Pillar } from './pillar.js';
+import { Pillar } from './pillar.js';
+import { ExchangeKeeper } from './exchange.js';
 import { blot } from './blot.js';
 import { Moth } from '../hazards.js';
 
@@ -73,8 +74,9 @@ const N = {
   guard: {
     school: '水袖',
     answer: '格开白袖',
-    bank: 0.08,
-    opening: 0.045,
+    bank: 0.022,
+    opening: 0.016,
+    rip: 0.035,
     n: 2,
     through: 0.28,
     open: 3.15,
@@ -127,7 +129,11 @@ const GIVES = ['stab', 'spear', 'bind', 'faces', 'reel'], // what she can take s
 
 const WINTER = { stand: 'winter', wind: 'winter', strike: 'reach', kneel: 'winter' };
 const SUMMER = {};
-export class Actor extends Keeper {
+export class Actor extends ExchangeKeeper {
+  portion(left) {
+    return this.g.challenge ? Math.min(left, this.maxHp / 4) : left;
+  }
+
   static is = {
     name: '伶人',
     ages: ['生 · 春', '旦 · 夏', '净 · 秋', '丑 · 冬'],
@@ -252,6 +258,12 @@ export class Actor extends Keeper {
   // be caught, and a whole row of them shares one stitch.
   get lowCurtain() {
     return !this.hemTaken && this.rains?.some((q) => q.t >= 0.16 && q.t < 0.66);
+  }
+
+  // At arm's length a horizontal dash could bend up by 31° to target
+  // his chest, enough to sever a horizontal sleeve without aiming across.
+  get aside() {
+    return this.fold?.live || this.level_ || (this.last === 'bind' && this.lash.length) ? 2 : 0;
   }
 
   get guardCue() {
@@ -379,6 +391,12 @@ export class Actor extends Keeper {
     if (d < r && p.hurt(dmg, sign(p.x - this.x), this, red)) q.done = 1;
   }
 
+  get sleeveLength() {
+    // Losing the outer turn shortens the next cast. An attack already
+    // announced keeps its original length through contact.
+    return this.left <= 1 ? 0.8 : 1;
+  }
+
   // 穿袖: a straight thrust of silk
   *stab(sl) {
     const g = this.g,
@@ -396,6 +414,7 @@ export class Actor extends Keeper {
         [lift * 0.68, i ? 'wind' : 'gather', { x: 7, r: i ? 0.06 : -0.07 }, pose],
         [T - lift * 0.68, 'wind', pose, { x: -30, k: -0.1, r: i ? -0.07 : 0.06 }],
       ]);
+      const reach = N.stab.reach * this.sleeveLength;
       const A = (this.aimAt = { t: 0, T });
       this.tick = (dt) => {
         A.t += dt;
@@ -404,7 +423,7 @@ export class Actor extends Keeper {
           this.f = sign(p.x - this.x || 1);
           const sx = this.x + this.f * 20,
             sy = this.y + (i ? 128 : 148);
-          A.length = i ? N.stab.reach : clamp(Math.abs(p.x - sx) + 125, 440, N.stab.reach);
+          A.length = i ? reach : clamp(Math.abs(p.x - sx) + 125, 440, reach);
           A.a = clamp(Math.atan2(p.cy - 6 - sy, Math.max(30, (p.x + p.vx * 0.05 - sx) * this.f)), -0.95, 1.15);
           A.o = [sx, sy];
         }
@@ -841,7 +860,7 @@ export class Actor extends Keeper {
       [0.7, 'gather', { x: -14, r: 0.05 }, { x: -25, r: 0.07, sy: 0.98 }],
     ]);
     const untouched = this.left;
-    const F = (this.level_ = { t: 0, T: B.wind * sl });
+    const F = (this.level_ = { t: 0, T: B.wind * sl, reach: B.reach * this.sleeveLength });
     this.tick = (dt) => {
       F.t += dt;
       if (F.t < F.T - 0.4) this.f = sign(p.x - this.x || 1);
@@ -855,7 +874,7 @@ export class Actor extends Keeper {
     ]);
     g.sfx('silk');
     g.shake(6);
-    const q = this.lashTo(f > 0 ? 0 : PI, B.reach, { w: 1.2, at: () => [this.x + f * 34, this.y + B.y] });
+    const q = this.lashTo(f > 0 ? 0 : PI, F.reach, { w: 1.2, at: () => [this.x + f * 34, this.y + B.y] });
     let t = 0;
     this.tick = (dt) => {
       t += dt;
@@ -1009,10 +1028,11 @@ export class Actor extends Keeper {
   }
 
   returnedPetal(q) {
-    // Even the whole fan returned by a single swing only pulls one thread.
-    if (this.over) return;
-    if (!q.fan || q.fan.costume !== this.costume || q.fan.torn || this.open || this.phase !== 4) {
-      this.bladeDamage(14);
+    // One fan can tear one layer. Its remaining petals must not spend
+    // the opening bonus before the player has made a follow-up attack.
+    if (this.over || q.fan?.torn) return;
+    if (!q.fan || q.fan.costume !== this.costume || this.open || this.phase !== 4) {
+      this.bladeDamage(14, false);
       return;
     }
     q.fan.torn = true;
@@ -1033,12 +1053,16 @@ export class Actor extends Keeper {
 
   tear(k) {
     const g = this.g;
+    const lost = Math.min(k, this.left);
+    if (lost <= 0 || this.open || this.over) return false;
+    this.advance(this.maxHp * N.guard.rip * lost);
     g.sfx('silk');
     g.sfx('shing');
     g.fx.petals(this.x, this.y + 120, k < 1 ? 8 : 26, BLUSH, 520, 0.3);
     if (k >= 1 && this.left > 0)
       g.popAt(this.x, this.y + 300, '裂', { size: 8, color: '#ffe6e0', glow: '0 0 18px #a02020', life: 700 });
     this.torn = 0.5;
+    this.frayedSide = this.f;
     return this.wear(k);
   }
 
@@ -1327,20 +1351,22 @@ export class Actor extends Keeper {
     }
   }
 
-  // The two turns of brocade leave the shoulders in opposite directions.
+  // A torn cuff flies away from the attacking hand first. Only a true
+  // break throws both turns of brocade off the shoulders.
   tornSilk(o) {
-    const t = 1 - this.torn / 0.62;
-    for (const side of [-1, 1]) {
-      const X = this.x + side * (28 + 180 * E.out(t)),
-        Y = this.y + 120 + side * 28 + 112 * Math.sin(PI * t) - 140 * t;
+    const whole = this.open;
+    const t = clamp(1 - this.torn / (whole ? 0.62 : 0.5));
+    for (const side of whole ? [-1, 1] : [this.frayedSide]) {
+      const X = this.x + side * (28 + (whole ? 180 : 108) * E.out(t)),
+        Y = this.y + 120 + side * 28 + (whole ? 112 : 66) * Math.sin(PI * t) - 140 * t;
       const P = Array.from({ length: 19 }, (_, i) => {
         const u = i / 18,
           v = PI * u,
           a = v * 2.2 + side - t * 7;
         return [
-          X + side * (u * 174 + 18 * Math.sin(a)),
+          X + side * (u * (whole ? 174 : 86) + 18 * Math.sin(a)),
           Y + Math.sin(a) * 28 + (100 * u - 44) * Math.sin(PI * t) - u * Y * t,
-          0.42 + 0.15 * Math.sin(v),
+          (whole ? 0.42 : 0.2) + 0.15 * Math.sin(v),
         ];
       });
       silk(o, P, { alpha: clamp(this.torn * 3.6), fade: 2, tint: [0.97, 0.87, 0.8, 1] });
@@ -1353,7 +1379,7 @@ export class Actor extends Keeper {
     o.reset();
     this.hoop(o, false);
     this.wound(o, false);
-    if (this.open && this.torn > 0) this.tornSilk(o);
+    if (this.torn > 0 && (this.open || this.frayedSide)) this.tornSilk(o);
     if (this.fold) silk(o, this.foldPath(), { w: 1.05, fade: 2, alpha: clamp((0.91 - this.fold.t) / 0.25) });
     for (const q of this.lash) silk(o, this.shape(q), { w: q.w, fade: 3, tint: this.rig.tint });
     paint(this, o);
@@ -1410,7 +1436,7 @@ export class Actor extends Keeper {
     if (this.level_) {
       const k = clamp(this.level_.t / this.level_.T),
         y = this.y + N.bind.y;
-      inkPath(b, this.x, y, this.x + this.f * N.bind.reach, y, k, true);
+      inkPath(b, this.x, y, this.x + this.f * this.level_.reach, y, k, true);
     }
     if (this.parting) this.pillar.line(b, this.road, this.went, this.t, this.g.env ? this.g.env.ink : 0);
     if (this.drop) {
