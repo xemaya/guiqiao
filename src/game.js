@@ -442,7 +442,10 @@ export class Game {
     this.slow = T.perfect;
     this.sfx('perfect');
     this.v.ab = 1;
-    if (!src?.paintedBreak) this.fx.ring(p.x, p.cy, 170, AU, 2.6, 0.45);
+    if (!src?.paintedBreak) {
+      if (this.bossFoe) this.fx.slip(p.x, p.cy, p.d || [p.f, 0]);
+      else this.fx.ring(p.x, p.cy, 170, AU, 2.6, 0.45);
+    }
     this.fx.petals(p.x, p.cy, 14, AU, 480, 1.4);
     this.popAt(p.x, p.cy + 120, '无厚', { size: 9, color: '#ffe9b8', glow: GOLDEN, life: 620 });
     if (src && src.onFoiled) src.onFoiled();

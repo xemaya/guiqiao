@@ -30,8 +30,9 @@ const N = {
     school: '诏书',
     answer: '弹回飞诏',
     punishLimit: 0.34,
-    bank: 0.055,
-    opening: 0.068,
+    bank: 0.022,
+    opening: 0.017,
+    sealed: 0.045,
     n: 3,
     through: 0.4,
     open: 3,
@@ -287,13 +288,9 @@ export class Hou extends Mid {
     if (this.over) return;
     this.rig.flash = 0.06;
     g.sfx('wipe');
-    if (q.volley.one || this.open) {
-      this.whole = true;
-      this.hurtBy(16);
-      this.whole = false;
-      return;
-    }
+    if (q.volley.one || this.open) return;
     q.volley.one = 1;
+    this.advance(this.maxHp * N.guard.sealed);
     const i = Math.max(0, Math.min(2, N.guard.n - this.left));
     this.pop[i] = 1;
     const [x, y] = this.place(i);
@@ -390,8 +387,10 @@ export class Hou extends Mid {
   }
 
   onParry(p, fine) {
+    const snag = fine && this.st === 'fight' && !this.stuck;
     super.onParry(p, fine);
     if (this.over || this.last !== 'fu') return;
+    if (snag) this.advance(this.maxHp * 0.02);
     this.stuck = N.held; // one leg of the chair is caught
     this.g.sfx('snag');
     this.g.popAt(this.x, this.y + this.h + 60, '卡住', {
@@ -726,6 +725,7 @@ class Seal {
       this.split = 0.001;
       this.leave();
       if (!this.o.over && this.o.st === 'fight') {
+        this.o.advance(this.o.maxHp * 0.02);
         this.o.stuck = N.held;
         this.o.sealReply = true;
         g.fx.fracture(this.x, this.y + 88, p.f);

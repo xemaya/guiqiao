@@ -51,13 +51,23 @@ const N = {
   pass: { n: [[3], [3]], wind: { first: 1, then: 0.38 }, d: 11, home: [0.95, 0.95], click: 21 },
   drop: { wind: 0.34, d: 15, wave: 10 },
   behind: { gone: 0.62, wind: { first: 0.5, then: 0.34 } },
-  guard: { school: '借相', answer: '识破旧招', punishLimit: 0.34, bank: 0.10, opening: 0.075, n: 3, through: 0.32, open: 2.95, worth: 1.5 },
+  guard: {
+    school: '借相',
+    answer: '识破旧招',
+    punishLimit: 0.34,
+    bank: 0.025,
+    opening: 0.018,
+    n: 3,
+    through: 0.32,
+    open: 2.95,
+    worth: 1.5,
+  },
   guard2: {
     school: '红路',
     punishLimit: 0.34,
     answer: '斜穿红路',
-    bank: 0.1,
-    opening: 0.075,
+    bank: 0.025,
+    opening: 0.018,
     n: 1,
     through: 0.3,
     open: 2.9,
@@ -193,6 +203,7 @@ export class Ying extends Self {
     for (const r of Object.values(this.figs)) r.tint = [0.17, 0.18, 0.26, 1];
     this.figs.die.tint = [0.84, 0.97, 1, 1];
     this.torn_ = new Set(); // the shapes that have been seen through
+    this.splitSkins = new Set();
     this.fails = { ling: 0, pao: 0, fu: 0 };
     this.steps = []; // her last roads
     this.tied = null; // it hangs in them
@@ -311,7 +322,7 @@ export class Ying extends Self {
     return {
       cue: this.gap && Math.abs(this.gap.a) > 0.6 ? '顺斜缝穿' : undefined,
       motifs: ['水袖', '骨节', '湿泥'],
-      values: forms.map((k) => (this.torn_.has(k) ? 0 : 1)),
+      values: forms.map((k) => (this.torn_.has(k) ? 0 : this.splitSkins.has(k) ? 0.5 : 1)),
       active: forms.indexOf(this.shape),
     };
   }
@@ -393,6 +404,16 @@ export class Ying extends Self {
   }
 
   // ---- a shape has been broken the way its owner was
+  get canChip() {
+    return !this.tied;
+  }
+
+  splitSkin(k) {
+    if (this.phase !== 1 || this.shape !== k || this.torn_.has(k) || this.splitSkins.has(k)) return;
+    this.splitSkins.add(k);
+    this.advance(this.maxHp * 0.014);
+  }
+
   shed(k) {
     if (this.phase > 1 || this.over || this.open || this.shape !== k || this.torn_.has(k)) return;
     const g = this.g;
@@ -447,6 +468,7 @@ export class Ying extends Self {
 
   recover() {
     super.recover();
+    this.splitSkins.clear();
     this.answeredBy = '';
     this.torn_.clear();
     this.frayed = 0;
@@ -508,6 +530,7 @@ export class Ying extends Self {
   // it has given, and still holds
   fray() {
     const g = this.g;
+    this.splitSkin('ling');
     g.sfx('wipe');
     g.fx.petals(this.x + this.f * 120, this.y + 112, 9, [INK, EDGE], 420, 0.1);
     this.refuse('裂', this.h + 60, 0.4);
@@ -542,8 +565,11 @@ export class Ying extends Self {
 
   // a seam of hers: remembered, for later; or it has gone into the fish
   crossed(s) {
+    const roads = this.roads.length;
     super.crossed(s);
     if (this.parting || this.over) return;
+    if (this.phase === 2 && !s.free && this.roads.length < roads)
+      this.advance(this.maxHp * 0.025 * (roads - this.roads.length));
     if (s.gap || s.hits.has(this)) this.meets('K');
     if (!s.gap) this.steps = this.steps.concat({ a: s.a.slice(), b: s.b.slice(), t: 0 }).slice(-3);
     // her seam is in it: there is time to press L
@@ -572,6 +598,7 @@ export class Ying extends Self {
 
   hooked(s) {
     if (s.free || this.catchLine === s) return;
+    this.splitSkin('fu');
     this.hook = N.hold;
     this.catchLine = s;
     s.hits.add(this);
@@ -590,8 +617,10 @@ export class Ying extends Self {
         : null;
   }
 
-  onThread(p) {
+  onThread(p, gap) {
     if (super.onThread(p)) return true;
+    if (!gap || gap !== this.gap) return;
+    this.splitSkin('pao');
     this.vis = Math.max(this.vis, 1.8);
     this.g.sfx('qing', 6);
     this.rig.flash = 0.05;
@@ -1033,6 +1062,7 @@ export class Ying extends Self {
   // half of it is gone: now it is her
   ages(ph) {
     this.phase = ph;
+    this.splitSkins.clear();
     this.G = { ...N.guard2, tell: HER };
     this.left = this.kept = 1;
     this.opened = 0;
@@ -1177,10 +1207,22 @@ export class Ying extends Self {
   behind(k, b) {
     if (this.pillar) this.pillar.draw(b || k);
     b = b || k;
-    // the skins it has lost, run out on the ground
+    // The discarded costumes soak into the water. Use the dry edge of
+    // the ink brush rather than stretching a solid splash across the bank.
     for (const q of this.skins) {
       const u = 1 - Math.exp(-Math.max(0, q.t - 0.35) * 5);
-      if (u > 0.02) b.quad(q.x, 7, (q.k === 'fu' ? 330 : 210) * u, 26, 0, [0.02, 0.022, 0.035, 0.9 * u], M.INK, 0, q.x);
+      if (u <= 0.02) continue;
+      const span = (q.k === 'fu' ? 206 : 136) * u * (q.k === 'pao' ? -1 : 1);
+      const drift = Math.sin(q.t * 2.4 + q.x) * 1.5;
+      const line = [
+        [q.x - span, 4],
+        [q.x - span * 0.28, 6 + drift],
+        [q.x + span * 0.35, 4],
+        [q.x + span, 7 - drift],
+      ];
+      brush(b, 'soot', line, [8, 28, 18, 4], 0.86 * u, 0);
+      relic(b, 'ink', q.x, 7, span * 1.1, 41 - 12 * u, 0, u * 0.74, 0, INK);
+      if (u < 0.99) mark(b, 'foam', q.x, 3, span * 2.2, 18, 0, Math.sin(PI * u) * 0.7, 0.06);
     }
     if (this.phase > 1 && !this.trace && !this.roads.length && !this.tied && !this.over && !this.open) this.memory(b);
   }

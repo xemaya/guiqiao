@@ -1,10 +1,11 @@
-// A named guard (G.school) is broken by its owner's rule. Striking the
-// guard prepares part of the payoff without removing a layer. The lesson,
+// A named guard (G.school) is broken by its owner's rule. Attacks can
+// wound and bank a cut without removing a layer. The lesson,
 // jade ribs, seven nails and final duel keep their dedicated rules.
 import { damp, clamp } from '../util.js';
 import { omen } from '../combat/omens.js';
 import { Boss } from '../boss.js';
 import { EASE } from '../ease.js';
+import { Exchange } from './exchange.js';
 
 const HAND = 0.62;
 const CHALLENGE = { bank: 0.045, opening: 0.015, slice: 0.25, time: 2.15, recover: 0.12 };
@@ -13,6 +14,7 @@ export class Guarded extends Boss {
   constructor(g, o, G) {
     super(g, o);
     this.G = G;
+    if (G.school) this.wounds = new Exchange(this);
     this.left = this.kept = G.n; // kept: the same, as the eye sees it
     this.shown = 0;
     this.breachCount = 0;
@@ -48,8 +50,8 @@ export class Guarded extends Boss {
           : this.through;
   }
 
-  // A cut is retained on the guard. Only the first blow through a real
-  // opening can cash it in. An ordinary parry recoil (off) is still guarded.
+  // Store what didn't cut through. Only a real follow-up can cash it in.
+  // An ordinary parry recoil (off) is still guarded.
   get bankLimit() {
     if (!this.G.school) return 0;
     return this.maxHp * (this.g.challenge ? Math.min(CHALLENGE.bank, this.G.bank) : this.G.bank);
@@ -59,6 +61,8 @@ export class Guarded extends Boss {
     if (!this.G.school || this.over) return super.bladeDamage(d);
     if (!this.open) {
       const k = this.relief;
+      const wounds = this.currentWounds();
+      if (this.canChip) d -= wounds.cut(d, edge);
       this.banked = Math.min(this.bankLimit, this.banked + d * (0.76 + 0.07 * Math.min(k, 4)));
       return;
     }
@@ -74,9 +78,25 @@ export class Guarded extends Boss {
     this.hurtBy(d + due / (1.35 * (this.whole ? 1 : this.share)), edge);
   }
 
-  breach() {
-    if (!this.G.school) return;
-    this.breachCount++;
+  get canChip() {
+    return true;
+  }
+
+  // A joint or a falling stone can finish an act before an opening.
+  // Never subtract last act's wounds from the new act's first chase.
+  currentWounds() {
+    if (this.wounds.phase !== this.phase) {
+      this.wounds = new Exchange(this);
+      this.banked = 0;
+    }
+    return this.wounds;
+  }
+
+  advance(amount) {
+    return this.currentWounds().advance(amount);
+  }
+
+  portion(left) {
     // The mud trap keeps its per-attempt reward for leading the fish in.
     const eased = this.G.rewardOnRetry ? this.g.tries || 0 : this.relief;
     const limit = this.g.challenge
@@ -84,18 +104,27 @@ export class Guarded extends Boss {
       : this.G.punishLimit && eased < 3
         ? this.G.punishLimit + eased * 0.04
         : null;
-    this.breakFloor = limit ? Math.max(0, this.hp - this.maxHp * limit) : undefined;
+    return limit ? Math.min(left, this.maxHp * limit) : left;
+  }
+
+  breach() {
+    if (!this.G.school) return;
+    this.breachCount++;
+    this.breakFloor = this.currentWounds().breach();
     this.firstOpeningHit = true;
     this.hintAfter = 0;
   }
 
-  hurtBy(d) {
+  hurtBy(d, edge) {
+    const before = this.hp;
     let loss = this.whole ? d : d * this.share;
     // Apply one budget per real opening, not per contact, body part, or
     // action. Boss.hurtBy still owns phase thresholds and the 1.35 stagger.
     const limited = this.open && this.G.school && this.breakFloor !== undefined;
+    if (this.open && this.wounds && edge) loss = Math.min(loss, this.wounds.followUp(edge) / 1.35);
     if (limited) loss = Math.min(loss, Math.max(0, this.hp - this.breakFloor) / 1.35);
     super.hurtBy(loss);
+    if (this.open && this.wounds && edge) this.wounds.record(edge, before);
     if (limited && !this.over && this.hp <= this.breakFloor + 1e-6)
       this.stunT = Math.min(this.stunT, CHALLENGE.recover);
   }
@@ -205,8 +234,12 @@ export class Guarded extends Boss {
   // A bronze setting remains when the corresponding seal gives way.
   pips(b, x = this.x, y = this.y + this.h + 56, s = 1.9) {
     if (this.over || this.st === 'intro' || this.hidden || this.vanish) return;
+    // Paper turns every floating medallion into an opaque ink dot.
+    // The life strip still shows the actual count throughout the cut.
+    const visible = clamp(1 - (this.g.v.ink || 0) * 3);
+    if (!visible) return;
     const d = 14 * s,
-      a = clamp(this.shown * 1.8);
+      a = clamp(this.shown * 1.8) * visible;
     for (let i = 0; i < this.G.n; i++) {
       const k = clamp(this.left - i),
         X = x + (i - (this.G.n - 1) / 2) * 17 * s;

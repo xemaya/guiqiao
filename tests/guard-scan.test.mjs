@@ -100,7 +100,10 @@ test('实际回到雷公的音环才算反弹命中，短暂停顿和真破分�
   assert.equal(r.events.filter((e) => e.event === 'open').length, r.opens);
   if (r.school) {
     assert.ok(r.breaches > 0);
-    assert.equal(r.guardedBladeLoss, 0);
+    // Blade pressure is real but cannot replace a drum hit. Include the
+    // last incomplete guard if this fight ended between two openings.
+    assert.ok(r.guardedBladeLoss > 0);
+    assert.ok(r.guardedBladeLoss <= r.bossMax * 0.035 * (r.breaches + 1) + 0.01);
   }
 });
 

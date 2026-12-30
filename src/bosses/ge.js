@@ -27,9 +27,12 @@ const N = {
   // two plates; open: how long he kneels
   guard: { n: 2, through: 0.3, open: 4, worth: 1.3 },
   chip: 26, // so many plain cuts wear a plate off as well; a seam counts for two
-  // he has to be cut through his own line three times. Before each of them nothing else brings his life below this
-  least: [0.7, 0.4, 0.1],
-  challenge: [0.8, 0.55, 0.3, 0.05],
+  // These are the actual life stops AFTER L, including the last chest.
+  least: [0.65, 0.35, 0],
+  challenge: [0.75, 0.5, 0.25, 0],
+  // White plate, red plate, threading and closing share one suit.
+  dent: 0.25,
+  scrape: 0.09, // per plate; even at full pressure L is still required
 };
 const TURN = 0.4, // so long before the thrust his direction is settled
   PLATE = { heng: 'white', ci: 'red' },
@@ -56,6 +59,8 @@ export class Ge extends Mid {
     if (g.challenge) this.G = { ...this.G, open: 2.6 };
     this.chips = 0;
     this.round = 0; // how often the line in his chest has been cut
+    this.paid = new Set();
+    this.scraped = 0;
     this.learnt = {}; // which of his two blades she has answered once
     this.own_ = gapOf(this, 0, 0, 0, 150);
   }
@@ -248,11 +253,19 @@ export class Ge extends Mid {
   }
 
   // ---- his two plates
+  // Refastening a plate after a missed sheath does not make it fresh.
+  dent(key) {
+    if (this.paid.has(key)) return;
+    this.paid.add(key);
+    this.hp -= N.dent * this.suit;
+  }
+
   drop(which) {
     const g = this.g;
     if (this.over || this.open || !this.plates[which]) return;
     loosePlate(g, this.rig, which);
     this.plates[which] = 0;
+    this.dent(which);
     this.chips = 0;
     this.learnt[which === 'white' ? 'heng' : 'ci'] = 1;
     g.hintNow = null;
@@ -322,14 +335,16 @@ export class Ge extends Mid {
     if (s.gap === this.own_) s.hits.add(this);
   }
 
-  onThread() {
+  onThread(p, gap) {
+    if (!gap || gap !== this.gap) return;
+    this.dent('seam');
     this.g.sfx('perfect');
     this.rig.flash = 0.05;
   }
 
   onCut(n, lines, ins, gold, L = []) {
     if (this.over) return false;
-    if (this.own_.paid || !L.some((s) => s.gap === this.own_)) {
+    if (this.own_.paid || this.gap !== this.own_ || !L.some((s) => s.gap === this.own_)) {
       const r = super.onCut(n, lines, ins, gold, L);
       this.chipped(2 * n);
       return r;
@@ -340,12 +355,13 @@ export class Ge extends Mid {
     this.own_.paid = true;
     this.hp = Math.min(this.hp, this.least);
     this.round++;
+    this.paid.clear();
+    this.scraped = 0;
     g.hintNow = null;
     g.sfx('jie', 5);
     this.sever = { x: this.x, y: this.own_.y, f: this.f, t: 0 };
     if (this.round >= this.stops.length) this.finish();
     else {
-      this.hp -= this.maxHp * 0.05;
       this.stunT = Math.min(this.stunT, 0.7);
       this.again = true;
     }
@@ -356,12 +372,21 @@ export class Ge extends Mid {
     return this.maxHp * this.stops[this.round];
   }
 
+  get suit() {
+    return this.maxHp * (this.stops[this.round - 1] ?? 1) - this.least;
+  }
+
   // whatever else she does to him, that much of him stays on his feet
   hurtBy(d) {
-    if (this.over || (this.g.challenge && (!this.open || this.again))) return;
-    const least = this.least;
-    super.hurtBy(Math.min(d, Math.max(0, this.hp - least) / 2)); // nothing makes a blow more than twice what it is
-    this.hp = Math.max(this.hp, least);
+    if (this.over || this.again || (this.st !== 'fight' && this.st !== 'stun')) return;
+    // Reeling after a white parry is not the kneeling chest opening.
+    // Keep both of the remaining verbs visible even against a fast flurry.
+    const room = this.suit * N.scrape * (this.paid.size ? 2 : 1) - this.scraped;
+    const hit = Math.min(d * this.share, this.maxHp * 0.009, room, this.hp - this.least);
+    if (hit > 0) {
+      this.hp -= hit;
+      this.scraped += hit;
+    }
   }
 
   // left kneeling too long he gets up with one plate on; cut through, he has to put on both

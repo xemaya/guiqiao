@@ -58,7 +58,7 @@ export function showLife(ui, name, value, cells) {
     const stops =
       count > 1
         ? Array.from({ length: count - 1 }, (_, i) => (i + 1) / count)
-        : b?.turns || b?.constructor?.is?.turn || b?.stops || [];
+        : b?.turns || b?.constructor?.is?.turn || b?.stops?.filter((v) => v > 0) || [];
     ui.boss.classList.toggle('cells', count > 1);
     ui.turnMarks.innerHTML = stops.map((v) => `<i style="left:${pct(v)}"></i>`).join('');
   }
@@ -69,7 +69,8 @@ export function showLife(ui, name, value, cells) {
     ui.bossLife.setAttribute('aria-valuenow', Math.ceil(hp * 100 - 1e-6));
     ui.bossHp = hp;
   }
-  const pending = b?.G?.school ? Math.min(hp, clamp(b.banked / b.maxHp)) : 0;
+  // Don't give away the real puppeteer by lighting a sliver on a stray hit.
+  const pending = b?.G?.school && b.canChip !== false ? Math.min(hp, clamp(b.banked / b.maxHp)) : 0;
   if (ui.bankKey !== pending || ui.bankHP !== hp) {
     ui.bankKey = pending;
     ui.bankHP = hp;

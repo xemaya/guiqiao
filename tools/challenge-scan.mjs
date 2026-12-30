@@ -12,7 +12,9 @@ const usage = `node tools/challenge-scan.mjs [hou,shuang,niao] [--root 游戏树
 默认普通首试、全员、idle 站立 / j 贴近连按 / read 针对手，不按 H，保留游戏原有的拾药、击杀回血和序幕保底。可另选 readU 开窗后有气按 U、kl 穿归、one 穿归夹 J。
 每局全新试招，重试仅设失败次数，七窍不继承钉。--max 为模拟实秒。--cap 只设统计阈值（含等号），不改游戏。--out - 仅输出 JSON。`;
 const method = {
-  recovery: '未主动喝药。hero.regained 为逐帧玩家血量净增加之和（拾取、击杀、教学保底均计入，同帧受击回血可能抵消）。total.lost 是攻击实际扣除总量。',
+  life: '从交手开始按 60 帧一秒采样，含演出和顿帧。first1 为累计扣到总血 1% 的秒数，未到为 null。framePct 与 secondPct 分别为单帧和滑动 60 帧的最大净损血百分比，含跨破守和多个部位的落刀。与整轮追击 maxPct 分开看。',
+  recovery:
+    '未主动喝药。hero.regained 为逐帧玩家血量净增加之和（拾取、击杀、教学保底均计入，同帧受击回血可能抵消）。total.lost 是攻击实际扣除总量。',
   pre: '至第一次 breachCount 增长的世界步末，bossLost 截到开破前。未真破和特殊战统计到本局结束。首领出招、有效接触和位移沿用 tempo-meter。英雄 J 含重击，K 起穿，L 启动归鞘，U 成功起手。英雄 path 为实移路程，含击退，忽略单步跳变超过 70 的位移。steer 为给方向的战斗秒。',
   damage:
     '仅计首领本人总血的实际下降。开破之前同帧已扣的 before 另记，开破后同帧 same 和化蝶 u 均已包含在 damage 内。pct、excess 按本局首领满血计百分点。outside 为所有窗外净扣血。',
@@ -263,13 +265,25 @@ export async function scan(
   const log = openings(env, cap, (hp) => {
     pre = snapshot(hp);
   });
+  // Life is observable for all fourteen fights, including those without
+  // breach windows. Capture at frame boundaries so multi-part contacts
+  // and attacks straddling a transition are measured together.
+  const startHp = b.hp;
+  const lastSecond = new Float64Array(60).fill(startHp);
+  const life = { first1: null, framePct: 0, secondPct: 0 };
   for (let f = 0; f < max * 60 && !b.over && !b.parting && !p.dead; f++) {
+    const previous = b.hp;
     log.tick(f, () => {
       if (who === 'readU' && b.open && g.combat.canPrepare()) g.key('ult');
       const hp = p.hp;
       m.tick(f);
       hero.regained += Math.max(0, p.hp - hp);
     });
+    const index = f % lastSecond.length;
+    if (life.first1 === null && startHp - b.hp >= 0.01 * b.maxHp - 1e-6) life.first1 = (f + 1) / 60;
+    life.framePct = Math.max(life.framePct, (100 * (previous - b.hp)) / b.maxHp);
+    life.secondPct = Math.max(life.secondPct, (100 * (lastSecond[index] - b.hp)) / b.maxHp);
+    lastSecond[index] = b.hp;
   }
   const end = p.dead ? 'dead' : b.parting ? 'pillar' : b.over ? (key === 'paper' ? 'kneel' : 'win') : 'timeout';
   const special = progress(key, b),
@@ -287,6 +301,7 @@ export async function scan(
     hp: p.hp,
     bossHp: b.hp,
     maxHp: b.maxHp,
+    life,
     pre: pre || total,
     total,
   };
@@ -311,7 +326,14 @@ function describe(r) {
     ?.map((w) => w.phase + '相 ' + round(w.pct) + '%' + (w.atCap ? '!' : '') + (w.u ? 'U' : ''))
     .join(', ');
   const tail = r.special ? JSON.stringify(r.special) : '逐窗 ' + (windows || '无') + ' 最长 ' + round(r.longest) + 's';
-  return [head, windows ? '首破前' : '全场', '轮/出/接/伤', actionsTaken, tail].join(' ');
+  const { first1, framePct, secondPct } = r.life;
+  const pace = [
+    '首扣1%',
+    first1 === null ? '—' : round(first1) + 's',
+    '峰值(帧/秒)',
+    round(framePct) + '%/' + round(secondPct) + '%',
+  ];
+  return [head, windows ? '首破前' : '全场', '轮/出/接/伤', actionsTaken, tail, ...pace].join(' ');
 }
 
 export function summarize(rows) {

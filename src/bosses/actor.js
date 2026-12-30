@@ -9,8 +9,7 @@ import { M, STRIDE } from '../batch.js';
 import { Foe } from '../foes/foe.js';
 import { roomFor, glide } from './footwork.js';
 import { turn } from '../gap.js';
-import { Pillar } from './pillar.js';
-import { ExchangeKeeper } from './exchange.js';
+import { Keeper, Pillar } from './pillar.js';
 import { blot } from './blot.js';
 import { Moth } from '../hazards.js';
 
@@ -129,7 +128,7 @@ const GIVES = ['stab', 'spear', 'bind', 'faces', 'reel'], // what she can take s
 
 const WINTER = { stand: 'winter', wind: 'winter', strike: 'reach', kneel: 'winter' };
 const SUMMER = {};
-export class Actor extends ExchangeKeeper {
+export class Actor extends Keeper {
   portion(left) {
     return this.g.challenge ? Math.min(left, this.maxHp / 4) : left;
   }

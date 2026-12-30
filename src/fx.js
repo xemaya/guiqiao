@@ -125,6 +125,12 @@ export class FX {
     this.rings.push({ x, y, t: 0, life: kind === 'step' ? 0.27 : 0.2, kind, face });
   }
 
+  // 无厚. Let the two gilded edges separate along the actual dash. Keep
+  // the centre clear for the joint, the player and the next tell.
+  slip(x, y, [dx, dy]) {
+    this.rings.push({ x, y, t: 0, life: 0.34, kind: 'slip', angle: Math.atan2(dy, dx) });
+  }
+
   edges(b) {
     for (const o of this.slashes) if (o.stroke) drawEdge(b, o);
   }
@@ -531,6 +537,22 @@ export class FX {
       else b.quad(o.x, o.y, s * 2, s * 2, o.r, [o.c[0], o.c[1], o.c[2], o.c[3] * a], o.m, o.e, o.u);
     }
     for (const o of this.rings) {
+      if (o.kind === 'slip') {
+        const u = clamp(o.t / o.life),
+          out = 1 - (1 - u) ** 3;
+        const dx = Math.cos(o.angle),
+          dy = Math.sin(o.angle);
+        for (const side of [-1, 1]) {
+          const d = side * (9 + out * 47),
+            lead = 58 * out - (side === 1 ? 34 : 61);
+          const x = o.x + lead * dx - d * dy,
+            y = o.y + lead * dy + d * dx;
+          const angle = o.angle + side * (0.14 + 0.15 * out);
+          mark(b, 'ore', x, y, (side === 1 ? 195 : 158) * (0.46 + out), 23 - 12 * u, angle, 1 - u, 0.38);
+          mark(b, 'sparks', x, y, 118, side * 45, angle, (1 - u) ** 2, 0.22);
+        }
+        continue;
+      }
       if (o.kind) {
         feather(b, o);
         continue;

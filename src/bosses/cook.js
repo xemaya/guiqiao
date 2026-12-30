@@ -54,12 +54,12 @@ const N = {
   guard: {
     school: '骨节',
     answer: '顺隙穿刀',
-    bank: 0.105,
-    opening: 0.085,
+    bank: 0.024,
+    opening: 0.018,
     n: 2,
     through: 0.44,
     open: 2.82,
-    worth: 1.5,
+    worth: 1.7,
     tell: { k: [['K'], '顺着他身上的金线', ['L'], '归鞘'], big: '砍不进去，就顺着来' },
   },
   // show: how long the line stays; slant: which way it may lie, for each phase. 1 rises away from her (up and forward), 0 is level, -1 comes down toward her
@@ -348,12 +348,13 @@ export class Cook extends Keeper {
   crossed(s) {
     super.crossed(s);
     const q = this.thread;
-    if (!q || this.parting || this.st !== 'fight' || s.gap || !q.locked || q.crossed || q.past > 0.15) return;
+    if (!q || this.parting || this.st !== 'fight' || s.free || s.gap || !q.locked || q.crossed || q.past > 0.15) return;
     if ((s.a[0] - this.x) * q.f < 0 || (s.b[0] - this.x) * q.f > 0 || !s.hits.has(this)) return;
     const P = q.commit || this.plumb(q);
     const i = P.findIndex((pt) => segDist(...pt, ...s.a, ...s.b) < 24);
     if (i === -1) return;
     q.crossed = true;
+    this.loosen();
     this.clearThreadHint();
     this.partSilk(P, i);
     this.g.sfx('snip');
@@ -697,8 +698,18 @@ export class Cook extends Keeper {
         : null;
   }
 
+  // A torn thread or a perfect last parry unsettles the measuring hand.
+  // Missing the joint and waiting for it again cannot pay twice.
+  loosen() {
+    if (this.slipped === this.left || this.open || this.over) return;
+    this.slipped = this.left;
+    this.advance(this.maxHp * 0.021);
+  }
+
   recover() {
     super.recover();
+    this.slipped = null;
+    this.measured = null;
     // One extra slant if she missed the follow-up. A new act has a fresh pair.
     if (this.g.challenge && this.brokenPhase === this.phase) this.left = 1;
   }
@@ -707,6 +718,7 @@ export class Cook extends Keeper {
     const finish = this.st === 'fight' && fine && (this.closing || (!this.g.challenge && !!this.thread));
     super.onParry(p, fine);
     if (finish && this.off && !this.over) {
+      this.loosen();
       // Turning his finishing stroke replaces its recovery with the same
       // visible joint. The parry itself has not broken a layer.
       this.settle();
@@ -714,13 +726,19 @@ export class Cook extends Keeper {
     }
   }
 
-  onThread(p) {
+  onThread(p, gap) {
     if (super.onThread(p)) return true;
     this.vis=Math.max(this.vis,.86);
     if(this.off) this.stunT=Math.max(this.stunT,this.vis);
     this.clearThreadHint();
     const q = this.own_;
     if (q) {
+      // Follow the actual slant of this joint. L will still have to
+      // release it; a second crossing of the same joint is only a retry.
+      if (q === gap && this.measured !== this.left) {
+        this.measured = this.left;
+        this.advance(this.maxHp * (Math.abs(q.a) >= SLOPE ? 0.04 : 0.022));
+      }
       const c = Math.cos(q.a),
         s = Math.sin(q.a);
       this.partSilk(

@@ -31,8 +31,8 @@ const N = {
     school: '皮影',
     answer: '辨影格刀',
     punishLimit: 0.34,
-    bank: 0.06,
-    opening: 0.066,
+    bank: 0.021,
+    opening: 0.017,
     n: 6,
     through: 0.24,
     hand: 0.5,
@@ -139,6 +139,12 @@ export class Nong extends Mid {
   // 挑战: they are coming on, and one of these is the man. Which one is hers to see
   get challengeWindow() {
     return this.hard && this.st === 'fight' && this.move === 'lun';
+  }
+
+  // Never identify the real dancer through the life bar on a stray
+  // slash. A deliberate return at his wrist leaves his ink exposed.
+  get canChip() {
+    return this.recognised;
   }
 
   // so many blows on himself, and he is somewhere else
@@ -296,6 +302,14 @@ export class Nong extends Mid {
     this.tick = (dt) => {
       Q.k += dt;
       const inSlit = Q.slit != null && Math.abs(g.player.x - Q.slit) <= 83;
+      // Let the pen strike its own cut. One wash of ink, no extra
+      // torn silhouettes and no hint as to which face is real.
+      if (!Q.reversed && !done && Q.k < 0.14 && inSlit && g.player.ground) {
+        Q.reversed = true;
+        this.advance(this.maxHp * 0.024);
+        g.sfx('wipe');
+        for (const s of [-1, 1]) g.fx.spark(Q.slit + s * 83, Q.y, PI / 2 + s * 0.44, 6, VIOLET, 420, 0.6);
+      }
       if (Q.k < 0.14 && !inSlit && !done && this.strike([(a + b) / 2, Q.y, (b - a) / 2, B.tall - 56 + 20], B.d, true))
         done = 1;
       if (Q.k > 0.4) this.line = null;
@@ -357,7 +371,10 @@ export class Nong extends Mid {
     const L = this.standing.sort((a, b) => (a === from ? -1 : b === from ? 1 : rnd() - 0.5));
     const take = Math.min(k, Math.max(0, L.length - (this.recognised ? 0 : 1)));
     for (const q of L.slice(0, take)) q.tear();
-    if (take) this.wear(take);
+    if (take) {
+      this.advance(this.maxHp * take * (from ? 0.012 : 0.019));
+      this.wear(take);
+    }
     if (this.left === 1 && !this.recognised && !this.over) {
       const g = this.g;
       if (!g.hintNow || g.hintNow === TELL) g.hintNow = LAST;

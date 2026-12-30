@@ -31,10 +31,11 @@ const N = {
   },
   guard: {
     school: '连索',
+    rally: 0.54, // first pull apart where both swords are visible
     answer: '一穿双剑',
     punishLimit: 0.292,
-    bank: 0.055,
-    opening: 0.058,
+    bank: 0.023,
+    opening: 0.016,
     n: 3,
     through: 0.4,
     hand: 0.52,
@@ -472,6 +473,10 @@ export class Shuang extends Mid {
 
   drawTight() {
     if (!this.knotted) return;
+    if (!this.tugged) {
+      this.tugged = true;
+      this.advance(this.maxHp * 0.026);
+    }
     this.drawn = true;
     this.knotTurn = (this.knotTurn || 0) + 1;
     this.tightLeft = (this.g.challenge ? 3.1 : 4.1) + Math.min(3, this.g.tries) * 0.42;
@@ -496,6 +501,7 @@ export class Shuang extends Mid {
 
   recover() {
     super.recover();
+    this.tugged = this.switched = this.lastBlade = null;
     // Each clash takes out a binding. A second bout starts with
     // fewer loops, but the brothers first have to close the trap.
     if (!this.g.challenge) {
@@ -567,6 +573,7 @@ export class Shuang extends Mid {
     // together. A clean third round should not lead to a near-empty fourth.
     this.hurtBy(g.challenge ? this.maxHp / (12 * N.guard.n) : 60);
     this.whole = false;
+    const crossedBlades = this.switched === this.left;
     if (this.over || this.wear(1)) return;
     if (this.knotted) this.cordHint(KNOT);
     // not the last one: they are only thrown together
@@ -574,8 +581,10 @@ export class Shuang extends Mid {
     this.onBreak();
     this.st = 'stun';
     this.off = true;
-    this.stunT = N.off;
-    this.loose = N.off + N.slack;
+    // A pull from both ends tangles the brothers when they collide.
+    // Their white / red wind-ups and the final knot are unchanged.
+    this.stunT = N.off + (crossedBlades ? 0.24 : 0);
+    this.loose = this.stunT + N.slack;
     this.apart_ = 1; // and the next thing they do is get away from each other
     this.part();
   }
@@ -592,7 +601,23 @@ export class Shuang extends Mid {
   }
 
   // the same life, and another place
-  cover(q) {
+  cover(q, a) {
+    // Switching targets on a different stroke pulls the two ends of
+    // the same binding. A single wide cut through both is not a switch.
+    if (!this.over && this.st === 'fight' && a?.from === this.g.player && !a.reflected) {
+      const edge = a.from.atk || a,
+        previous = this.lastBlade;
+      if (previous?.edge !== edge) {
+        if (previous && previous.q !== q && this.t - previous.t < 1.45 && this.switched !== this.left) {
+          this.switched = this.left;
+          if (this.advance(this.maxHp * 0.018)) {
+            this.pull = { t: 0, reverse: q === this };
+            this.g.sfx('shing');
+          }
+        }
+        this.lastBlade = { edge, q, t: this.t };
+      }
+    }
     if (this.hard || this.relief || this.st !== 'fight' || this.open || this.over) return;
     const last = this.struck;
     this.struck = { t: this.t, q, n: last?.q === q && this.t - last.t < 0.69 ? last.n + 1 : 1 };
@@ -600,12 +625,12 @@ export class Shuang extends Mid {
   }
 
   onHit(a) {
-    this.cover(this);
+    this.cover(this, a);
     return super.onHit(a);
   }
 
   hitOther(q, a) {
-    this.cover(q);
+    this.cover(q, a);
     const g = this.g;
     if (this.over) return false;
     if (!this.open && this.st !== 'stun') this.spent(0.34);
@@ -679,6 +704,7 @@ export class Shuang extends Mid {
       B = this.big;
     super.update(dt);
     if (this.bell && (this.bell.t += dt) > 0.59) this.bell = null;
+    if (this.pull && (this.pull.t += dt) > 0.32) this.pull = null;
     if (this.protect && this.t - this.struck.t > 1.7) this.protect = this.struck = null;
     if (this.snapped) this.snapped += dt;
     if (
@@ -748,6 +774,24 @@ export class Shuang extends Mid {
       draw(P.slice(P.length / 2));
     } else {
       draw(P);
+      if (this.pull) {
+        const u = clamp(this.pull.t / 0.32);
+        const z = (this.pull.reverse ? 1 - u : u) * (P.length - 1);
+        const i = Math.min(P.length - 2, Math.floor(z)),
+          a = P[i],
+          c = P[i + 1];
+        mark(
+          b,
+          'ore',
+          lerp(a[0], c[0], z - i),
+          lerp(a[1], c[1], z - i),
+          90,
+          23,
+          Math.atan2(c[1] - a[1], c[0] - a[0]),
+          Math.sin(PI * u),
+          0.27,
+        );
+      }
       const [x, y] = P[5];
       mark(
         b,

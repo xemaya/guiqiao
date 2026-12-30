@@ -377,7 +377,8 @@ test('四连累计 24% 破刃，破刃奖励仅属于一记蓄满的主动重击
   assert(!b.payoff);
   close(old - b.hp, (78 * b.G.worth + TUNE.breakBonus) * 1.35);
   const next = b.hp;
-  b.onHit(a);
+  // A second stroke, not a second hit box belonging to the first stroke.
+  b.onHit({ ...a });
   close(next - b.hp, 78 * b.G.worth * 1.35);
 });
 
@@ -949,6 +950,7 @@ test('破刃化蝶最多削一成，跨阶段处只到前一线，保住最后�
   close(b.hp, b.maxHp * b.turns[0] + 1);
   b.phase = 3;
   b.hp = 90;
+  b.stagger(); // this phase has its own opening and life floor
   b.onButterfly(1);
   close(b.hp, 1);
   assert(!b.over);

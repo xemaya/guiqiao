@@ -10,8 +10,7 @@ import { Batch, M, STRIDE } from '../batch.js';
 import { Figure, stamp, ribbon, frameOf } from '../figure.js';
 import { Foe } from '../foes/foe.js';
 import { Freed } from '../foes/freed.js';
-import { Pillar } from './pillar.js';
-import { ExchangeKeeper } from './exchange.js';
+import { Keeper, Pillar } from './pillar.js';
 import { Harp } from './harp.js';
 import { Rule } from '../rules/rule.js';
 
@@ -495,7 +494,7 @@ class Tether extends Rule {
   }
 }
 
-export class Dragon extends ExchangeKeeper {
+export class Dragon extends Keeper {
   static is = {
     name: '纸鸢',
     ages: ['鲲', '鹏', '折翼'],

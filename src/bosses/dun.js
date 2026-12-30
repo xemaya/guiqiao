@@ -185,6 +185,7 @@ export class Dun extends Keeper {
       i,
       at: { x: q.x, y: q.y },
       done: false,
+      cracked: false,
       lit: 0, // how much longer it shines
       glow: 0,
       miss: 0,
@@ -219,6 +220,7 @@ export class Dun extends Keeper {
     if (!g.tries) Dun.got = [];
     Dun.got.length = Math.min(Dun.got.length, N.from.find((n) => Dun.got.length >= n) || 0);
     for (const q of this.nails) q.done = Dun.got.includes(q.m);
+    this.syncNails();
     if (this.nails[1].done) this.shell = 0;
     this.place();
     this.run(this.enter());
@@ -255,7 +257,7 @@ export class Dun extends Keeper {
     else if (this.wet) cue = this.wet.kept != null ? '守住干地' : '站进干地';
     return {
       name: '窍钉',
-      values: this.nails.map((n) => (n.done ? 0 : 1)),
+      values: this.nails.map((n) => (n.done ? 0 : n.cracked ? 0.65 : 1)),
       active: q?.i,
       cue,
       time: q && q.lit / this.given(this.hard ? N.hard.shine : N.shine),
@@ -390,10 +392,12 @@ export class Dun extends Keeper {
   }
 
   score(q) {
+    if (q.done) return;
     const g = this.g,
       [x, y] = this.spot(q);
     q.done = true;
     q.lit = 0;
+    this.syncNails();
     Object.assign(this.gas, { x: q.x, k: 1, on: 0 }); // from here it has to find another way out
     this.reelV += (q.x > 0 ? 1 : -1) * 1.6;
     if (!Dun.got.includes(q.m)) Dun.got.push(q.m);
@@ -412,9 +416,13 @@ export class Dun extends Keeper {
   }
 
   // she has answered it: gold in the nail
-  won(q) {
+  won(q, earned = true) {
     const g = this.g;
     if (q.done) return;
+    if (earned && !q.cracked) {
+      q.cracked = true;
+      this.syncNails();
+    }
     q.lit = this.given(this.hard ? N.hard.shine : N.shine);
     this.sore = 0;
     this.draught = q.m === 'xiao' ? q.lit : this.draught;
@@ -423,6 +431,14 @@ export class Dun extends Keeper {
     g.sfx('open');
     g.fx.glint(x, y, GOLD, 1.8);
     this.protrude = { q, t: 0 };
+  }
+
+  // Only a closed hole counts towards the next pattern or survives a
+  // rematch. A correct answer leaves a visible split if the dash misses.
+  syncNails() {
+    let life = 0;
+    for (const n of this.nails) if (!n.done) life += n.cracked ? 0.65 : 1;
+    this.hp = Math.max(0.001, life);
   }
 
   spot(q) {
@@ -519,7 +535,7 @@ export class Dun extends Keeper {
     this.move = null;
     if (!this.answered && q.miss >= this.given(N.mercy)) {
       const n = q.miss;
-      this.yes(q);
+      this.yes(q, false);
       g.hintNow = ALONG;
       q.miss = n;
     }
@@ -904,10 +920,10 @@ export class Dun extends Keeper {
     this.next(B.rest);
   }
 
-  yes(q) {
+  yes(q, earned = true) {
     if (this.answered) return;
     this.answered = true;
-    this.won(q);
+    this.won(q, earned);
   }
 
   // the light of a hole, before what comes out of it
@@ -1433,7 +1449,7 @@ export class Dun extends Keeper {
       if (this[k] && (this[k].t += dt) > 0.6) this[k] = null;
     this.poise = -1;
     this.maxHp = 7;
-    this.hp = Math.max(this.over || this.parting || this.loose ? 0.001 : 1, 7 - this.marks_);
+    this.syncNails();
     this.breath += dt * lerp(1.5, 0.8, this.calm) * (1 + this.pain);
     this.pain = damp(this.pain, 0.5 * clamp(this.sore / this.bears), 1.6, dt);
     if ((this.soreT -= dt) < 0 && !this.gush) this.sore = Math.max(0, this.sore - N.sore.cool * dt);
@@ -1620,6 +1636,8 @@ export class Dun extends Keeper {
       return;
     }
     cutout(b, 'bronze', q.done ? 'dun.cut' : 'dun.nail', x, y, 53 * s, 53 * s, { e: 0.06 + hot * 0.29 });
+    if (q.cracked && !q.done && !this.loose)
+      mark(b, 'crack', x, y, 52 * s, 14 * s, q.i % 2 ? -0.77 : 0.77, 0.95, 0.14);
     if (q.i === 1 && this.shell > 0 && !q.done) this.jade(b, x, y);
     if (q.done && !this.loose) {
       // her mark stays in it

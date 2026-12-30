@@ -124,7 +124,7 @@ export class Mid extends Guarded {
   // he is on his feet again
   up() {
     this.recover();
-    this.next(0.3);
+    this.next(this.G?.rally ?? 0.3);
   }
 
   update(dt) {

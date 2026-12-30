@@ -126,6 +126,7 @@ test('试招实跑沿用同一玩家与种子，首试/重试、特殊条例分�
     );
   const idle = await run('hou', { who: 'idle', max: 3 });
   assert.equal(idle.end, 'timeout');
+  assert.deepEqual(idle.life, { first1: null, framePct: 0, secondPct: 0 });
   assert.deepEqual([idle.pre.hero.J, idle.pre.hero.K, idle.pre.hero.L, idle.windows.length], [0, 0, 0, 0]);
   const r = await run('shuang', { who: 'readU', seed: 20261225 });
   assert.ok(r.windows.length && r.pre.actions && r.pre.hero.K && r.pre.hero.J);
@@ -133,6 +134,12 @@ test('试招实跑沿用同一玩家与种子，首试/重试、特殊条例分�
   assert.deepEqual(await run('shuang', { who: 'readU', seed: 20261225 }), r);
   const q = await run('qiao', {});
   assert.ok(q.special.nails > 0 && !q.windows);
+  for (const { life } of [r, q]) {
+    assert.ok(life.first1 > 0 && life.framePct > 0 && life.secondPct > life.framePct);
+  }
+  // One answer and the matching nail are both paid within one second.
+  assert.ok(Math.abs(q.life.secondPct - 100 / 7) < 1e-6);
+  assert.ok(Math.abs(q.life.framePct - 65 / 7) < 1e-6);
   const retry = await run('qiao', { tries: 3, max: 1 });
   assert.equal(retry.special.nails, 0);
   assert.equal(summarize([q, retry, r, idle]).length, 4);

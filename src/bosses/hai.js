@@ -60,6 +60,7 @@ export class Hai extends Mid {
     this.own = new Batch(26000);
     this.fr = 'sleep';
     this.has = { leg: N.each, neck: N.each, spine: N.each };
+    this.split = { leg: 0, neck: 0, spine: 0 };
     this.lines = {};
     for (const k of PARTS) this.lines[k] = Object.assign(gapOf(this, 0, 0, LINE[k][2], LINE[k][3]), { part: k });
     this.lit_ = null; // the line that shows, and for how long still
@@ -92,11 +93,14 @@ export class Hai extends Mid {
 
   get guardDisplay() {
     const l = this.lit_;
+    const threaded = this.g.player.seams.some(
+      ({ gap }) => gap?.src === this && gap === this.lines[gap.part] && this.has[gap.part] === gap.exposed,
+    );
     return {
       name: '玉骨',
-      values: PARTS.map((key) => this.has[key] / N.each),
+      values: PARTS.map((key) => (this.has[key] - this.split[key]) / N.each),
       active: l ? PARTS.indexOf(l.k) : -1,
-      cue: this.open ? '断骨' : l ? CUT[l.k].big + '金缝' : '等金缝',
+      cue: this.open ? '断骨' : threaded ? '按 L 归鞘' : l ? CUT[l.k].big + '金缝' : '等金缝',
       time: l && l.t / l.T,
     };
   }
@@ -314,7 +318,12 @@ export class Hai extends Mid {
     g.sfx('beng');
     g.fx.impact(x, this.y, 330, f);
     g.fx.dust(x, this.y, 24, 0);
-    this.strike([x, this.y + 40, N.ta.r - 20, 60], N.ta.d, true);
+    // Clear the hoof itself. Simply being off screen or invulnerable
+    // when it lands cannot split the spine.
+    const reach = N.ta.r - 20,
+      p = g.player;
+    if (Math.abs(p.x - x) < reach && !p.ground && p.y > this.y + 100) this.fissure('spine', 0.18);
+    this.strike([x, this.y + 40, reach, 60], N.ta.d, true);
     for (const s of [1, -1]) g.wave(x + s * 70, this.y, s, N.ta.wave, 0.62);
     yield* this.show('spine');
   }
@@ -353,11 +362,9 @@ export class Hai extends Mid {
     if (!this.has[k]) return;
     const g = this.g,
       T = g.challenge ? (k === 'leg' ? 1.45 : 1.75) + Math.min(g.tries, 5) * 0.22 : N.open + (g.tries || 0) * 0.35;
-    // The line itself is the receipt. It survives its glow going out; a
-    // later cut cannot spend the same joint twice.
-    // A new fracture has a different identity. A held line stays
-    // payable after the light fades, but never on the next piece.
-    this.lines[k] = { ...this.lines[k], exposed: this.has[k] };
+    // The receipt belongs to this piece of jade, not one flash. Waiting
+    // for it to glint again is fine, spending it on the next piece is not.
+    if (this.lines[k].exposed !== this.has[k]) this.lines[k] = { ...this.lines[k], exposed: this.has[k] };
     this.lit_ = { k, t: T, T };
     this.chips = 0;
     this.still();
@@ -393,18 +400,22 @@ export class Hai extends Mid {
   }
 
   onFoiled() {
-    if (this.move === 'chong') this.foiled = true;
+    if (this.move === 'chong') {
+      this.foiled = true;
+      this.fissure('leg', 0.18);
+    }
   }
 
   // from close by she is behind it before it runs: that is through it as well, once it can no longer turn
   onPass(p, a) {
     this.g.sfx('mark');
-    if (this.move === 'chong' && (this.aim ? this.aim.t > this.aim.T - TURN : this.going)) this.foiled = true;
+    if (this.move === 'chong' && (this.aim ? this.aim.t > this.aim.T - TURN : this.going)) this.onFoiled();
   }
 
   onParry(p, fine) {
     if (this.over || this.st === 'stun' || this.lit_) return;
     this.met = fine ? 2 : 1;
+    if (fine && (this.move === 'shuai' || this.move === 'tuo')) this.fissure(this.has.neck ? 'neck' : 'spine', 0.18);
     this.rig.squash(1.4);
     if (this.g.challenge) {
       if (this.move === 'tuo') this.turned = this.has.neck ? 'neck' : fine ? 'spine' : null;
@@ -418,7 +429,19 @@ export class Hai extends Mid {
     if (s.gap && s.gap.src === this) s.hits.add(this);
   }
 
-  onThread() {
+  // Each remaining fracture is a real sixth of the bar. Only the
+  // correct line can deepen it, and only its sheath removes the piece.
+  fissure(k, depth) {
+    if (this.over || !this.has[k] || depth <= this.split[k]) return;
+    this.hp -= (this.maxHp / this.cells) * (depth - this.split[k]);
+    this.split[k] = depth;
+    const q = this.lines[k];
+    this.fracture = { x: q.x, y: q.y, a: q.a, t: 0, f: this.f, broken: false };
+  }
+
+  onThread(p, gap) {
+    if (!gap || gap !== this.gap) return;
+    this.fissure(gap.part, 0.42);
     this.g.sfx('perfect');
     this.rig.flash = 0.05;
   }
@@ -490,7 +513,8 @@ export class Hai extends Mid {
       q = this.lines[k];
     if (!this.has[k] || this.over) return;
     this.has[k]--;
-    this.hp -= this.maxHp / (PARTS.length * N.each);
+    this.hp = Math.max(0, this.hp - (this.maxHp / this.cells) * (1 - this.split[k]));
+    this.split[k] = 0;
     this.lit_ = null;
     g.sfx('jie', 3 + this.lost);
     for (const e of [0, PI]) g.fx.spark(q.x, q.y, q.a + e, 18, [1, 0.8, 0.4, 1], 1200, 0.14);
@@ -558,6 +582,15 @@ export class Hai extends Mid {
 
   overlay(b) {
     super.overlay(b);
+    // A dark hairline follows the plate after the gold goes out. It is
+    // shorter than the live joint and has no lit endpoints to aim for.
+    if (!this.over && this.st !== 'intro') {
+      for (const k of PARTS) {
+        if (!this.split[k] || this.lit_?.k === k) continue;
+        const q = this.lines[k];
+        mark(b, 'crack', q.x, q.y, q.len * (0.28 + this.split[k]), 18, q.a, 0.83, 0, [0.22, 0.33, 0.29]);
+      }
+    }
     if (this.fracture) {
       const { x, y, a, t, f, broken } = this.fracture;
       rupture(b, x, y, broken ? 269 : 180, t / 0.53, f, 'jade');

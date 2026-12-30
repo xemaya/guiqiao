@@ -35,8 +35,9 @@ const N = {
     school: '鼓皮',
     answer: '弹回音环',
     punishLimit: 0.315,
-    bank: 0.064,
-    opening: 0.064,
+    bank: 0.023,
+    opening: 0.018,
+    rebound: 0.043,
     n: 2,
     through: 0.28,
     hand: 0.4,
@@ -289,6 +290,10 @@ export class Lei extends Mid {
       // On the cracked skin a single blow rings twice. Returning the
       // first note at her end silences its echo, even from far away.
       if (n === 1 && this.fast && !this.relief) {
+        if (this.muffled) {
+          this.muffled = false;
+          continue;
+        }
         const note = notes.find((q) => (g.player.x - q.x) * q.dir > 0);
         if (!note) continue;
         this.echo = note;
@@ -420,9 +425,22 @@ export class Lei extends Mid {
     this.hurtBy(30);
     this.whole = false;
     if (this.over) return;
+    this.advance(N.guard.rebound * this.maxHp);
     g.sfx('break');
     g.popAt(this.x, this.y + 320, '鼓破', { size: 8, color: '#e6f4ff', glow: '0 0 18px #205080', life: 700 });
     this.wear(1);
+  }
+
+  // 打闷鼓。Turning the haft stops the echo, never the eight-count
+  // or the first live note. Only the note itself strips a skin.
+  onParry(p, fine) {
+    const rim = this.st === 'fight' && this.move === 'lun' && fine && !this.muffled;
+    super.onParry(p, fine);
+    if (!rim || this.over) return;
+    this.muffled = true;
+    this.advance(this.maxHp * 0.019);
+    this.reverb = { x: this.x, y: WATER + 6, t: 0 };
+    this.g.sfx('wood');
   }
 
   onBreak() {
@@ -434,6 +452,7 @@ export class Lei extends Mid {
   }
 
   up() {
+    if (this.open) this.muffled = false;
     super.up();
     if (this.g.challenge || this.opened >= 1) {
       this.left = 1;
@@ -443,10 +462,10 @@ export class Lei extends Mid {
   }
 
   // however long he kneels, he gets up once more to be heard with four rings
-  hurtBy(d) {
+  hurtBy(d, edge) {
     const was = this.fast,
       least = this.roused ? 0 : this.maxHp * (N.half - 0.04);
-    super.hurtBy(least ? Math.min(d, Math.max(0, this.hp - least)) : d);
+    super.hurtBy(least ? Math.min(d, Math.max(0, this.hp - least)) : d, edge);
     this.hp = Math.max(this.hp, least);
     if (!was && this.fast && !this.over && this.st !== 'intro') {
       this.g.brew();
@@ -488,7 +507,7 @@ export class Lei extends Mid {
     if (this.skin > 0.5)
       cutout(o, 'festival', split ? 'drum.split' : 'drum.skin', x, y, size * 0.83, size * 0.83, {
         e: 0.09 * beat,
-        tint: [0.88, 0.76, 0.7, 1],
+        tint: this.muffled ? [0.63, 0.82, 0.94, 1] : [0.88, 0.76, 0.7, 1],
       });
     cutout(o, 'festival', 'drum.hoop', x, y, size, size);
     for (let i = 0; i < ROUND; i++) {

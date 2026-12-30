@@ -29,8 +29,8 @@ const N = {
     punishLimit: 0.34,
     rewardOnRetry: true,
     answer: '引鱼入泥',
-    bank: 0.13,
-    opening: 0.09,
+    bank: 0.026,
+    opening: 0.019,
     n: 3,
     through: 0.34,
     open: 3.4,
@@ -139,10 +139,10 @@ export class Fu extends Keeper {
   }
 
   onCut(n, lines, ins, gold, L = []) {
-    if (!this.parting && !this.slit && L.some((s) => s.gap === this.belly)) {
+    if (this.open && this.lying && !this.slit && L.some((s) => s.gap === this.belly)) {
       this.slit = 1;
       this.whole = true;
-      this.hurtBy(N.slit);
+      this.hurtBy(N.slit, this.g.seq);
       this.whole = false;
       this.g.sfx('jie', 5);
       this.scaleRip = { x: this.belly.x, y: this.belly.y, t: 0, f: this.lie?.f || 1 };
@@ -391,7 +391,10 @@ export class Fu extends Keeper {
       if (!lane.locked) {
         const wet = this.veins.nearest(p.x);
         const between = wet && (wet.x - x) * f > 70;
-        lane.bait = between && (p.x - wet.x) * f > 90 ? wet : null;
+        // The far bank starts at the painted edge, not halfway through the
+        // pool. Once the flash has committed, she is free to move again.
+        const bank = g.tries >= 2 ? 90 : N.vein.half;
+        lane.bait = between && (p.x - wet.x) * f >= bank ? wet : null;
         const reach = clamp((p.x - x) * f + (between ? 85 : 460), 135, 1200);
         // His fin commits at the red flash. If she is on the near bank,
         // stop in front of the wet ground; touching the lip is not a trap.
@@ -451,6 +454,7 @@ export class Fu extends Keeper {
   lieDown(x, f) {
     this.lying = true;
     this.slit = 0;
+    this.belly = gapOf(this, 0, 0, 0, 230);
     this.lie = { x, f };
     this.px = x + f * 200;
     this.py = 96;
@@ -471,7 +475,10 @@ export class Fu extends Keeper {
 
   caught(word) {
     const g = this.g;
-    if (this.over) return;
+    if (this.over || this.open) return;
+    // The water does the first harm. The belly is still hers to cut.
+    this.advance(this.maxHp * (this.phase === 1 ? 0.052 : 0.064));
+    this.wetted = false;
     this.vain = 0;
     this.shown = 1;
     this.left = Math.max(0, this.left - 1);
@@ -651,10 +658,8 @@ export class Fu extends Keeper {
     g.sfx('hit');
     // Swatting bubbles before the inhale is safe, but does not chew through
     // a closed second act. Return credit pays out on the next real break.
-    if (g.challenge && q instanceof Bubble && !this.open) return this.bladeDamage(24);
-    this.whole = true;
-    this.hurtBy(24);
-    this.whole = false;
+    if (this.open || (q instanceof Bubble && (!bubble || g.challenge))) return this.bladeDamage(24, false);
+    this.advance(24);
   }
 
   // ---- 幻海
@@ -1419,7 +1424,17 @@ export class Veins extends Rule {
   }
 
   click(seq, L) {
-    if (L) for (const v of L) v.open();
+    if (!L || !this.on) return;
+    for (const v of L) {
+      if (v.st !== 'dry') continue;
+      v.open();
+      // Pay once for bringing water to the scales. Flooding more lanes
+      // gives a choice of cover but cannot replace baiting the charge.
+      if (!this.o.wetted && !this.o.open) {
+        this.o.wetted = true;
+        this.o.advance(this.o.maxHp * 0.021);
+      }
+    }
   }
 
   step(dt) {

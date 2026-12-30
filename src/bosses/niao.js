@@ -39,10 +39,11 @@ const N = {
   },
   guard: {
     school: '金笼',
+    rally: 0.56, // the bearers lift him back into place before the next decree
     answer: '穿栏断笼',
     punishLimit: 0.295,
-    bank: 0.055,
-    opening: 0.054,
+    bank: 0.022,
+    opening: 0.016,
     n: 3,
     through: 0.4,
     hand: 0.5,
@@ -103,7 +104,7 @@ export class Niao extends Mid {
   }
 
   get guardCue() {
-    if (this.cage.w && this.g.player.seams.some((s) => s.gap?.src === this.cage)) return '按 L 归鞘';
+    if (this.cage.sheath(this.g.player.seams)) return '按 L 归鞘';
     if (this.chair && this.cage.w && !this.cage.loose) return '迎着宝座穿';
     if (!this.shuts) return this.G.answer;
     if (!this.cage.w) return '先避连招';
@@ -202,13 +203,15 @@ export class Niao extends Mid {
 
   gotBack(q) {
     const g = this.g;
-    if (q?.feast) q.feast.stopped = true;
-    if (this.over) return;
+    if (this.over || q?.feast?.stopped) return;
+    if (q?.feast) {
+      q.feast.stopped = true;
+      this.advance(this.maxHp * 0.023);
+    }
     this.rig.flash = 0.06;
     g.sfx('clang');
-    this.whole = true;
-    this.bladeDamage(this.open ? 24 : 34);
-    this.whole = false;
+    // The overturned dish can spoil the feast, not cash the opening.
+    this.bladeDamage(this.open ? 24 : 34, false);
   }
 
   // 赐座: a throne, for her to sit down on
@@ -472,6 +475,7 @@ class Cage extends Rule {
 
   of(boss) {
     this.boss = boss;
+    this.threadedLayer = null;
     this.y = boss.y;
     this.stage = boss.stage.slice();
     this.x = boss.mid;
@@ -494,6 +498,7 @@ class Cage extends Rule {
     this.left = this.span = this.g.challenge ? N.hard.show : N.hard.show + 0.45;
     this.sprung = true;
     if (this.rushed) {
+      this.boss.advance(this.boss.maxHp * 0.024);
       this.left += 0.72;
       this.span = this.left;
       this.rushed = false;
@@ -540,7 +545,8 @@ class Cage extends Rule {
     this.raised = this.boss?.left === 1;
     for (const side of this.sides) {
       const fromOutside = !this.inside && Math.sign(p.x - this.x) === side.s;
-      side.gap.a = this.raised ? 0.72 * side.s * (fromOutside ? -1 : 1) : 0;
+      const a = this.raised ? 0.72 * side.s * (fromOutside ? -1 : 1) : 0;
+      side.gap = { ...side.gap, a };
     }
     if (!this.from && this.inside) p.x = clamp(p.x, q.x - q.w + 40, q.x + q.w - 40);
     g.sfx('clang');
@@ -587,7 +593,15 @@ class Cage extends Rule {
     if (this.loose && this.boss && !this.boss.over) for (const q of this.sides) list.push(q.gap);
   }
 
-  onThread() {
+  onThread(p, gap) {
+    if (!this.loose || !this.sides.some((q) => q.gap === gap)) return;
+    // One hinge on either side of the cage. Repeated passages still
+    // leave a seam but cannot pay again until the cage is actually cut.
+    if (this.threadedLayer !== this.boss.left) {
+      this.threadedLayer = this.boss.left;
+      this.boss.advance(this.boss.maxHp * (this.raised ? 0.027 : 0.018));
+      this.shook = 1;
+    }
     this.g.sfx('perfect');
   }
 
@@ -607,7 +621,7 @@ class Cage extends Rule {
   }
 
   sheath(S) {
-    return this.w && S.some((s) => s.gap && s.gap.src === this) ? true : null;
+    return this.loose && S.some((s) => this.sides.some((q) => q.gap === s.gap)) ? true : null;
   }
 
   click(seq, mine) {
@@ -616,6 +630,7 @@ class Cage extends Rule {
     g.sfx('break');
     g.sfx('beng');
     g.shake(9);
+    this.threadedLayer = null;
     this.off();
     if (this.boss) this.boss.cagecut();
   }
@@ -626,7 +641,7 @@ class Cage extends Rule {
     if (this.collision && (this.collision.t += dt) > 0.62) this.collision = null;
     this.k = damp(this.k, this.w ? 1 : 0, 7, dt);
     // held open while a seam of hers lies in one of them
-    if (this.left > 0 && !this.g.player.seams.some((s) => s.gap && s.gap.src === this)) {
+    if (this.left > 0 && !this.sheath(this.g.player.seams)) {
       this.left = Math.max(0, this.left - dt);
       if (!this.left && [TELL, FIRST, FLIGHT].includes(this.g.hintNow)) this.g.hintNow = null;
     }
